@@ -62,7 +62,7 @@ case "$LE_EMAIL" in
 esac
 PORT="${PORT:-8080}"
 case "$PORT" in ''|*[!0-9]*) die "PORT must be numeric" ;; esac
-[ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "PORT out of range"
+if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then die "PORT out of range"; fi
 UPSTREAM="${VOFFICE_UPSTREAM:-127.0.0.1:$PORT}"
 case "$UPSTREAM" in *[!A-Za-z0-9.:-]*) die "VOFFICE_UPSTREAM looks invalid" ;; esac
 MEMORY_MAX="${VOFFICE_MEMORY_MAX:-300M}"
@@ -75,11 +75,15 @@ done
 for lim in "$LIMIT_NOFILE" "$TASKS_MAX"; do
   case "$lim" in ''|*[!0-9]*) die "systemd limit '$lim' must be numeric" ;; esac
 done
-[ "$LIMIT_NOFILE" -ge 1024 ] && [ "$LIMIT_NOFILE" -le 1048576 ] || die "VOFFICE_LIMIT_NOFILE out of range"
-[ "$TASKS_MAX" -ge 32 ] && [ "$TASKS_MAX" -le 65536 ] || die "VOFFICE_TASKS_MAX out of range"
+if [ "$LIMIT_NOFILE" -lt 1024 ] || [ "$LIMIT_NOFILE" -gt 1048576 ]; then
+  die "VOFFICE_LIMIT_NOFILE out of range"
+fi
+if [ "$TASKS_MAX" -lt 32 ] || [ "$TASKS_MAX" -gt 65536 ]; then
+  die "VOFFICE_TASKS_MAX out of range"
+fi
 SSH_PORT="${VOFFICE_SSH_PORT:-22}"
 case "$SSH_PORT" in ''|*[!0-9]*) die "VOFFICE_SSH_PORT must be numeric" ;; esac
-[ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || die "SSH port out of range"
+if [ "$SSH_PORT" -lt 1 ] || [ "$SSH_PORT" -gt 65535 ]; then die "SSH port out of range"; fi
 SSH_ALLOW_FROM="${VOFFICE_SSH_ALLOW_FROM:-any}"
 case "$SSH_ALLOW_FROM" in
   any) ;;
@@ -93,7 +97,9 @@ TURN_MIN_PORT="${VOFFICE_TURN_MIN_PORT:-49160}"
 TURN_MAX_PORT="${VOFFICE_TURN_MAX_PORT:-49200}"
 for p in "$TURN_PORT" "$TURN_TLS_PORT" "$TURN_MIN_PORT" "$TURN_MAX_PORT"; do
   case "$p" in ''|*[!0-9]*) die "TURN port '$p' must be numeric" ;; esac
-  [ "$p" -ge 1024 ] && [ "$p" -le 65535 ] || die "TURN ports must be in 1024..65535"
+  if [ "$p" -lt 1024 ] || [ "$p" -gt 65535 ]; then
+    die "TURN ports must be in 1024..65535"
+  fi
 done
 [ "$TURN_MIN_PORT" -lt "$TURN_MAX_PORT" ] || die "TURN relay min must be below max"
 [ $((TURN_MAX_PORT - TURN_MIN_PORT)) -le 64 ] || die "TURN relay range exceeds the capped 64-port window"
@@ -102,12 +108,15 @@ TURN_TLS_CERT="${VOFFICE_TURN_TLS_CERT:-}"
 TURN_TLS_KEY="${VOFFICE_TURN_TLS_KEY:-}"
 TURN_TLS_ENABLED=0
 if [ -n "$TURN_TLS_CERT" ] || [ -n "$TURN_TLS_KEY" ]; then
-  [ -n "$TURN_TLS_CERT" ] && [ -n "$TURN_TLS_KEY" ] \
-    || die "VOFFICE_TURN_TLS_CERT and VOFFICE_TURN_TLS_KEY must be supplied together"
-  [ -f "$TURN_TLS_CERT" ] && [ -r "$TURN_TLS_CERT" ] \
-    || die "VOFFICE_TURN_TLS_CERT is not a readable file: $TURN_TLS_CERT"
-  [ -f "$TURN_TLS_KEY" ] && [ -r "$TURN_TLS_KEY" ] \
-    || die "VOFFICE_TURN_TLS_KEY is not a readable file: $TURN_TLS_KEY"
+  if [ -z "$TURN_TLS_CERT" ] || [ -z "$TURN_TLS_KEY" ]; then
+    die "VOFFICE_TURN_TLS_CERT and VOFFICE_TURN_TLS_KEY must be supplied together"
+  fi
+  if [ ! -f "$TURN_TLS_CERT" ] || [ ! -r "$TURN_TLS_CERT" ]; then
+    die "VOFFICE_TURN_TLS_CERT is not a readable file: $TURN_TLS_CERT"
+  fi
+  if [ ! -f "$TURN_TLS_KEY" ] || [ ! -r "$TURN_TLS_KEY" ]; then
+    die "VOFFICE_TURN_TLS_KEY is not a readable file: $TURN_TLS_KEY"
+  fi
   TURN_TLS_ENABLED=1
 fi
 

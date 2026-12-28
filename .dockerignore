@@ -1,0 +1,12 @@
+# build context is the repo root (server/Dockerfile)
+.git
+target
+server/target
+docs
+scripts
+.AGENTS
+*.png
+.env
+.env.*
+data
+ops/tests

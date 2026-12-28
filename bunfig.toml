@@ -1,0 +1,22 @@
+[fmt]
+printWidth = 100
+tabWidth = 2
+useTabs = false
+semi = true
+singleQuote = false
+trailingComma = "es5"
+ignorePatterns = [
+  "**/node_modules/**",
+  "**/dist/**",
+  "**/.angular/**",
+  "**/assets/baked/**",
+  "client/src/contracts/layout-rules.generated.ts",
+  "art/**",
+  "maps/**",
+  "docs/**",
+  "data/**",
+  "server/**",
+  "scripts/**",
+  ".AGENTS/**",
+  "**/*.html",
+]

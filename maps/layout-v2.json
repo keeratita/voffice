@@ -1,0 +1,7244 @@
+{
+ "schema": "voffice-layout/2",
+ "version": 2,
+ "name": "vOffice — Office + Coffee Shop (layout v3 Option C)",
+ "size": {
+  "w": 3200,
+  "h": 1800
+ },
+ "wallThickness": 7,
+ "frame": {
+  "margin": 80,
+  "thickness": 40
+ },
+ "programme": {
+  "status": "Composed office + Espresso Café layout: 30 claimable pods, 6 focus booths, lounges, shared-wall banks, and a café wing joined by one connecting door.",
+  "totals": {
+   "large": 2,
+   "meeting": 4,
+   "pod": 30,
+   "coffee": 1,
+   "workstationBays": 0,
+   "workstationSeats": 0,
+   "officeLounges": 0,
+   "connectingDoors": 1,
+   "sharedWallPairs": 42,
+   "booth": 6
+  }
+ },
+ "spawn": {
+  "id": "office_spawn",
+  "label": "Office lobby spawn",
+  "x": 440,
+  "y": 1605,
+  "zone": "west_lounge"
+ },
+ "starts": [
+  {
+   "id": "coffee_entry",
+   "label": "Coffee-shop entry",
+   "x": 2356,
+   "y": 900,
+   "zone": "coffee"
+  },
+  {
+   "id": "north_hall",
+   "label": "North hall (large rooms)",
+   "x": 1250,
+   "y": 510,
+   "zone": "office"
+  },
+  {
+   "id": "south_landing",
+   "label": "South street",
+   "x": 1260,
+   "y": 1324,
+   "zone": "office"
+  }
+ ],
+ "openRegions": [
+  {
+   "id": "north_commons",
+   "name": "North Commons",
+   "plaque": "NORTH COMMONS",
+   "rect": {
+    "x": 1028,
+    "y": 158,
+    "w": 424,
+    "h": 274
+   }
+  },
+  {
+   "id": "west_lounge",
+   "name": "West Lounge",
+   "plaque": "WEST LOUNGE",
+   "rect": {
+    "x": 230,
+    "y": 1370,
+    "w": 420,
+    "h": 280
+   }
+  },
+  {
+   "id": "south_lounge",
+   "name": "South Lounge",
+   "plaque": "SOUTH LOUNGE",
+   "rect": {
+    "x": 1780,
+    "y": 1380,
+    "w": 400,
+    "h": 260
+   }
+  },
+  {
+   "id": "coffee_bar",
+   "name": "Espresso Bar",
+   "plaque": "ESPRESSO BAR",
+   "rect": {
+    "x": 2478,
+    "y": 208,
+    "w": 400,
+    "h": 142
+   }
+  },
+  {
+   "id": "coffee_corner_booth",
+   "name": "Corner Booth",
+   "plaque": "CORNER BOOTH",
+   "rect": {
+    "x": 2304,
+    "y": 410,
+    "w": 320,
+    "h": 280
+   }
+  },
+  {
+   "id": "coffee_nook",
+   "name": "Coffee Nook",
+   "plaque": "COFFEE NOOK",
+   "rect": {
+    "x": 2760,
+    "y": 410,
+    "w": 240,
+    "h": 280
+   }
+  },
+  {
+   "id": "coffee_communal_north",
+   "name": "Communal North",
+   "plaque": "COMMUNAL NORTH",
+   "rect": {
+    "x": 2436,
+    "y": 724,
+    "w": 274,
+    "h": 130
+   }
+  },
+  {
+   "id": "coffee_communal_south",
+   "name": "Communal South",
+   "plaque": "COMMUNAL SOUTH",
+   "rect": {
+    "x": 2436,
+    "y": 874,
+    "w": 274,
+    "h": 128
+   }
+  },
+  {
+   "id": "coffee_reading_nook",
+   "name": "Reading Nook",
+   "plaque": "READING NOOK",
+   "rect": {
+    "x": 2352,
+    "y": 1050,
+    "w": 300,
+    "h": 220
+   }
+  },
+  {
+   "id": "coffee_private_booth",
+   "name": "Private Booth",
+   "plaque": "PRIVATE BOOTH",
+   "rect": {
+    "x": 2736,
+    "y": 1050,
+    "w": 320,
+    "h": 220
+   }
+  },
+  {
+   "id": "coffee_lounge",
+   "name": "Coffee Lounge",
+   "plaque": "COFFEE LOUNGE",
+   "rect": {
+    "x": 2440,
+    "y": 1340,
+    "w": 480,
+    "h": 244
+   }
+  }
+ ],
+ "propCatalog": {
+  "desk": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 72,
+    "h": 28
+   }
+  },
+  "desk_bank": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 196,
+    "h": 48
+   }
+  },
+  "reception_desk": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 110,
+    "h": 30
+   }
+  },
+  "long_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 320,
+    "h": 56
+   }
+  },
+  "meeting_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 132,
+    "h": 48
+   }
+  },
+  "cafe_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 104,
+    "h": 52
+   }
+  },
+  "coffee_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 64,
+    "h": 30
+   }
+  },
+  "bistro_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 64,
+    "h": 30
+   }
+  },
+  "coffee_cart": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 60,
+    "h": 30
+   }
+  },
+  "menu_easel": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 18,
+    "h": 16
+   }
+  },
+  "topiary_tree": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 24,
+    "h": 20
+   }
+  },
+  "ficus_tree": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 34,
+    "h": 26
+   }
+  },
+  "sleeping_cat": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 28,
+    "h": 18
+   }
+  },
+  "counter_bar": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 320,
+    "h": 56
+   }
+  },
+  "chair": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 28,
+    "h": 26
+   },
+   "seats": [
+    {
+     "suffix": "seat",
+     "label": "a chair",
+     "category": "chair",
+     "dx": 0,
+     "dy": 0,
+     "sitDX": 0,
+     "standMode": "behind",
+     "standDistance": 25,
+     "hitR": 18,
+     "sitR": 15,
+     "seatSurface": {
+      "dy": 2,
+      "z": 11,
+      "backrest": true
+     }
+    }
+   ]
+  },
+  "sofa": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 92,
+    "h": 32
+   },
+   "seats": [
+    {
+     "suffix": "left",
+     "label": "the sofa",
+     "category": "sofa",
+     "dx": -22,
+     "dy": 0,
+     "sitDX": -22,
+     "standMode": "front",
+     "standDistance": 36,
+     "hitR": 27,
+     "sitR": 24,
+     "seatSurface": {
+      "dy": 4,
+      "z": 14,
+      "backrest": true
+     }
+    },
+    {
+     "suffix": "right",
+     "label": "the sofa",
+     "category": "sofa",
+     "dx": 22,
+     "dy": 0,
+     "sitDX": 22,
+     "standMode": "front",
+     "standDistance": 36,
+     "hitR": 27,
+     "sitR": 24,
+     "seatSurface": {
+      "dy": 4,
+      "z": 14,
+      "backrest": true
+     }
+    }
+   ]
+  },
+  "armchair": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 40,
+    "h": 30
+   },
+   "seats": [
+    {
+     "suffix": "seat",
+     "label": "the armchair",
+     "category": "armchair",
+     "dx": 0,
+     "dy": 0,
+     "sitDX": 0,
+     "standMode": "front",
+     "standDistance": 32,
+     "hitR": 23,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 3.5,
+      "z": 13,
+      "backrest": true
+     }
+    }
+   ],
+   "footprintRotates": true
+  },
+  "bench_planter": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 184,
+    "h": 28
+   },
+   "seats": [
+    {
+     "suffix": "left",
+     "label": "the garden bench",
+     "category": "bench",
+     "dx": -60,
+     "dy": 0,
+     "sitDX": -60,
+     "standMode": "front",
+     "standDistance": 32,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 1.5,
+      "z": 12,
+      "backrest": true
+     }
+    },
+    {
+     "suffix": "right",
+     "label": "the garden bench",
+     "category": "bench",
+     "dx": -16,
+     "dy": 0,
+     "sitDX": -16,
+     "standMode": "front",
+     "standDistance": 32,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 1.5,
+      "z": 12,
+      "backrest": true
+     }
+    }
+   ]
+  },
+  "stool": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 18,
+    "h": 16
+   },
+   "seats": [
+    {
+     "suffix": "seat",
+     "label": "a café stool",
+     "category": "stool",
+     "dx": 0,
+     "dy": 0,
+     "sitDX": 0,
+     "standMode": "behind",
+     "standDistance": 20,
+     "hitR": 15,
+     "sitR": 14,
+     "seatSurface": {
+      "dy": 0,
+      "z": 13,
+      "backrest": false
+     }
+    }
+   ]
+  },
+  "plant_large": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 26,
+    "h": 16
+   }
+  },
+  "plant_small": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 20,
+    "h": 14
+   }
+  },
+  "cabinet": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 26,
+    "h": 16
+   }
+  },
+  "bookshelf": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 48,
+    "h": 14
+   },
+   "footprintRotates": true
+  },
+  "floor_lamp": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 18,
+    "h": 16
+   }
+  },
+  "water_cooler": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 22,
+    "h": 16
+   }
+  },
+  "monitor": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 24,
+    "h": 9
+   }
+  },
+  "keyboard": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 26,
+    "h": 7
+   }
+  },
+  "mug": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 7,
+    "h": 6
+   }
+  },
+  "paper": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 16,
+    "h": 10
+   }
+  },
+  "laptop": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 28,
+    "h": 16
+   }
+  },
+  "coffee_machine": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 26,
+    "h": 20
+   }
+  },
+  "pastry_case": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 28,
+    "h": 16
+   }
+  },
+  "cup_stack": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 12,
+    "h": 10
+   }
+  },
+  "flower_vase": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 10,
+    "h": 10
+   }
+  },
+  "presentation_screen": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 180,
+    "h": 44
+   }
+  },
+  "whiteboard": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 90,
+    "h": 28
+   }
+  },
+  "menu_board": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 60,
+    "h": 30
+   }
+  },
+  "window": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 36,
+    "h": 22
+   }
+  },
+  "vending_machine": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 30,
+    "h": 18
+   }
+  },
+  "retro_fridge": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 28,
+    "h": 18
+   }
+  },
+  "low_coffee_station": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 44,
+    "h": 18
+   }
+  },
+  "recycling_station": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 26,
+    "h": 16
+   }
+  },
+  "parcel_stack": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 20,
+    "h": 16
+   }
+  },
+  "bin": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 14,
+    "h": 14
+   }
+  },
+  "serving_tray": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 24,
+    "h": 14
+   }
+  },
+  "pastry_dome": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 18,
+    "h": 14
+   }
+  },
+  "jar_set": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 18,
+    "h": 10
+   }
+  },
+  "bottle_set": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 10,
+    "h": 8
+   }
+  },
+  "fruit_bowl": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 14,
+    "h": 12
+   }
+  },
+  "bread_basket": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 14,
+    "h": 12
+   }
+  },
+  "notebook": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 14,
+    "h": 12
+   }
+  },
+  "book_stack": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 14,
+    "h": 12
+   }
+  },
+  "pen_cup": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 8,
+    "h": 8
+   }
+  },
+  "card_holder": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 10,
+    "h": 8
+   }
+  },
+  "desk_bell": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tablet": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 22,
+    "h": 14
+   }
+  },
+  "wall_clock": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 24,
+    "h": 24
+   }
+  },
+  "pinboard": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 40,
+    "h": 26
+   }
+  },
+  "framed_print": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 20,
+    "h": 28
+   }
+  },
+  "wall_shelf": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 44,
+    "h": 14
+   }
+  },
+  "wall_plaque": {
+   "surface": "wall",
+   "solid": false,
+   "footprint": {
+    "w": 44,
+    "h": 20
+   }
+  },
+  "monitor_wide": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 34,
+    "h": 9
+   }
+  },
+  "monitor_dual": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 44,
+    "h": 10
+   }
+  },
+  "all_in_one": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 28,
+    "h": 9
+   }
+  },
+  "laptop_air": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 28,
+    "h": 15
+   }
+  },
+  "keyboard_compact": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 22,
+    "h": 6
+   }
+  },
+  "mouse": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 6,
+    "h": 7
+   }
+  },
+  "mouse_slim": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 7,
+    "h": 6
+   }
+  },
+  "bar_return": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 40,
+    "h": 136
+   }
+  },
+  "communal_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 240,
+    "h": 48
+   }
+  },
+  "high_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 52,
+    "h": 24
+   }
+  },
+  "bar_stool": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 18,
+    "h": 16
+   },
+   "seats": [
+    {
+     "suffix": "seat",
+     "label": "a café stool",
+     "category": "stool",
+     "dx": 0,
+     "dy": 0,
+     "sitDX": 0,
+     "standMode": "behind",
+     "standDistance": 20,
+     "hitR": 15,
+     "sitR": 14,
+     "seatSurface": {
+      "dy": 0,
+      "z": 25,
+      "backrest": false
+     }
+    }
+   ]
+  },
+  "communal_bench": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 228,
+    "h": 16
+   },
+   "seats": [
+    {
+     "suffix": "seat1",
+     "label": "the communal bench",
+     "category": "bench",
+     "dx": -84,
+     "dy": 0,
+     "sitDX": -84,
+     "standMode": "behind",
+     "standDistance": 24,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 0,
+      "z": 11,
+      "backrest": false
+     }
+    },
+    {
+     "suffix": "seat2",
+     "label": "the communal bench",
+     "category": "bench",
+     "dx": -28,
+     "dy": 0,
+     "sitDX": -28,
+     "standMode": "behind",
+     "standDistance": 24,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 0,
+      "z": 11,
+      "backrest": false
+     }
+    },
+    {
+     "suffix": "seat3",
+     "label": "the communal bench",
+     "category": "bench",
+     "dx": 28,
+     "dy": 0,
+     "sitDX": 28,
+     "standMode": "behind",
+     "standDistance": 24,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 0,
+      "z": 11,
+      "backrest": false
+     }
+    },
+    {
+     "suffix": "seat4",
+     "label": "the communal bench",
+     "category": "bench",
+     "dx": 84,
+     "dy": 0,
+     "sitDX": 84,
+     "standMode": "behind",
+     "standDistance": 24,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 0,
+      "z": 11,
+      "backrest": false
+     }
+    }
+   ]
+  },
+  "cash_register": {
+   "surface": "tabletop",
+   "solid": false,
+   "footprint": {
+    "w": 14,
+    "h": 10
+   }
+  },
+  "side_table": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 30,
+    "h": 24
+   }
+  },
+  "garden_bench": {
+   "surface": "ground",
+   "solid": false,
+   "footprint": {
+    "w": 108,
+    "h": 26
+   },
+   "seats": [
+    {
+     "suffix": "left",
+     "label": "the garden bench",
+     "category": "bench",
+     "dx": -22,
+     "dy": 0,
+     "sitDX": -22,
+     "standMode": "front",
+     "standDistance": 32,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 2,
+      "z": 13,
+      "backrest": true
+     }
+    },
+    {
+     "suffix": "right",
+     "label": "the garden bench",
+     "category": "bench",
+     "dx": 22,
+     "dy": 0,
+     "sitDX": 22,
+     "standMode": "front",
+     "standDistance": 32,
+     "hitR": 24,
+     "sitR": 18,
+     "seatSurface": {
+      "dy": 2,
+      "z": 13,
+      "backrest": true
+     }
+    }
+   ]
+  },
+  "fountain": {
+   "surface": "ground",
+   "solid": true,
+   "footprint": {
+    "w": 92,
+    "h": 68
+   }
+  }
+ },
+ "rooms": [
+  {
+   "id": "large1",
+   "kind": "large",
+   "x": 380,
+   "y": 120,
+   "w": 560,
+   "h": 340,
+   "cap": 0,
+   "door": {
+    "side": "south",
+    "width": 80
+   },
+   "region": {
+    "name": "Large Room 1",
+    "plaque": "LARGE ROOM 1"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   }
+  },
+  {
+   "id": "large2",
+   "kind": "large",
+   "x": 1540,
+   "y": 120,
+   "w": 560,
+   "h": 340,
+   "cap": 0,
+   "door": {
+    "side": "south",
+    "width": 80
+   },
+   "region": {
+    "name": "Large Room 2",
+    "plaque": "LARGE ROOM 2"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sky"
+   }
+  },
+  {
+   "id": "meeting1",
+   "kind": "meeting",
+   "x": 380,
+   "y": 664,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": {
+    "side": "north",
+    "width": 72
+   },
+   "region": {
+    "name": "Meeting Room 1",
+    "plaque": "MEETING ROOM 1"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   }
+  },
+  {
+   "id": "meeting2",
+   "kind": "meeting",
+   "x": 687,
+   "y": 664,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": {
+    "side": "east",
+    "width": 72
+   },
+   "region": {
+    "name": "Meeting Room 2",
+    "plaque": "MEETING ROOM 2"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   }
+  },
+  {
+   "id": "meeting3",
+   "kind": "meeting",
+   "x": 380,
+   "y": 903,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": {
+    "side": "west",
+    "width": 72
+   },
+   "region": {
+    "name": "Meeting Room 3",
+    "plaque": "MEETING ROOM 3"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   }
+  },
+  {
+   "id": "meeting4",
+   "kind": "meeting",
+   "x": 687,
+   "y": 903,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": {
+    "side": "south",
+    "width": 72
+   },
+   "region": {
+    "name": "Meeting Room 4",
+    "plaque": "MEETING ROOM 4"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "amber"
+   }
+  },
+  {
+   "id": "pod1",
+   "kind": "pod",
+   "x": 120,
+   "y": 240,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 1",
+    "plaque": "POD 1"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 40
+  },
+  {
+   "id": "pod2",
+   "kind": "pod",
+   "x": 120,
+   "y": 415,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 2",
+    "plaque": "POD 2"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   },
+   "northFace": 40
+  },
+  {
+   "id": "pod3",
+   "kind": "pod",
+   "x": 120,
+   "y": 590,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 3",
+    "plaque": "POD 3"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 40
+  },
+  {
+   "id": "pod4",
+   "kind": "pod",
+   "x": 120,
+   "y": 765,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 4",
+    "plaque": "POD 4"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   },
+   "northFace": 40
+  },
+  {
+   "id": "pod5",
+   "kind": "pod",
+   "x": 120,
+   "y": 940,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 5",
+    "plaque": "POD 5"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 40
+  },
+  {
+   "id": "pod6",
+   "kind": "pod",
+   "x": 120,
+   "y": 1115,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 6",
+    "plaque": "POD 6"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   },
+   "northFace": 40
+  },
+  {
+   "id": "pod7",
+   "kind": "pod",
+   "x": 1072,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 7",
+    "plaque": "POD 7"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod8",
+   "kind": "pod",
+   "x": 1231,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 8",
+    "plaque": "POD 8"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod9",
+   "kind": "pod",
+   "x": 1390,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 9",
+    "plaque": "POD 9"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod10",
+   "kind": "pod",
+   "x": 1072,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 10",
+    "plaque": "POD 10"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod11",
+   "kind": "pod",
+   "x": 1231,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "south",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 11",
+    "plaque": "POD 11"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod12",
+   "kind": "pod",
+   "x": 1390,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 12",
+    "plaque": "POD 12"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod13",
+   "kind": "pod",
+   "x": 1072,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 13",
+    "plaque": "POD 13"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod14",
+   "kind": "pod",
+   "x": 1231,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 14",
+    "plaque": "POD 14"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod15",
+   "kind": "pod",
+   "x": 1390,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 15",
+    "plaque": "POD 15"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod16",
+   "kind": "pod",
+   "x": 1072,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 16",
+    "plaque": "POD 16"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod17",
+   "kind": "pod",
+   "x": 1231,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "south",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 17",
+    "plaque": "POD 17"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod18",
+   "kind": "pod",
+   "x": 1390,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 18",
+    "plaque": "POD 18"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod19",
+   "kind": "pod",
+   "x": 1680,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 19",
+    "plaque": "POD 19"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod20",
+   "kind": "pod",
+   "x": 1839,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 20",
+    "plaque": "POD 20"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod21",
+   "kind": "pod",
+   "x": 1998,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 21",
+    "plaque": "POD 21"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod22",
+   "kind": "pod",
+   "x": 1680,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 22",
+    "plaque": "POD 22"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod23",
+   "kind": "pod",
+   "x": 1839,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "south",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 23",
+    "plaque": "POD 23"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod24",
+   "kind": "pod",
+   "x": 1998,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 24",
+    "plaque": "POD 24"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod25",
+   "kind": "pod",
+   "x": 1680,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 25",
+    "plaque": "POD 25"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod26",
+   "kind": "pod",
+   "x": 1839,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 26",
+    "plaque": "POD 26"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod27",
+   "kind": "pod",
+   "x": 1998,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 27",
+    "plaque": "POD 27"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod28",
+   "kind": "pod",
+   "x": 1680,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "west",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 28",
+    "plaque": "POD 28"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod29",
+   "kind": "pod",
+   "x": 1839,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "south",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 29",
+    "plaque": "POD 29"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "blue"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "pod30",
+   "kind": "pod",
+   "x": 1998,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": {
+    "side": "east",
+    "width": 64
+   },
+   "region": {
+    "name": "Pod 30",
+    "plaque": "POD 30"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "sage"
+   },
+   "northFace": 30
+  },
+  {
+   "id": "booth1",
+   "kind": "booth",
+   "x": 720,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Focus Booth 1",
+    "plaque": "BOOTH 1"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   }
+  },
+  {
+   "id": "booth2",
+   "kind": "booth",
+   "x": 879,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Focus Booth 2",
+    "plaque": "BOOTH 2"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   }
+  },
+  {
+   "id": "booth3",
+   "kind": "booth",
+   "x": 1038,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Focus Booth 3",
+    "plaque": "BOOTH 3"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   }
+  },
+  {
+   "id": "booth4",
+   "kind": "booth",
+   "x": 1197,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Focus Booth 4",
+    "plaque": "BOOTH 4"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   }
+  },
+  {
+   "id": "booth5",
+   "kind": "booth",
+   "x": 1356,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Focus Booth 5",
+    "plaque": "BOOTH 5"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "coral"
+   }
+  },
+  {
+   "id": "booth6",
+   "kind": "booth",
+   "x": 1515,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": {
+    "side": "north",
+    "width": 64
+   },
+   "region": {
+    "name": "Focus Booth 6",
+    "plaque": "BOOTH 6"
+   },
+   "floor": {
+    "kind": "carpet",
+    "theme": "mint"
+   }
+  },
+  {
+   "id": "coffee",
+   "kind": "coffee",
+   "x": 2280,
+   "y": 120,
+   "w": 800,
+   "h": 1560,
+   "cap": 0,
+   "door": {
+    "side": "west",
+    "width": 112
+   },
+   "openArea": true,
+   "floor": {
+    "kind": "terrazzo",
+    "theme": "warm"
+   }
+  }
+ ],
+ "floorZones": [
+  {
+   "id": "office_floor_base",
+   "zone": "office",
+   "layer": 0,
+   "kind": "wood",
+   "theme": "cream",
+   "rect": {
+    "x": 120,
+    "y": 120,
+    "w": 2153,
+    "h": 1560
+   }
+  },
+  {
+   "id": "coffee_floor",
+   "zone": "coffee",
+   "roomId": "coffee",
+   "layer": 0,
+   "kind": "terrazzo",
+   "theme": "warm",
+   "rect": {
+    "x": 2280,
+    "y": 120,
+    "w": 800,
+    "h": 1560
+   }
+  },
+  {
+   "id": "large1_floor",
+   "zone": "large1",
+   "roomId": "large1",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 380,
+    "y": 120,
+    "w": 560,
+    "h": 340
+   }
+  },
+  {
+   "id": "large2_floor",
+   "zone": "large2",
+   "roomId": "large2",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sky",
+   "rect": {
+    "x": 1540,
+    "y": 120,
+    "w": 560,
+    "h": 340
+   }
+  },
+  {
+   "id": "meeting1_floor",
+   "zone": "meeting1",
+   "roomId": "meeting1",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 380,
+    "y": 664,
+    "w": 300,
+    "h": 232
+   }
+  },
+  {
+   "id": "meeting2_floor",
+   "zone": "meeting2",
+   "roomId": "meeting2",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 687,
+    "y": 664,
+    "w": 300,
+    "h": 232
+   }
+  },
+  {
+   "id": "meeting3_floor",
+   "zone": "meeting3",
+   "roomId": "meeting3",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 380,
+    "y": 903,
+    "w": 300,
+    "h": 232
+   }
+  },
+  {
+   "id": "meeting4_floor",
+   "zone": "meeting4",
+   "roomId": "meeting4",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "amber",
+   "rect": {
+    "x": 687,
+    "y": 903,
+    "w": 300,
+    "h": 232
+   }
+  },
+  {
+   "id": "pod1_floor",
+   "zone": "pod1",
+   "roomId": "pod1",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 120,
+    "y": 240,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "pod2_floor",
+   "zone": "pod2",
+   "roomId": "pod2",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 120,
+    "y": 415,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "pod3_floor",
+   "zone": "pod3",
+   "roomId": "pod3",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 120,
+    "y": 590,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "pod4_floor",
+   "zone": "pod4",
+   "roomId": "pod4",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 120,
+    "y": 765,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "pod5_floor",
+   "zone": "pod5",
+   "roomId": "pod5",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 120,
+    "y": 940,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "pod6_floor",
+   "zone": "pod6",
+   "roomId": "pod6",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 120,
+    "y": 1115,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "pod7_floor",
+   "zone": "pod7",
+   "roomId": "pod7",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1072,
+    "y": 566,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod8_floor",
+   "zone": "pod8",
+   "roomId": "pod8",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1231,
+    "y": 566,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod9_floor",
+   "zone": "pod9",
+   "roomId": "pod9",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1390,
+    "y": 566,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod10_floor",
+   "zone": "pod10",
+   "roomId": "pod10",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1072,
+    "y": 715,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod11_floor",
+   "zone": "pod11",
+   "roomId": "pod11",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1231,
+    "y": 715,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod12_floor",
+   "zone": "pod12",
+   "roomId": "pod12",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1390,
+    "y": 715,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod13_floor",
+   "zone": "pod13",
+   "roomId": "pod13",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1072,
+    "y": 955,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod14_floor",
+   "zone": "pod14",
+   "roomId": "pod14",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1231,
+    "y": 955,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod15_floor",
+   "zone": "pod15",
+   "roomId": "pod15",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1390,
+    "y": 955,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod16_floor",
+   "zone": "pod16",
+   "roomId": "pod16",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1072,
+    "y": 1104,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod17_floor",
+   "zone": "pod17",
+   "roomId": "pod17",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1231,
+    "y": 1104,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod18_floor",
+   "zone": "pod18",
+   "roomId": "pod18",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1390,
+    "y": 1104,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod19_floor",
+   "zone": "pod19",
+   "roomId": "pod19",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1680,
+    "y": 566,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod20_floor",
+   "zone": "pod20",
+   "roomId": "pod20",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1839,
+    "y": 566,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod21_floor",
+   "zone": "pod21",
+   "roomId": "pod21",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1998,
+    "y": 566,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod22_floor",
+   "zone": "pod22",
+   "roomId": "pod22",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1680,
+    "y": 715,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod23_floor",
+   "zone": "pod23",
+   "roomId": "pod23",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1839,
+    "y": 715,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod24_floor",
+   "zone": "pod24",
+   "roomId": "pod24",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1998,
+    "y": 715,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod25_floor",
+   "zone": "pod25",
+   "roomId": "pod25",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1680,
+    "y": 955,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod26_floor",
+   "zone": "pod26",
+   "roomId": "pod26",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1839,
+    "y": 955,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod27_floor",
+   "zone": "pod27",
+   "roomId": "pod27",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1998,
+    "y": 955,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod28_floor",
+   "zone": "pod28",
+   "roomId": "pod28",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1680,
+    "y": 1104,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod29_floor",
+   "zone": "pod29",
+   "roomId": "pod29",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "blue",
+   "rect": {
+    "x": 1839,
+    "y": 1104,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "pod30_floor",
+   "zone": "pod30",
+   "roomId": "pod30",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "sage",
+   "rect": {
+    "x": 1998,
+    "y": 1104,
+    "w": 152,
+    "h": 142
+   }
+  },
+  {
+   "id": "booth1_floor",
+   "zone": "booth1",
+   "roomId": "booth1",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 720,
+    "y": 1512,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "booth2_floor",
+   "zone": "booth2",
+   "roomId": "booth2",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 879,
+    "y": 1512,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "booth3_floor",
+   "zone": "booth3",
+   "roomId": "booth3",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 1038,
+    "y": 1512,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "booth4_floor",
+   "zone": "booth4",
+   "roomId": "booth4",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1197,
+    "y": 1512,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "booth5_floor",
+   "zone": "booth5",
+   "roomId": "booth5",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "coral",
+   "rect": {
+    "x": 1356,
+    "y": 1512,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "booth6_floor",
+   "zone": "booth6",
+   "roomId": "booth6",
+   "layer": 1,
+   "kind": "carpet",
+   "theme": "mint",
+   "rect": {
+    "x": 1515,
+    "y": 1512,
+    "w": 152,
+    "h": 168
+   }
+  },
+  {
+   "id": "north_commons_rug",
+   "zone": "north_commons",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "coral",
+   "pattern": "border",
+   "rect": {
+    "x": 1028,
+    "y": 158,
+    "w": 424,
+    "h": 274
+   }
+  },
+  {
+   "id": "west_lounge_rug",
+   "zone": "west_lounge",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "border",
+   "rect": {
+    "x": 230,
+    "y": 1370,
+    "w": 420,
+    "h": 280
+   }
+  },
+  {
+   "id": "south_lounge_rug",
+   "zone": "south_lounge",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "border",
+   "rect": {
+    "x": 1780,
+    "y": 1380,
+    "w": 400,
+    "h": 260
+   }
+  },
+  {
+   "id": "coffee_booth_rug",
+   "zone": "coffee",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "border",
+   "rect": {
+    "x": 2304,
+    "y": 410,
+    "w": 320,
+    "h": 280
+   }
+  },
+  {
+   "id": "coffee_nook_rug",
+   "zone": "coffee",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "border",
+   "rect": {
+    "x": 2760,
+    "y": 410,
+    "w": 240,
+    "h": 280
+   }
+  },
+  {
+   "id": "coffee_bistro_w_rug",
+   "zone": "coffee",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "weave",
+   "rect": {
+    "x": 2352,
+    "y": 1050,
+    "w": 300,
+    "h": 220
+   }
+  },
+  {
+   "id": "coffee_bistro_e_rug",
+   "zone": "coffee",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "weave",
+   "rect": {
+    "x": 2736,
+    "y": 1050,
+    "w": 320,
+    "h": 220
+   }
+  },
+  {
+   "id": "coffee_lounge_rug",
+   "zone": "coffee",
+   "layer": 2,
+   "kind": "rug",
+   "theme": "sand",
+   "pattern": "border",
+   "rect": {
+    "x": 2440,
+    "y": 1340,
+    "w": 480,
+    "h": 244
+   }
+  }
+ ],
+ "props": [
+  {
+   "id": "large1_table",
+   "object": "long_table",
+   "zone": "large1",
+   "x": 660,
+   "y": 290
+  },
+  {
+   "id": "large1_chair_n1",
+   "object": "chair",
+   "zone": "large1",
+   "x": 540,
+   "y": 243,
+   "facing": "south",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_s1",
+   "object": "chair",
+   "zone": "large1",
+   "x": 540,
+   "y": 337,
+   "facing": "north",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_n2",
+   "object": "chair",
+   "zone": "large1",
+   "x": 660,
+   "y": 243,
+   "facing": "south",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_s2",
+   "object": "chair",
+   "zone": "large1",
+   "x": 660,
+   "y": 337,
+   "facing": "north",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_n3",
+   "object": "chair",
+   "zone": "large1",
+   "x": 780,
+   "y": 243,
+   "facing": "south",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_s3",
+   "object": "chair",
+   "zone": "large1",
+   "x": 780,
+   "y": 337,
+   "facing": "north",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_n4",
+   "object": "chair",
+   "zone": "large1",
+   "x": 600,
+   "y": 243,
+   "facing": "south",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_s4",
+   "object": "chair",
+   "zone": "large1",
+   "x": 600,
+   "y": 337,
+   "facing": "north",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_n5",
+   "object": "chair",
+   "zone": "large1",
+   "x": 720,
+   "y": 243,
+   "facing": "south",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_chair_s5",
+   "object": "chair",
+   "zone": "large1",
+   "x": 720,
+   "y": 337,
+   "facing": "north",
+   "faces": "large1_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large1_plant_w",
+   "object": "plant_large",
+   "zone": "large1",
+   "x": 412,
+   "y": 428
+  },
+  {
+   "id": "large1_plant_e",
+   "object": "plant_large",
+   "zone": "large1",
+   "x": 908,
+   "y": 428
+  },
+  {
+   "id": "large1_table_paper_l",
+   "object": "paper",
+   "on": "large1_table",
+   "dx": -100,
+   "dy": 0
+  },
+  {
+   "id": "large1_table_paper_r",
+   "object": "paper",
+   "on": "large1_table",
+   "dx": 80,
+   "dy": 2
+  },
+  {
+   "id": "large1_table_mug_l",
+   "object": "mug",
+   "on": "large1_table",
+   "dx": -36,
+   "dy": -4
+  },
+  {
+   "id": "large1_table_mug_r",
+   "object": "mug",
+   "on": "large1_table",
+   "dx": 118,
+   "dy": 4
+  },
+  {
+   "id": "large1_screen",
+   "object": "presentation_screen",
+   "zone": "large1",
+   "x": 660,
+   "y": 146
+  },
+  {
+   "id": "large2_table",
+   "object": "long_table",
+   "zone": "large2",
+   "x": 1820,
+   "y": 290
+  },
+  {
+   "id": "large2_chair_n1",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1700,
+   "y": 243,
+   "facing": "south",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_s1",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1700,
+   "y": 337,
+   "facing": "north",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_n2",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1820,
+   "y": 243,
+   "facing": "south",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_s2",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1820,
+   "y": 337,
+   "facing": "north",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_n3",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1940,
+   "y": 243,
+   "facing": "south",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_s3",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1940,
+   "y": 337,
+   "facing": "north",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_n4",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1760,
+   "y": 243,
+   "facing": "south",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_s4",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1760,
+   "y": 337,
+   "facing": "north",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_n5",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1880,
+   "y": 243,
+   "facing": "south",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_chair_s5",
+   "object": "chair",
+   "zone": "large2",
+   "x": 1880,
+   "y": 337,
+   "facing": "north",
+   "faces": "large2_table",
+   "label": "a training chair"
+  },
+  {
+   "id": "large2_plant_w",
+   "object": "plant_large",
+   "zone": "large2",
+   "x": 1572,
+   "y": 428
+  },
+  {
+   "id": "large2_plant_e",
+   "object": "plant_large",
+   "zone": "large2",
+   "x": 2068,
+   "y": 428
+  },
+  {
+   "id": "large2_table_paper_l",
+   "object": "paper",
+   "on": "large2_table",
+   "dx": -100,
+   "dy": 0
+  },
+  {
+   "id": "large2_table_paper_r",
+   "object": "paper",
+   "on": "large2_table",
+   "dx": 80,
+   "dy": 2
+  },
+  {
+   "id": "large2_table_mug_l",
+   "object": "mug",
+   "on": "large2_table",
+   "dx": -36,
+   "dy": -4
+  },
+  {
+   "id": "large2_table_mug_r",
+   "object": "mug",
+   "on": "large2_table",
+   "dx": 118,
+   "dy": 4
+  },
+  {
+   "id": "large2_screen",
+   "object": "presentation_screen",
+   "zone": "large2",
+   "x": 1820,
+   "y": 146
+  },
+  {
+   "id": "meeting1_table",
+   "object": "meeting_table",
+   "zone": "meeting1",
+   "x": 530,
+   "y": 783
+  },
+  {
+   "id": "meeting1_chair_n1",
+   "object": "chair",
+   "zone": "meeting1",
+   "x": 498,
+   "y": 740,
+   "facing": "south",
+   "faces": "meeting1_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting1_chair_s1",
+   "object": "chair",
+   "zone": "meeting1",
+   "x": 498,
+   "y": 826,
+   "facing": "north",
+   "faces": "meeting1_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting1_chair_n2",
+   "object": "chair",
+   "zone": "meeting1",
+   "x": 562,
+   "y": 740,
+   "facing": "south",
+   "faces": "meeting1_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting1_chair_s2",
+   "object": "chair",
+   "zone": "meeting1",
+   "x": 562,
+   "y": 826,
+   "facing": "north",
+   "faces": "meeting1_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting1_plant",
+   "object": "plant_small",
+   "zone": "meeting1",
+   "x": 402,
+   "y": 868
+  },
+  {
+   "id": "meeting1_table_paper",
+   "object": "paper",
+   "on": "meeting1_table",
+   "dx": -30,
+   "dy": 0
+  },
+  {
+   "id": "meeting1_table_mug",
+   "object": "mug",
+   "on": "meeting1_table",
+   "dx": 32,
+   "dy": 2
+  },
+  {
+   "id": "meeting1_whiteboard",
+   "object": "whiteboard",
+   "zone": "meeting1",
+   "x": 437,
+   "y": 684,
+   "variant": "plan"
+  },
+  {
+   "id": "meeting1_window",
+   "object": "window",
+   "zone": "meeting1",
+   "x": 597,
+   "y": 684
+  },
+  {
+   "id": "meeting2_table",
+   "object": "meeting_table",
+   "zone": "meeting2",
+   "x": 837,
+   "y": 783
+  },
+  {
+   "id": "meeting2_chair_n1",
+   "object": "chair",
+   "zone": "meeting2",
+   "x": 805,
+   "y": 740,
+   "facing": "south",
+   "faces": "meeting2_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting2_chair_s1",
+   "object": "chair",
+   "zone": "meeting2",
+   "x": 805,
+   "y": 826,
+   "facing": "north",
+   "faces": "meeting2_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting2_chair_n2",
+   "object": "chair",
+   "zone": "meeting2",
+   "x": 869,
+   "y": 740,
+   "facing": "south",
+   "faces": "meeting2_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting2_chair_s2",
+   "object": "chair",
+   "zone": "meeting2",
+   "x": 869,
+   "y": 826,
+   "facing": "north",
+   "faces": "meeting2_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting2_plant",
+   "object": "plant_small",
+   "zone": "meeting2",
+   "x": 965,
+   "y": 868
+  },
+  {
+   "id": "meeting2_table_laptop",
+   "object": "laptop",
+   "on": "meeting2_table",
+   "dx": -28,
+   "dy": -2
+  },
+  {
+   "id": "meeting2_table_paper",
+   "object": "paper",
+   "on": "meeting2_table",
+   "dx": 8,
+   "dy": 2
+  },
+  {
+   "id": "meeting2_table_mug",
+   "object": "mug",
+   "on": "meeting2_table",
+   "dx": 32,
+   "dy": 2
+  },
+  {
+   "id": "meeting2_whiteboard",
+   "object": "whiteboard",
+   "zone": "meeting2",
+   "x": 812,
+   "y": 684,
+   "variant": "flow"
+  },
+  {
+   "id": "meeting2_window",
+   "object": "window",
+   "zone": "meeting2",
+   "x": 925,
+   "y": 684
+  },
+  {
+   "id": "meeting3_table",
+   "object": "meeting_table",
+   "zone": "meeting3",
+   "x": 530,
+   "y": 1022
+  },
+  {
+   "id": "meeting3_chair_n1",
+   "object": "chair",
+   "zone": "meeting3",
+   "x": 498,
+   "y": 979,
+   "facing": "south",
+   "faces": "meeting3_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting3_chair_s1",
+   "object": "chair",
+   "zone": "meeting3",
+   "x": 498,
+   "y": 1065,
+   "facing": "north",
+   "faces": "meeting3_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting3_chair_n2",
+   "object": "chair",
+   "zone": "meeting3",
+   "x": 562,
+   "y": 979,
+   "facing": "south",
+   "faces": "meeting3_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting3_chair_s2",
+   "object": "chair",
+   "zone": "meeting3",
+   "x": 562,
+   "y": 1065,
+   "facing": "north",
+   "faces": "meeting3_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting3_plant",
+   "object": "plant_small",
+   "zone": "meeting3",
+   "x": 658,
+   "y": 1107
+  },
+  {
+   "id": "meeting3_table_paper",
+   "object": "paper",
+   "on": "meeting3_table",
+   "dx": -32,
+   "dy": 0
+  },
+  {
+   "id": "meeting3_table_flower_vase",
+   "object": "flower_vase",
+   "on": "meeting3_table",
+   "dx": 0,
+   "dy": -4
+  },
+  {
+   "id": "meeting3_table_mug",
+   "object": "mug",
+   "on": "meeting3_table",
+   "dx": 34,
+   "dy": 2
+  },
+  {
+   "id": "meeting3_whiteboard",
+   "object": "whiteboard",
+   "zone": "meeting3",
+   "x": 560,
+   "y": 923,
+   "variant": "notes"
+  },
+  {
+   "id": "meeting3_window",
+   "object": "window",
+   "zone": "meeting3",
+   "x": 442,
+   "y": 923
+  },
+  {
+   "id": "meeting4_table",
+   "object": "meeting_table",
+   "zone": "meeting4",
+   "x": 837,
+   "y": 1022
+  },
+  {
+   "id": "meeting4_chair_n1",
+   "object": "chair",
+   "zone": "meeting4",
+   "x": 805,
+   "y": 979,
+   "facing": "south",
+   "faces": "meeting4_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting4_chair_s1",
+   "object": "chair",
+   "zone": "meeting4",
+   "x": 805,
+   "y": 1065,
+   "facing": "north",
+   "faces": "meeting4_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting4_chair_n2",
+   "object": "chair",
+   "zone": "meeting4",
+   "x": 869,
+   "y": 979,
+   "facing": "south",
+   "faces": "meeting4_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting4_chair_s2",
+   "object": "chair",
+   "zone": "meeting4",
+   "x": 869,
+   "y": 1065,
+   "facing": "north",
+   "faces": "meeting4_table",
+   "label": "a meeting chair"
+  },
+  {
+   "id": "meeting4_plant",
+   "object": "plant_small",
+   "zone": "meeting4",
+   "x": 709,
+   "y": 1107
+  },
+  {
+   "id": "meeting4_table_laptop",
+   "object": "laptop_air",
+   "on": "meeting4_table",
+   "dx": -24,
+   "dy": -2
+  },
+  {
+   "id": "meeting4_table_paper",
+   "object": "paper",
+   "on": "meeting4_table",
+   "dx": 16,
+   "dy": 2
+  },
+  {
+   "id": "meeting4_table_mug",
+   "object": "mug",
+   "on": "meeting4_table",
+   "dx": 38,
+   "dy": 0
+  },
+  {
+   "id": "meeting4_whiteboard",
+   "object": "whiteboard",
+   "zone": "meeting4",
+   "x": 862,
+   "y": 923,
+   "variant": "plan"
+  },
+  {
+   "id": "meeting4_window",
+   "object": "window",
+   "zone": "meeting4",
+   "x": 742,
+   "y": 923
+  },
+  {
+   "id": "pod1_desk",
+   "object": "desk",
+   "zone": "pod1",
+   "x": 184,
+   "y": 294
+  },
+  {
+   "id": "pod1_chair",
+   "object": "chair",
+   "zone": "pod1",
+   "x": 184,
+   "y": 327,
+   "facing": "north",
+   "faces": "pod1_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod1_plant",
+   "object": "plant_small",
+   "zone": "pod1",
+   "x": 252,
+   "y": 380
+  },
+  {
+   "id": "pod1_desk_monitor",
+   "object": "monitor",
+   "on": "pod1_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod1_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod1_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod1_desk_mug",
+   "object": "mug",
+   "on": "pod1_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod1_desk_paper",
+   "object": "paper",
+   "on": "pod1_desk",
+   "dx": 26,
+   "dy": 4
+  },
+  {
+   "id": "pod2_desk",
+   "object": "desk",
+   "zone": "pod2",
+   "x": 184,
+   "y": 469
+  },
+  {
+   "id": "pod2_chair",
+   "object": "chair",
+   "zone": "pod2",
+   "x": 184,
+   "y": 502,
+   "facing": "north",
+   "faces": "pod2_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod2_plant",
+   "object": "plant_small",
+   "zone": "pod2",
+   "x": 140,
+   "y": 510
+  },
+  {
+   "id": "pod2_desk_laptop",
+   "object": "laptop_air",
+   "on": "pod2_desk",
+   "dx": -4,
+   "dy": -2
+  },
+  {
+   "id": "pod2_desk_mug",
+   "object": "mug",
+   "on": "pod2_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod2_desk_paper",
+   "object": "paper",
+   "on": "pod2_desk",
+   "dx": 23,
+   "dy": -7
+  },
+  {
+   "id": "pod3_desk",
+   "object": "desk",
+   "zone": "pod3",
+   "x": 184,
+   "y": 644
+  },
+  {
+   "id": "pod3_chair",
+   "object": "chair",
+   "zone": "pod3",
+   "x": 184,
+   "y": 677,
+   "facing": "north",
+   "faces": "pod3_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod3_plant",
+   "object": "plant_small",
+   "zone": "pod3",
+   "x": 252,
+   "y": 728
+  },
+  {
+   "id": "pod3_desk_monitor",
+   "object": "all_in_one",
+   "on": "pod3_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod3_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod3_desk",
+   "dx": -2,
+   "dy": 4
+  },
+  {
+   "id": "pod3_desk_mug",
+   "object": "mug",
+   "on": "pod3_desk",
+   "dx": -29,
+   "dy": -6
+  },
+  {
+   "id": "pod3_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod3_desk",
+   "dx": 28,
+   "dy": -4
+  },
+  {
+   "id": "pod4_desk",
+   "object": "desk",
+   "zone": "pod4",
+   "x": 184,
+   "y": 819
+  },
+  {
+   "id": "pod4_chair",
+   "object": "chair",
+   "zone": "pod4",
+   "x": 184,
+   "y": 852,
+   "facing": "north",
+   "faces": "pod4_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod4_plant",
+   "object": "plant_small",
+   "zone": "pod4",
+   "x": 140,
+   "y": 847
+  },
+  {
+   "id": "pod4_desk_laptop",
+   "object": "laptop_air",
+   "on": "pod4_desk",
+   "dx": -4,
+   "dy": -2
+  },
+  {
+   "id": "pod4_desk_mug",
+   "object": "mug",
+   "on": "pod4_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod4_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod4_desk",
+   "dx": 29,
+   "dy": -6
+  },
+  {
+   "id": "pod5_desk",
+   "object": "desk",
+   "zone": "pod5",
+   "x": 184,
+   "y": 994
+  },
+  {
+   "id": "pod5_chair",
+   "object": "chair",
+   "zone": "pod5",
+   "x": 184,
+   "y": 1027,
+   "facing": "north",
+   "faces": "pod5_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod5_plant",
+   "object": "plant_small",
+   "zone": "pod5",
+   "x": 252,
+   "y": 1070
+  },
+  {
+   "id": "pod5_desk_laptop",
+   "object": "laptop",
+   "on": "pod5_desk",
+   "dx": -4,
+   "dy": -2
+  },
+  {
+   "id": "pod5_desk_mug",
+   "object": "mug",
+   "on": "pod5_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod5_desk_paper",
+   "object": "paper",
+   "on": "pod5_desk",
+   "dx": 23,
+   "dy": -7
+  },
+  {
+   "id": "pod6_desk",
+   "object": "desk",
+   "zone": "pod6",
+   "x": 184,
+   "y": 1169
+  },
+  {
+   "id": "pod6_chair",
+   "object": "chair",
+   "zone": "pod6",
+   "x": 184,
+   "y": 1202,
+   "facing": "north",
+   "faces": "pod6_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod6_plant",
+   "object": "plant_small",
+   "zone": "pod6",
+   "x": 140,
+   "y": 1220
+  },
+  {
+   "id": "pod6_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod6_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod6_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod6_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod6_desk_mug",
+   "object": "mug",
+   "on": "pod6_desk",
+   "dx": 29,
+   "dy": -7
+  },
+  {
+   "id": "pod6_desk_paper",
+   "object": "paper",
+   "on": "pod6_desk",
+   "dx": -27,
+   "dy": -4
+  },
+  {
+   "id": "booth1_desk",
+   "object": "desk",
+   "zone": "booth1",
+   "x": 796,
+   "y": 1648,
+   "facing": "north"
+  },
+  {
+   "id": "booth1_chair",
+   "object": "chair",
+   "zone": "booth1",
+   "x": 796,
+   "y": 1615,
+   "facing": "south",
+   "faces": "booth1_desk",
+   "label": "a booth chair"
+  },
+  {
+   "id": "booth1_plant",
+   "object": "plant_small",
+   "zone": "booth1",
+   "x": 740,
+   "y": 1592
+  },
+  {
+   "id": "booth1_desk_monitor",
+   "object": "monitor_dual",
+   "on": "booth1_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "booth1_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "booth1_desk",
+   "dx": -2,
+   "dy": 4
+  },
+  {
+   "id": "booth1_desk_mug",
+   "object": "mug",
+   "on": "booth1_desk",
+   "dx": -30,
+   "dy": -7
+  },
+  {
+   "id": "booth1_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "booth1_desk",
+   "dx": 30,
+   "dy": -5
+  },
+  {
+   "id": "booth2_desk",
+   "object": "desk",
+   "zone": "booth2",
+   "x": 955,
+   "y": 1648,
+   "facing": "north"
+  },
+  {
+   "id": "booth2_chair",
+   "object": "chair",
+   "zone": "booth2",
+   "x": 955,
+   "y": 1615,
+   "facing": "south",
+   "faces": "booth2_desk",
+   "label": "a booth chair"
+  },
+  {
+   "id": "booth2_plant",
+   "object": "plant_small",
+   "zone": "booth2",
+   "x": 1011,
+   "y": 1592
+  },
+  {
+   "id": "booth2_desk_laptop",
+   "object": "laptop_air",
+   "on": "booth2_desk",
+   "dx": -4,
+   "dy": -2
+  },
+  {
+   "id": "booth2_desk_mug",
+   "object": "mug",
+   "on": "booth2_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "booth2_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "booth2_desk",
+   "dx": 29,
+   "dy": -6
+  },
+  {
+   "id": "booth3_desk",
+   "object": "desk",
+   "zone": "booth3",
+   "x": 1114,
+   "y": 1648,
+   "facing": "north"
+  },
+  {
+   "id": "booth3_chair",
+   "object": "chair",
+   "zone": "booth3",
+   "x": 1114,
+   "y": 1615,
+   "facing": "south",
+   "faces": "booth3_desk",
+   "label": "a booth chair"
+  },
+  {
+   "id": "booth3_plant",
+   "object": "plant_small",
+   "zone": "booth3",
+   "x": 1058,
+   "y": 1652
+  },
+  {
+   "id": "booth3_desk_monitor",
+   "object": "monitor",
+   "on": "booth3_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "booth3_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "booth3_desk",
+   "dx": -2,
+   "dy": 4
+  },
+  {
+   "id": "booth3_desk_mug",
+   "object": "mug",
+   "on": "booth3_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "booth3_desk_paper",
+   "object": "paper",
+   "on": "booth3_desk",
+   "dx": 27,
+   "dy": -7
+  },
+  {
+   "id": "booth4_desk",
+   "object": "desk",
+   "zone": "booth4",
+   "x": 1273,
+   "y": 1648,
+   "facing": "north"
+  },
+  {
+   "id": "booth4_chair",
+   "object": "chair",
+   "zone": "booth4",
+   "x": 1273,
+   "y": 1615,
+   "facing": "south",
+   "faces": "booth4_desk",
+   "label": "a booth chair"
+  },
+  {
+   "id": "booth4_plant",
+   "object": "plant_small",
+   "zone": "booth4",
+   "x": 1329,
+   "y": 1652
+  },
+  {
+   "id": "booth4_desk_laptop",
+   "object": "laptop",
+   "on": "booth4_desk",
+   "dx": -4,
+   "dy": -2
+  },
+  {
+   "id": "booth4_desk_mug",
+   "object": "mug",
+   "on": "booth4_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "booth4_desk_paper",
+   "object": "paper",
+   "on": "booth4_desk",
+   "dx": 23,
+   "dy": -7
+  },
+  {
+   "id": "booth5_desk",
+   "object": "desk",
+   "zone": "booth5",
+   "x": 1432,
+   "y": 1648,
+   "facing": "north"
+  },
+  {
+   "id": "booth5_chair",
+   "object": "chair",
+   "zone": "booth5",
+   "x": 1432,
+   "y": 1615,
+   "facing": "south",
+   "faces": "booth5_desk",
+   "label": "a booth chair"
+  },
+  {
+   "id": "booth5_plant",
+   "object": "plant_small",
+   "zone": "booth5",
+   "x": 1376,
+   "y": 1602
+  },
+  {
+   "id": "booth5_desk_monitor",
+   "object": "monitor_wide",
+   "on": "booth5_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "booth5_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "booth5_desk",
+   "dx": -2,
+   "dy": 4
+  },
+  {
+   "id": "booth5_desk_mug",
+   "object": "mug",
+   "on": "booth5_desk",
+   "dx": 29,
+   "dy": -8
+  },
+  {
+   "id": "booth5_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "booth5_desk",
+   "dx": -28,
+   "dy": -4
+  },
+  {
+   "id": "booth6_desk",
+   "object": "desk",
+   "zone": "booth6",
+   "x": 1591,
+   "y": 1648,
+   "facing": "north"
+  },
+  {
+   "id": "booth6_chair",
+   "object": "chair",
+   "zone": "booth6",
+   "x": 1591,
+   "y": 1615,
+   "facing": "south",
+   "faces": "booth6_desk",
+   "label": "a booth chair"
+  },
+  {
+   "id": "booth6_plant",
+   "object": "plant_small",
+   "zone": "booth6",
+   "x": 1647,
+   "y": 1642
+  },
+  {
+   "id": "booth6_desk_laptop",
+   "object": "laptop",
+   "on": "booth6_desk",
+   "dx": -4,
+   "dy": -2
+  },
+  {
+   "id": "booth6_desk_mug",
+   "object": "mug",
+   "on": "booth6_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "booth6_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "booth6_desk",
+   "dx": 29,
+   "dy": -6
+  },
+  {
+   "id": "coffee_menu_board",
+   "object": "menu_board",
+   "zone": "coffee",
+   "x": 2680,
+   "y": 148,
+   "variant": "brew"
+  },
+  {
+   "id": "coffee_menu_board_w",
+   "object": "menu_board",
+   "zone": "coffee",
+   "x": 2440,
+   "y": 148,
+   "variant": "pastry"
+  },
+  {
+   "id": "coffee_menu_board_e",
+   "object": "menu_board",
+   "zone": "coffee",
+   "x": 2920,
+   "y": 148,
+   "variant": "brew"
+  },
+  {
+   "id": "coffee_window_w",
+   "object": "window",
+   "zone": "coffee",
+   "x": 2345,
+   "y": 144
+  },
+  {
+   "id": "coffee_window_center_w",
+   "object": "window",
+   "zone": "coffee",
+   "x": 2560,
+   "y": 144
+  },
+  {
+   "id": "coffee_window_center_e",
+   "object": "window",
+   "zone": "coffee",
+   "x": 2800,
+   "y": 144
+  },
+  {
+   "id": "coffee_window_e",
+   "object": "window",
+   "zone": "coffee",
+   "x": 3015,
+   "y": 144
+  },
+  {
+   "id": "large1_wall_clock",
+   "object": "wall_clock",
+   "zone": "large1",
+   "x": 438,
+   "y": 146,
+   "variant": "morning"
+  },
+  {
+   "id": "large1_wall_art",
+   "object": "framed_print",
+   "zone": "large1",
+   "x": 486,
+   "y": 146,
+   "variant": "blueprint"
+  },
+  {
+   "id": "large1_wall_plaque",
+   "object": "wall_plaque",
+   "zone": "large1",
+   "x": 845,
+   "y": 146,
+   "variant": "all_hands"
+  },
+  {
+   "id": "large2_wall_pinboard",
+   "object": "pinboard",
+   "zone": "large2",
+   "x": 1630,
+   "y": 146,
+   "variant": "mood"
+  },
+  {
+   "id": "large2_wall_clock",
+   "object": "wall_clock",
+   "zone": "large2",
+   "x": 1975,
+   "y": 146,
+   "variant": "afternoon"
+  },
+  {
+   "id": "large2_wall_art",
+   "object": "framed_print",
+   "zone": "large2",
+   "x": 2025,
+   "y": 146,
+   "variant": "botanical"
+  },
+  {
+   "id": "meeting1_wall_clock",
+   "object": "wall_clock",
+   "zone": "meeting1",
+   "x": 648,
+   "y": 684,
+   "variant": "morning"
+  },
+  {
+   "id": "meeting2_wall_art",
+   "object": "framed_print",
+   "zone": "meeting2",
+   "x": 882,
+   "y": 684,
+   "variant": "botanical"
+  },
+  {
+   "id": "meeting3_wall_art",
+   "object": "framed_print",
+   "zone": "meeting3",
+   "x": 487,
+   "y": 923,
+   "variant": "arches"
+  },
+  {
+   "id": "meeting4_wall_art",
+   "object": "framed_print",
+   "zone": "meeting4",
+   "x": 788,
+   "y": 923,
+   "variant": "still"
+  },
+  {
+   "id": "pod1_wall_pinboard",
+   "object": "pinboard",
+   "zone": "pod1",
+   "x": 196,
+   "y": 262,
+   "variant": "notes"
+  },
+  {
+   "id": "pod2_wall_print",
+   "object": "framed_print",
+   "zone": "pod2",
+   "x": 196,
+   "y": 435,
+   "variant": "blueprint"
+  },
+  {
+   "id": "pod3_wall_clock",
+   "object": "wall_clock",
+   "zone": "pod3",
+   "x": 196,
+   "y": 611,
+   "variant": "morning"
+  },
+  {
+   "id": "pod4_wall_print",
+   "object": "framed_print",
+   "zone": "pod4",
+   "x": 196,
+   "y": 785,
+   "variant": "botanical"
+  },
+  {
+   "id": "pod5_wall_print",
+   "object": "framed_print",
+   "zone": "pod5",
+   "x": 196,
+   "y": 961,
+   "variant": "arches"
+  },
+  {
+   "id": "pod6_wall_pinboard",
+   "object": "pinboard",
+   "zone": "pod6",
+   "x": 196,
+   "y": 1137,
+   "variant": "mood"
+  },
+  {
+   "id": "booth1_wall_print",
+   "object": "framed_print",
+   "zone": "booth1",
+   "x": 742,
+   "y": 1534,
+   "variant": "botanical"
+  },
+  {
+   "id": "booth2_wall_clock",
+   "object": "wall_clock",
+   "zone": "booth2",
+   "x": 901,
+   "y": 1534,
+   "variant": "morning"
+  },
+  {
+   "id": "booth3_wall_print",
+   "object": "framed_print",
+   "zone": "booth3",
+   "x": 1060,
+   "y": 1534,
+   "variant": "blueprint"
+  },
+  {
+   "id": "booth4_wall_clock",
+   "object": "wall_clock",
+   "zone": "booth4",
+   "x": 1219,
+   "y": 1534,
+   "variant": "afternoon"
+  },
+  {
+   "id": "booth5_wall_print",
+   "object": "framed_print",
+   "zone": "booth5",
+   "x": 1378,
+   "y": 1534,
+   "variant": "arches"
+  },
+  {
+   "id": "booth6_wall_print",
+   "object": "framed_print",
+   "zone": "booth6",
+   "x": 1537,
+   "y": 1534,
+   "variant": "still"
+  },
+  {
+   "id": "large1_table_notebook",
+   "object": "notebook",
+   "on": "large1_table",
+   "dx": -146,
+   "dy": -8
+  },
+  {
+   "id": "large1_table_pen_cup",
+   "object": "pen_cup",
+   "on": "large1_table",
+   "dx": -70,
+   "dy": 12
+  },
+  {
+   "id": "large1_table_fruit_bowl",
+   "object": "fruit_bowl",
+   "on": "large1_table",
+   "dx": 24,
+   "dy": 8
+  },
+  {
+   "id": "large2_table_book_stack",
+   "object": "book_stack",
+   "on": "large2_table",
+   "dx": -148,
+   "dy": 7
+  },
+  {
+   "id": "large2_table_bottle_set",
+   "object": "bottle_set",
+   "on": "large2_table",
+   "dx": -60,
+   "dy": 10
+  },
+  {
+   "id": "large2_table_serving_tray",
+   "object": "serving_tray",
+   "on": "large2_table",
+   "dx": 25,
+   "dy": -6
+  },
+  {
+   "id": "meeting1_table_serving_tray",
+   "object": "serving_tray",
+   "on": "meeting1_table",
+   "dx": 10,
+   "dy": -10
+  },
+  {
+   "id": "meeting1_table_notebook",
+   "object": "notebook",
+   "on": "meeting1_table",
+   "dx": -55,
+   "dy": 4
+  },
+  {
+   "id": "meeting2_table_notebook",
+   "object": "notebook",
+   "on": "meeting2_table",
+   "dx": -55,
+   "dy": 8
+  },
+  {
+   "id": "meeting3_table_fruit_bowl",
+   "object": "fruit_bowl",
+   "on": "meeting3_table",
+   "dx": 58,
+   "dy": 6
+  },
+  {
+   "id": "meeting4_table_notebook",
+   "object": "notebook",
+   "on": "meeting4_table",
+   "dx": -56,
+   "dy": 8
+  },
+  {
+   "id": "meeting4_table_pen_cup",
+   "object": "pen_cup",
+   "on": "meeting4_table",
+   "dx": 58,
+   "dy": 4
+  },
+  {
+   "id": "pod1_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod1_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod2_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod2_desk",
+   "dx": -29,
+   "dy": 4
+  },
+  {
+   "id": "pod3_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod3_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod4_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod4_desk",
+   "dx": -29,
+   "dy": 4
+  },
+  {
+   "id": "pod5_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod5_desk",
+   "dx": -29,
+   "dy": 4
+  },
+  {
+   "id": "pod6_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod6_desk",
+   "dx": 29,
+   "dy": 5
+  },
+  {
+   "id": "booth1_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "booth1_desk",
+   "dx": -30,
+   "dy": 5
+  },
+  {
+   "id": "booth2_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "booth2_desk",
+   "dx": -29,
+   "dy": 4
+  },
+  {
+   "id": "booth3_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "booth3_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "booth4_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "booth4_desk",
+   "dx": -29,
+   "dy": 4
+  },
+  {
+   "id": "booth5_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "booth5_desk",
+   "dx": 29,
+   "dy": 4
+  },
+  {
+   "id": "booth6_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "booth6_desk",
+   "dx": -29,
+   "dy": 4
+  },
+  {
+   "id": "coffee_wall_clock",
+   "object": "wall_clock",
+   "zone": "coffee",
+   "x": 2386,
+   "y": 146,
+   "variant": "morning"
+  },
+  {
+   "id": "coffee_wall_pinboard",
+   "object": "pinboard",
+   "zone": "coffee",
+   "x": 2506,
+   "y": 146,
+   "variant": "notes"
+  },
+  {
+   "id": "coffee_wall_shelf",
+   "object": "wall_shelf",
+   "zone": "coffee",
+   "x": 2614,
+   "y": 148,
+   "variant": "jars"
+  },
+  {
+   "id": "coffee_wall_plaque",
+   "object": "wall_plaque",
+   "zone": "coffee",
+   "x": 2746,
+   "y": 146,
+   "variant": "espresso"
+  },
+  {
+   "id": "large2_table_tablet",
+   "object": "tablet",
+   "on": "large2_table",
+   "dx": 108,
+   "dy": -12
+  },
+  {
+   "id": "pod1_desk_mouse",
+   "object": "mouse",
+   "on": "pod1_desk",
+   "dx": 14,
+   "dy": 4
+  },
+  {
+   "id": "pod2_desk_mouse",
+   "object": "mouse",
+   "on": "pod2_desk",
+   "dx": 18,
+   "dy": 3
+  },
+  {
+   "id": "pod3_desk_mouse",
+   "object": "mouse",
+   "on": "pod3_desk",
+   "dx": 16,
+   "dy": 3
+  },
+  {
+   "id": "pod4_desk_mouse",
+   "object": "mouse",
+   "on": "pod4_desk",
+   "dx": 19,
+   "dy": 3
+  },
+  {
+   "id": "pod5_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod5_desk",
+   "dx": 19,
+   "dy": 3
+  },
+  {
+   "id": "pod6_desk_mouse",
+   "object": "mouse",
+   "on": "pod6_desk",
+   "dx": 14,
+   "dy": 4
+  },
+  {
+   "id": "booth1_desk_mouse",
+   "object": "mouse",
+   "on": "booth1_desk",
+   "dx": 16,
+   "dy": 3
+  },
+  {
+   "id": "booth2_desk_mouse",
+   "object": "mouse_slim",
+   "on": "booth2_desk",
+   "dx": 19,
+   "dy": 3
+  },
+  {
+   "id": "booth3_desk_mouse",
+   "object": "mouse_slim",
+   "on": "booth3_desk",
+   "dx": 17,
+   "dy": 4
+  },
+  {
+   "id": "booth4_desk_mouse",
+   "object": "mouse_slim",
+   "on": "booth4_desk",
+   "dx": 19,
+   "dy": 3
+  },
+  {
+   "id": "booth5_desk_mouse",
+   "object": "mouse",
+   "on": "booth5_desk",
+   "dx": 15,
+   "dy": 4
+  },
+  {
+   "id": "booth6_desk_mouse",
+   "object": "mouse_slim",
+   "on": "booth6_desk",
+   "dx": 19,
+   "dy": 3
+  },
+  {
+   "id": "pod7_desk",
+   "object": "desk",
+   "zone": "pod7",
+   "x": 1176,
+   "y": 614
+  },
+  {
+   "id": "pod7_chair",
+   "object": "chair",
+   "zone": "pod7",
+   "x": 1176,
+   "y": 647,
+   "facing": "north",
+   "faces": "pod7_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod7_plant",
+   "object": "plant_small",
+   "zone": "pod7",
+   "x": 1204,
+   "y": 676
+  },
+  {
+   "id": "pod7_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod7_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod7_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod7_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod7_desk_mouse",
+   "object": "mouse",
+   "on": "pod7_desk",
+   "dx": -22,
+   "dy": 4
+  },
+  {
+   "id": "pod7_desk_notebook",
+   "object": "notebook",
+   "on": "pod7_desk",
+   "dx": 24,
+   "dy": 3
+  },
+  {
+   "id": "pod8_desk",
+   "object": "desk",
+   "zone": "pod8",
+   "x": 1297,
+   "y": 674,
+   "facing": "north"
+  },
+  {
+   "id": "pod8_chair",
+   "object": "chair",
+   "zone": "pod8",
+   "x": 1297,
+   "y": 641,
+   "facing": "south",
+   "faces": "pod8_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod8_plant",
+   "object": "plant_small",
+   "zone": "pod8",
+   "x": 1251,
+   "y": 630
+  },
+  {
+   "id": "pod8_desk_monitor",
+   "object": "monitor",
+   "on": "pod8_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod8_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod8_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod8_desk_mouse",
+   "object": "mouse",
+   "on": "pod8_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod8_desk_mug",
+   "object": "mug",
+   "on": "pod8_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod8_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod8_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod9_desk",
+   "object": "desk",
+   "zone": "pod9",
+   "x": 1438,
+   "y": 614
+  },
+  {
+   "id": "pod9_chair",
+   "object": "chair",
+   "zone": "pod9",
+   "x": 1438,
+   "y": 647,
+   "facing": "north",
+   "faces": "pod9_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod9_plant",
+   "object": "plant_small",
+   "zone": "pod9",
+   "x": 1522,
+   "y": 676
+  },
+  {
+   "id": "pod9_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod9_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod9_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod9_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod9_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod9_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod9_desk_paper",
+   "object": "paper",
+   "on": "pod9_desk",
+   "dx": 26,
+   "dy": -6
+  },
+  {
+   "id": "pod9_desk_mug",
+   "object": "mug",
+   "on": "pod9_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod10_desk",
+   "object": "desk",
+   "zone": "pod10",
+   "x": 1176,
+   "y": 759
+  },
+  {
+   "id": "pod10_chair",
+   "object": "chair",
+   "zone": "pod10",
+   "x": 1176,
+   "y": 792,
+   "facing": "north",
+   "faces": "pod10_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod10_plant",
+   "object": "plant_small",
+   "zone": "pod10",
+   "x": 1092,
+   "y": 827
+  },
+  {
+   "id": "pod10_desk_monitor",
+   "object": "monitor",
+   "on": "pod10_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod10_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod10_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod10_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod10_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod10_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod10_desk",
+   "dx": 28,
+   "dy": -6
+  },
+  {
+   "id": "pod10_desk_mug",
+   "object": "mug",
+   "on": "pod10_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod11_desk",
+   "object": "desk",
+   "zone": "pod11",
+   "x": 1307,
+   "y": 759
+  },
+  {
+   "id": "pod11_chair",
+   "object": "chair",
+   "zone": "pod11",
+   "x": 1307,
+   "y": 792,
+   "facing": "north",
+   "faces": "pod11_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod11_plant",
+   "object": "plant_small",
+   "zone": "pod11",
+   "x": 1251,
+   "y": 763
+  },
+  {
+   "id": "pod11_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod11_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod11_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod11_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod11_desk_mouse",
+   "object": "mouse",
+   "on": "pod11_desk",
+   "dx": -22,
+   "dy": 4
+  },
+  {
+   "id": "pod11_desk_notebook",
+   "object": "notebook",
+   "on": "pod11_desk",
+   "dx": 24,
+   "dy": 3
+  },
+  {
+   "id": "pod12_desk",
+   "object": "desk",
+   "zone": "pod12",
+   "x": 1438,
+   "y": 759
+  },
+  {
+   "id": "pod12_chair",
+   "object": "chair",
+   "zone": "pod12",
+   "x": 1438,
+   "y": 792,
+   "facing": "north",
+   "faces": "pod12_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod12_plant",
+   "object": "plant_small",
+   "zone": "pod12",
+   "x": 1410,
+   "y": 787
+  },
+  {
+   "id": "pod12_desk_monitor",
+   "object": "monitor",
+   "on": "pod12_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod12_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod12_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod12_desk_mouse",
+   "object": "mouse",
+   "on": "pod12_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod12_desk_mug",
+   "object": "mug",
+   "on": "pod12_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod12_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod12_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod13_desk",
+   "object": "desk",
+   "zone": "pod13",
+   "x": 1176,
+   "y": 1003
+  },
+  {
+   "id": "pod13_chair",
+   "object": "chair",
+   "zone": "pod13",
+   "x": 1176,
+   "y": 1036,
+   "facing": "north",
+   "faces": "pod13_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod13_plant",
+   "object": "plant_small",
+   "zone": "pod13",
+   "x": 1204,
+   "y": 1065
+  },
+  {
+   "id": "pod13_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod13_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod13_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod13_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod13_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod13_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod13_desk_paper",
+   "object": "paper",
+   "on": "pod13_desk",
+   "dx": 26,
+   "dy": -6
+  },
+  {
+   "id": "pod13_desk_mug",
+   "object": "mug",
+   "on": "pod13_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod14_desk",
+   "object": "desk",
+   "zone": "pod14",
+   "x": 1297,
+   "y": 1063,
+   "facing": "north"
+  },
+  {
+   "id": "pod14_chair",
+   "object": "chair",
+   "zone": "pod14",
+   "x": 1297,
+   "y": 1030,
+   "facing": "south",
+   "faces": "pod14_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod14_plant",
+   "object": "plant_small",
+   "zone": "pod14",
+   "x": 1251,
+   "y": 1019
+  },
+  {
+   "id": "pod14_desk_monitor",
+   "object": "monitor",
+   "on": "pod14_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod14_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod14_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod14_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod14_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod14_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod14_desk",
+   "dx": 28,
+   "dy": -6
+  },
+  {
+   "id": "pod14_desk_mug",
+   "object": "mug",
+   "on": "pod14_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod15_desk",
+   "object": "desk",
+   "zone": "pod15",
+   "x": 1438,
+   "y": 1003
+  },
+  {
+   "id": "pod15_chair",
+   "object": "chair",
+   "zone": "pod15",
+   "x": 1438,
+   "y": 1036,
+   "facing": "north",
+   "faces": "pod15_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod15_plant",
+   "object": "plant_small",
+   "zone": "pod15",
+   "x": 1410,
+   "y": 1051
+  },
+  {
+   "id": "pod15_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod15_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod15_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod15_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod15_desk_mouse",
+   "object": "mouse",
+   "on": "pod15_desk",
+   "dx": -22,
+   "dy": 4
+  },
+  {
+   "id": "pod15_desk_notebook",
+   "object": "notebook",
+   "on": "pod15_desk",
+   "dx": 24,
+   "dy": 3
+  },
+  {
+   "id": "pod16_desk",
+   "object": "desk",
+   "zone": "pod16",
+   "x": 1176,
+   "y": 1152
+  },
+  {
+   "id": "pod16_chair",
+   "object": "chair",
+   "zone": "pod16",
+   "x": 1176,
+   "y": 1185,
+   "facing": "north",
+   "faces": "pod16_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod16_plant",
+   "object": "plant_small",
+   "zone": "pod16",
+   "x": 1204,
+   "y": 1214
+  },
+  {
+   "id": "pod16_desk_monitor",
+   "object": "monitor",
+   "on": "pod16_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod16_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod16_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod16_desk_mouse",
+   "object": "mouse",
+   "on": "pod16_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod16_desk_mug",
+   "object": "mug",
+   "on": "pod16_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod16_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod16_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod17_desk",
+   "object": "desk",
+   "zone": "pod17",
+   "x": 1307,
+   "y": 1148
+  },
+  {
+   "id": "pod17_chair",
+   "object": "chair",
+   "zone": "pod17",
+   "x": 1307,
+   "y": 1181,
+   "facing": "north",
+   "faces": "pod17_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod17_plant",
+   "object": "plant_small",
+   "zone": "pod17",
+   "x": 1251,
+   "y": 1152
+  },
+  {
+   "id": "pod17_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod17_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod17_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod17_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod17_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod17_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod17_desk_paper",
+   "object": "paper",
+   "on": "pod17_desk",
+   "dx": 26,
+   "dy": -6
+  },
+  {
+   "id": "pod17_desk_mug",
+   "object": "mug",
+   "on": "pod17_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod18_desk",
+   "object": "desk",
+   "zone": "pod18",
+   "x": 1438,
+   "y": 1152
+  },
+  {
+   "id": "pod18_chair",
+   "object": "chair",
+   "zone": "pod18",
+   "x": 1438,
+   "y": 1185,
+   "facing": "north",
+   "faces": "pod18_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod18_plant",
+   "object": "plant_small",
+   "zone": "pod18",
+   "x": 1522,
+   "y": 1218
+  },
+  {
+   "id": "pod18_desk_monitor",
+   "object": "monitor",
+   "on": "pod18_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod18_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod18_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod18_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod18_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod18_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod18_desk",
+   "dx": 28,
+   "dy": -6
+  },
+  {
+   "id": "pod18_desk_mug",
+   "object": "mug",
+   "on": "pod18_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod19_desk",
+   "object": "desk",
+   "zone": "pod19",
+   "x": 1784,
+   "y": 614
+  },
+  {
+   "id": "pod19_chair",
+   "object": "chair",
+   "zone": "pod19",
+   "x": 1784,
+   "y": 647,
+   "facing": "north",
+   "faces": "pod19_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod19_plant",
+   "object": "plant_small",
+   "zone": "pod19",
+   "x": 1812,
+   "y": 676
+  },
+  {
+   "id": "pod19_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod19_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod19_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod19_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod19_desk_mouse",
+   "object": "mouse",
+   "on": "pod19_desk",
+   "dx": -22,
+   "dy": 4
+  },
+  {
+   "id": "pod19_desk_notebook",
+   "object": "notebook",
+   "on": "pod19_desk",
+   "dx": 24,
+   "dy": 3
+  },
+  {
+   "id": "pod20_desk",
+   "object": "desk",
+   "zone": "pod20",
+   "x": 1905,
+   "y": 674,
+   "facing": "north"
+  },
+  {
+   "id": "pod20_chair",
+   "object": "chair",
+   "zone": "pod20",
+   "x": 1905,
+   "y": 641,
+   "facing": "south",
+   "faces": "pod20_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod20_plant",
+   "object": "plant_small",
+   "zone": "pod20",
+   "x": 1859,
+   "y": 630
+  },
+  {
+   "id": "pod20_desk_monitor",
+   "object": "monitor",
+   "on": "pod20_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod20_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod20_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod20_desk_mouse",
+   "object": "mouse",
+   "on": "pod20_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod20_desk_mug",
+   "object": "mug",
+   "on": "pod20_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod20_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod20_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod21_desk",
+   "object": "desk",
+   "zone": "pod21",
+   "x": 2046,
+   "y": 614
+  },
+  {
+   "id": "pod21_chair",
+   "object": "chair",
+   "zone": "pod21",
+   "x": 2046,
+   "y": 647,
+   "facing": "north",
+   "faces": "pod21_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod21_plant",
+   "object": "plant_small",
+   "zone": "pod21",
+   "x": 2130,
+   "y": 676
+  },
+  {
+   "id": "pod21_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod21_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod21_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod21_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod21_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod21_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod21_desk_paper",
+   "object": "paper",
+   "on": "pod21_desk",
+   "dx": 26,
+   "dy": -6
+  },
+  {
+   "id": "pod21_desk_mug",
+   "object": "mug",
+   "on": "pod21_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod22_desk",
+   "object": "desk",
+   "zone": "pod22",
+   "x": 1784,
+   "y": 759
+  },
+  {
+   "id": "pod22_chair",
+   "object": "chair",
+   "zone": "pod22",
+   "x": 1784,
+   "y": 792,
+   "facing": "north",
+   "faces": "pod22_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod22_plant",
+   "object": "plant_small",
+   "zone": "pod22",
+   "x": 1700,
+   "y": 827
+  },
+  {
+   "id": "pod22_desk_monitor",
+   "object": "monitor",
+   "on": "pod22_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod22_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod22_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod22_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod22_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod22_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod22_desk",
+   "dx": 28,
+   "dy": -6
+  },
+  {
+   "id": "pod22_desk_mug",
+   "object": "mug",
+   "on": "pod22_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod23_desk",
+   "object": "desk",
+   "zone": "pod23",
+   "x": 1915,
+   "y": 759
+  },
+  {
+   "id": "pod23_chair",
+   "object": "chair",
+   "zone": "pod23",
+   "x": 1915,
+   "y": 792,
+   "facing": "north",
+   "faces": "pod23_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod23_plant",
+   "object": "plant_small",
+   "zone": "pod23",
+   "x": 1859,
+   "y": 763
+  },
+  {
+   "id": "pod23_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod23_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod23_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod23_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod23_desk_mouse",
+   "object": "mouse",
+   "on": "pod23_desk",
+   "dx": -22,
+   "dy": 4
+  },
+  {
+   "id": "pod23_desk_notebook",
+   "object": "notebook",
+   "on": "pod23_desk",
+   "dx": 24,
+   "dy": 3
+  },
+  {
+   "id": "pod24_desk",
+   "object": "desk",
+   "zone": "pod24",
+   "x": 2046,
+   "y": 759
+  },
+  {
+   "id": "pod24_chair",
+   "object": "chair",
+   "zone": "pod24",
+   "x": 2046,
+   "y": 792,
+   "facing": "north",
+   "faces": "pod24_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod24_plant",
+   "object": "plant_small",
+   "zone": "pod24",
+   "x": 2018,
+   "y": 787
+  },
+  {
+   "id": "pod24_desk_monitor",
+   "object": "monitor",
+   "on": "pod24_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod24_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod24_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod24_desk_mouse",
+   "object": "mouse",
+   "on": "pod24_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod24_desk_mug",
+   "object": "mug",
+   "on": "pod24_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod24_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod24_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod25_desk",
+   "object": "desk",
+   "zone": "pod25",
+   "x": 1784,
+   "y": 1003
+  },
+  {
+   "id": "pod25_chair",
+   "object": "chair",
+   "zone": "pod25",
+   "x": 1784,
+   "y": 1036,
+   "facing": "north",
+   "faces": "pod25_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod25_plant",
+   "object": "plant_small",
+   "zone": "pod25",
+   "x": 1812,
+   "y": 1065
+  },
+  {
+   "id": "pod25_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod25_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod25_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod25_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod25_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod25_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod25_desk_paper",
+   "object": "paper",
+   "on": "pod25_desk",
+   "dx": 26,
+   "dy": -6
+  },
+  {
+   "id": "pod25_desk_mug",
+   "object": "mug",
+   "on": "pod25_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod26_desk",
+   "object": "desk",
+   "zone": "pod26",
+   "x": 1905,
+   "y": 1063,
+   "facing": "north"
+  },
+  {
+   "id": "pod26_chair",
+   "object": "chair",
+   "zone": "pod26",
+   "x": 1905,
+   "y": 1030,
+   "facing": "south",
+   "faces": "pod26_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod26_plant",
+   "object": "plant_small",
+   "zone": "pod26",
+   "x": 1859,
+   "y": 1019
+  },
+  {
+   "id": "pod26_desk_monitor",
+   "object": "monitor",
+   "on": "pod26_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod26_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod26_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod26_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod26_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod26_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod26_desk",
+   "dx": 28,
+   "dy": -6
+  },
+  {
+   "id": "pod26_desk_mug",
+   "object": "mug",
+   "on": "pod26_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod27_desk",
+   "object": "desk",
+   "zone": "pod27",
+   "x": 2046,
+   "y": 1003
+  },
+  {
+   "id": "pod27_chair",
+   "object": "chair",
+   "zone": "pod27",
+   "x": 2046,
+   "y": 1036,
+   "facing": "north",
+   "faces": "pod27_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod27_plant",
+   "object": "plant_small",
+   "zone": "pod27",
+   "x": 2018,
+   "y": 1051
+  },
+  {
+   "id": "pod27_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod27_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod27_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod27_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod27_desk_mouse",
+   "object": "mouse",
+   "on": "pod27_desk",
+   "dx": -22,
+   "dy": 4
+  },
+  {
+   "id": "pod27_desk_notebook",
+   "object": "notebook",
+   "on": "pod27_desk",
+   "dx": 24,
+   "dy": 3
+  },
+  {
+   "id": "pod28_desk",
+   "object": "desk",
+   "zone": "pod28",
+   "x": 1784,
+   "y": 1152
+  },
+  {
+   "id": "pod28_chair",
+   "object": "chair",
+   "zone": "pod28",
+   "x": 1784,
+   "y": 1185,
+   "facing": "north",
+   "faces": "pod28_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod28_plant",
+   "object": "plant_small",
+   "zone": "pod28",
+   "x": 1812,
+   "y": 1214
+  },
+  {
+   "id": "pod28_desk_monitor",
+   "object": "monitor",
+   "on": "pod28_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod28_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod28_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod28_desk_mouse",
+   "object": "mouse",
+   "on": "pod28_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod28_desk_mug",
+   "object": "mug",
+   "on": "pod28_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod28_desk_pen_cup",
+   "object": "pen_cup",
+   "on": "pod28_desk",
+   "dx": -29,
+   "dy": 5
+  },
+  {
+   "id": "pod29_desk",
+   "object": "desk",
+   "zone": "pod29",
+   "x": 1915,
+   "y": 1148
+  },
+  {
+   "id": "pod29_chair",
+   "object": "chair",
+   "zone": "pod29",
+   "x": 1915,
+   "y": 1181,
+   "facing": "north",
+   "faces": "pod29_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod29_plant",
+   "object": "plant_small",
+   "zone": "pod29",
+   "x": 1859,
+   "y": 1152
+  },
+  {
+   "id": "pod29_desk_monitor",
+   "object": "monitor_wide",
+   "on": "pod29_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod29_desk_keyboard",
+   "object": "keyboard_compact",
+   "on": "pod29_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod29_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod29_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod29_desk_paper",
+   "object": "paper",
+   "on": "pod29_desk",
+   "dx": 26,
+   "dy": -6
+  },
+  {
+   "id": "pod29_desk_mug",
+   "object": "mug",
+   "on": "pod29_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "pod30_desk",
+   "object": "desk",
+   "zone": "pod30",
+   "x": 2046,
+   "y": 1152
+  },
+  {
+   "id": "pod30_chair",
+   "object": "chair",
+   "zone": "pod30",
+   "x": 2046,
+   "y": 1185,
+   "facing": "north",
+   "faces": "pod30_desk",
+   "label": "a pod chair"
+  },
+  {
+   "id": "pod30_plant",
+   "object": "plant_small",
+   "zone": "pod30",
+   "x": 2130,
+   "y": 1218
+  },
+  {
+   "id": "pod30_desk_monitor",
+   "object": "monitor",
+   "on": "pod30_desk",
+   "dx": 0,
+   "dy": -8
+  },
+  {
+   "id": "pod30_desk_keyboard",
+   "object": "keyboard",
+   "on": "pod30_desk",
+   "dx": -3,
+   "dy": 4
+  },
+  {
+   "id": "pod30_desk_mouse",
+   "object": "mouse_slim",
+   "on": "pod30_desk",
+   "dx": 16,
+   "dy": 4
+  },
+  {
+   "id": "pod30_desk_flower_vase",
+   "object": "flower_vase",
+   "on": "pod30_desk",
+   "dx": 28,
+   "dy": -6
+  },
+  {
+   "id": "pod30_desk_mug",
+   "object": "mug",
+   "on": "pod30_desk",
+   "dx": -29,
+   "dy": -7
+  },
+  {
+   "id": "office_high_table_1",
+   "object": "high_table",
+   "zone": "office_high_tables",
+   "x": 1790,
+   "y": 1340
+  },
+  {
+   "id": "office_high_table_1_stool_w",
+   "object": "bar_stool",
+   "zone": "office_high_tables",
+   "x": 1749,
+   "y": 1340,
+   "facing": "east",
+   "faces": "office_high_table_1",
+   "label": "a high stool"
+  },
+  {
+   "id": "office_high_table_1_stool_e",
+   "object": "bar_stool",
+   "zone": "office_high_tables",
+   "x": 1831,
+   "y": 1340,
+   "facing": "west",
+   "faces": "office_high_table_1",
+   "label": "a high stool"
+  },
+  {
+   "id": "office_high_table_2",
+   "object": "high_table",
+   "zone": "office_high_tables",
+   "x": 2030,
+   "y": 1340
+  },
+  {
+   "id": "office_high_table_2_stool_w",
+   "object": "bar_stool",
+   "zone": "office_high_tables",
+   "x": 1989,
+   "y": 1340,
+   "facing": "east",
+   "faces": "office_high_table_2",
+   "label": "a high stool"
+  },
+  {
+   "id": "office_high_table_2_stool_e",
+   "object": "bar_stool",
+   "zone": "office_high_tables",
+   "x": 2071,
+   "y": 1340,
+   "facing": "west",
+   "faces": "office_high_table_2",
+   "label": "a high stool"
+  },
+  {
+   "id": "office_high_table_3",
+   "object": "high_table",
+   "zone": "office_high_tables",
+   "x": 2180,
+   "y": 1340
+  },
+  {
+   "id": "office_high_table_3_stool_w",
+   "object": "bar_stool",
+   "zone": "office_high_tables",
+   "x": 2139,
+   "y": 1340,
+   "facing": "east",
+   "faces": "office_high_table_3",
+   "label": "a high stool"
+  },
+  {
+   "id": "office_high_table_3_stool_e",
+   "object": "bar_stool",
+   "zone": "office_high_tables",
+   "x": 2221,
+   "y": 1340,
+   "facing": "west",
+   "faces": "office_high_table_3",
+   "label": "a high stool"
+  },
+  {
+   "id": "office_high_table_1_mug",
+   "object": "mug",
+   "on": "office_high_table_1",
+   "dx": -10,
+   "dy": -2
+  },
+  {
+   "id": "office_high_table_1_notebook",
+   "object": "notebook",
+   "on": "office_high_table_1",
+   "dx": 12,
+   "dy": 2
+  },
+  {
+   "id": "office_high_table_2_flower_vase",
+   "object": "flower_vase",
+   "on": "office_high_table_2",
+   "dx": 0,
+   "dy": -2
+  },
+  {
+   "id": "office_high_table_3_mug",
+   "object": "mug",
+   "on": "office_high_table_3",
+   "dx": 10,
+   "dy": -2
+  },
+  {
+   "id": "office_high_table_3_bottle_set",
+   "object": "bottle_set",
+   "on": "office_high_table_3",
+   "dx": -12,
+   "dy": 1
+  },
+  {
+   "id": "nw_alcove_bookshelf",
+   "object": "bookshelf",
+   "zone": "nw_alcove",
+   "x": 190,
+   "y": 165,
+   "variant": "studio"
+  },
+  {
+   "id": "nw_alcove_cooler",
+   "object": "water_cooler",
+   "zone": "nw_alcove",
+   "x": 238,
+   "y": 169
+  },
+  {
+   "id": "nw_alcove_plant",
+   "object": "plant_large",
+   "zone": "nw_alcove",
+   "x": 292,
+   "y": 166,
+   "variant": "fern:clay"
+  },
+  {
+   "id": "west_spine_plant_1",
+   "object": "plant_small",
+   "zone": "west_spine",
+   "x": 306,
+   "y": 580,
+   "variant": "herb:celadon"
+  },
+  {
+   "id": "west_spine_plant_2",
+   "object": "plant_small",
+   "zone": "west_spine",
+   "x": 180,
+   "y": 1350,
+   "variant": "vine:blush"
+  },
+  {
+   "id": "north_commons_sofa",
+   "object": "sofa",
+   "zone": "north_commons",
+   "x": 1240,
+   "y": 214,
+   "facing": "south",
+   "faces": "north_commons_table"
+  },
+  {
+   "id": "north_commons_table",
+   "object": "bistro_table",
+   "zone": "north_commons",
+   "x": 1240,
+   "y": 286,
+   "facing": "south"
+  },
+  {
+   "id": "north_commons_table_books",
+   "object": "book_stack",
+   "on": "north_commons_table",
+   "dx": -14,
+   "dy": -2
+  },
+  {
+   "id": "north_commons_table_mug",
+   "object": "mug",
+   "on": "north_commons_table",
+   "dx": 12,
+   "dy": 0
+  },
+  {
+   "id": "north_commons_armchair_coral",
+   "object": "armchair",
+   "zone": "north_commons",
+   "x": 1182,
+   "y": 340,
+   "facing": "north",
+   "faces": "north_commons_table"
+  },
+  {
+   "id": "north_commons_armchair_sage",
+   "object": "armchair",
+   "zone": "north_commons",
+   "x": 1298,
+   "y": 340,
+   "facing": "north",
+   "faces": "north_commons_table"
+  },
+  {
+   "id": "north_commons_lamp",
+   "object": "floor_lamp",
+   "zone": "north_commons",
+   "x": 1168,
+   "y": 218,
+   "variant": "linen"
+  },
+  {
+   "id": "north_commons_cat",
+   "object": "sleeping_cat",
+   "zone": "north_commons",
+   "x": 1378,
+   "y": 334,
+   "facing": "south"
+  },
+  {
+   "id": "north_commons_bookshelf",
+   "object": "bookshelf",
+   "zone": "north_commons",
+   "x": 974,
+   "y": 276,
+   "facing": "east",
+   "variant": "library"
+  },
+  {
+   "id": "north_commons_big_plant",
+   "object": "ficus_tree",
+   "zone": "north_commons",
+   "x": 1492,
+   "y": 412
+  },
+  {
+   "id": "north_commons_door_plant",
+   "object": "plant_small",
+   "zone": "north_commons",
+   "x": 1358,
+   "y": 456,
+   "variant": "rosette:celadon"
+  },
+  {
+   "id": "west_lounge_sofa",
+   "object": "sofa",
+   "zone": "west_lounge",
+   "x": 440,
+   "y": 1430,
+   "facing": "south",
+   "faces": "west_lounge_table"
+  },
+  {
+   "id": "west_lounge_table",
+   "object": "coffee_table",
+   "zone": "west_lounge",
+   "x": 440,
+   "y": 1500,
+   "facing": "south"
+  },
+  {
+   "id": "west_lounge_table_books",
+   "object": "book_stack",
+   "on": "west_lounge_table",
+   "dx": -14,
+   "dy": -2
+  },
+  {
+   "id": "west_lounge_table_mug",
+   "object": "mug",
+   "on": "west_lounge_table",
+   "dx": 14,
+   "dy": 0
+  },
+  {
+   "id": "west_lounge_armchair_w",
+   "object": "armchair",
+   "zone": "west_lounge",
+   "x": 358,
+   "y": 1554,
+   "facing": "north",
+   "faces": "west_lounge_table"
+  },
+  {
+   "id": "west_lounge_armchair_e",
+   "object": "armchair",
+   "zone": "west_lounge",
+   "x": 522,
+   "y": 1554,
+   "facing": "north",
+   "faces": "west_lounge_table"
+  },
+  {
+   "id": "west_lounge_lamp",
+   "object": "floor_lamp",
+   "zone": "west_lounge",
+   "x": 266,
+   "y": 1432,
+   "variant": "linen"
+  },
+  {
+   "id": "west_lounge_plant_ne",
+   "object": "plant_large",
+   "zone": "west_lounge",
+   "x": 612,
+   "y": 1428,
+   "variant": "fig:blush"
+  },
+  {
+   "id": "west_lounge_plant_sw",
+   "object": "plant_large",
+   "zone": "west_lounge",
+   "x": 266,
+   "y": 1616,
+   "variant": "snake:denim"
+  },
+  {
+   "id": "west_lounge_plant_se",
+   "object": "plant_large",
+   "zone": "west_lounge",
+   "x": 612,
+   "y": 1616,
+   "variant": "column:celadon"
+  },
+  {
+   "id": "south_lounge_sofa",
+   "object": "sofa",
+   "zone": "south_lounge",
+   "x": 1980,
+   "y": 1430,
+   "facing": "south",
+   "faces": "south_lounge_table"
+  },
+  {
+   "id": "south_lounge_table",
+   "object": "coffee_table",
+   "zone": "south_lounge",
+   "x": 1980,
+   "y": 1502,
+   "facing": "south"
+  },
+  {
+   "id": "south_lounge_table_books",
+   "object": "book_stack",
+   "on": "south_lounge_table",
+   "dx": -14,
+   "dy": 0
+  },
+  {
+   "id": "south_lounge_table_mug",
+   "object": "mug",
+   "on": "south_lounge_table",
+   "dx": 14,
+   "dy": 2
+  },
+  {
+   "id": "south_lounge_table_vase",
+   "object": "flower_vase",
+   "on": "south_lounge_table",
+   "dx": 4,
+   "dy": -8,
+   "variant": "daisy"
+  },
+  {
+   "id": "south_lounge_armchair_w",
+   "object": "armchair",
+   "zone": "south_lounge",
+   "x": 1902,
+   "y": 1558,
+   "facing": "north",
+   "faces": "south_lounge_table"
+  },
+  {
+   "id": "south_lounge_armchair_e",
+   "object": "armchair",
+   "zone": "south_lounge",
+   "x": 2058,
+   "y": 1558,
+   "facing": "north",
+   "faces": "south_lounge_table"
+  },
+  {
+   "id": "south_lounge_lamp",
+   "object": "floor_lamp",
+   "zone": "south_lounge",
+   "x": 1814,
+   "y": 1442,
+   "variant": "linen"
+  },
+  {
+   "id": "south_lounge_plant_ne",
+   "object": "plant_large",
+   "zone": "south_lounge",
+   "x": 2144,
+   "y": 1438,
+   "variant": "bloom:denim"
+  },
+  {
+   "id": "south_lounge_plant_sw",
+   "object": "plant_large",
+   "zone": "south_lounge",
+   "x": 1814,
+   "y": 1608,
+   "variant": "snake:clay"
+  },
+  {
+   "id": "south_lounge_plant_se",
+   "object": "plant_large",
+   "zone": "south_lounge",
+   "x": 2144,
+   "y": 1608,
+   "variant": "column:celadon"
+  },
+  {
+   "id": "garden_bench_north_1",
+   "object": "garden_bench",
+   "zone": "bench_planter_relocated",
+   "x": 400,
+   "y": 594,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_north_1",
+   "object": "ficus_tree",
+   "zone": "bench_planter_relocated_trees",
+   "x": 400,
+   "y": 546
+  },
+  {
+   "id": "garden_bench_north_2",
+   "object": "garden_bench",
+   "zone": "bench_planter_relocated",
+   "x": 820,
+   "y": 594,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_north_2",
+   "object": "plant_large",
+   "zone": "bench_planter_relocated_trees",
+   "x": 820,
+   "y": 549,
+   "variant": "fig:celadon"
+  },
+  {
+   "id": "garden_bench_southwest_1",
+   "object": "garden_bench",
+   "zone": "bench_planter_relocated",
+   "x": 492,
+   "y": 1268,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_southwest_1",
+   "object": "topiary_tree",
+   "zone": "bench_planter_relocated_trees",
+   "x": 492,
+   "y": 1223
+  },
+  {
+   "id": "garden_bench_southwest_2",
+   "object": "garden_bench",
+   "zone": "bench_planter_relocated",
+   "x": 716,
+   "y": 1268,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_southwest_2",
+   "object": "plant_large",
+   "zone": "bench_planter_relocated_trees",
+   "x": 716,
+   "y": 1225,
+   "variant": "fig:blush"
+  },
+  {
+   "id": "garden_bench_south_1",
+   "object": "garden_bench",
+   "zone": "bench_planter_south_street",
+   "x": 845,
+   "y": 1388,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_south_1",
+   "object": "ficus_tree",
+   "zone": "bench_planter_south_street_trees",
+   "x": 845,
+   "y": 1340
+  },
+  {
+   "id": "bench_side_table_south_1",
+   "object": "side_table",
+   "zone": "bench_side_table_row",
+   "x": 930,
+   "y": 1388
+  },
+  {
+   "id": "bench_side_table_south_1_mug",
+   "object": "mug",
+   "on": "bench_side_table_south_1",
+   "dx": 0,
+   "dy": -1,
+   "variant": "sage"
+  },
+  {
+   "id": "south_street_fountain",
+   "object": "fountain",
+   "zone": "south_street_fountain",
+   "x": 1033,
+   "y": 1379,
+   "label": "the South Street fountain"
+  },
+  {
+   "id": "garden_bench_south_2",
+   "object": "garden_bench",
+   "zone": "bench_planter_south_street",
+   "x": 1175,
+   "y": 1388,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_south_2",
+   "object": "plant_large",
+   "zone": "bench_planter_south_street_trees",
+   "x": 1175,
+   "y": 1345,
+   "variant": "bloom:denim"
+  },
+  {
+   "id": "bench_side_table_south_2",
+   "object": "side_table",
+   "zone": "bench_side_table_row",
+   "x": 1260,
+   "y": 1388
+  },
+  {
+   "id": "bench_side_table_south_2_mug",
+   "object": "mug",
+   "on": "bench_side_table_south_2",
+   "dx": 0,
+   "dy": -1,
+   "variant": "amber"
+  },
+  {
+   "id": "south_street_fountain_east",
+   "object": "fountain",
+   "zone": "south_street_fountain",
+   "x": 1363,
+   "y": 1379,
+   "label": "the South Street fountain"
+  },
+  {
+   "id": "garden_bench_south_3",
+   "object": "garden_bench",
+   "zone": "bench_planter_south_street",
+   "x": 1505,
+   "y": 1388,
+   "facing": "south"
+  },
+  {
+   "id": "bench_tree_south_3",
+   "object": "topiary_tree",
+   "zone": "bench_planter_south_street_trees",
+   "x": 1505,
+   "y": 1343
+  },
+  {
+   "id": "bench_side_table_south_3",
+   "object": "side_table",
+   "zone": "bench_side_table_row",
+   "x": 1590,
+   "y": 1388
+  },
+  {
+   "id": "bench_side_table_south_3_mug",
+   "object": "mug",
+   "on": "bench_side_table_south_3",
+   "dx": 0,
+   "dy": -1,
+   "variant": "coral"
+  },
+  {
+   "id": "booth1_door_plant",
+   "object": "plant_small",
+   "zone": "booth_door_plants",
+   "x": 738,
+   "y": 1476,
+   "variant": "snake:celadon"
+  },
+  {
+   "id": "booth2_door_plant",
+   "object": "plant_small",
+   "zone": "booth_door_plants",
+   "x": 897,
+   "y": 1476,
+   "variant": "rosette:clay"
+  },
+  {
+   "id": "booth3_door_plant",
+   "object": "plant_small",
+   "zone": "booth_door_plants",
+   "x": 1056,
+   "y": 1476,
+   "variant": "vine:denim"
+  },
+  {
+   "id": "booth4_door_plant",
+   "object": "plant_small",
+   "zone": "booth_door_plants",
+   "x": 1215,
+   "y": 1476,
+   "variant": "bloom:blush"
+  },
+  {
+   "id": "booth5_door_plant",
+   "object": "plant_small",
+   "zone": "booth_door_plants",
+   "x": 1374,
+   "y": 1476,
+   "variant": "herb:celadon"
+  },
+  {
+   "id": "booth6_door_plant",
+   "object": "plant_small",
+   "zone": "booth_door_plants",
+   "x": 1533,
+   "y": 1476,
+   "variant": "fern:clay"
+  },
+  {
+   "id": "coffee_counter",
+   "object": "counter_bar",
+   "zone": "coffee",
+   "x": 2660,
+   "y": 240,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_bar_return",
+   "object": "bar_return",
+   "zone": "coffee",
+   "x": 2840,
+   "y": 267,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_machine_1",
+   "object": "coffee_machine",
+   "on": "coffee_counter",
+   "dx": -130,
+   "dy": -8,
+   "variant": "steam"
+  },
+  {
+   "id": "coffee_counter_tray",
+   "object": "serving_tray",
+   "on": "coffee_counter",
+   "dx": -80,
+   "dy": 4
+  },
+  {
+   "id": "coffee_counter_jars",
+   "object": "jar_set",
+   "on": "coffee_counter",
+   "dx": -36,
+   "dy": -8
+  },
+  {
+   "id": "coffee_counter_bottles",
+   "object": "bottle_set",
+   "on": "coffee_counter",
+   "dx": -8,
+   "dy": -8
+  },
+  {
+   "id": "coffee_counter_cups",
+   "object": "cup_stack",
+   "on": "coffee_counter",
+   "dx": 24,
+   "dy": -6
+  },
+  {
+   "id": "coffee_counter_vase",
+   "object": "flower_vase",
+   "on": "coffee_counter",
+   "dx": 60,
+   "dy": -2,
+   "variant": "tulip"
+  },
+  {
+   "id": "coffee_counter_dome",
+   "object": "pastry_dome",
+   "on": "coffee_counter",
+   "dx": 102,
+   "dy": -2
+  },
+  {
+   "id": "coffee_counter_bread",
+   "object": "bread_basket",
+   "on": "coffee_counter",
+   "dx": 138,
+   "dy": 4
+  },
+  {
+   "id": "coffee_return_pastry_croissant",
+   "object": "pastry_case",
+   "on": "coffee_bar_return",
+   "dx": 0,
+   "dy": -12,
+   "variant": "croissant"
+  },
+  {
+   "id": "coffee_return_pastry_berry",
+   "object": "pastry_case",
+   "on": "coffee_bar_return",
+   "dx": 0,
+   "dy": 14,
+   "variant": "berry"
+  },
+  {
+   "id": "coffee_return_register",
+   "object": "cash_register",
+   "on": "coffee_bar_return",
+   "dx": 0,
+   "dy": 40
+  },
+  {
+   "id": "coffee_stool_1",
+   "object": "bar_stool",
+   "zone": "coffee",
+   "x": 2530,
+   "y": 282,
+   "facing": "north",
+   "faces": "coffee_counter"
+  },
+  {
+   "id": "coffee_stool_2",
+   "object": "bar_stool",
+   "zone": "coffee",
+   "x": 2586,
+   "y": 282,
+   "facing": "north",
+   "faces": "coffee_counter"
+  },
+  {
+   "id": "coffee_stool_3",
+   "object": "bar_stool",
+   "zone": "coffee",
+   "x": 2642,
+   "y": 282,
+   "facing": "north",
+   "faces": "coffee_counter"
+  },
+  {
+   "id": "coffee_stool_4",
+   "object": "bar_stool",
+   "zone": "coffee",
+   "x": 2698,
+   "y": 282,
+   "facing": "north",
+   "faces": "coffee_counter"
+  },
+  {
+   "id": "coffee_stool_5",
+   "object": "bar_stool",
+   "zone": "coffee",
+   "x": 2754,
+   "y": 282,
+   "facing": "north",
+   "faces": "coffee_counter"
+  },
+  {
+   "id": "coffee_stool_6",
+   "object": "bar_stool",
+   "zone": "coffee",
+   "x": 2805,
+   "y": 306,
+   "facing": "east",
+   "faces": "coffee_bar_return"
+  },
+  {
+   "id": "coffee_backbar_w",
+   "object": "bookshelf",
+   "zone": "coffee",
+   "x": 2592,
+   "y": 186,
+   "variant": "pantry"
+  },
+  {
+   "id": "coffee_backbar_e",
+   "object": "bookshelf",
+   "zone": "coffee",
+   "x": 2744,
+   "y": 186,
+   "variant": "pantry"
+  },
+  {
+   "id": "coffee_low_station",
+   "object": "low_coffee_station",
+   "zone": "coffee",
+   "x": 2406,
+   "y": 190
+  },
+  {
+   "id": "coffee_fridge",
+   "object": "retro_fridge",
+   "zone": "coffee",
+   "x": 2982,
+   "y": 188
+  },
+  {
+   "id": "coffee_vending",
+   "object": "vending_machine",
+   "zone": "coffee",
+   "x": 3022,
+   "y": 188
+  },
+  {
+   "id": "coffee_nw_sofa",
+   "object": "sofa",
+   "zone": "coffee",
+   "x": 2464,
+   "y": 470,
+   "facing": "south",
+   "faces": "coffee_nw_table"
+  },
+  {
+   "id": "coffee_nw_table",
+   "object": "bistro_table",
+   "zone": "coffee",
+   "x": 2464,
+   "y": 544,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_nw_table_books",
+   "object": "book_stack",
+   "on": "coffee_nw_table",
+   "dx": -14,
+   "dy": -1
+  },
+  {
+   "id": "coffee_nw_table_plant",
+   "object": "flower_vase",
+   "on": "coffee_nw_table",
+   "dx": 14,
+   "dy": -1,
+   "variant": "branch"
+  },
+  {
+   "id": "coffee_nw_armchair",
+   "object": "armchair",
+   "zone": "coffee",
+   "x": 2464,
+   "y": 618,
+   "facing": "north",
+   "faces": "coffee_nw_table"
+  },
+  {
+   "id": "coffee_ne_lounge_sofa_n",
+   "object": "sofa",
+   "zone": "coffee",
+   "x": 2864,
+   "y": 470,
+   "facing": "south",
+   "faces": "coffee_ne_lounge_table"
+  },
+  {
+   "id": "coffee_ne_lounge_table",
+   "object": "coffee_table",
+   "zone": "coffee",
+   "x": 2864,
+   "y": 546,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_ne_lounge_mug",
+   "object": "mug",
+   "on": "coffee_ne_lounge_table",
+   "dx": -12,
+   "dy": -2
+  },
+  {
+   "id": "coffee_ne_lounge_vase",
+   "object": "flower_vase",
+   "on": "coffee_ne_lounge_table",
+   "dx": 12,
+   "dy": -2,
+   "variant": "daisy"
+  },
+  {
+   "id": "coffee_ne_lounge_sofa_s",
+   "object": "sofa",
+   "zone": "coffee",
+   "x": 2864,
+   "y": 624,
+   "facing": "north",
+   "faces": "coffee_ne_lounge_table"
+  },
+  {
+   "id": "coffee_statue_ficus",
+   "object": "ficus_tree",
+   "zone": "coffee",
+   "x": 2962,
+   "y": 476
+  },
+  {
+   "id": "coffee_communal_n_table",
+   "object": "communal_table",
+   "zone": "coffee",
+   "x": 2576,
+   "y": 790,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_n_bench_n",
+   "object": "communal_bench",
+   "zone": "coffee",
+   "x": 2576,
+   "y": 752,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_n_bench_s",
+   "object": "communal_bench",
+   "zone": "coffee",
+   "x": 2576,
+   "y": 828,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_n_vase",
+   "object": "flower_vase",
+   "on": "coffee_communal_n_table",
+   "dx": 0,
+   "dy": 0,
+   "variant": "tulip"
+  },
+  {
+   "id": "coffee_communal_s_table",
+   "object": "communal_table",
+   "zone": "coffee",
+   "x": 2576,
+   "y": 938,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_s_bench_n",
+   "object": "communal_bench",
+   "zone": "coffee",
+   "x": 2576,
+   "y": 900,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_s_bench_s",
+   "object": "communal_bench",
+   "zone": "coffee",
+   "x": 2576,
+   "y": 976,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_s_vase",
+   "object": "flower_vase",
+   "on": "coffee_communal_s_table",
+   "dx": 0,
+   "dy": 0,
+   "variant": "daisy"
+  },
+  {
+   "id": "coffee_communal_plant_nw",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 2424,
+   "y": 790,
+   "variant": "fig:clay"
+  },
+  {
+   "id": "coffee_communal_plant_ne",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 2728,
+   "y": 790,
+   "variant": "fern:celadon"
+  },
+  {
+   "id": "coffee_communal_plant_sw",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 2424,
+   "y": 938,
+   "variant": "snake:denim"
+  },
+  {
+   "id": "coffee_communal_plant_se",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 2728,
+   "y": 938,
+   "variant": "bloom:blush"
+  },
+  {
+   "id": "coffee_east_round_1_table",
+   "object": "bistro_table",
+   "zone": "coffee",
+   "x": 2934,
+   "y": 770,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_east_round_1_table_chair_left",
+   "object": "chair",
+   "zone": "coffee",
+   "x": 2882,
+   "y": 770,
+   "facing": "east",
+   "faces": "coffee_east_round_1_table"
+  },
+  {
+   "id": "coffee_east_round_1_table_chair_right",
+   "object": "chair",
+   "zone": "coffee",
+   "x": 2986,
+   "y": 770,
+   "facing": "west",
+   "faces": "coffee_east_round_1_table"
+  },
+  {
+   "id": "coffee_east_round_1_mug",
+   "object": "mug",
+   "on": "coffee_east_round_1_table",
+   "dx": -16,
+   "dy": -2
+  },
+  {
+   "id": "coffee_east_round_1_bread",
+   "object": "bread_basket",
+   "on": "coffee_east_round_1_table",
+   "dx": 12,
+   "dy": 2
+  },
+  {
+   "id": "coffee_east_round_2_table",
+   "object": "bistro_table",
+   "zone": "coffee",
+   "x": 2934,
+   "y": 894,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_east_round_2_table_chair_left",
+   "object": "chair",
+   "zone": "coffee",
+   "x": 2882,
+   "y": 894,
+   "facing": "east",
+   "faces": "coffee_east_round_2_table"
+  },
+  {
+   "id": "coffee_east_round_2_table_chair_right",
+   "object": "chair",
+   "zone": "coffee",
+   "x": 2986,
+   "y": 894,
+   "facing": "west",
+   "faces": "coffee_east_round_2_table"
+  },
+  {
+   "id": "coffee_east_round_2_mug",
+   "object": "mug",
+   "on": "coffee_east_round_2_table",
+   "dx": -16,
+   "dy": -2
+  },
+  {
+   "id": "coffee_east_round_2_vase",
+   "object": "flower_vase",
+   "on": "coffee_east_round_2_table",
+   "dx": 14,
+   "dy": 0,
+   "variant": "tulip"
+  },
+  {
+   "id": "coffee_east_round_3_table",
+   "object": "bistro_table",
+   "zone": "coffee",
+   "x": 2934,
+   "y": 994,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_east_round_3_table_chair_left",
+   "object": "chair",
+   "zone": "coffee",
+   "x": 2882,
+   "y": 994,
+   "facing": "east",
+   "faces": "coffee_east_round_3_table"
+  },
+  {
+   "id": "coffee_east_round_3_table_chair_right",
+   "object": "chair",
+   "zone": "coffee",
+   "x": 2986,
+   "y": 994,
+   "facing": "west",
+   "faces": "coffee_east_round_3_table"
+  },
+  {
+   "id": "coffee_east_round_3_mug",
+   "object": "mug",
+   "on": "coffee_east_round_3_table",
+   "dx": 16,
+   "dy": -2
+  },
+  {
+   "id": "coffee_east_round_3_vase",
+   "object": "flower_vase",
+   "on": "coffee_east_round_3_table",
+   "dx": -14,
+   "dy": 0,
+   "variant": "daisy"
+  },
+  {
+   "id": "coffee_sw_nook_bookshelf",
+   "object": "bookshelf",
+   "zone": "coffee",
+   "x": 2312,
+   "y": 1168,
+   "facing": "east",
+   "variant": "library"
+  },
+  {
+   "id": "coffee_sw_nook_armchair_w",
+   "object": "armchair",
+   "zone": "coffee",
+   "x": 2423,
+   "y": 1166,
+   "facing": "east",
+   "faces": "coffee_sw_nook_table"
+  },
+  {
+   "id": "coffee_sw_nook_table",
+   "object": "side_table",
+   "zone": "coffee",
+   "x": 2496,
+   "y": 1166,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_sw_nook_books",
+   "object": "book_stack",
+   "on": "coffee_sw_nook_table",
+   "dx": -6,
+   "dy": 0
+  },
+  {
+   "id": "coffee_sw_nook_mug",
+   "object": "mug",
+   "on": "coffee_sw_nook_table",
+   "dx": 7,
+   "dy": -1,
+   "variant": "coral"
+  },
+  {
+   "id": "coffee_sw_nook_armchair_e",
+   "object": "armchair",
+   "zone": "coffee",
+   "x": 2569,
+   "y": 1166,
+   "facing": "west",
+   "faces": "coffee_sw_nook_table"
+  },
+  {
+   "id": "coffee_private_booth_sofa",
+   "object": "sofa",
+   "zone": "coffee",
+   "x": 2920,
+   "y": 1162,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_private_booth_table",
+   "object": "side_table",
+   "zone": "coffee",
+   "x": 2842,
+   "y": 1164,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_private_booth_mug",
+   "object": "mug",
+   "on": "coffee_private_booth_table",
+   "dx": 0,
+   "dy": -1,
+   "variant": "amber"
+  },
+  {
+   "id": "coffee_private_booth_plant",
+   "object": "plant_small",
+   "zone": "coffee",
+   "x": 2796,
+   "y": 1112,
+   "variant": "rosette:clay"
+  },
+  {
+   "id": "coffee_lounge_sofa_n",
+   "object": "sofa",
+   "zone": "coffee",
+   "x": 2680,
+   "y": 1392,
+   "facing": "south",
+   "faces": "coffee_lounge_table",
+   "label": "the lounge sofa"
+  },
+  {
+   "id": "coffee_lounge_table",
+   "object": "coffee_table",
+   "zone": "coffee",
+   "x": 2680,
+   "y": 1468,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_lounge_table_mug",
+   "object": "mug",
+   "on": "coffee_lounge_table",
+   "dx": -12,
+   "dy": -2
+  },
+  {
+   "id": "coffee_lounge_table_books",
+   "object": "book_stack",
+   "on": "coffee_lounge_table",
+   "dx": 14,
+   "dy": 1
+  },
+  {
+   "id": "coffee_lounge_table_vase",
+   "object": "flower_vase",
+   "on": "coffee_lounge_table",
+   "dx": 0,
+   "dy": -7,
+   "variant": "branch"
+  },
+  {
+   "id": "coffee_lounge_sofa_s",
+   "object": "sofa",
+   "zone": "coffee",
+   "x": 2680,
+   "y": 1546,
+   "facing": "north",
+   "faces": "coffee_lounge_table",
+   "label": "the lounge sofa"
+  },
+  {
+   "id": "coffee_lounge_armchair",
+   "object": "armchair",
+   "zone": "coffee",
+   "x": 2550,
+   "y": 1546,
+   "facing": "north",
+   "faces": "coffee_lounge_table"
+  },
+  {
+   "id": "coffee_lounge_armchair_e",
+   "object": "armchair",
+   "zone": "coffee",
+   "x": 2810,
+   "y": 1546,
+   "facing": "north",
+   "faces": "coffee_lounge_table"
+  },
+  {
+   "id": "coffee_lounge_lamp",
+   "object": "floor_lamp",
+   "zone": "coffee",
+   "x": 2754,
+   "y": 1546,
+   "variant": "linen"
+  },
+  {
+   "id": "coffee_lounge_plant_w",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 2478,
+   "y": 1392,
+   "variant": "fern:denim"
+  },
+  {
+   "id": "coffee_lounge_shelf_s",
+   "object": "bookshelf",
+   "zone": "coffee",
+   "x": 2800,
+   "y": 1638,
+   "variant": "studio"
+  },
+  {
+   "id": "coffee_corner_tree_nw",
+   "object": "ficus_tree",
+   "zone": "coffee",
+   "x": 2326,
+   "y": 224
+  },
+  {
+   "id": "coffee_corner_tree_ne",
+   "object": "topiary_tree",
+   "zone": "coffee",
+   "x": 3038,
+   "y": 288
+  },
+  {
+   "id": "coffee_corner_tree_sw",
+   "object": "ficus_tree",
+   "zone": "coffee",
+   "x": 2326,
+   "y": 1572
+  },
+  {
+   "id": "coffee_sw_tall_topiary",
+   "object": "topiary_tree",
+   "zone": "coffee",
+   "x": 2372,
+   "y": 1614
+  },
+  {
+   "id": "coffee_sw_small_plant",
+   "object": "plant_small",
+   "zone": "coffee",
+   "x": 2348,
+   "y": 1510,
+   "variant": "vine:denim"
+  },
+  {
+   "id": "coffee_corner_tree_se",
+   "object": "topiary_tree",
+   "zone": "coffee",
+   "x": 3036,
+   "y": 1598
+  },
+  {
+   "id": "coffee_east_plant_north",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 3042,
+   "y": 700,
+   "variant": "herb:celadon"
+  },
+  {
+   "id": "coffee_east_plant_mid",
+   "object": "plant_small",
+   "zone": "coffee",
+   "x": 3044,
+   "y": 834,
+   "variant": "bloom:blush"
+  },
+  {
+   "id": "coffee_east_plant_south",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 3042,
+   "y": 1336,
+   "variant": "column:denim"
+  },
+  {
+   "id": "coffee_east_plant_lower",
+   "object": "plant_large",
+   "zone": "coffee",
+   "x": 3042,
+   "y": 1468,
+   "variant": "fig:blush"
+  }
+ ]
+}

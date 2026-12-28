@@ -1,0 +1,216 @@
+<div
+  #modal
+  id="audioModal"
+  class="modal"
+  [class.is-hidden]="!visible()"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Audio settings"
+  aria-labelledby="audioTitle"
+  (click)="onBackdrop($event)"
+  (keydown)="onKeydown($event)"
+>
+  @if (visible()) {
+  <div class="audio-dialog card">
+    <header class="audio-head">
+      <div class="audio-title">
+        <span class="audio-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 10v4h3l5 4V6l-5 4z" />
+            <path d="M15.5 9a4.5 4.5 0 0 1 0 6" />
+            <path d="M18 6.5a8 8 0 0 1 0 11" />
+          </svg>
+        </span>
+        <div>
+          <h2 id="audioTitle">Audio settings</h2>
+          <p class="audio-sub">Microphone, push-to-talk, volume and chimes.</p>
+        </div>
+      </div>
+      <button
+        #closeButton
+        id="closeAudio"
+        class="icon-btn audio-close"
+        aria-label="Close audio settings"
+        type="button"
+        (click)="close()"
+      >✕</button>
+    </header>
+
+    <div class="audio-body">
+      <section class="audio-section">
+        <div class="audio-section-head">
+          <div>
+            <h3>Microphone</h3>
+            <p class="audio-help">Choose your input and watch the live level meter.</p>
+          </div>
+          <span
+            id="micStateLabel"
+            class="field-meta audio-state"
+            role="status"
+            aria-live="polite"
+            [attr.data-state]="bridge.micState()"
+          >{{ micStateLabel() }}</span>
+        </div>
+        <label for="audioDevice" class="audio-field-label">
+          <span>Input device</span>
+          <span class="field-meta">{{ bridge.devices().length }} available</span>
+        </label>
+        <select
+          id="audioDevice"
+          class="audio-select"
+          aria-label="Microphone input device"
+          [value]="bridge.inputDeviceId() ?? ''"
+          (change)="onDeviceChange($event)"
+        >
+          <option value="" [selected]="!bridge.inputDeviceId()">System default</option>
+          @for (device of bridge.devices(); track device.deviceId) {
+            <option
+              [value]="device.deviceId"
+              [selected]="device.deviceId === bridge.inputDeviceId()"
+            >{{ device.label || `Microphone ${$index + 1}` }}</option>
+          }
+          @if (savedDeviceMissing()) {
+            <option [value]="bridge.inputDeviceId() ?? ''" [selected]="true">{{ bridge.inputDeviceId() }} (unavailable)</option>
+          }
+        </select>
+        <div class="mic-meter-row">
+          <div
+            id="micMeter"
+            class="mic-meter"
+            role="meter"
+            aria-label="Microphone level"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="levelPercent()"
+            [attr.aria-valuetext]="micStateLabel()"
+          >
+            @for (bar of meterBars; track bar) {
+              <i class="mic-bar" [class.on]="bar < litBars()" aria-hidden="true"></i>
+            }
+          </div>
+          <span id="micLevelText" class="mic-level-text">{{ levelPercent() }}%</span>
+        </div>
+      </section>
+
+      <section class="audio-section">
+        <div class="audio-section-head">
+          <div>
+            <h3>Microphone mode</h3>
+            <p class="audio-help">
+              Mute toggle keeps your mic armed until you mute. Push-to-talk transmits only while
+              you hold the key.
+            </p>
+          </div>
+        </div>
+        <div class="audio-mode" role="group" aria-label="Microphone mode">
+          <button
+            id="micModeToggle"
+            class="audio-mode-btn"
+            type="button"
+            [class.active]="!bridge.pttEnabled()"
+            [attr.aria-pressed]="!bridge.pttEnabled()"
+            (click)="setPtt(false)"
+          >Mute toggle</button>
+          <button
+            id="micModePtt"
+            class="audio-mode-btn"
+            type="button"
+            [class.active]="bridge.pttEnabled()"
+            [attr.aria-pressed]="bridge.pttEnabled()"
+            (click)="setPtt(true)"
+          >Push-to-talk</button>
+        </div>
+        <p id="pttHint" class="audio-help audio-ptt-hint" [class.active]="bridge.pttEnabled()">
+          Hold <kbd id="pttKey">{{ pttKeyLabel }}</kbd> to talk — ignored while you're typing in chat
+          or a field.
+        </p>
+      </section>
+
+      <section class="audio-section">
+        <div class="audio-section-head">
+          <div>
+            <h3>Input processing</h3>
+            <p class="audio-help">
+              Browser noise suppression and echo cancellation. Turn these off if your microphone
+              or headset already filters background noise and echo.
+            </p>
+          </div>
+        </div>
+        <label class="audio-toggle-row" for="audioNoiseSuppression">
+          <input
+            id="audioNoiseSuppression"
+            type="checkbox"
+            [checked]="bridge.noiseSuppression()"
+            (change)="onNoiseChange($event)"
+          />
+          <span>Noise suppression</span>
+          <span id="audioNoiseState" class="field-meta">{{ bridge.noiseSuppression() ? "On" : "Off" }}</span>
+        </label>
+        <label class="audio-toggle-row" for="audioEchoCancellation">
+          <input
+            id="audioEchoCancellation"
+            type="checkbox"
+            [checked]="bridge.echoCancellation()"
+            (change)="onEchoChange($event)"
+          />
+          <span>Echo cancellation</span>
+          <span id="audioEchoState" class="field-meta">{{ bridge.echoCancellation() ? "On" : "Off" }}</span>
+        </label>
+      </section>
+
+      <section class="audio-section">
+        <div class="audio-section-head">
+          <div>
+            <h3>Volume</h3>
+            <p class="audio-help">
+              Applies to everyone in a conversation; adjust individual people from their avatar
+              menu.
+            </p>
+          </div>
+          <span id="audioOutputValue" class="field-meta">{{ volumePercent() }}%</span>
+        </div>
+        <label for="audioOutput" class="audio-field-label">
+          <span>Output volume</span>
+        </label>
+        <input
+          id="audioOutput"
+          class="audio-range"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          [value]="volumePercent()"
+          aria-label="Output volume"
+          (input)="onOutputVolume($event)"
+        />
+      </section>
+
+      <section class="audio-section">
+        <div class="audio-section-head">
+          <div>
+            <h3>Chimes</h3>
+            <p class="audio-help">
+              Two-note chime when a conversation starts, soft chirp when someone pokes you.
+            </p>
+          </div>
+        </div>
+        <label class="audio-toggle-row" for="audioChime">
+          <input
+            id="audioChime"
+            type="checkbox"
+            [checked]="bridge.chimeEnabled()"
+            (change)="onChimeChange($event)"
+          />
+          <span>Conversation &amp; poke chimes</span>
+          <span id="audioChimeState" class="field-meta">{{ bridge.chimeEnabled() ? "On" : "Off" }}</span>
+        </label>
+      </section>
+    </div>
+
+    <footer class="audio-foot">
+      <p class="audio-help">Changes apply immediately and are saved on this device.</p>
+      <button id="audioDone" class="btn-action save" type="button" (click)="close()">Done</button>
+    </footer>
+  </div>
+  }
+</div>

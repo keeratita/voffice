@@ -1,0 +1,173 @@
+.booking-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+
+.booking-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.booking-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.booking-field label {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.booking-field input,
+.booking-field select {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--brass-deep);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.booking-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.booking-actions .cbtn {
+  min-height: 30px;
+}
+
+.booking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.booking-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--brass-deep);
+  border-radius: 7px;
+  background: var(--paper);
+}
+
+.booking-row.is-own {
+  border-color: var(--sage);
+}
+
+.booking-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.booking-row-title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.booking-row-meta {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+
+.booking-row-link {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.booking-empty {
+  font-size: 11px;
+  color: var(--ink-soft);
+  padding: 6px 2px;
+}
+
+@media (max-width: 520px) {
+  .booking-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Liquid Glass theme overrides (:host-context(html[data-theme="glass"])) */
+/* --- booking dialog ---------------------------------------------------- */
+:host-context(html[data-theme="glass"]) #bookingModal .account-body {
+  padding: 14px 18px 16px;
+  gap: 12px;
+}
+:host-context(html[data-theme="glass"]) .booking-field label {
+  color: var(--g-text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+:host-context(html[data-theme="glass"]) .booking-field input,
+:host-context(html[data-theme="glass"]) .booking-field select {
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 1px solid var(--g-line);
+  border-radius: 13px;
+  background-color: var(--g-well);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.04));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  color: var(--g-text);
+  font-family: var(--g-font);
+  font-size: 12px;
+}
+:host-context(html[data-theme="glass"]) .booking-row {
+  padding: 8px 10px;
+  border: 1px solid var(--g-line);
+  border-radius: 14px;
+  background-color: var(--g-fill);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 65%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  gap: 8px;
+}
+:host-context(html[data-theme="glass"]) .booking-row.is-own {
+  border-color: var(--g-green-line);
+  background-color: var(--g-green-soft);
+}
+:host-context(html[data-theme="glass"]) .booking-row-title {
+  color: var(--g-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+:host-context(html[data-theme="glass"]) .booking-row-meta,
+:host-context(html[data-theme="glass"]) .booking-empty {
+  color: var(--g-text-2);
+  font-size: 10.5px;
+}
+:host-context(html[data-theme="glass"]) .booking-row-link {
+  color: var(--g-accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration-color: rgba(100, 210, 255, 0.55);
+  text-underline-offset: 2px;
+}
+:host-context(html[data-theme="glass"]) .booking-actions .cbtn {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+:host-context(html[data-theme="glass"]) #bookingModal .cbtn.primary,
+:host-context(html[data-theme="glass"]) #bookingModal .btn-action.save {
+  background-color: var(--g-blue-fill);
+  border-color: var(--g-blue-line);
+  color: #ffffff;
+}
+
+:host-context(html[data-theme="glass"]) .account-help a {
+  color: var(--g-accent);
+  text-decoration-color: rgba(100, 210, 255, 0.55);
+  text-underline-offset: 2px;
+}

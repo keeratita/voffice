@@ -1,0 +1,46 @@
+# Rust (workspace + any nested crate)
+target/
+**/target/
+
+# Python bytecode (pipeline, ops helpers, caches in any nested directory)
+**/__pycache__/
+*.py[cod]
+
+# Node / client build output
+.angular/
+node_modules/
+dist/
+# Only the committed rust-embed placeholder is tracked; build artifacts are not.
+!client/dist/
+client/dist/*
+!client/dist/index.html
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Server data (bans + claims) — never commit identities
+data/
+*.json.tmp
+
+# OS
+.DS_Store
+
+# transient browser smoke artifacts (playwright-cli)
+.playwright-cli/
+
+# dev-mode state (scripts/dev.sh pidfile + logs)
+.dev/
+
+# Playwright / browser test artifacts
+e2e/test-results/
+test-results/
+playwright-report/
+
+# Mutation testing sandboxes/logs and cargo-fuzz run artifacts
+.stryker-tmp/
+**/.stryker-tmp/
+stryker.log
+server/fuzz/artifacts/
+server/fuzz/coverage/

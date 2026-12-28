@@ -1,0 +1,138 @@
+<div
+  id="accountModal"
+  class="modal"
+  [class.is-hidden]="!visible()"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Account settings"
+  (click)="onBackdrop($event)"
+  (keydown)="onKeydown($event)"
+>
+  @if (visible()) {
+  <div class="account-dialog card">
+    <header class="account-head">
+      <div class="account-title">
+        <span class="account-hue" [style.background]="hueColor()" aria-hidden="true"></span>
+        <div>
+          <h2>Account</h2>
+          <div class="account-who">
+            <span class="account-name">{{ bridge.profile()?.name ?? "" }}</span>
+            @if (bridge.profile()?.isAdmin) { <span class="account-role">keeper</span> }
+          </div>
+        </div>
+      </div>
+      <button
+        id="closeAccount"
+        class="icon-btn account-close"
+        aria-label="Close account settings"
+        type="button"
+        (click)="close()"
+      >✕</button>
+    </header>
+
+    <div class="account-body">
+      <form class="account-panel" novalidate (submit)="onSaveName(); $event.preventDefault()">
+        <div class="account-panel-head">
+          <div>
+            <h3>Display name</h3>
+            <p class="account-help">Shown on your Character tag, plaques and chat notes.</p>
+          </div>
+          <span class="field-meta">max 15</span>
+        </div>
+        <label for="accName" class="account-field-label">New display name</label>
+        <div class="invite-row">
+          <span class="chip" aria-hidden="true">✦</span>
+          <input
+            id="accName"
+            autocomplete="off"
+            [formField]="nameForm.name"
+            [attr.aria-invalid]="
+              nameError() !== null || (nameForm.name().touched() && nameForm.name().invalid())
+            "
+            [attr.aria-describedby]="nameError() ? 'accNameErr' : null"
+          />
+        </div>
+        <p id="accNameErr" class="lobby-err" [class.is-hidden]="!nameError()" role="alert">
+          {{ nameError() ?? "" }}
+        </p>
+        <div class="account-actions">
+          <button
+            id="saveAccName"
+            class="btn-action save"
+            type="submit"
+            [disabled]="nameBusy()"
+            [attr.aria-busy]="nameBusy()"
+          >
+            {{ nameBusy() ? "Saving…" : "Save name" }}
+          </button>
+        </div>
+      </form>
+
+      <form class="account-panel" novalidate (submit)="onSavePassword(); $event.preventDefault()">
+        <div class="account-panel-head">
+          <div>
+            <h3>Password</h3>
+            <p class="account-help">Confirm your current password, then choose a new one.</p>
+          </div>
+        </div>
+        <label for="accOldPass" class="account-field-label">Current password</label>
+        <div class="invite-row">
+          <span class="chip" aria-hidden="true">✉</span>
+          <input
+            id="accOldPass"
+            type="password"
+            autocomplete="current-password"
+            [formField]="passwordForm.oldPassword"
+            [attr.aria-invalid]="
+              passwordError() !== null ||
+              (passwordForm.oldPassword().touched() && passwordForm.oldPassword().invalid())
+            "
+            [attr.aria-describedby]="passwordError() ? 'accPassErr' : null"
+          />
+        </div>
+        <label for="accNewPass" class="account-field-label">
+          <span>New password</span><span class="field-meta">8–128 characters</span>
+        </label>
+        <div class="invite-row">
+          <span class="chip" aria-hidden="true">✉</span>
+          <input
+            id="accNewPass"
+            type="password"
+            autocomplete="new-password"
+            [formField]="passwordForm.newPassword"
+            [attr.aria-invalid]="
+              passwordError() !== null ||
+              (passwordForm.newPassword().touched() && passwordForm.newPassword().invalid())
+            "
+            [attr.aria-describedby]="passwordError() ? 'accPassErr' : null"
+          />
+        </div>
+        <p id="accPassErr" class="lobby-err" [class.is-hidden]="!passwordError()" role="alert">
+          {{ passwordError() ?? "" }}
+        </p>
+        <div class="account-actions">
+          <button
+            id="saveAccPass"
+            class="btn-action save"
+            type="submit"
+            [disabled]="passwordBusy()"
+            [attr.aria-busy]="passwordBusy()"
+          >
+            {{ passwordBusy() ? "Changing…" : "Change password" }}
+          </button>
+        </div>
+      </form>
+
+      <footer class="account-footer">
+        <div>
+          <h3>Session</h3>
+          <p class="account-help">Signing out ends this session on this device.</p>
+        </div>
+        <button id="accountSignout" class="btn-action cancel account-signout" type="button" (click)="onSignOut()">
+          Sign out
+        </button>
+      </footer>
+    </div>
+  </div>
+  }
+</div>

@@ -1,0 +1,135 @@
+{
+  "schema": "voffice-baked-art/1",
+  "artifact": "hud.icons.sheet",
+  "name": "HUD chrome — icon glyph sheet 120×24 (mic/share/run-home/customize/account)",
+  "owner": "Client HUD icon slots; all labels, aria attributes and focus rings stay DOM/CSS.",
+  "family": "hud",
+  "deliveryClass": "deferred-decorative",
+  "kind": "tile",
+  "supersample": 4,
+  "width": 120,
+  "height": 24,
+  "palette": {
+    "brass": [
+      201,
+      151,
+      62
+    ],
+    "brassDark": [
+      124,
+      88,
+      30
+    ],
+    "brassDeep": [
+      168,
+      122,
+      43
+    ],
+    "brassGlint": [
+      255,
+      240,
+      205
+    ],
+    "brassHi": [
+      239,
+      217,
+      167
+    ],
+    "chipPaper": [
+      248,
+      232,
+      205
+    ],
+    "ink": [
+      42,
+      33,
+      24
+    ],
+    "inkSoft": [
+      92,
+      79,
+      64
+    ],
+    "paper": [
+      247,
+      239,
+      223
+    ],
+    "paper2": [
+      239,
+      227,
+      204
+    ],
+    "paperHi": [
+      255,
+      248,
+      236
+    ],
+    "paperShade": [
+      225,
+      209,
+      181
+    ]
+  },
+  "layerRoles": [
+    {
+      "id": "base",
+      "role": "base"
+    }
+  ],
+  "gate": {
+    "hardAlpha": true,
+    "partialAlpha": 0,
+    "distinctColors": 4,
+    "maxColors": 256
+  },
+  "atlas": {
+    "cellW": 24,
+    "cellH": 24,
+    "cols": 5,
+    "rows": 1
+  },
+  "icons": [
+    {
+      "id": "mic",
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 24
+    },
+    {
+      "id": "share",
+      "index": 1,
+      "x": 24,
+      "y": 0,
+      "w": 24,
+      "h": 24
+    },
+    {
+      "id": "run_home",
+      "index": 2,
+      "x": 48,
+      "y": 0,
+      "w": 24,
+      "h": 24
+    },
+    {
+      "id": "customize",
+      "index": 3,
+      "x": 72,
+      "y": 0,
+      "w": 24,
+      "h": 24
+    },
+    {
+      "id": "account",
+      "index": 4,
+      "x": 96,
+      "y": 0,
+      "w": 24,
+      "h": 24
+    }
+  ],
+  "usageNote": "24×24 hard-pixel icon glyphs; decorative only — buttons keep text labels and aria semantics."
+}

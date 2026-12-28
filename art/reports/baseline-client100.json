@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-24T17:26:22.695Z",
+  "avatars": 100,
+  "frames": 170,
+  "frameMs": {
+    "count": 170,
+    "p50": 17,
+    "p95": 17,
+    "max": 17
+  },
+  "averageFps": 60,
+  "heapStartBytes": 9142520,
+  "heapEndBytes": 12737840,
+  "bootPerf": {
+    "critical": {
+      "map": 44,
+      "fixtures": 44,
+      "world-boot": 12,
+      "character-atlas": 40,
+      "total": 44
+    },
+    "firstFrameMs": 224,
+    "lazyMs": {
+      "contextual": 292,
+      "deferred": 360
+    }
+  }
+}

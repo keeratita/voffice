@@ -1,0 +1,181 @@
+# Architecture
+
+vOffice is a single-**Space** 2D virtual office. A browser client renders a hard-pixel
+Canvas2D office map and connects over one WebSocket to a single-binary Rust server. Map and
+art are compiled deterministically before build time, and the server independently audits the
+same map geometry the client walks.
+
+## System overview
+
+```text
+Browser (Angular 22 shell + native Canvas2D runtime)
+  ├─ DOM chrome      lobby, HUD, chat, customizer, cabinet, editor shell, mini mode
+  ├─ Canvas runtime  map painter, camera, Character compositor, props, doors, effects
+  ├─ clients         geometry/nav/seats, state projection, WebRTC mesh, SFU adapter
+  └─ API             HTTP (auth/attachments/maps/bookings) + one WebSocket
+                              │
+Rust server (Axum + Tokio, single binary)
+  ├─ transport       HTTP routes, auth, WS upgrade, static/font/map/asset serving
+  ├─ Space actor     presence, movement validation, rooms/scopes, chat, pods, moderation
+  ├─ domain          collision, route/nav rules, voice policy, identity, rate limits
+  ├─ persistence     SQLite (default) / PostgreSQL / MySQL, attachments, optional Redis
+  └─ maps            compiled map audit + Map Editor validate/publish
+```
+
+The client and server do not share runtime code. They exchange versioned data contracts:
+the compiled map document, HTTP/WebSocket protocol messages, and the baked art delivery
+manifest. Contract parity is enforced by generated TypeScript bindings and shared golden
+fixtures.
+
+## Repository layout
+
+| Path | Responsibility |
+|---|---|
+| `client/` | Angular 22 CLI client (standalone, zoneless, signals, Signal Forms, `httpResource`). `src/app/` holds UI components and bridges; `src/runtime/` hosts the Canvas scene and controllers; `src/map/` holds geometry, compiler, stack painter, Character compositor and atlases; `src/art/` handles asset loading; `src/media/` handles WebRTC mesh/SFU; `src/world/` is framework-free math hot paths. |
+| `server/` | Rust workspace. `src/infra/` transports/auth/config/maps; `src/app/` the Space coordinator, persistence modules, chat, pods, moderation, SFU, Redis and attachments; `src/domain/` pure rules; `contract/` protocol types and generated bindings; `tools/` offline CLIs (`audit-map`, `png-tool`, `package-release`). |
+| `maps/` | Single map source `layout-v2.json` plus generated `office.json`, golden geometry and client fixtures; `layout-rules.json` drives generated constants. |
+| `scripts/` | Deterministic Bun/Node map/art compilers: `derive_layout.mjs`, `bake_art.mjs`, `world_masters.mjs`, `author_*.mjs`, `metrics_snapshot.mjs`, preview digest checks. |
+| `art/` | Build-time HD masters (`art/masters/`) and generated preview/digest/metrics reports. Nothing here ships directly except through the bake output. |
+| `assets/fonts/` | Self-hosted OFL typography served same-origin. |
+| `tooling/` | Verification runners, bundle budgets, performance probes, baseline/version helpers, docs tests. |
+| `e2e/` | Playwright browser tests; each suite starts an isolated server on a random port with a temporary data directory. |
+| `ops/` | Optional local-first host operations: bootstrap, release build, deploy/rollback, backup/restore and droplet verification scripts. |
+
+## Client runtime
+
+### Boot and loading
+
+The Angular shell mounts the canvas host and bridges, then runs the boot sequence:
+
+1. **Critical assets** — map document, layout fixtures, boot world tiles and the Character
+   atlas load in parallel with per-stage timeout handling. The first-load page displays a
+   pixel façade and progress meter while stages complete.
+2. **Session check** — a cookie-backed `GET /me` determines whether a returning member goes
+   straight into the office or is handed to the focused login lobby. A critical failure or
+   unavailable session check shows the full-screen recoverable fallback instead of a flash of
+   login UI.
+3. **Live office** — after hand-off, contextual world assets load lazily behind hard-pixel
+   placeholder tiles, then deferred decorative chrome. Input remains live throughout.
+
+Assets are declared in `client/src/assets/baked/manifest.json` with delivery classes,
+dependencies, hashes and dimensions; the loader schedules by class rather than requesting
+everything up front.
+
+### Rendering
+
+- **Map painting** — `MapRepository` loads the compiled map and fixtures. `geometry.ts`
+  owns collision and navigation; `map/stack/` paints the composed map (`MapPainter` /
+  `StackStyle`) into native Canvas2D textures at integer zoom with smoothing disabled. An
+  overview mode fits the whole floor plan with logical Region labels.
+- **Characters** — layered 2D pixel sprites (bodies, clothing, hair, accessories) compose
+  from baked atlases; looks serialize as compact `c1<base36>` tokens inside the existing
+  avatar `style` field. The controller handles keyboard movement, click-to-walk pathing,
+  seat routing, sit/stand glides and auto-sit.
+- **World layers** — a depth-sorted scene combines floor/backdrop layers, baked props, painted
+  wall-face occlusion, Characters, sliding doors, animated fountains, baristas and pets.
+  Rendering uses opaque hard-alpha pixels, at most 256 colours per baked image and nearest-
+  neighbour integer scaling.
+- **Overlay chrome** — HUD, chat, customizer, cabinet, editor and dialogs are Angular
+  components styled with the Liquid Glass refresh; the canvas owns only the world view.
+
+### Interaction and media
+
+Pointer/keyboard/wheel/touch input feeds the scene camera and Character controller; all
+movement is validated again by the server. The client maintains typed connection state,
+replays safe non-position frames after reconnect, and never infers authoritative voice scope
+locally.
+
+Voice and screen sharing use WebRTC mesh transport inside the current conversation scope
+(a Region or an open-floor proximity group), capped at ten peers. Large-room stages use a
+listen-only speaker queue. Screen sharing has one presenter per scope; a permission handshake
+supports takeover hand-over. When enabled, a hybrid LiveKit SFU backend can serve large
+cohorts while the Rust Space remains the policy authority and mints short-lived role-scoped
+grants. Camera video is not supported.
+
+### Additional surfaces
+
+The Map Editor is a lazy-loaded browser workspace that edits a declarative `LayoutSpec`
+with undo/redo, snapping, diagnostics, walk testing and publishing through the server's
+validate/publish endpoints. Mini mode uses Document Picture-in-Picture for a compact presence
+and voice control window; the presenter stage can pop a viewer-only PiP window. A virtual
+D-pad appears on coarse-pointer touch devices.
+
+## Server runtime
+
+### Request handling and the Space actor
+
+Axum serves the HTTP API, WebSocket upgrade, static client/fonts and map files. Each
+connection is bound to a cookie session; the WebSocket origin is checked. The live Space is
+owned by one coordinator actor driven by a 20 Hz tick. The actor:
+
+- validates movement against bounds, collisions, speed, swept segments, locked pods and
+  room timeouts, and tracks seated-state additions;
+- computes logical Region membership and open-floor proximity groups, rebuilding voice
+  scopes/targets and playing stage rules (caps, queue, promotions, teardowns);
+- routes chat by scope, enforces length/rate/sanction rules and persists only direct/group
+  message history;
+- coordinates claims/locks/knocks/guests, moderation sanctions/roles, bookings, screen-share
+  grants and optional SFU grants;
+- pushes presence deltas to interested peers at 20 Hz and flushes thread-safe outboxes
+  without blocking the actor on I/O.
+
+Long-running connections drain cleanly on shutdown, flushing pending persistence writes.
+
+### Accounts and roles
+
+Access is invitation-gated. Accounts use argon2id password hashes, seven-day HttpOnly/
+Secure/SameSite=Strict session cookies rotated at sign-in and revoked at sign-out. Roles are
+keeper (seeded admin or promotion), co-moderator and member, with optional low-rank guest
+passes. Moderation checks rank server-side; sanctions such as server mute and timed
+communications lock are account-keyed and expire in the actor tick. Bans bind to the durable
+username and are re-checked on every inbound action.
+
+### Persistence and attachments
+
+The default embedded store is SQLite (`DATA_DIR/voffice.sqlite3`), with optional PostgreSQL or
+MySQL via `VOFFICE_DB_BACKEND` / `VOFFICE_DB_URL`. Dialect-aware migrations keep one logical
+schema across engines; a single owner/transaction stream serializes writes and a bounded
+read pool serves queries. The SQL schema holds accounts/roles/invites, bans, claims, chat
+threads/messages/reactions, maps, bookings and moderation/audit data.
+
+Chat images are validated by magic bytes and stored as content-addressed files under
+`DATA_DIR/attachments/`; ephemeral Here-chat images live only in bounded RAM. An optional
+Redis tier (`VOFFICE_REDIS_URL`) provides signed session caching and shared login throttling
+without becoming durable storage. An optional co-located coturn config provides TURN
+credentials for NAT traversal.
+
+### Observability and admission
+
+`GET /healthz` returns process liveness and the application version; `GET /readyz` returns 200
+only after persistence loaded, map audit passed and the data directory is writable;
+`GET /metrics` exposes counters used for smoke and load checks. Logs redact identifiers,
+message bodies, invitation codes and raw frame payloads.
+
+## Contracts and pipelines
+
+- **Protocol contract** — `server/contract/` is the authority for wire/HTTP payload types,
+  limits and error codes. `bun run contract:gen` regenerates `client/src/wire.ts` and Rust/TS
+  validators; `bun run contract:check` detects drift.
+- **Map layout** — `maps/layout-v2.json` is the single source. `bun scripts/derive_layout.mjs --write`
+  compiles the shared `maps/office.json`, geometry golden, client fixtures and floorplan
+  preview. The client, Rust server and the independent `audit-map` tool consume those shared
+  facts; editor-generated layouts use the same TypeScript/Rust compiler with matching
+  invariants.
+- **Art pipeline** — layered RGBA8 masters under `art/masters/<family>/` are baked by
+  `scripts/bake_art.mjs` to palette-locked, hard-alpha runtime assets under
+  `client/src/assets/baked/` plus previews and metrics. `--check` verifies deterministic output
+  and pixel gates.
+- **Generated constants** — `maps/layout-rules.json` generates layout/voice constants for
+  TypeScript and Rust via `bun run rules:gen`.
+
+## Build and delivery
+
+`bun run build` produces the hashed production Angular client under `client/dist` without
+source maps. Locally the Rust server embeds that directory with `rust-embed` and serves it
+alongside the API on loopback. The optional release scripts package a Linux binary, production
+static tree, fonts, maps and a `VERSION` file; Caddy serves static files directly and proxies
+API/WebSocket routes to the single server process. One server process owns one Space; live
+WebSocket state is process-local.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for commands and the change workflow, and
+[DESIGN.md](DESIGN.md) for the visual/interaction contract.

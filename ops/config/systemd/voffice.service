@@ -1,0 +1,48 @@
+[Unit]
+Description=vOffice single-binary server (loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=voffice
+Group=voffice
+EnvironmentFile=/etc/voffice/voffice.env
+ExecStart=/opt/voffice/current/voffice-server
+WorkingDirectory=/opt/voffice/current
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+KillSignal=SIGTERM
+UMask=0077
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/voffice /var/backups/voffice
+
+# Resource ceilings (service listens on 127.0.0.1 only; Caddy terminates TLS)
+MemoryAccounting=true
+MemoryHigh=__VOFFICE_MEMORY_HIGH__
+MemoryMax=__VOFFICE_MEMORY_MAX__
+LimitNOFILE=__VOFFICE_LIMIT_NOFILE__
+TasksMax=__VOFFICE_TASKS_MAX__
+
+[Install]
+WantedBy=multi-user.target

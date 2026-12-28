@@ -1,0 +1,432 @@
+{
+ "schema": "voffice-art-manifest/1",
+ "family": "hud",
+ "description": "HD HUD decorative chrome masters: paper/brass 9-slice panel/chip/button skins, divider, corner ornament, icon glyph sheet and boot-critical pending-chrome skeleton. Typography, layout, hit targets, states and ARIA remain DOM/CSS.",
+ "supersample": 4,
+ "bake": {
+  "sampler": "palette-vote",
+  "coverageThreshold": 0.5,
+  "maxColorDistance": 24
+ },
+ "paletteGroups": {
+  "hud-chrome": {
+   "description": "Paper/brass chrome tokens from DESIGN.md.",
+   "tokens": {
+    "paper": [
+     247,
+     239,
+     223
+    ],
+    "paperHi": [
+     255,
+     248,
+     236
+    ],
+    "paper2": [
+     239,
+     227,
+     204
+    ],
+    "paperShade": [
+     225,
+     209,
+     181
+    ],
+    "ink": [
+     42,
+     33,
+     24
+    ],
+    "inkSoft": [
+     92,
+     79,
+     64
+    ],
+    "brass": [
+     201,
+     151,
+     62
+    ],
+    "brassHi": [
+     239,
+     217,
+     167
+    ],
+    "brassDeep": [
+     168,
+     122,
+     43
+    ],
+    "brassDark": [
+     124,
+     88,
+     30
+    ],
+    "brassGlint": [
+     255,
+     240,
+     205
+    ],
+    "chipPaper": [
+     248,
+     232,
+     205
+    ]
+   }
+  }
+ },
+ "artifacts": [
+  {
+   "id": "hud.panel_frame_9slice",
+   "name": "HUD chrome \u2014 paper/brass 9-slice panel frame 32\u00d732 (8px corners)",
+   "owner": "Client HUD decorative chrome layer; paper/brass panel frame only \u2014 text, layout, hit targets, focus/hover/pressed/selected states and ARIA remain DOM/CSS.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/panel_frame_9slice.png",
+    "meta": "hud/panel_frame_9slice.json"
+   },
+   "output": {
+    "kind": "nine-slice",
+    "width": 32,
+    "height": 32
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/panel_frame_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    },
+    {
+     "id": "ornament",
+     "file": "components/panel_frame_ornament@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "ornament"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "slice": {
+     "left": 8,
+     "right": 8,
+     "top": 8,
+     "bottom": 8
+    },
+    "cssClass": "chrome-panel",
+    "usageNote": "Default paper/brass card frame; corners 8px fixed, centre/edges stretch; nearest-pixel CSS border-image, never blur."
+   }
+  },
+  {
+   "id": "hud.chip_frame_9slice",
+   "name": "HUD chrome \u2014 brass chip/tooltip frame 24\u00d724, 6px slice (transparent centre)",
+   "owner": "Client HUD chips/occupancy/tooltip bubble decorative frame; CSS background colours keep text contrast and pressed states.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/chip_frame_9slice.png",
+    "meta": "hud/chip_frame_9slice.json"
+   },
+   "output": {
+    "kind": "nine-slice",
+    "width": 24,
+    "height": 24
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/chip_frame_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    },
+    {
+     "id": "ornament",
+     "file": "components/chip_frame_ornament@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "ornament"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "slice": {
+     "left": 6,
+     "right": 6,
+     "top": 6,
+     "bottom": 6
+    },
+    "transparentCentre": true,
+    "cssClass": "chrome-chip",
+    "usageNote": "Frame-only overlay for chips/tooltip chips; text/focus/pressed colours stay DOM/CSS."
+   }
+  },
+  {
+   "id": "hud.button_frame_9slice",
+   "name": "HUD chrome \u2014 brass button frame 32\u00d724, 8px/6px slice (transparent centre)",
+   "owner": "Client HUD buttons decorative frame; hover/focus/pressed/selected state colours and focus rings stay DOM/CSS.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/button_frame_9slice.png",
+    "meta": "hud/button_frame_9slice.json"
+   },
+   "output": {
+    "kind": "nine-slice",
+    "width": 32,
+    "height": 24
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/button_frame_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    },
+    {
+     "id": "ornament",
+     "file": "components/button_frame_ornament@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "ornament"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "slice": {
+     "left": 8,
+     "right": 8,
+     "top": 6,
+     "bottom": 6
+    },
+    "transparentCentre": true,
+    "cssClass": "chrome-button",
+    "usageNote": "Overlay frame; centre stays transparent so CSS state backgrounds/contrast remain authoritative."
+   }
+  },
+  {
+   "id": "hud.divider",
+   "name": "HUD chrome \u2014 decorative brass divider 96\u00d78",
+   "owner": "Client HUD decorative dividers; replace CSS hairlines in ledger/cabinet/modals where marked.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/divider.png",
+    "meta": "hud/divider.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 96,
+    "height": 8
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/divider_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    },
+    {
+     "id": "ornament",
+     "file": "components/divider_ornament@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "ornament"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "divider",
+    "repeat": "x",
+    "usageNote": "Decorative divider strip; stretch horizontally with pixelated scaling or repeat-x only."
+   }
+  },
+  {
+   "id": "hud.ornament.corner",
+   "name": "HUD chrome \u2014 paper/brass corner ornament 16\u00d716 (top-left orientation)",
+   "owner": "Client HUD decorative chrome accents; rotate/mirror in CSS never resample.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/ornament_corner.png",
+    "meta": "hud/ornament_corner.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 16,
+    "height": 16
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/ornament_corner_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    },
+    {
+     "id": "ornament",
+     "file": "components/ornament_corner_ornament@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "ornament"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "corner-ornament",
+    "orientation": "top-left",
+    "usageNote": "Decorative corner flourish; mirror/rotate via CSS transform.rotate multiples of 90deg and integer scale only."
+   }
+  },
+  {
+   "id": "hud.icons.sheet",
+   "name": "HUD chrome \u2014 icon glyph sheet 120\u00d724 (mic/share/run-home/customize/account)",
+   "owner": "Client HUD icon slots; all labels, aria attributes and focus rings stay DOM/CSS.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/icons_sheet.png",
+    "meta": "hud/icons_sheet.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 120,
+    "height": 24
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/icons_sheet_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "atlas": {
+     "cellW": 24,
+     "cellH": 24,
+     "cols": 5,
+     "rows": 1
+    },
+    "icons": [
+     {
+      "id": "mic",
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     },
+     {
+      "id": "share",
+      "index": 1,
+      "x": 24,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     },
+     {
+      "id": "run_home",
+      "index": 2,
+      "x": 48,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     },
+     {
+      "id": "customize",
+      "index": 3,
+      "x": 72,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     },
+     {
+      "id": "account",
+      "index": 4,
+      "x": 96,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     }
+    ],
+    "usageNote": "24\u00d724 hard-pixel icon glyphs; decorative only \u2014 buttons keep text labels and aria semantics."
+   }
+  },
+  {
+   "id": "hud.skeleton_frame_9slice",
+   "name": "HUD chrome \u2014 pending-chrome skeleton frame 24\u00d724 (6px slice, dashed hard pixels)",
+   "owner": "Client HUD loading skeleton; shown while deferred decorative chrome loads, never blocks controls/input.",
+   "deliveryClass": "boot-critical",
+   "dependencies": [],
+   "runtime": {
+    "image": "hud/skeleton_frame_9slice.png",
+    "meta": "hud/skeleton_frame_9slice.json"
+   },
+   "output": {
+    "kind": "nine-slice",
+    "width": 24,
+    "height": 24
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/skeleton_frame_base@4x.png",
+     "paletteGroup": "hud-chrome",
+     "role": "base"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "slice": {
+     "left": 6,
+     "right": 6,
+     "top": 6,
+     "bottom": 6
+    },
+    "transparentCentre": true,
+    "cssClass": "chrome-skeleton",
+    "placeholder": true,
+    "usageNote": "Hard-pixel dashed frame skeleton for pending chrome; aria-busy on affected containers; never delays controls."
+   }
+  }
+ ]
+}

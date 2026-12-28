@@ -1,0 +1,685 @@
+{
+  "samples": [
+    {
+      "dir": "right",
+      "t": "join",
+      "v": 1,
+      "x": 1200.0,
+      "y": 466.0
+    },
+    {
+      "claims": [],
+      "fixturesRef": "/maps/default/1/fixtures.json",
+      "hue": "hsl(30,55%,45%)",
+      "id": "p_1",
+      "isAdmin": false,
+      "isGuest": false,
+      "isModerator": false,
+      "mapId": "default",
+      "mapRef": "/maps/office.json",
+      "mapRev": 1,
+      "mine": null,
+      "name": "Maya",
+      "style": "megaman-x",
+      "t": "welcome",
+      "v": 1
+    },
+    {
+      "fixturesRef": "/maps/default/2/fixtures.json",
+      "mapId": "default",
+      "mapRef": "/maps/default/2/office.json",
+      "mapRev": 2,
+      "t": "map-update",
+      "v": 1
+    },
+    {
+      "dir": "right",
+      "run": false,
+      "seat": "",
+      "t": "move",
+      "v": 1,
+      "x": 1205.0,
+      "y": 468.0
+    },
+    {
+      "dir": "right",
+      "run": false,
+      "seat": "large1_chair_n1-seat",
+      "t": "move",
+      "v": 1,
+      "x": 540.0,
+      "y": 218.0
+    },
+    {
+      "dir": "left",
+      "gone": false,
+      "guest": false,
+      "hue": "hsl(30,55%,45%)",
+      "id": "p_1",
+      "mic": true,
+      "muted": false,
+      "name": "Maya",
+      "run": false,
+      "seat": "",
+      "share": false,
+      "status": "busy",
+      "status_text": "Deep work",
+      "style": "megaman-x",
+      "t": "presence",
+      "timed_out": false,
+      "username": "maya",
+      "v": 1,
+      "x": 705.0,
+      "y": 867.0
+    },
+    {
+      "dir": "right",
+      "gone": false,
+      "guest": false,
+      "hue": "hsl(140,55%,45%)",
+      "id": "p_2",
+      "mic": false,
+      "muted": false,
+      "name": "Lee",
+      "run": false,
+      "seat": "large1_chair_n1-seat",
+      "share": false,
+      "status": "online",
+      "status_text": "",
+      "style": "megaman-x",
+      "t": "presence",
+      "timed_out": false,
+      "username": "lee",
+      "v": 1,
+      "x": 540.0,
+      "y": 218.0
+    },
+    {
+      "dir": "",
+      "gone": true,
+      "guest": false,
+      "hue": "",
+      "id": "",
+      "mic": false,
+      "muted": false,
+      "name": "",
+      "run": false,
+      "seat": "",
+      "share": false,
+      "status": "online",
+      "status_text": "",
+      "style": "",
+      "t": "presence",
+      "timed_out": false,
+      "username": "",
+      "v": 1,
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "full": false,
+      "joined": [
+        "p_2"
+      ],
+      "left": [],
+      "listen_only": false,
+      "region": "pod3",
+      "role": "active",
+      "t": "scope",
+      "v": 1,
+      "version": 4
+    },
+    {
+      "drop": [
+        "p_2"
+      ],
+      "t": "convo-teardown",
+      "v": 1
+    },
+    {
+      "attachment": "",
+      "id": "m_1",
+      "kind": "nearby",
+      "t": "chat",
+      "text": "hello",
+      "v": 1
+    },
+    {
+      "attachment": "a_0123456789abcdef0123456789abcdef",
+      "id": "m_2",
+      "kind": "region",
+      "reply_to": "m_1",
+      "t": "chat",
+      "text": "look at this",
+      "v": 1
+    },
+    {
+      "attachment": {
+        "height": 480,
+        "id": "a_0123456789abcdef0123456789abcdef",
+        "mime": "image/png",
+        "width": 640
+      },
+      "hue": "hsl(30,55%,45%)",
+      "id": "m_1",
+      "kind": "everyone",
+      "name": "Maya",
+      "t": "chat",
+      "text": "hello",
+      "ts": 1700000000000,
+      "username": "maya",
+      "v": 1
+    },
+    {
+      "id": "w_1",
+      "t": "whisper",
+      "target": "p_2",
+      "text": "hi",
+      "v": 1
+    },
+    {
+      "from": "p_2",
+      "hue": "hsl(30,55%,45%)",
+      "id": "w_1",
+      "name": "Maya",
+      "t": "whisper",
+      "text": "hi",
+      "thread_key": "dm:bob:maya",
+      "ts": 1700000000000,
+      "username": "maya",
+      "v": 1
+    },
+    {
+      "group_id": "g_1",
+      "id": "gw_1",
+      "reply_to": "w_1",
+      "t": "whisper",
+      "target": "",
+      "targets": [
+        "maya",
+        "bob"
+      ],
+      "text": "hi team",
+      "v": 1
+    },
+    {
+      "from": "p_1",
+      "group_id": "g_1",
+      "hue": "hsl(30,55%,45%)",
+      "id": "gw_1",
+      "members": [
+        "alice",
+        "maya",
+        "bob"
+      ],
+      "name": "Maya",
+      "reply_to": "w_1",
+      "t": "whisper",
+      "text": "hi team",
+      "thread_key": "group:g_1",
+      "ts": 1700000000001,
+      "username": "maya",
+      "v": 1
+    },
+    {
+      "id": "m_1",
+      "offline": false,
+      "t": "chat-ack",
+      "ts": 1700000000000,
+      "v": 1
+    },
+    {
+      "id": "w_2",
+      "offline": true,
+      "t": "chat-ack",
+      "ts": 1700000000001,
+      "v": 1
+    },
+    {
+      "id": "m_1",
+      "t": "chat-edit",
+      "text": "hello edited",
+      "v": 1
+    },
+    {
+      "edited_ts": 1700000011000,
+      "id": "m_1",
+      "kind": "region",
+      "room": "pod3",
+      "t": "chat-edit",
+      "text": "hello edited",
+      "v": 1
+    },
+    {
+      "id": "m_1",
+      "t": "chat-delete",
+      "v": 1
+    },
+    {
+      "id": "m_1",
+      "kind": "region",
+      "room": "pod3",
+      "t": "chat-delete",
+      "v": 1
+    },
+    {
+      "add": true,
+      "emoji": "👍",
+      "t": "reaction",
+      "target": "m_1",
+      "v": 1
+    },
+    {
+      "add": true,
+      "count": 2,
+      "emoji": "👍",
+      "from": "p_2",
+      "hue": "hsl(30,55%,45%)",
+      "name": "Maya",
+      "t": "reaction",
+      "target": "m_1",
+      "v": 1
+    },
+    {
+      "before_seq": 0,
+      "before_ts": 0,
+      "channel": "everyone",
+      "limit": 20,
+      "room": "",
+      "t": "history",
+      "v": 1
+    },
+    {
+      "channel": "region",
+      "limit": 20,
+      "query": "hello",
+      "room": "pod3",
+      "t": "chat-search",
+      "v": 1
+    },
+    {
+      "channel": "region",
+      "items": [
+        {
+          "edited_ts": 72345,
+          "hue": "hsl(30,55%,45%)",
+          "id": "m_1",
+          "kind": "region",
+          "name": "Maya",
+          "text": "hello",
+          "ts": 62345,
+          "username": "maya"
+        }
+      ],
+      "query": "hello",
+      "room": "pod3",
+      "t": "chat-search-results",
+      "truncated": false,
+      "v": 1
+    },
+    {
+      "channel": "region",
+      "has_more": true,
+      "items": [
+        {
+          "attachment": {
+            "height": 928,
+            "id": "a_0123456789abcdef0123456789abcd",
+            "mime": "image/png",
+            "width": 624
+          },
+          "edited_ts": 74328,
+          "hue": "hsl(30,55%,45%)",
+          "id": "m_1",
+          "kind": "region",
+          "name": "Maya",
+          "reactions": [
+            {
+              "count": 673,
+              "emoji": "👍",
+              "mine": true
+            }
+          ],
+          "text": "hello",
+          "ts": 68432,
+          "username": "maya"
+        }
+      ],
+      "next_before_seq": 549,
+      "next_before_ts": 54168,
+      "room": "pod3",
+      "t": "history-page",
+      "v": 1
+    },
+    {
+      "t": "dm-threads",
+      "v": 1
+    },
+    {
+      "t": "dm-threads",
+      "threads": [
+        {
+          "is_group": false,
+          "last_has_attachment": false,
+          "last_hue": "hsl(30,55%,45%)",
+          "last_text": "hi",
+          "last_ts": 1700000000000,
+          "last_username": "maya",
+          "last_who": "Maya",
+          "members": [
+            "bob",
+            "maya"
+          ],
+          "thread_key": "dm:bob:maya"
+        }
+      ],
+      "v": 1
+    },
+    {
+      "before_seq": 0,
+      "before_ts": 0,
+      "limit": 20,
+      "t": "dm-history",
+      "thread_key": "dm:bob:maya",
+      "v": 1
+    },
+    {
+      "has_more": false,
+      "items": [],
+      "members": [
+        "bob",
+        "maya"
+      ],
+      "next_before_seq": 0,
+      "next_before_ts": 0,
+      "t": "dm-history-page",
+      "thread_key": "dm:bob:maya",
+      "v": 1
+    },
+    {
+      "scope": "region",
+      "t": "typing",
+      "typing": true,
+      "v": 1
+    },
+    {
+      "from": "p_1",
+      "hue": "hsl(30,55%,45%)",
+      "name": "Maya",
+      "scope": "dm",
+      "t": "typing",
+      "thread_key": "dm:bob:maya",
+      "typing": true,
+      "username": "maya",
+      "v": 1
+    },
+    {
+      "t": "poke",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "from": "p_2",
+      "hue": "hsl(30,55%,45%)",
+      "name": "Maya",
+      "t": "poke",
+      "v": 1
+    },
+    {
+      "region": "pod3",
+      "t": "claim",
+      "v": 1
+    },
+    {
+      "region": "pod3",
+      "t": "release",
+      "v": 1
+    },
+    {
+      "list": [
+        {
+          "admitted": [
+            "bob"
+          ],
+          "locked": true,
+          "owner": {
+            "hue": "hsl(30,55%,45%)",
+            "name": "Maya"
+          },
+          "regionId": "pod3"
+        }
+      ],
+      "mine": "pod3",
+      "t": "claims",
+      "v": 1
+    },
+    {
+      "locked": true,
+      "region": "pod3",
+      "t": "pod-lock",
+      "v": 1
+    },
+    {
+      "region": "pod3",
+      "t": "knock",
+      "v": 1
+    },
+    {
+      "from": "p_2",
+      "hue": "hsl(30,55%,45%)",
+      "name": "Bob",
+      "region": "pod3",
+      "t": "knock-out",
+      "username": "bob",
+      "v": 1
+    },
+    {
+      "accepted": true,
+      "by": "Maya",
+      "region": "pod3",
+      "t": "knock-result",
+      "v": 1
+    },
+    {
+      "admitted": true,
+      "region": "pod3",
+      "t": "pod-guest",
+      "target": "bob",
+      "v": 1
+    },
+    {
+      "candidate": "",
+      "from": "p_1",
+      "sdp": "v=0 ...",
+      "t": "offer",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "candidate": "",
+      "from": "p_1",
+      "sdp": "v=0 ...",
+      "t": "answer",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "candidate": "candidate:1 ...",
+      "from": "p_1",
+      "sdp": "",
+      "t": "ice",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "mic": true,
+      "share": false,
+      "t": "media-state",
+      "v": 1
+    },
+    {
+      "status": "dnd",
+      "t": "status",
+      "text": "Heads down",
+      "v": 1
+    },
+    {
+      "action": "raise",
+      "t": "stage",
+      "v": 1
+    },
+    {
+      "active": true,
+      "max_speakers": 3,
+      "queue": [
+        "p_4",
+        "p_5"
+      ],
+      "region": "large1",
+      "speakers": [
+        "p_1",
+        "p_2",
+        "p_3"
+      ],
+      "t": "stage",
+      "v": 1
+    },
+    {
+      "action": "request",
+      "t": "share-request",
+      "target": "",
+      "v": 1
+    },
+    {
+      "action": "approve",
+      "t": "share-request",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "hue": "hsl(30,55%,45%)",
+      "kind": "prompt",
+      "name": "Maya",
+      "requester": "p_2",
+      "t": "share-event",
+      "v": 1
+    },
+    {
+      "hue": "",
+      "kind": "approved",
+      "name": "",
+      "requester": "p_2",
+      "t": "share-event",
+      "v": 1
+    },
+    {
+      "hue": "hsl(30,55%,45%)",
+      "style": "zero",
+      "t": "avatar",
+      "v": 1
+    },
+    {
+      "t": "kick",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "t": "ban",
+      "target": "p_2",
+      "v": 1
+    },
+    {
+      "t": "unban",
+      "target": "Alice",
+      "v": 1
+    },
+    {
+      "rows": [
+        {
+          "bannedAt": 1700000000,
+          "hue": "hsl(30,55%,45%)",
+          "name": "Alice",
+          "username": "alice"
+        }
+      ],
+      "t": "bans",
+      "v": 1
+    },
+    {
+      "action": "grant",
+      "t": "role",
+      "target": "maya",
+      "v": 1
+    },
+    {
+      "rows": [
+        {
+          "hue": "hsl(30,55%,45%)",
+          "name": "Maya",
+          "username": "maya"
+        }
+      ],
+      "t": "roles",
+      "v": 1
+    },
+    {
+      "action": "timeout",
+      "duration_s": 300,
+      "region": "",
+      "t": "mod-action",
+      "target": "maya",
+      "v": 1
+    },
+    {
+      "action": "room_timeout",
+      "duration_s": 300,
+      "region": "pod3",
+      "t": "mod-action",
+      "target": "maya",
+      "v": 1
+    },
+    {
+      "muted": false,
+      "roomTimeouts": [
+        {
+          "region": "pod3",
+          "timeoutMs": 300005
+        }
+      ],
+      "t": "moderation",
+      "timeoutMs": 120045,
+      "v": 1
+    },
+    {
+      "accessToken": "eyJhbGciOiJIUzI1NiJ9.payload.sig",
+      "canPublish": true,
+      "canPublishSources": [
+        "microphone",
+        "screen_share",
+        "screen_share_audio"
+      ],
+      "canSubscribe": true,
+      "expiresAt": 1700000300,
+      "grantId": "grant_1",
+      "identity": "p_1#abcd1234",
+      "room": "voffice-v1:region:large1",
+      "scopeId": "region:large1",
+      "t": "sfu-grant",
+      "url": "wss://sfu.example.test",
+      "v": 1
+    },
+    {
+      "code": "forbidden",
+      "message": "not an admin",
+      "t": "error",
+      "v": 1
+    },
+    {
+      "code": "rate_limited",
+      "id": "m_9",
+      "message": "chat",
+      "t": "error",
+      "v": 1
+    }
+  ]
+}

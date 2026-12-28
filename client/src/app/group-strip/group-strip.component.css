@@ -1,0 +1,391 @@
+:host {
+  display: contents;
+}
+
+.group-strip {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(760px, calc(100vw - 260px));
+  z-index: 6;
+  pointer-events: auto;
+}
+
+.group-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  padding: 4px 6px;
+  background: var(--paper);
+  border: 1px solid var(--brass-deep);
+  border-radius: 10px;
+  box-shadow: var(--hud-shadow);
+  overflow: visible;
+}
+
+.group-chip-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 9px;
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1px solid var(--brass);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color var(--motion-instant) var(--ease-out);
+}
+
+.group-chip:hover:not(:disabled) {
+  border-color: var(--brass-deep);
+}
+
+.group-chip:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.group-chip.is-me {
+  cursor: default;
+  opacity: 0.94;
+}
+
+.group-chip.is-speaking {
+  border: 2px solid var(--sage);
+  padding: 2px 8px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sage) 30%, transparent);
+}
+
+.group-chip.is-locally-muted {
+  border-style: dashed;
+  border-color: var(--ember);
+}
+
+.group-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(42, 33, 24, 0.35);
+}
+
+.group-name {
+  max-width: 104px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-you {
+  color: var(--ink-soft);
+}
+
+.group-ico {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.group-ico-live {
+  color: var(--sage);
+}
+
+.group-ico-muted {
+  color: var(--ember);
+}
+
+.group-ico-share {
+  color: var(--brass-deep);
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.group-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex: none;
+}
+
+.group-bars span {
+  width: 2px;
+  height: 10px;
+  background: var(--sage);
+  border-radius: 1px;
+  transform-origin: bottom;
+  animation: groupSpeak 0.72s ease-in-out infinite alternate;
+}
+
+.group-bars span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.group-bars span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes groupSpeak {
+  0% {
+    transform: scaleY(0.35);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+.group-overflow {
+  flex: none;
+  padding: 3px 7px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  background: var(--paper-2);
+  border: 1px solid var(--brass);
+  border-radius: 8px;
+}
+
+.group-stage-meta {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink-soft);
+  padding-left: 4px;
+  white-space: nowrap;
+}
+
+.group-stage-btn {
+  flex: none;
+  min-height: 28px;
+  padding: 2px 9px;
+  font: inherit;
+  font-size: 11px;
+  background: var(--brass);
+  color: var(--ink);
+  border: 1px solid var(--brass-deep);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.group-stage-btn:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.group-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 210px;
+  padding: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--brass-deep);
+  border-radius: 10px;
+  box-shadow: var(--hud-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 14;
+}
+
+.group-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.group-pop-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.group-pop-close {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--brass);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.group-pop-btn {
+  min-height: 28px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1px solid var(--brass);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.group-pop-btn.is-active {
+  border-color: var(--ember);
+  color: var(--ember);
+}
+
+.group-pop-btn:focus-visible,
+.group-pop-close:focus-visible,
+.group-pop-vol input:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.group-pop-vol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.group-pop-vol input {
+  width: 100%;
+  accent-color: var(--sage);
+}
+
+.group-pop-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .group-strip {
+    top: calc(64px + env(safe-area-inset-top));
+    max-width: calc(100vw - 16px);
+  }
+  .group-strip-row {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .group-strip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .group-popover {
+    position: fixed;
+    top: calc(114px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(260px, calc(100vw - 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-bars span {
+    animation: none;
+  }
+  .group-chip {
+    transition: none;
+  }
+}
+
+/* Liquid Glass theme overrides (:host-context(html[data-theme="glass"])) */
+/* --- group strip -------------------------------------------------------- */
+:host-context(html[data-theme="glass"]) .group-strip-row {
+  padding: 4px 7px;
+  gap: 6px;
+}
+:host-context(html[data-theme="glass"]) .group-chip {
+  border-radius: 999px;
+  min-height: 30px;
+  padding: 3px 10px;
+  background-color: var(--g-fill);
+  border-color: var(--g-line);
+  font-weight: 600;
+  font-size: 12px;
+}
+:host-context(html[data-theme="glass"]) .group-chip:hover:not(:disabled) {
+  background-color: var(--g-fill-2);
+  border-color: var(--g-line-strong);
+}
+:host-context(html[data-theme="glass"]) .group-chip.is-speaking {
+  border: 1px solid var(--g-green-line);
+  background-color: var(--g-green-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 16px rgba(48, 209, 88, 0.24);
+  padding: 3px 10px;
+  color: #d5fae0;
+}
+:host-context(html[data-theme="glass"]) .group-chip.is-locally-muted {
+  border-style: dashed;
+  border-color: var(--g-red-line);
+}
+:host-context(html[data-theme="glass"]) .group-dot {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+:host-context(html[data-theme="glass"]) .group-you {
+  color: var(--g-text-2);
+}
+:host-context(html[data-theme="glass"]) :is(.group-ico-live, .group-bars span) {
+  color: var(--g-green);
+  background-color: var(--g-green);
+}
+:host-context(html[data-theme="glass"]) :is(.group-ico-muted, .group-ico-share) {
+  color: var(--g-accent);
+}
+:host-context(html[data-theme="glass"]) .group-popover {
+  padding: 10px;
+  border-color: var(--g-line);
+  background-color: var(--g-bg-strong);
+}
+:host-context(html[data-theme="glass"]) .group-pop-btn,
+:host-context(html[data-theme="glass"]) .group-pop-close {
+  border-radius: 12px;
+  border-color: var(--g-line);
+  background-color: var(--g-fill);
+  color: var(--g-text);
+}
+:host-context(html[data-theme="glass"]) .group-pop-btn.is-active {
+  border-color: var(--g-red-line);
+  color: var(--g-red-text);
+  background-color: var(--g-red-soft);
+}
+:host-context(html[data-theme="glass"]) :is(.group-stage-meta, .group-pop-vol) {
+  color: var(--g-text-2);
+}
+:host-context(html[data-theme="glass"]) .group-stage-btn {
+  background-color: var(--g-blue-soft);
+  border-color: var(--g-blue-line);
+  border-radius: 999px;
+  color: var(--g-accent);
+}
+:host-context(html[data-theme="glass"]) .group-overflow {
+  background-color: var(--g-fill);
+  border-color: var(--g-line);
+  border-radius: 999px;
+  color: var(--g-text-2);
+}
+:host-context(html[data-theme="glass"]) .group-strip :focus-visible {
+  outline: 2px solid var(--g-focus);
+}

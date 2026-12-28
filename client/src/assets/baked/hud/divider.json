@@ -1,0 +1,93 @@
+{
+  "schema": "voffice-baked-art/1",
+  "artifact": "hud.divider",
+  "name": "HUD chrome — decorative brass divider 96×8",
+  "owner": "Client HUD decorative dividers; replace CSS hairlines in ledger/cabinet/modals where marked.",
+  "family": "hud",
+  "deliveryClass": "deferred-decorative",
+  "kind": "tile",
+  "supersample": 4,
+  "width": 96,
+  "height": 8,
+  "palette": {
+    "brass": [
+      201,
+      151,
+      62
+    ],
+    "brassDark": [
+      124,
+      88,
+      30
+    ],
+    "brassDeep": [
+      168,
+      122,
+      43
+    ],
+    "brassGlint": [
+      255,
+      240,
+      205
+    ],
+    "brassHi": [
+      239,
+      217,
+      167
+    ],
+    "chipPaper": [
+      248,
+      232,
+      205
+    ],
+    "ink": [
+      42,
+      33,
+      24
+    ],
+    "inkSoft": [
+      92,
+      79,
+      64
+    ],
+    "paper": [
+      247,
+      239,
+      223
+    ],
+    "paper2": [
+      239,
+      227,
+      204
+    ],
+    "paperHi": [
+      255,
+      248,
+      236
+    ],
+    "paperShade": [
+      225,
+      209,
+      181
+    ]
+  },
+  "layerRoles": [
+    {
+      "id": "base",
+      "role": "base"
+    },
+    {
+      "id": "ornament",
+      "role": "ornament"
+    }
+  ],
+  "gate": {
+    "hardAlpha": true,
+    "partialAlpha": 0,
+    "distinctColors": 5,
+    "maxColors": 256
+  },
+  "role": "divider",
+  "repeat": "x",
+  "usageNote": "Decorative divider strip; stretch horizontally with pixelated scaling or repeat-x only."
+}

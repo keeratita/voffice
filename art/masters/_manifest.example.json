@@ -1,0 +1,59 @@
+{
+  "_comment": [
+    "Schema example for art/masters/<family>/manifest.json (voffice-art-manifest/1).",
+    "Each family directory holds this manifest plus its layered high-resolution RGBA PNG masters.",
+    "Masters are source art only: they are never copied into client bundles and never resampled at runtime.",
+    "Run `node scripts/bake_art.mjs --check` to verify committed runtime outputs + determinism + gates."
+  ],
+  "schema": "voffice-art-manifest/1",
+  "family": "example-family",
+  "description": "One sentence describing the family and its source masters.",
+  "supersample": 4,
+  "bake": {
+    "sampler": "palette-vote",
+    "coverageThreshold": 0.5,
+    "maxColorDistance": 24
+  },
+  "paletteGroups": {
+    "example-palette": {
+      "description": "Locked token ramp; bake fails on source colours farther than maxColorDistance from every token.",
+      "tokens": {
+        "ink": [42, 51, 80],
+        "paper": [247, 239, 223],
+        "brass": [201, 151, 62]
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "id": "pilot.example.tile",
+      "name": "Human-readable artifact name",
+      "owner": "Which task/module consumes this baked artifact.",
+      "deliveryClass": "boot-critical | contextual-lazy | deferred-decorative",
+      "dependencies": [],
+      "runtime": {
+        "image": "example/tile.png",
+        "meta": "example/tile.json"
+      },
+      "output": {
+        "kind": "tile | nine-slice | image | sheet",
+        "width": 32,
+        "height": 32,
+        "_sheetComment": "For kind=sheet supply frameW, frameH, cols, frameCount instead of width/height."
+      },
+      "layers": [
+        {
+          "id": "base",
+          "file": "example_base@4x.png",
+          "paletteGroup": "example-palette",
+          "role": "base"
+        }
+      ],
+      "outline": { "mode": "none | outside", "paletteGroup": "example-palette", "token": "ink" },
+      "gate": { "maxColors": 256, "hardAlpha": true },
+      "metadata": {
+        "usageNote": "Copied into the generated runtime metadata JSON under `metadata`."
+      }
+    }
+  ]
+}

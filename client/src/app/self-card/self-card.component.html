@@ -1,0 +1,485 @@
+<aside id="selfCard" class="self-card card" [class.is-hidden]="!bridge.officeVisible()" [class.roster-open]="voiceRosterVisible()">
+  <div class="you-tag">
+    <span class="dot" id="meDot" [style.background]="dotColor()"></span>
+    <span id="meName">{{ bridge.name() }}</span>
+  </div>
+  @if (bridge.moderated()) {
+    <div id="moderationNote" class="moderation-note" role="status" aria-live="polite">
+      {{ moderationNote() }}
+    </div>
+  }
+  <div class="self-meta">
+    <div class="who" id="meRole">{{ roleLabel() }}</div>
+    <button
+      id="voiceToggle"
+      class="voice-toggle"
+      type="button"
+      [class.outside]="!voice.active()"
+      [class.speaking]="voiceSelfSpeaking()"
+      [attr.aria-label]="voiceToggleLabel()"
+      [attr.aria-expanded]="voiceRosterOpen()"
+      aria-controls="voiceRoster"
+      (click)="toggleVoiceRoster()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/></svg>
+      <span id="voiceLabel">{{ voice.label() }}</span>
+    </button>
+    @if (miniModeVisible()) {
+      <button
+        id="miniModeBtn"
+        class="tool"
+        type="button"
+        [class.live]="mini.open()"
+        [attr.aria-label]="mini.open() ? 'Mini mode is open' : 'Open Mini mode'"
+        [attr.aria-pressed]="mini.open() ? 'true' : 'false'"
+        [attr.data-tooltip]="mini.open() ? 'Mini mode is open' : 'Mini mode — floating controls'"
+        [attr.title]="mini.open() ? 'Mini mode is open' : 'Mini mode — keep voice controls in a floating window'"
+        (click)="mini.requestOpen()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="12" height="9" rx="1"/><rect x="11" y="11" width="10" height="8" rx="1"/><path d="M14 11v8M11 15h10"/></svg>
+      </button>
+    }
+  </div>
+  <div class="self-actions">
+    <button
+      id="micBtn"
+      class="tool"
+      type="button"
+      [class.live]="bridge.micLive()"
+      [class.locked]="micLocked()"
+      [attr.aria-label]="micLabel()"
+      [attr.aria-pressed]="bridge.micLive()"
+      [attr.aria-disabled]="micLocked()"
+      [attr.data-tooltip]="micTooltip()"
+      (click)="bridge.requestMic()"
+    >
+      <span class="hud-icon" data-icon="mic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/></svg></span>
+    </button>
+    <button
+      #shareButton
+      id="shareBtn"
+      class="tool"
+      type="button"
+      [class.live]="bridge.shareLive()"
+      [class.approved]="bridge.shareRequestApproved()"
+      [class.pending]="bridge.shareRequestPending()"
+      [class.locked]="micLocked()"
+      [attr.aria-label]="shareLabel()"
+      [attr.aria-pressed]="bridge.shareLive() ? 'true' : 'false'"
+      [attr.aria-disabled]="micLocked() ? 'true' : 'false'"
+      aria-haspopup="dialog"
+      aria-controls="shareStartPopover"
+      [attr.aria-expanded]="shareStartPopoverVisible() ? 'true' : 'false'"
+      [attr.data-tooltip]="shareTooltip()"
+      [attr.title]="shareTooltip()"
+      (click)="onShareButtonClick()"
+    >
+      <span class="hud-icon" data-icon="share" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="6" width="16" height="11" rx="1"/><path d="M12 2.5 9.2 5.7h5.6z"/></svg></span>
+    </button>
+    <button
+      id="homeBtn"
+      class="tool"
+      type="button"
+      [class.locked]="homeLocked()"
+      [attr.aria-label]="homeLabel()"
+      [attr.aria-disabled]="homeLocked()"
+      [attr.data-tooltip]="homeTooltip()"
+      (click)="bridge.requestHome()"
+    >
+      <span class="hud-icon" data-icon="run_home" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg></span>
+    </button>
+    <button
+      id="customizerBtn"
+      class="tool"
+      type="button"
+      aria-label="Customize Character"
+      aria-haspopup="dialog"
+      aria-controls="customizerModal"
+      [attr.aria-expanded]="bridge.customizerExpanded()"
+      data-tooltip="Customize Character"
+      (click)="bridge.requestCustomizer()"
+    >
+      <span class="hud-icon" data-icon="customize" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5 20.5 9.5 9 21H3v-6z"/><path d="M14.5 3.5 20.5 9.5"/></svg></span>
+    </button>
+    <button
+      id="namesBtn"
+      class="tool"
+      type="button"
+      [attr.aria-label]="namesLabel()"
+      [attr.aria-pressed]="bridge.namesPressed()"
+      [attr.title]="namesTitle()"
+      data-tooltip="Show or hide object names"
+      (click)="bridge.requestNames()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h9l7 7-7 7H4z"/><path d="M8 12h3"/></svg>
+    </button>
+    <button
+      id="audioBtn"
+      class="tool"
+      type="button"
+      aria-label="Audio settings"
+      aria-haspopup="dialog"
+      aria-controls="audioModal"
+      [attr.aria-expanded]="bridge.audioExpanded()"
+      data-tooltip="Audio settings"
+      (click)="bridge.requestAudio()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>
+    </button>
+    <button
+      id="accountBtn"
+      class="tool"
+      type="button"
+      aria-label="Account settings"
+      data-tooltip="Account settings"
+      (click)="bridge.requestAccount()"
+    >
+      <span class="hud-icon" data-icon="account" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+    </button>
+  </div>
+  @if (bridge.shareRequestPending()) {
+    <div id="shareRequestPending" class="share-request-note" role="status" aria-live="polite">
+      <span>{{ shareLabel() }}</span>
+      <button
+        id="cancelShareRequest"
+        class="share-request-cancel"
+        type="button"
+        aria-label="Cancel your request to present"
+        (click)="onCancelShareRequest()"
+      >Cancel</button>
+    </div>
+  } @else if (bridge.shareRequestApproved()) {
+    <div id="shareRequestApproved" class="share-request-note approved" role="status" aria-live="polite">
+      Approved to present — click the Share button to start.
+    </div>
+  }
+  @if (shareStartPopoverVisible()) {
+    <section
+      id="shareStartPopover"
+      class="share-start-popover voice-roster card"
+      role="dialog"
+      aria-label="Screen share options"
+      (keydown)="onSharePopoverKeydown($event)"
+    >
+      <div class="voice-roster-head">
+        <span class="voice-roster-title">Share your screen</span>
+        <span id="shareStartAudience" class="voice-roster-count">{{ preShareAudienceLabel() }}</span>
+      </div>
+      <div id="shareStartQuality" class="share-quality" role="group" aria-label="Screen-share quality">
+        <span class="share-quality-label">Quality</span>
+        @for (preset of shareQualityPresets; track preset.id) {
+          <button
+            class="share-quality-btn"
+            type="button"
+            [id]="`shareStartQuality-${preset.id}`"
+            [class.active]="bridge.shareQuality() === preset.id"
+            [attr.aria-pressed]="bridge.shareQuality() === preset.id ? 'true' : 'false'"
+            [attr.title]="preset.description"
+            [attr.aria-label]="`${preset.label} screen-share quality`"
+            (click)="onShareQuality(preset.id)"
+          >{{ preset.label }}</button>
+        }
+      </div>
+      @if (mini.open()) {
+        <p id="shareMiniWarning" class="lobby-switch" role="status">
+          Mini mode is open and may be visible on your shared screen.
+        </p>
+      }
+      <div class="share-preview-actions share-start-actions">
+        <button
+          id="shareStartPrimary"
+          class="cbtn share-action share-approve"
+          type="button"
+          [attr.aria-label]="primaryShareLabel()"
+          (click)="onStartShareFromPopover()"
+        >{{ primaryShareLabel() }}</button>
+        <button id="shareStartCancel" class="cbtn" type="button" (click)="closeSharePopover(true)">
+          Cancel
+        </button>
+      </div>
+    </section>
+  }
+  <div
+    #sharePreview
+    id="sharePreview"
+    class="share-preview"
+    [class.is-hidden]="!sharePreviewVisible()"
+    [class.is-collapsed]="bridge.sharePreviewCollapsed()"
+    [attr.aria-hidden]="!sharePreviewVisible()"
+  >
+    <video
+      id="sharePreviewVideo"
+      class="share-preview-video"
+      [class.is-hidden]="bridge.sharePreviewCollapsed()"
+      muted
+      autoplay
+      playsinline
+      aria-label="Your screen preview"
+    ></video>
+    @if (bridge.sharePreviewCollapsed()) {
+      <div id="sharePreviewCollapsedBar" class="share-preview-collapsed-bar" role="group" aria-label="Collapsed screen share">
+        <span class="share-preview-audience">Sharing</span>
+        <span class="share-preview-audience">· {{ watchingLabel() }}</span>
+        @if (requestCount() > 0) {
+          <button
+            id="sharePreviewRequestsBtn"
+            class="cbtn share-action share-approve"
+            type="button"
+            [attr.aria-label]="`Show ${requestCount()} screen-share requests`"
+            (click)="expandPreview()"
+          >Requests {{ requestCount() }}</button>
+        }
+        <button id="shareStopCollapsed" class="cbtn share-action" type="button" aria-label="Stop sharing your screen" (click)="bridge.requestShare()">Stop</button>
+        <button id="sharePreviewExpand" class="cbtn share-action" type="button" aria-label="Expand screen preview" (click)="expandPreview()">Expand</button>
+      </div>
+    } @else {
+      <div class="share-preview-head">
+        <span id="sharePreviewLabel">Your screen</span>
+        <span id="sharePreviewAudience" class="share-preview-audience" role="status" aria-live="polite">{{ shareAudienceLabel() }}</span>
+        <button
+          id="sharePreviewCollapse"
+          class="icon-btn share-preview-collapse"
+          type="button"
+          aria-label="Collapse screen preview"
+          (click)="collapsePreview()"
+        >▾</button>
+      </div>
+      @if (bridge.shareAudienceNames().length > 0) {
+        <div id="shareAudienceNames" class="share-audience-names" role="list" aria-label="People watching your screen">
+          <span class="share-audience-label">Watching:</span>
+          @for (name of bridge.shareAudienceNames(); track $index) {
+            <span class="share-viewer" role="listitem">{{ name }}</span>
+          }
+        </div>
+      }
+      <div class="share-preview-audio">
+        <button
+          id="shareAudioToggle"
+          class="cbtn share-action share-audio-toggle"
+          type="button"
+          [class.muted]="bridge.shareAudioMuted()"
+          [attr.aria-label]="shareAudioLabel()"
+          [attr.title]="shareAudioLabel()"
+          [attr.aria-pressed]="bridge.shareAudioMuted() ? 'true' : 'false'"
+          [attr.aria-disabled]="!bridge.shareHasAudio() ? 'true' : 'false'"
+          [disabled]="!bridge.shareHasAudio()"
+          (click)="bridge.requestToggleShareAudio()"
+        >
+          {{ shareAudioLabel() }}
+        </button>
+      </div>
+      <div id="shareQuality" class="share-quality" role="group" aria-label="Screen-share quality">
+        <span class="share-quality-label">Quality</span>
+        @for (preset of shareQualityPresets; track preset.id) {
+          <button
+            class="share-quality-btn"
+            type="button"
+            [id]="`shareQuality-${preset.id}`"
+            [class.active]="bridge.shareQuality() === preset.id"
+            [attr.aria-pressed]="bridge.shareQuality() === preset.id ? 'true' : 'false'"
+            [attr.title]="preset.description"
+            [attr.aria-label]="`${preset.label} screen-share quality`"
+            (click)="onShareQuality(preset.id)"
+          >{{ preset.label }}</button>
+        }
+      </div>
+      <div class="share-preview-actions">
+        <button
+          id="shareStop"
+          class="cbtn share-action"
+          type="button"
+          aria-label="Stop sharing your screen"
+          (click)="bridge.requestShare()"
+        >
+          Stop sharing
+        </button>
+        <button
+          id="shareReplace"
+          class="cbtn share-action"
+          type="button"
+          aria-label="Replace the shared screen"
+          (click)="bridge.requestReplaceShare()"
+        >
+          Replace
+        </button>
+        <button
+          id="sharePinMovement"
+          class="cbtn share-action share-pin-toggle"
+          type="button"
+          [class.active]="bridge.sharePinMovement()"
+          [attr.aria-pressed]="bridge.sharePinMovement() ? 'true' : 'false'"
+          aria-label="Pin movement while sharing"
+          title="Pin movement while sharing — stay in this region"
+          (click)="onToggleSharePin()"
+        >Pin movement while sharing</button>
+      </div>
+      @if (bridge.shareRequests().length > 0) {
+        <div id="shareRequests" class="share-requests" role="group" aria-label="People asking to present">
+          <div class="share-requests-title">Asking to present</div>
+          @for (req of bridge.shareRequests(); track req.id) {
+            <div class="share-request-row" [attr.data-requester]="req.id">
+              <span class="share-request-dot" [style.background]="req.hue" aria-hidden="true"></span>
+              <span class="share-request-name">{{ req.name }} wants to present</span>
+              <button
+                class="share-approve"
+                type="button"
+                [attr.aria-label]="`Hand over to ${req.name}`"
+                (click)="onRespondShareRequest(req.id, true)"
+              >Hand over</button>
+              <button
+                class="share-deny"
+                type="button"
+                [attr.aria-label]="`Decline ${req.name}'s request to present`"
+                (click)="onRespondShareRequest(req.id, false)"
+              >Decline</button>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+  <section
+    id="voiceRoster"
+    class="voice-roster card"
+    tabindex="-1"
+    [class.beside-share]="sharePreviewVisible() && !bridge.sharePreviewCollapsed()"
+    role="region"
+    aria-label="Voice roster"
+    [class.is-hidden]="!voiceRosterVisible()"
+  >
+    <div class="voice-roster-head">
+      <span class="voice-roster-title">{{ voiceRosterHeading() }}</span>
+      <span class="voice-roster-count">{{ voiceCountLabel() }}</span>
+    </div>
+    @if (!voice.active()) {
+      <div id="voiceOutsideCopy" class="voice-empty">
+        Outside voice area — walk into a region or near someone to use voice, mic and screen
+        share.
+      </div>
+    } @else if (stage(); as activeStage) {
+      <div id="voiceStage" class="voice-stage" role="group" aria-label="Listen-only stage">
+        <p id="voiceStageNote" class="voice-stage-note">
+          Listen-only stage — microphones and screen share are off for listeners; speakers rotate
+          from the queue.
+        </p>
+        <div class="voice-stage-block">
+          <h4>On stage</h4>
+          <div id="voiceStageSpeakers" class="voice-member-list">
+            @for (member of activeStage.speakers; track member.id) {
+              <div
+                class="voice-member stage-speaker"
+                [class.is-me]="member.isMe"
+                [class.speaking]="member.speaking"
+                [attr.data-mic]="member.micLive ? 'on' : 'off'"
+                [attr.data-speaking]="member.speaking ? 'true' : 'false'"
+                [attr.aria-label]="`${member.name}${member.isMe ? ' (you)' : ''} — speaker, ${member.micLive ? 'mic on' : 'muted'}${member.speaking ? ', speaking' : ''}`"
+              >
+                <span class="voice-dot" [style.background]="member.hue" aria-hidden="true"></span>
+                <span class="voice-member-info">
+                  <span class="voice-member-name">
+                    {{ member.name }}
+                    @if (member.isMe) { <span class="member-you">You</span> }
+                    <span class="stage-role">Speaker</span>
+                  </span>
+                  <span class="voice-member-status">
+                    <span class="voice-mic" [class.on]="member.micLive">{{
+                      member.micLive ? "Mic on" : "Muted"
+                    }}</span>
+                    @if (member.speaking) {
+                      <span class="voice-speaking">Speaking</span>
+                    }
+                  </span>
+                </span>
+              </div>
+            } @empty {
+              <div class="voice-empty">No speakers on stage.</div>
+            }
+          </div>
+        </div>
+        <div class="voice-stage-block">
+          <h4>Speaker queue</h4>
+          @if (activeStage.queue.length > 0) {
+            <ol id="voiceStageQueue" class="voice-stage-queue">
+              @for (member of activeStage.queue; track member.id) {
+                <li class="voice-stage-queue-item" [class.is-me]="member.isMe">
+                  <span class="stage-queue-pos">{{ $index + 1 }}</span>
+                  <span class="voice-dot" [style.background]="member.hue" aria-hidden="true"></span>
+                  <span class="stage-queue-name">
+                    {{ member.name }}
+                    @if (member.isMe) { <span class="member-you">You</span> }
+                  </span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <div id="voiceStageQueueEmpty" class="voice-empty">No one is waiting to speak.</div>
+          }
+        </div>
+        <div class="voice-stage-actions">
+          @if (isStageListener()) {
+            @if (stageQueued()) {
+              <span id="voiceStageQueueStatus" class="voice-stage-status" role="status">
+                You're #{{ stageQueuePosition() }} in line for the stage.
+              </span>
+              <button
+                id="cancelHandBtn"
+                class="stage-action-btn"
+                type="button"
+                aria-label="Cancel your request to speak"
+                (click)="cancelHand()"
+              >Cancel request</button>
+            } @else {
+              <button
+                id="raiseHandBtn"
+                class="stage-action-btn primary"
+                type="button"
+                aria-label="Raise your hand to speak"
+                (click)="raiseHand()"
+              >Raise hand to speak</button>
+            }
+          } @else if (isStageSpeaker()) {
+            <span class="voice-stage-status">You're on stage — unmute to speak.</span>
+            <button
+              id="yieldStageBtn"
+              class="stage-action-btn"
+              type="button"
+              aria-label="Leave the stage"
+              (click)="yieldStage()"
+            >Leave stage</button>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="voice-member-list">
+        @for (member of voice.members(); track member.id) {
+          <div
+            class="voice-member"
+            [class.is-me]="member.isMe"
+            [class.speaking]="member.speaking"
+            [attr.data-mic]="member.micLive ? 'on' : 'off'"
+            [attr.data-speaking]="member.speaking ? 'true' : 'false'"
+            [attr.aria-label]="`${member.name}${member.isMe ? ' (you)' : ''} — ${member.micLive ? 'mic on' : 'muted'}${member.speaking ? ', speaking' : ''}`"
+          >
+            <span class="voice-dot" [style.background]="member.hue" aria-hidden="true"></span>
+            <span class="voice-member-info">
+              <span class="voice-member-name">
+                {{ member.name }}
+                @if (member.isMe) { <span class="member-you">You</span> }
+              </span>
+              <span class="voice-member-status">
+                <span class="voice-mic" [class.on]="member.micLive">{{
+                  member.micLive ? "Mic on" : "Muted"
+                }}</span>
+                @if (member.speaking) {
+                  <span class="voice-speaking">Speaking</span>
+                }
+              </span>
+            </span>
+          </div>
+        } @empty {
+          <div class="voice-empty">No one is in voice with you yet.</div>
+        }
+      </div>
+    }
+  </section>
+</aside>

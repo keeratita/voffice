@@ -1,0 +1,44 @@
+@if (bridge.officeVisible() && coarse()) {
+  <button
+    id="virtualDpadToggle"
+    class="virtual-dpad-toggle"
+    type="button"
+    [class.is-hidden]="blocked()"
+    [class.active]="enabled()"
+    [attr.aria-pressed]="enabled() ? 'true' : 'false'"
+    [attr.aria-label]="enabled() ? 'Hide movement D-pad' : 'Show movement D-pad'"
+    aria-controls="virtualDpad"
+    (click)="toggle()"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.2" />
+      <circle cx="12" cy="12" r="2.2" />
+      <path d="M12 4v5M12 15v5M4 12h5M15 12h5" />
+    </svg>
+  </button>
+  @if (enabled()) {
+    <div
+      #pad
+      id="virtualDpad"
+      class="virtual-dpad"
+      [class.is-hidden]="blocked()"
+      [class.is-dragging]="dragging()"
+      [class.is-running]="run()"
+      role="group"
+      aria-label="Movement touch pad"
+      aria-roledescription="virtual joystick"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerCancel($event)"
+      (lostpointercapture)="onLostPointerCapture($event)"
+    >
+      <svg class="virtual-dpad-ring" viewBox="0 0 112 112" aria-hidden="true">
+        <circle cx="56" cy="56" r="52" />
+        <circle cx="56" cy="56" r="41" class="run-ring" />
+        <path d="M56 8v16M56 88v16M8 56h16M88 56h16" />
+      </svg>
+      <span class="virtual-dpad-knob" [style.transform]="knobTransform()" aria-hidden="true"></span>
+    </div>
+  }
+}

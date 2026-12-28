@@ -1,0 +1,62 @@
+{
+  "schema": "voffice-soak-100/1",
+  "generatedAt": "2026-12-25T02:51:37.513Z",
+  "durationSeconds": 8,
+  "clients": 100,
+  "joined": 100,
+  "framesReceived": 55194,
+  "bytesReceived": 11950243,
+  "tick": {
+    "count": 167,
+    "perSecond": 20.88,
+    "meanUs": 280.29,
+    "p95UpperBoundUs": 2000,
+    "p95Bucket": "tick_us_le_2000",
+    "p99UpperBoundUs": 5000,
+    "p99Bucket": "tick_us_le_5000",
+    "histogram": {
+      "le500": 130,
+      "le1000": 151,
+      "le2000": 160,
+      "le5000": 167,
+      "le10000": 167,
+      "inf": 167
+    }
+  },
+  "server": {
+    "rssMb": {
+      "count": 9,
+      "p50": 66,
+      "p95": 66,
+      "max": 66
+    },
+    "rssGrowthMb": 0,
+    "fds": {
+      "count": 9,
+      "p50": 118,
+      "p95": 129,
+      "max": 129
+    },
+    "fdGrowth": 0,
+    "egressBytes": 1252776,
+    "egressBytesPerSecond": 156597,
+    "wsBytesOut": 11950243,
+    "wsOpensDelta": 0,
+    "presencePushesDelta": 59,
+    "relayRateLimitedDelta": 0,
+    "joins": 100
+  },
+  "profile": "release",
+  "budgets": {
+    "tickP95Us": 2000,
+    "tickP99Us": 5000,
+    "rssMb": 180,
+    "egressBytesPerSecond": 1000000
+  },
+  "admin": [
+    "configured",
+    "configured"
+  ],
+  "failures": [],
+  "passed": true
+}

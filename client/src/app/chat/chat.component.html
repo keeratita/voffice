@@ -1,0 +1,802 @@
+<aside
+  id="chatLedger"
+  class="ledger card chat-ledger"
+  aria-label="Chat ledger"
+  [class.is-hidden]="!ledgerVisible()"
+  (keydown)="onLedgerKeydown($event)"
+>
+  <header class="ledger-head">
+    <span class="ledger-crest" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 6.5h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6l-4.5 3.5V16.5H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z" />
+        <path d="M7.5 10.5h9M7.5 13.5h5.5" />
+      </svg>
+    </span>
+    <div class="ledger-heading">
+      <h2 class="ledger-title">Chat</h2>
+    </div>
+    <div class="ledger-tools">
+      <button
+        id="chatSearchToggle"
+        class="ledger-tool"
+        type="button"
+        [class.active]="bridge.searchOpen()"
+        [attr.aria-pressed]="bridge.searchOpen() ? 'true' : 'false'"
+        [attr.aria-label]="bridge.searchOpen() ? 'Close chat search' : 'Search chat'"
+        [attr.title]="bridge.searchOpen() ? 'Close chat search' : 'Search chat'"
+        (click)="onToggleSearch()"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <circle cx="6.8" cy="6.8" r="4.3" /><path d="m10 10 4 4" />
+        </svg>
+      </button>
+      <button
+        id="chatSoundToggle"
+        class="ledger-tool"
+        type="button"
+        [class.off]="!bridge.soundEnabled()"
+        [attr.aria-pressed]="bridge.soundEnabled() ? 'true' : 'false'"
+        [attr.aria-label]="soundLabel()"
+        [attr.title]="soundLabel()"
+        (click)="onToggleSound()"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 6h2.5l3-2.6v9.2l-3-2.6H2.5z" />
+          @if (bridge.soundEnabled()) {
+            <path d="M9.6 5.4a3.6 3.6 0 0 1 0 5.2M11.3 3.6a5.7 5.7 0 0 1 0 8.8" />
+          } @else {
+            <path d="m9.5 6 3 4m0-4-3 4" />
+          }
+        </svg>
+      </button>
+      <button
+        id="chatNotifyToggle"
+        class="ledger-tool"
+        type="button"
+        [class.off]="!bridge.notifyEnabled()"
+        [attr.aria-pressed]="bridge.notifyEnabled() ? 'true' : 'false'"
+        [attr.aria-disabled]="notificationsAvailable() ? 'false' : 'true'"
+        [attr.aria-label]="notifyLabel()"
+        [attr.title]="notifyLabel()"
+        [disabled]="!notificationsAvailable()"
+        (click)="onToggleNotify()"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 10.5c.7-1 .9-2.2.9-3.6a3.1 3.1 0 0 1 6.2 0c0 1.4.2 2.6.9 3.6z" />
+          <path d="M6.7 12.2a1.4 1.4 0 0 0 2.6 0" />
+          @if (bridge.notifyEnabled()) {
+            <circle cx="12.6" cy="3.4" r="1.1" fill="currentColor" stroke="none" />
+          }
+        </svg>
+      </button>
+      <button id="ledgerClose" class="icon-btn ledger-close" aria-label="Collapse chat" type="button" (click)="onClose()">
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 8 11l5-4.5" /></svg>
+      </button>
+    </div>
+  </header>
+  <div #tablist class="tabs" role="tablist" aria-label="Chat channels">
+    @for (tab of tabViews(); track tab.tab) {
+      <button
+        class="ltab"
+        [id]="tab.id"
+        [attr.data-tab]="tab.tab"
+        type="button"
+        role="tab"
+        aria-controls="feed"
+        [class.active]="bridge.activeTab() === tab.tab"
+        [class.has-unread]="tab.unread > 0"
+        [attr.aria-label]="tab.ariaLabel"
+        [attr.aria-selected]="bridge.activeTab() === tab.tab ? 'true' : 'false'"
+        [attr.data-unread]="tab.unread > 0 ? tab.unread : null"
+        [tabIndex]="bridge.activeTab() === tab.tab ? 0 : -1"
+        (click)="onTabClick(tab.tab)"
+        (keydown)="onTabKeydown($event, tab.tab)"
+      ><span class="ltab-label">{{ tab.label }}</span>@if (tab.unread > 0) {<span class="ltab-badge" aria-hidden="true">{{ tab.unread }}</span>}</button>
+    }
+  </div>
+
+  @if (bridge.searchOpen()) {
+    <div id="chatSearchBar" class="ledger-search" role="search" aria-label="Search chat messages">
+      <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <circle cx="6.8" cy="6.8" r="4.3" /><path d="m10 10 4 4" />
+      </svg>
+      <input
+        id="chatSearchInput"
+        #chatSearchInput
+        type="search"
+        maxlength="64"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search this channel…"
+        aria-label="Search chat messages"
+        [value]="bridge.searchQuery()"
+        (input)="onLedgerSearchInput($event)"
+        (keydown)="onLedgerSearchKeydown($event)"
+      />
+      <button id="chatSearchSubmit" class="search-btn" type="button" aria-label="Run chat search" (click)="onLedgerSearchSubmit()">Search</button>
+      <button id="chatSearchClose" class="search-close" type="button" aria-label="Close chat search" (click)="onCloseSearch()">✕</button>
+      @if (searchMode() || bridge.searchLoading()) {
+        <span id="chatSearchStatus" class="search-status" role="status" aria-live="polite">{{ searchSummary() }}</span>
+      }
+    </div>
+  }
+  @if (inMessagesInbox()) {
+    <section id="dmInbox" class="dm-inbox" aria-label="Direct messages inbox">
+      <div class="dm-inbox-head">
+        <h3 class="dm-inbox-title">Messages</h3>
+        <button id="newDmBtn" class="dm-new-btn" type="button" (click)="onOpenNewDm()">
+          + New DM
+        </button>
+      </div>
+      <div class="picker-search">
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="6.8" cy="6.8" r="4.3" /><path d="m10 10 4 4" />
+        </svg>
+        <input
+          id="dmInboxSearch"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search conversations…"
+          aria-label="Search conversations"
+          [value]="inboxQuery()"
+          (input)="onInboxSearchInput($event)"
+        />
+      </div>
+      <div id="dmThreadList" class="dm-inbox-list" role="group" aria-label="Conversations">
+        @for (thread of filteredThreads(); track thread.threadKey) {
+          <button
+            class="dm-thread-row"
+            type="button"
+            [attr.data-thread]="thread.threadKey"
+            [attr.aria-label]="`Open conversation with ${thread.title}${thread.unread > 0 ? `, ${thread.unread} unread` : ''}`"
+            (click)="onSelectThread(thread.threadKey)"
+          >
+            <span class="peer-chip" [style.background]="thread.hue" aria-hidden="true">{{ initialOf(thread.title) }}</span>
+            <span class="dm-thread-body">
+              <span class="dm-thread-top">
+                <span class="dm-thread-name">{{ thread.title }}</span>
+                <span class="dm-thread-time">{{ formatThreadTime(thread.lastTs) }}</span>
+              </span>
+              <span class="dm-thread-snippet">
+                {{ thread.lastHasAttachment && !thread.lastText ? "Image attachment" : thread.lastText || "Start the conversation" }}
+              </span>
+            </span>
+            @if (thread.unread > 0) {
+              <span class="dm-thread-unread" aria-hidden="true">{{ thread.unread }}</span>
+            }
+          </button>
+        } @empty {
+          <div class="picker-empty">
+            No conversations yet. Click “+ New DM” to message a colleague or group.
+          </div>
+        }
+      </div>
+    </section>
+  }
+  @if (whisperPickerVisible()) {
+    <section id="whisperPicker" class="whisper-picker" aria-label="Choose who to message">
+      <div class="picker-head">
+        <button class="dm-thread-back" type="button" aria-label="Back to Messages" (click)="onCloseNewDm()">←</button>
+        <h3 class="picker-title">New message</h3>
+      </div>
+      <div class="picker-mode-row">
+        <button
+          id="groupWhisperToggle"
+          class="picker-mode-toggle"
+          type="button"
+          [class.active]="groupMode()"
+          [attr.aria-pressed]="groupMode() ? 'true' : 'false'"
+          aria-label="Group whisper mode"
+          (click)="onToggleGroupMode()"
+        >
+          <span class="picker-mode-mark" aria-hidden="true">＋</span>
+          <span class="picker-mode-label">Group</span>
+        </button>
+        <span class="picker-mode-hint">Pick 2+ colleagues for a group DM</span>
+      </div>
+      <div class="picker-search">
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="6.8" cy="6.8" r="4.3" /><path d="m10 10 4 4" />
+        </svg>
+        <input
+          id="whisperSearch"
+          #whisperSearch
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search name or @handle…"
+          aria-label="Find a colleague to whisper to"
+          [value]="pickerQuery()"
+          (input)="onSearchInput($event)"
+          (keydown)="onSearchKeydown($event)"
+        />
+        @if (pickerQuery()) {
+          <button class="picker-clear" type="button" aria-label="Clear search" (click)="onClearSearch()">✕</button>
+        }
+      </div>
+      @if (groupMode()) {
+        <div id="whisperGroupTray" class="group-tray" role="group" aria-label="Group recipients">
+          <div class="group-tray-list">
+            @for (member of selectedGroupMembers(); track member.username) {
+              <button
+                class="group-chip"
+                type="button"
+                [attr.data-username]="member.username"
+                [attr.aria-label]="`Remove ${member.name} from group`"
+                (click)="onRemoveGroupMember(member.username)"
+              >
+                <span class="group-chip-dot" [style.background]="member.hue" aria-hidden="true"></span>
+                <span class="group-chip-name">{{ member.name }}</span>
+                <span class="group-chip-x" aria-hidden="true">✕</span>
+              </button>
+            }
+            @if (selectedGroupMembers().length < 2) {
+              <span class="group-tray-hint">Pick at least 2 colleagues…</span>
+            }
+          </div>
+          <button
+            id="startGroupWhisper"
+            class="group-start"
+            type="button"
+            [disabled]="groupStartDisabled()"
+            [attr.aria-label]="`Start group whisper with ${selectedGroupMembers().length} colleagues`"
+            (click)="onStartGroupWhisper()"
+          >Start group ({{ selectedGroupMembers().length }})</button>
+        </div>
+      }
+      @if (bridge.directoryPhase() === "loading" && bridge.directory().length === 0) {
+        <div class="picker-status" role="status">Looking up the office directory…</div>
+      } @else {
+        <div id="whisperPeers" class="picker-list" role="group" aria-label="Colleagues">
+          @for (member of filteredMembers(); track member.username) {
+            <button
+              class="peer-row"
+              type="button"
+              [class.selected]="groupMode() && groupSelected().includes(member.username)"
+              [attr.data-username]="member.username"
+              [attr.data-selected]="
+                groupMode() && groupSelected().includes(member.username) ? 'true' : null
+              "
+              [attr.aria-pressed]="
+                groupMode()
+                  ? groupSelected().includes(member.username)
+                    ? 'true'
+                    : 'false'
+                  : null
+              "
+              [attr.aria-label]="
+                groupMode() ? groupMemberAria(member) : memberAria(member)
+              "
+              (click)="groupMode() ? onToggleGroupMember(member) : onPickMember(member)"
+            >
+              <span class="peer-chip" [style.background]="member.hue" aria-hidden="true">{{ initialOf(member.name) }}</span>
+              <span class="peer-text">
+                <span class="peer-name">{{ member.name }}</span>
+                <span class="peer-handle">@{{ member.username }}</span>
+              </span>
+              @if (groupMode()) {
+                @if (groupSelected().includes(member.username)) {
+                  <span class="peer-check" aria-hidden="true">✓</span>
+                } @else {
+                  <span class="peer-presence" [class.online]="member.online">
+                    <span class="peer-dot" aria-hidden="true"></span>
+                    {{ member.online ? "Online" : "Offline" }}
+                  </span>
+                }
+              } @else {
+                <span class="peer-presence" [class.online]="member.online">
+                  <span class="peer-dot" aria-hidden="true"></span>
+                  {{ member.online ? "Online" : "Offline" }}
+                </span>
+              }
+            </button>
+          }
+          @if (manualHandle(); as handle) {
+            <button
+              class="peer-row peer-manual"
+              type="button"
+              [class.selected]="groupMode() && groupSelected().includes(handle)"
+              [attr.data-username]="handle"
+              [attr.data-selected]="
+                groupMode() && groupSelected().includes(handle) ? 'true' : null
+              "
+              [attr.aria-label]="
+                groupMode()
+                  ? `${groupSelected().includes(handle) ? 'Remove' : 'Add'} @${handle} ${
+                      groupSelected().includes(handle) ? 'from' : 'to'
+                    } group whisper`
+                  : `Whisper to @${handle}`
+              "
+              (click)="onPickHandle(handle)"
+            >
+              <span class="peer-chip peer-chip--ghost" aria-hidden="true">@</span>
+              <span class="peer-text">
+                <span class="peer-name">@{{ handle }}</span>
+                <span class="peer-handle">Not listed yet — checked when you send</span>
+              </span>
+              @if (groupMode()) {
+                <span class="peer-action">
+                  {{ groupSelected().includes(handle) ? "✓ Added" : "Add" }}
+                </span>
+              } @else {
+                <span class="peer-action">Whisper</span>
+              }
+            </button>
+          }
+          @if (filteredMembers().length === 0 && !manualHandle()) {
+            <div class="picker-empty">
+              @if (pickerQuery().trim()) {
+                No colleague matches “{{ pickerQuery().trim() }}”. Try a @handle or clear the search.
+              } @else {
+                No colleagues to list yet — click an avatar in the office or type a @handle.
+              }
+            </div>
+          }
+        </div>
+        @if (bridge.directoryPhase() === "error") {
+          <div class="picker-error" role="alert">
+            <span>Directory unavailable — type a @handle above.</span>
+            <button id="retryDirectory" class="picker-retry" type="button" (click)="onRetryDirectory()">Try again</button>
+          </div>
+        } @else {
+          <div class="picker-foot">
+            Offline colleagues get it when they next sign in (kept up to 24h).
+          </div>
+        }
+      }
+    </section>
+  }
+
+  <div id="whisperTo" class="whisper-to" [class.is-hidden]="!bridge.whisperName()">
+    <button
+      id="dmBackBtn"
+      class="dm-thread-back"
+      type="button"
+      aria-label="Back to Messages"
+      (click)="onBackToInbox()"
+    >←</button>
+    <span class="whisper-kicker">{{ whisperIsGroup() ? "Group" : "DM" }}</span>
+    <span class="whisper-target">
+      @if (whisperIsGroup()) {
+        <span id="whisperToGroup" class="whisper-group" role="group" aria-label="Group recipients">
+          @for (member of bridge.whisperGroupMembers(); track member.username) {
+            <span
+              class="whisper-group-chip"
+              [attr.data-username]="member.username"
+            >
+              <span class="whisper-group-dot" [style.background]="member.hue" aria-hidden="true"></span>
+              <span class="whisper-group-name">{{ member.name }}</span>
+            </span>
+          }
+        </span>
+      } @else {
+        <span
+          class="whisper-dot"
+          [class.online]="bridge.whisperStatus() === 'online'"
+          [class.offline]="bridge.whisperStatus() === 'offline'"
+          aria-hidden="true"
+        ></span>
+        <span id="whisperToName">{{ bridge.whisperName() ?? "" }}</span>
+        @if (bridge.whisperHandle()) {
+          <span id="whisperToHandle" class="whisper-handle">@{{ bridge.whisperHandle() }}</span>
+        }
+      }
+    </span>
+    @if (whisperIsGroup()) {
+      <span id="whisperToStatus" class="whisper-status">{{ bridge.whisperGroupMembers().length }} people</span>
+    } @else if (bridge.whisperStatus() === "online") {
+      <span id="whisperToStatus" class="whisper-status">online</span>
+    } @else if (bridge.whisperStatus() === "offline") {
+      <span id="whisperToStatus" class="whisper-status offline">offline · will get it</span>
+    }
+    <button
+      id="whisperClear"
+      class="icon-btn whisper-clear"
+      aria-label="Clear whisper addressee"
+      type="button"
+      (click)="onClearWhisper()"
+    >✕</button>
+  </div>
+
+  <div id="feed" #feed class="feed" role="tabpanel" aria-live="polite" [attr.aria-labelledby]="activeTabElementId()" [class.is-hidden]="inMessagesInbox() || whisperPickerVisible()" (scroll)="onFeedScroll()">
+    @if (ledgerVisible()) {
+    @if (inThreadView() && bridge.historyHasMore()) {
+      <div class="feed-history">
+        <button
+          id="loadOlderHistory"
+          class="history-load-btn"
+          type="button"
+          [disabled]="bridge.historyLoading()"
+          [attr.aria-label]="bridge.historyLoading() ? 'Loading older messages' : 'Load older messages'"
+          (click)="onLoadOlder()"
+        >
+          {{ bridge.historyLoading() ? "Loading older…" : "Load older messages" }}
+        </button>
+      </div>
+    }
+    @if (regionEmpty()) {
+      <div class="note channel-empty">
+        <div class="who">open floor</div>
+        <div>no channel here — walk into a region to read and post to it</div>
+      </div>
+    } @else {
+      @for (note of visibleNotes(); track note.key) {
+        @if (bridge.firstUnreadId() === note.id && !searchMode()) {
+          <div class="unread-divider" role="separator" aria-label="New messages">New messages</div>
+        }
+        <div
+          class="note"
+          [class.me]="note.me"
+          [class.whisper]="note.kind === 'whisper'"
+          [class.pending]="note.status === 'pending'"
+          [class.failed]="note.status === 'failed'"
+          [class.mentioned]="note.mentionsMe"
+          [class.search-hit]="searchMode()"
+          [attr.data-message-id]="note.id"
+          [attr.data-status]="note.status"
+        >
+          @if (note.replyTo) {
+            <div class="note-quote" aria-label="Replied message">
+              <span aria-hidden="true">↩</span>
+              <span>{{ replySnippet(note.replyTo) }}</span>
+            </div>
+          }
+          <div class="note-head">
+            <div class="note-meta">
+              <div class="who" [style.color]="note.color">{{ note.label }}</div>
+              @if (note.groupId) {
+                <span class="note-group-tag" aria-label="Group message">Group</span>
+              }
+              @if (note.editedLabel) {
+                <span class="note-edited" [attr.title]="note.editedTitle" [attr.aria-label]="note.editedTitle">{{ note.editedLabel }}</span>
+              }
+              @if (note.time) {
+                <time class="note-time" [attr.datetime]="note.isoTime">{{ note.time }}</time>
+              }
+            </div>
+            @if (note.status === "sent") {
+              <button
+                class="note-more-btn"
+                type="button"
+                aria-label="Message actions"
+                [attr.aria-expanded]="openMenuFor() === note.id ? 'true' : 'false'"
+                (click)="onToggleNoteMenu(note.id)"
+              >⋮</button>
+              <span class="note-actions-pill" [class.is-pinned]="openMenuFor() === note.id || confirmDeleteId() === note.id">
+                <button
+                  class="note-pill-btn note-reply-btn"
+                  type="button"
+                  [attr.aria-label]="`Quote reply to ${note.who}`"
+                  (click)="onQuoteReply(note)"
+                >↩</button>
+                @if (note.me) {
+                  @if (confirmDeleteId() === note.id) {
+                    <span
+                      id="noteDeleteConfirm"
+                      class="note-manage note-delete-confirm"
+                      role="group"
+                      aria-label="Confirm delete message"
+                      [attr.data-confirm-id]="note.id"
+                    >
+                      <span class="note-delete-question">Delete?</span>
+                      <button
+                        class="note-delete-confirm-btn note-edit-btn"
+                        type="button"
+                        [attr.aria-label]="`Confirm deleting message: ${note.text || 'image'}`"
+                        (click)="onConfirmDelete(note)"
+                      >Confirm</button>
+                      <button
+                        class="note-delete-cancel-btn note-edit-cancel"
+                        type="button"
+                        aria-label="Cancel deleting message"
+                        (click)="onCancelDelete()"
+                      >Cancel</button>
+                    </span>
+                  } @else {
+                    <button
+                      class="note-pill-btn note-edit-btn"
+                      type="button"
+                      [attr.aria-label]="`Edit message: ${note.text || 'image'}`"
+                      (click)="beginEdit(note)"
+                    >Edit</button>
+                    <button
+                      class="note-pill-btn note-delete-btn"
+                      type="button"
+                      [attr.aria-label]="`Delete message: ${note.text || 'image'}`"
+                      (click)="onDeleteNote(note)"
+                    >Delete</button>
+                  }
+                }
+              </span>
+            }
+          </div>
+          @if (editingId() === note.id) {
+            <form class="note-edit-form" (submit)="onSaveEdit(note, $event)">
+              <input
+                #editInput
+                id="noteEditInput"
+                class="note-edit-input"
+                type="text"
+                maxlength="512"
+                autocomplete="off"
+                aria-label="Edit message"
+                [value]="editingText()"
+                (input)="onEditInput($event)"
+                (keydown)="onEditKeydown($event, note)"
+              />
+              <button class="note-edit-save" type="submit">Save</button>
+              <button class="note-edit-cancel" type="button" (click)="cancelEditAndFocus()">Cancel</button>
+            </form>
+          } @else if (note.richSegments.length > 0) {
+            <div class="note-text">@for (segment of note.richSegments; track $index) {@if (segment.href) {<a class="note-link" [href]="segment.href" target="_blank" rel="noopener noreferrer">{{ segment.text }}</a>} @else {<span [class.mention]="segment.mention">{{ segment.text }}</span>}}</div>
+          }
+          @if (note.attachment; as attachment) {
+            <a
+              class="note-image-link"
+              [href]="attachmentUrl(attachment.id)"
+              target="_blank"
+              rel="noopener noreferrer"
+              [attr.aria-label]="`Open image attached by ${note.who}`"
+            >
+              <img
+                class="note-image"
+                [src]="attachmentUrl(attachment.id)"
+                [attr.width]="attachment.width"
+                [attr.height]="attachment.height"
+                [attr.alt]="`Image attached by ${note.who}`"
+                loading="lazy"
+                decoding="async"
+              />
+            </a>
+          }
+          @if (note.status === "sent") {
+            <div class="note-reactions" role="group" [attr.aria-label]="`Reactions for ${note.who}'s message`">
+              @for (reaction of note.reactions; track reaction.emoji) {
+                <button
+                  class="reaction-pill"
+                  type="button"
+                  [class.mine]="reaction.mine"
+                  [attr.aria-pressed]="reaction.mine ? 'true' : 'false'"
+                  [attr.aria-label]="reactionPillAria(reaction)"
+                  (click)="onToggleReaction(note, reaction.emoji, !reaction.mine)"
+                >
+                  <span class="reaction-emoji">{{ reaction.emoji }}</span>
+                  <span class="reaction-count">{{ reaction.count }}</span>
+                </button>
+              }
+              <button
+                class="reaction-add"
+                type="button"
+                [attr.aria-expanded]="reactionPickerFor() === note.id ? 'true' : 'false'"
+                [attr.aria-label]="reactionPickerFor() === note.id ? 'Close reaction picker' : `Add a reaction to ${note.who}'s message`"
+                (click)="onToggleReactionPicker(note.id)"
+              ><span aria-hidden="true">＋</span></button>
+              @if (reactionPickerFor() === note.id) {
+                <div class="reaction-picker" role="group" aria-label="Reaction choices">
+                  @for (emoji of reactionEmojis; track emoji) {
+                    <button
+                      class="reaction-choice"
+                      type="button"
+                      [class.mine]="reactionIsMine(note, emoji)"
+                      [attr.aria-pressed]="reactionIsMine(note, emoji) ? 'true' : 'false'"
+                      [attr.aria-label]="reactionChoiceAria(note, emoji)"
+                      (click)="onToggleReaction(note, emoji, !reactionIsMine(note, emoji))"
+                    >{{ emoji }}</button>
+                  }
+                </div>
+              }
+            </div>
+          }
+          @if (note.status === "pending") {
+            <div class="note-delivery pending-text">Sending…</div>
+          } @else if (note.status === "failed") {
+            <div class="note-delivery failed-text">
+              <span class="note-error">{{ note.errorLabel }}</span>
+              @if (note.me) {
+                <span class="note-actions">
+                  <button
+                    class="note-retry"
+                    type="button"
+                    [attr.aria-label]="`Retry message: ${note.text || 'image'}`"
+                    (click)="onRetryNote(note)"
+                  >Retry</button>
+                  <button
+                    class="note-discard"
+                    type="button"
+                    [attr.aria-label]="`Discard unsent message: ${note.text || 'image'}`"
+                    (click)="onDiscardNote(note)"
+                  >Discard</button>
+                </span>
+              }
+            </div>
+          } @else if (note.offline && note.kind === "whisper") {
+            <div class="note-delivery queued-text">Queued for delivery</div>
+          }
+        </div>
+      }
+      @if (searchMode()) {
+        @if (!bridge.searchLoading() && visibleNotes().length === 0) {
+          <div class="feed-empty search-empty">
+            <b>No results</b>
+            <span>Nothing here matches “{{ bridge.searchQuery().trim() }}”.</span>
+          </div>
+        }
+      } @else if (emptyCopy(); as empty) {
+        <div class="feed-empty">
+          <span class="feed-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 6.5h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-6l-4.5 3.5V16.5H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z" />
+            </svg>
+          </span>
+          <b>{{ empty.who }}</b>
+          <span>{{ empty.text }}</span>
+        </div>
+      }
+    }
+    @if (hiddenNewCount() > 0 && !searchMode()) {
+      <button
+        id="newMessagesJump"
+        class="history-load-btn new-messages-jump"
+        type="button"
+        [attr.aria-label]="`Jump to ${hiddenNewCount()} new messages`"
+        (click)="onJumpToNew()"
+      >New messages ({{ hiddenNewCount() }}) ↓</button>
+    }
+    }
+  </div>
+  <div class="composer-area" [class.is-hidden]="inMessagesInbox() || whisperPickerVisible()">
+    @if (typingSummary(); as typingText) {
+      <div id="typingStrip" class="typing-strip" role="status" aria-live="polite">{{ typingText }}</div>
+    }
+    @if (bridge.replyingTo(); as reply) {
+      <div id="composerReplyBar" class="composer-reply-bar" role="status">
+        <span class="composer-reply-text">↩ {{ reply.who }}: {{ reply.text }}</span>
+        <button class="composer-reply-cancel" type="button" aria-label="Cancel reply" (click)="onCancelReply()">✕</button>
+      </div>
+    }
+    <div
+      id="chatPaused"
+      class="composer-paused"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      [class.is-hidden]="!sendBlocked()"
+    >{{ sendPausedReason() }}</div>
+    @if (attachmentUploading() || pendingAttachment() || attachmentError()) {
+      <div class="composer-attachments">
+        @if (attachmentUploading()) {
+          <div id="chatAttachmentStatus" class="composer-attachment uploading" role="status">Preparing image…</div>
+        }
+        @if (pendingAttachment(); as attachment) {
+          <div id="chatAttachment" class="composer-attachment">
+            <img class="composer-attachment-thumb" [src]="attachmentUrl(attachment.wire.id)" [attr.alt]="`Attached image ${attachment.name}`" />
+            <span class="composer-attachment-meta">{{ attachment.name }} · {{ attachment.wire.width }}×{{ attachment.wire.height }}</span>
+            <button id="removeAttachment" class="composer-attachment-remove" type="button" aria-label="Remove attached image" [disabled]="attachmentUploading()" (click)="onRemoveAttachment()">✕</button>
+          </div>
+        }
+        @if (attachmentError(); as error) {
+          <div id="chatAttachmentError" class="composer-attachment-error" role="alert">{{ error }}</div>
+        }
+      </div>
+    }
+    <div
+      id="chatReachStrip"
+      class="composer-paused chat-reach-strip"
+      [class.warn]="reachStripWarn()"
+      role="status"
+    >{{ reachStrip() }}</div>
+    <div class="composer">
+      @if (mentionPaletteVisible()) {
+        <div id="mentionPalette" class="mention-palette" role="listbox" aria-label="Mention a colleague">
+          @for (member of mentionSuggestions(); track member.username) {
+            <button
+              type="button"
+              role="option"
+              class="mention-option"
+              [id]="`mentionOpt-${member.username}`"
+              [class.active]="$index === mentionActive()"
+              [attr.aria-selected]="$index === mentionActive() ? 'true' : 'false'"
+              [attr.aria-label]="mentionAria(member)"
+              (mousedown)="$event.preventDefault()"
+              (click)="onPickMention(member)"
+            >
+              <span class="mention-chip" [style.background]="member.hue" aria-hidden="true">{{ initialOf(member.name) }}</span>
+              <span class="mention-who">
+                <span class="mention-name">{{ member.name }}</span>
+                <span class="mention-handle">@{{ member.username }}</span>
+              </span>
+              <span class="mention-presence" [class.online]="member.online">{{ member.online ? "online" : "offline" }}</span>
+            </button>
+          }
+        </div>
+      }
+      <input
+        id="chatInput"
+        #chatInput
+        type="text"
+        maxlength="512"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.placeholder]="composerPlaceholder()"
+        [disabled]="sendBlocked()"
+        [attr.aria-describedby]="sendBlocked() ? 'chatPaused' : null"
+        [attr.aria-expanded]="mentionPaletteVisible() ? 'true' : 'false'"
+        [attr.aria-controls]="mentionPaletteVisible() ? 'mentionPalette' : null"
+        [attr.aria-activedescendant]="mentionActiveId()"
+        aria-label="Chat message"
+        (input)="onComposerInput($event)"
+        (blur)="onComposerBlur()"
+        (keydown)="onComposerKeydown($event)"
+      />
+      @if (attachmentsAvailable()) {
+        <input
+          #chatImageInput
+          id="chatImageInput"
+          class="chat-image-input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          (change)="onAttachmentPicked($event)"
+        />
+        <button
+          id="chatAttachBtn"
+          class="attach-btn"
+          type="button"
+          [disabled]="!canClickAttach()"
+          [attr.aria-label]="attachmentUploading() ? 'Preparing image upload' : 'Attach image'"
+          [attr.title]="attachmentUploading() ? 'Preparing image upload' : 'Attach image'"
+          (click)="onAttachClick()"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="3" width="11" height="10" rx="2" />
+            <circle cx="6" cy="6.2" r="1" />
+            <path d="m3.5 11.2 3.2-3 2.4 2.1 1.6-1.4 2.8 2.3" />
+          </svg>
+        </button>
+      }
+      <button
+        id="sendBtn"
+        class="send-btn"
+        [attr.aria-label]="nearbyEmpty() ? 'Send — no one nearby to hear' : sendBlocked() ? 'Send — chat paused' : 'Send'"
+        aria-keyshortcuts="Enter"
+        type="button"
+        [disabled]="sendDisabled()"
+        (click)="onSend()"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2.5 2.5 13.5 8 2.5 13.5 4.5 8z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+</aside>
+<button
+  id="chatBubble"
+  #chatBubble
+  class="chat-bubble card"
+  [class.is-hidden]="!bubbleVisible()"
+  [attr.aria-label]="unreadLabel()"
+  type="button"
+  (click)="onBubbleClick()"
+>
+  <span id="chatCount" [class.hide]="bridge.unread() === 0">{{ bridge.unread() }}</span>
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+</button>
+@if (bridge.officeVisible() && bridge.quickChatOpen()) {
+  <div id="quickChatBar" class="quick-chat-bar" role="dialog" aria-label="Quick chat">
+    <span class="quick-chat-scope">{{ quickChatScopeLabel() }}</span>
+    <input
+      #quickChatInput
+      id="quickChatInput"
+      class="quick-chat-input"
+      type="text"
+      maxlength="512"
+      autocomplete="off"
+      placeholder="Say something… Enter to send"
+      aria-label="Quick chat message"
+      (keydown)="onQuickChatKeydown($event)"
+    />
+    <button class="quick-chat-close" type="button" aria-label="Close quick chat" (click)="closeQuickChat()">✕</button>
+  </div>
+}

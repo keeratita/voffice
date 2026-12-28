@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-12-24T17:26:02.156Z",
+  "checks": [
+    {
+      "label": "author_character_masters --check",
+      "command": [
+        "node",
+        "scripts/author_character_masters.mjs",
+        "--check"
+      ],
+      "wallMs": 2211,
+      "maxRssMb": 181,
+      "exitCode": 0
+    },
+    {
+      "label": "world_masters --check",
+      "command": [
+        "node",
+        "scripts/world_masters.mjs",
+        "--check"
+      ],
+      "wallMs": 133,
+      "maxRssMb": 95,
+      "exitCode": 0
+    },
+    {
+      "label": "derive_layout --check",
+      "command": [
+        "node",
+        "scripts/derive_layout.mjs",
+        "--check"
+      ],
+      "wallMs": 593,
+      "maxRssMb": 142,
+      "exitCode": 0
+    },
+    {
+      "label": "geometry.py --golden",
+      "command": [
+        "python3",
+        "scripts/geometry.py",
+        "maps/office.json",
+        "--golden",
+        "maps/geometry-golden.json"
+      ],
+      "wallMs": 504,
+      "maxRssMb": 25,
+      "exitCode": 0
+    },
+    {
+      "label": "bake_art --check",
+      "command": [
+        "node",
+        "scripts/bake_art.mjs",
+        "--check"
+      ],
+      "wallMs": 4263,
+      "maxRssMb": 428,
+      "exitCode": 0
+    },
+    {
+      "label": "metrics_snapshot --check",
+      "command": [
+        "node",
+        "scripts/metrics_snapshot.mjs",
+        "--check"
+      ],
+      "wallMs": 3987,
+      "maxRssMb": 194,
+      "exitCode": 0
+    },
+    {
+      "label": "preview_digests --check",
+      "command": [
+        "node",
+        "scripts/preview_digests.mjs",
+        "--check"
+      ],
+      "wallMs": 422,
+      "maxRssMb": 205,
+      "exitCode": 0
+    }
+  ]
+}

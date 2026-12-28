@@ -1,0 +1,3362 @@
+{
+ "schema": "voffice-map/2",
+ "layoutVersion": 2,
+ "size": {
+  "w": 3200,
+  "h": 1800
+ },
+ "origin": {
+  "x": 0,
+  "y": 0
+ },
+ "wallThickness": 7,
+ "bars": [
+  {
+   "x": 0,
+   "y": 0,
+   "w": 3200,
+   "h": 120
+  },
+  {
+   "x": 0,
+   "y": 1680,
+   "w": 3200,
+   "h": 120
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 120,
+   "h": 1800
+  },
+  {
+   "x": 3080,
+   "y": 0,
+   "w": 120,
+   "h": 1800
+  }
+ ],
+ "rooms": [
+  {
+   "id": "large1",
+   "kind": "large",
+   "x": 380,
+   "y": 120,
+   "w": 560,
+   "h": 340,
+   "cap": 0,
+   "door": "south",
+   "doorW": 80
+  },
+  {
+   "id": "large2",
+   "kind": "large",
+   "x": 1540,
+   "y": 120,
+   "w": 560,
+   "h": 340,
+   "cap": 0,
+   "door": "south",
+   "doorW": 80
+  },
+  {
+   "id": "meeting1",
+   "kind": "meeting",
+   "x": 380,
+   "y": 664,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": "north",
+   "doorW": 72
+  },
+  {
+   "id": "meeting2",
+   "kind": "meeting",
+   "x": 687,
+   "y": 664,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": "east",
+   "doorW": 72
+  },
+  {
+   "id": "meeting3",
+   "kind": "meeting",
+   "x": 380,
+   "y": 903,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": "west",
+   "doorW": 72
+  },
+  {
+   "id": "meeting4",
+   "kind": "meeting",
+   "x": 687,
+   "y": 903,
+   "w": 300,
+   "h": 232,
+   "cap": 10,
+   "door": "south",
+   "doorW": 72
+  },
+  {
+   "id": "pod1",
+   "kind": "pod",
+   "x": 120,
+   "y": 240,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 40
+  },
+  {
+   "id": "pod2",
+   "kind": "pod",
+   "x": 120,
+   "y": 415,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 40
+  },
+  {
+   "id": "pod3",
+   "kind": "pod",
+   "x": 120,
+   "y": 590,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 40
+  },
+  {
+   "id": "pod4",
+   "kind": "pod",
+   "x": 120,
+   "y": 765,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 40
+  },
+  {
+   "id": "pod5",
+   "kind": "pod",
+   "x": 120,
+   "y": 940,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 40
+  },
+  {
+   "id": "pod6",
+   "kind": "pod",
+   "x": 120,
+   "y": 1115,
+   "w": 152,
+   "h": 168,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 40
+  },
+  {
+   "id": "pod7",
+   "kind": "pod",
+   "x": 1072,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod8",
+   "kind": "pod",
+   "x": 1231,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "north",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod9",
+   "kind": "pod",
+   "x": 1390,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod10",
+   "kind": "pod",
+   "x": 1072,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod11",
+   "kind": "pod",
+   "x": 1231,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "south",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod12",
+   "kind": "pod",
+   "x": 1390,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod13",
+   "kind": "pod",
+   "x": 1072,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod14",
+   "kind": "pod",
+   "x": 1231,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "north",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod15",
+   "kind": "pod",
+   "x": 1390,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod16",
+   "kind": "pod",
+   "x": 1072,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod17",
+   "kind": "pod",
+   "x": 1231,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "south",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod18",
+   "kind": "pod",
+   "x": 1390,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod19",
+   "kind": "pod",
+   "x": 1680,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod20",
+   "kind": "pod",
+   "x": 1839,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "north",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod21",
+   "kind": "pod",
+   "x": 1998,
+   "y": 566,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod22",
+   "kind": "pod",
+   "x": 1680,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod23",
+   "kind": "pod",
+   "x": 1839,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "south",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod24",
+   "kind": "pod",
+   "x": 1998,
+   "y": 715,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod25",
+   "kind": "pod",
+   "x": 1680,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod26",
+   "kind": "pod",
+   "x": 1839,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "north",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod27",
+   "kind": "pod",
+   "x": 1998,
+   "y": 955,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod28",
+   "kind": "pod",
+   "x": 1680,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "west",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod29",
+   "kind": "pod",
+   "x": 1839,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "south",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "pod30",
+   "kind": "pod",
+   "x": 1998,
+   "y": 1104,
+   "w": 152,
+   "h": 142,
+   "cap": 5,
+   "door": "east",
+   "doorW": 64,
+   "northFace": 30
+  },
+  {
+   "id": "booth1",
+   "kind": "booth",
+   "x": 720,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": "north",
+   "doorW": 64
+  },
+  {
+   "id": "booth2",
+   "kind": "booth",
+   "x": 879,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": "north",
+   "doorW": 64
+  },
+  {
+   "id": "booth3",
+   "kind": "booth",
+   "x": 1038,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": "north",
+   "doorW": 64
+  },
+  {
+   "id": "booth4",
+   "kind": "booth",
+   "x": 1197,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": "north",
+   "doorW": 64
+  },
+  {
+   "id": "booth5",
+   "kind": "booth",
+   "x": 1356,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": "north",
+   "doorW": 64
+  },
+  {
+   "id": "booth6",
+   "kind": "booth",
+   "x": 1515,
+   "y": 1512,
+   "w": 152,
+   "h": 168,
+   "cap": 2,
+   "door": "north",
+   "doorW": 64
+  },
+  {
+   "id": "coffee",
+   "kind": "coffee",
+   "x": 2280,
+   "y": 120,
+   "w": 800,
+   "h": 1560,
+   "cap": 0,
+   "door": "west",
+   "doorW": 112,
+   "openArea": true
+  }
+ ],
+ "regions": [
+  {
+   "id": "large1",
+   "name": "large1",
+   "roomId": "large1",
+   "kind": "large",
+   "cap": 0,
+   "x": 380,
+   "y": 168,
+   "w": 560,
+   "h": 332,
+   "plaque": "LARGE1"
+  },
+  {
+   "id": "large2",
+   "name": "large2",
+   "roomId": "large2",
+   "kind": "large",
+   "cap": 0,
+   "x": 1540,
+   "y": 168,
+   "w": 560,
+   "h": 332,
+   "plaque": "LARGE2"
+  },
+  {
+   "id": "meeting1",
+   "name": "meeting1",
+   "roomId": "meeting1",
+   "kind": "meeting",
+   "cap": 10,
+   "x": 380,
+   "y": 704,
+   "w": 300,
+   "h": 232,
+   "plaque": "MEETING1"
+  },
+  {
+   "id": "meeting2",
+   "name": "meeting2",
+   "roomId": "meeting2",
+   "kind": "meeting",
+   "cap": 10,
+   "x": 687,
+   "y": 704,
+   "w": 300,
+   "h": 232,
+   "plaque": "MEETING2"
+  },
+  {
+   "id": "meeting3",
+   "name": "meeting3",
+   "roomId": "meeting3",
+   "kind": "meeting",
+   "cap": 10,
+   "x": 380,
+   "y": 943,
+   "w": 300,
+   "h": 232,
+   "plaque": "MEETING3"
+  },
+  {
+   "id": "meeting4",
+   "name": "meeting4",
+   "roomId": "meeting4",
+   "kind": "meeting",
+   "cap": 10,
+   "x": 687,
+   "y": 943,
+   "w": 300,
+   "h": 232,
+   "plaque": "MEETING4"
+  },
+  {
+   "id": "pod1",
+   "name": "pod1",
+   "roomId": "pod1",
+   "kind": "pod",
+   "cap": 5,
+   "x": 120,
+   "y": 280,
+   "w": 152,
+   "h": 168,
+   "plaque": "POD1"
+  },
+  {
+   "id": "pod2",
+   "name": "pod2",
+   "roomId": "pod2",
+   "kind": "pod",
+   "cap": 5,
+   "x": 120,
+   "y": 455,
+   "w": 152,
+   "h": 168,
+   "plaque": "POD2"
+  },
+  {
+   "id": "pod3",
+   "name": "pod3",
+   "roomId": "pod3",
+   "kind": "pod",
+   "cap": 5,
+   "x": 120,
+   "y": 630,
+   "w": 152,
+   "h": 168,
+   "plaque": "POD3"
+  },
+  {
+   "id": "pod4",
+   "name": "pod4",
+   "roomId": "pod4",
+   "kind": "pod",
+   "cap": 5,
+   "x": 120,
+   "y": 805,
+   "w": 152,
+   "h": 168,
+   "plaque": "POD4"
+  },
+  {
+   "id": "pod5",
+   "name": "pod5",
+   "roomId": "pod5",
+   "kind": "pod",
+   "cap": 5,
+   "x": 120,
+   "y": 980,
+   "w": 152,
+   "h": 168,
+   "plaque": "POD5"
+  },
+  {
+   "id": "pod6",
+   "name": "pod6",
+   "roomId": "pod6",
+   "kind": "pod",
+   "cap": 5,
+   "x": 120,
+   "y": 1155,
+   "w": 152,
+   "h": 168,
+   "plaque": "POD6"
+  },
+  {
+   "id": "pod7",
+   "name": "pod7",
+   "roomId": "pod7",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1072,
+   "y": 596,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD7"
+  },
+  {
+   "id": "pod8",
+   "name": "pod8",
+   "roomId": "pod8",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1231,
+   "y": 596,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD8"
+  },
+  {
+   "id": "pod9",
+   "name": "pod9",
+   "roomId": "pod9",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1390,
+   "y": 596,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD9"
+  },
+  {
+   "id": "pod10",
+   "name": "pod10",
+   "roomId": "pod10",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1072,
+   "y": 745,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD10"
+  },
+  {
+   "id": "pod11",
+   "name": "pod11",
+   "roomId": "pod11",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1231,
+   "y": 745,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD11"
+  },
+  {
+   "id": "pod12",
+   "name": "pod12",
+   "roomId": "pod12",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1390,
+   "y": 745,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD12"
+  },
+  {
+   "id": "pod13",
+   "name": "pod13",
+   "roomId": "pod13",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1072,
+   "y": 985,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD13"
+  },
+  {
+   "id": "pod14",
+   "name": "pod14",
+   "roomId": "pod14",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1231,
+   "y": 985,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD14"
+  },
+  {
+   "id": "pod15",
+   "name": "pod15",
+   "roomId": "pod15",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1390,
+   "y": 985,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD15"
+  },
+  {
+   "id": "pod16",
+   "name": "pod16",
+   "roomId": "pod16",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1072,
+   "y": 1134,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD16"
+  },
+  {
+   "id": "pod17",
+   "name": "pod17",
+   "roomId": "pod17",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1231,
+   "y": 1134,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD17"
+  },
+  {
+   "id": "pod18",
+   "name": "pod18",
+   "roomId": "pod18",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1390,
+   "y": 1134,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD18"
+  },
+  {
+   "id": "pod19",
+   "name": "pod19",
+   "roomId": "pod19",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1680,
+   "y": 596,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD19"
+  },
+  {
+   "id": "pod20",
+   "name": "pod20",
+   "roomId": "pod20",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1839,
+   "y": 596,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD20"
+  },
+  {
+   "id": "pod21",
+   "name": "pod21",
+   "roomId": "pod21",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1998,
+   "y": 596,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD21"
+  },
+  {
+   "id": "pod22",
+   "name": "pod22",
+   "roomId": "pod22",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1680,
+   "y": 745,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD22"
+  },
+  {
+   "id": "pod23",
+   "name": "pod23",
+   "roomId": "pod23",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1839,
+   "y": 745,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD23"
+  },
+  {
+   "id": "pod24",
+   "name": "pod24",
+   "roomId": "pod24",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1998,
+   "y": 745,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD24"
+  },
+  {
+   "id": "pod25",
+   "name": "pod25",
+   "roomId": "pod25",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1680,
+   "y": 985,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD25"
+  },
+  {
+   "id": "pod26",
+   "name": "pod26",
+   "roomId": "pod26",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1839,
+   "y": 985,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD26"
+  },
+  {
+   "id": "pod27",
+   "name": "pod27",
+   "roomId": "pod27",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1998,
+   "y": 985,
+   "w": 152,
+   "h": 142,
+   "plaque": "POD27"
+  },
+  {
+   "id": "pod28",
+   "name": "pod28",
+   "roomId": "pod28",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1680,
+   "y": 1134,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD28"
+  },
+  {
+   "id": "pod29",
+   "name": "pod29",
+   "roomId": "pod29",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1839,
+   "y": 1134,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD29"
+  },
+  {
+   "id": "pod30",
+   "name": "pod30",
+   "roomId": "pod30",
+   "kind": "pod",
+   "cap": 5,
+   "x": 1998,
+   "y": 1134,
+   "w": 152,
+   "h": 152,
+   "plaque": "POD30"
+  },
+  {
+   "id": "booth1",
+   "name": "booth1",
+   "roomId": "booth1",
+   "kind": "booth",
+   "cap": 2,
+   "x": 720,
+   "y": 1552,
+   "w": 152,
+   "h": 128,
+   "plaque": "BOOTH1"
+  },
+  {
+   "id": "booth2",
+   "name": "booth2",
+   "roomId": "booth2",
+   "kind": "booth",
+   "cap": 2,
+   "x": 879,
+   "y": 1552,
+   "w": 152,
+   "h": 128,
+   "plaque": "BOOTH2"
+  },
+  {
+   "id": "booth3",
+   "name": "booth3",
+   "roomId": "booth3",
+   "kind": "booth",
+   "cap": 2,
+   "x": 1038,
+   "y": 1552,
+   "w": 152,
+   "h": 128,
+   "plaque": "BOOTH3"
+  },
+  {
+   "id": "booth4",
+   "name": "booth4",
+   "roomId": "booth4",
+   "kind": "booth",
+   "cap": 2,
+   "x": 1197,
+   "y": 1552,
+   "w": 152,
+   "h": 128,
+   "plaque": "BOOTH4"
+  },
+  {
+   "id": "booth5",
+   "name": "booth5",
+   "roomId": "booth5",
+   "kind": "booth",
+   "cap": 2,
+   "x": 1356,
+   "y": 1552,
+   "w": 152,
+   "h": 128,
+   "plaque": "BOOTH5"
+  },
+  {
+   "id": "booth6",
+   "name": "booth6",
+   "roomId": "booth6",
+   "kind": "booth",
+   "cap": 2,
+   "x": 1515,
+   "y": 1552,
+   "w": 152,
+   "h": 128,
+   "plaque": "BOOTH6"
+  },
+  {
+   "id": "north_commons",
+   "name": "North Commons",
+   "kind": "open",
+   "cap": 0,
+   "x": 1028,
+   "y": 158,
+   "w": 424,
+   "h": 274,
+   "plaque": "NORTH COMMONS"
+  },
+  {
+   "id": "west_lounge",
+   "name": "West Lounge",
+   "kind": "open",
+   "cap": 0,
+   "x": 230,
+   "y": 1370,
+   "w": 420,
+   "h": 280,
+   "plaque": "WEST LOUNGE"
+  },
+  {
+   "id": "south_lounge",
+   "name": "South Lounge",
+   "kind": "open",
+   "cap": 0,
+   "x": 1780,
+   "y": 1380,
+   "w": 400,
+   "h": 260,
+   "plaque": "SOUTH LOUNGE"
+  },
+  {
+   "id": "coffee_bar",
+   "name": "Espresso Bar",
+   "kind": "open",
+   "cap": 0,
+   "x": 2478,
+   "y": 208,
+   "w": 400,
+   "h": 142,
+   "plaque": "ESPRESSO BAR"
+  },
+  {
+   "id": "coffee_corner_booth",
+   "name": "Corner Booth",
+   "kind": "open",
+   "cap": 0,
+   "x": 2304,
+   "y": 410,
+   "w": 320,
+   "h": 280,
+   "plaque": "CORNER BOOTH"
+  },
+  {
+   "id": "coffee_nook",
+   "name": "Coffee Nook",
+   "kind": "open",
+   "cap": 0,
+   "x": 2760,
+   "y": 410,
+   "w": 240,
+   "h": 280,
+   "plaque": "COFFEE NOOK"
+  },
+  {
+   "id": "coffee_communal_north",
+   "name": "Communal North",
+   "kind": "open",
+   "cap": 0,
+   "x": 2436,
+   "y": 724,
+   "w": 274,
+   "h": 130,
+   "plaque": "COMMUNAL NORTH"
+  },
+  {
+   "id": "coffee_communal_south",
+   "name": "Communal South",
+   "kind": "open",
+   "cap": 0,
+   "x": 2436,
+   "y": 874,
+   "w": 274,
+   "h": 128,
+   "plaque": "COMMUNAL SOUTH"
+  },
+  {
+   "id": "coffee_reading_nook",
+   "name": "Reading Nook",
+   "kind": "open",
+   "cap": 0,
+   "x": 2352,
+   "y": 1050,
+   "w": 300,
+   "h": 220,
+   "plaque": "READING NOOK"
+  },
+  {
+   "id": "coffee_private_booth",
+   "name": "Private Booth",
+   "kind": "open",
+   "cap": 0,
+   "x": 2736,
+   "y": 1050,
+   "w": 320,
+   "h": 220,
+   "plaque": "PRIVATE BOOTH"
+  },
+  {
+   "id": "coffee_lounge",
+   "name": "Coffee Lounge",
+   "kind": "open",
+   "cap": 0,
+   "x": 2440,
+   "y": 1340,
+   "w": 480,
+   "h": 244,
+   "plaque": "COFFEE LOUNGE"
+  }
+ ],
+ "spawn": {
+  "x": 440,
+  "y": 1605
+ },
+ "solids": [
+  {
+   "x": 500,
+   "y": 262,
+   "w": 320,
+   "h": 56
+  },
+  {
+   "x": 399,
+   "y": 420,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 895,
+   "y": 420,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 1660,
+   "y": 262,
+   "w": 320,
+   "h": 56
+  },
+  {
+   "x": 1559,
+   "y": 420,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2055,
+   "y": 420,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 464,
+   "y": 759,
+   "w": 132,
+   "h": 48
+  },
+  {
+   "x": 392,
+   "y": 861,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 771,
+   "y": 759,
+   "w": 132,
+   "h": 48
+  },
+  {
+   "x": 955,
+   "y": 861,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 464,
+   "y": 998,
+   "w": 132,
+   "h": 48
+  },
+  {
+   "x": 648,
+   "y": 1100,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 771,
+   "y": 998,
+   "w": 132,
+   "h": 48
+  },
+  {
+   "x": 699,
+   "y": 1100,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 148,
+   "y": 280,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 242,
+   "y": 373,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 148,
+   "y": 455,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 130,
+   "y": 503,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 148,
+   "y": 630,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 242,
+   "y": 721,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 148,
+   "y": 805,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 130,
+   "y": 840,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 148,
+   "y": 980,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 242,
+   "y": 1063,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 148,
+   "y": 1155,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 130,
+   "y": 1213,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 760,
+   "y": 1634,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 730,
+   "y": 1585,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 919,
+   "y": 1634,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1001,
+   "y": 1585,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1078,
+   "y": 1634,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1048,
+   "y": 1645,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1237,
+   "y": 1634,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1319,
+   "y": 1645,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1396,
+   "y": 1634,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1366,
+   "y": 1595,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1555,
+   "y": 1634,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1637,
+   "y": 1635,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1140,
+   "y": 600,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1194,
+   "y": 669,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1261,
+   "y": 660,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1241,
+   "y": 623,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1402,
+   "y": 600,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1512,
+   "y": 669,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1140,
+   "y": 745,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1082,
+   "y": 820,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1271,
+   "y": 745,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1241,
+   "y": 756,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1402,
+   "y": 745,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1400,
+   "y": 780,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1140,
+   "y": 989,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1194,
+   "y": 1058,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1261,
+   "y": 1049,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1241,
+   "y": 1012,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1402,
+   "y": 989,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1400,
+   "y": 1044,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1140,
+   "y": 1138,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1194,
+   "y": 1207,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1271,
+   "y": 1134,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1241,
+   "y": 1145,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1402,
+   "y": 1138,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1512,
+   "y": 1211,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1748,
+   "y": 600,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1802,
+   "y": 669,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1869,
+   "y": 660,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1849,
+   "y": 623,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 2010,
+   "y": 600,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 2120,
+   "y": 669,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1748,
+   "y": 745,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1690,
+   "y": 820,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1879,
+   "y": 745,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1849,
+   "y": 756,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 2010,
+   "y": 745,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 2008,
+   "y": 780,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1748,
+   "y": 989,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1802,
+   "y": 1058,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1869,
+   "y": 1049,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1849,
+   "y": 1012,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 2010,
+   "y": 989,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 2008,
+   "y": 1044,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1748,
+   "y": 1138,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1802,
+   "y": 1207,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1879,
+   "y": 1134,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 1849,
+   "y": 1145,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 2010,
+   "y": 1138,
+   "w": 72,
+   "h": 28
+  },
+  {
+   "x": 2120,
+   "y": 1211,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1764,
+   "y": 1328,
+   "w": 52,
+   "h": 24
+  },
+  {
+   "x": 2004,
+   "y": 1328,
+   "w": 52,
+   "h": 24
+  },
+  {
+   "x": 2154,
+   "y": 1328,
+   "w": 52,
+   "h": 24
+  },
+  {
+   "x": 166,
+   "y": 158,
+   "w": 48,
+   "h": 14
+  },
+  {
+   "x": 227,
+   "y": 161,
+   "w": 22,
+   "h": 16
+  },
+  {
+   "x": 279,
+   "y": 158,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 296,
+   "y": 573,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 170,
+   "y": 1343,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1208,
+   "y": 271,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 1159,
+   "y": 210,
+   "w": 18,
+   "h": 16
+  },
+  {
+   "x": 1364,
+   "y": 325,
+   "w": 28,
+   "h": 18
+  },
+  {
+   "x": 967,
+   "y": 252,
+   "w": 14,
+   "h": 48
+  },
+  {
+   "x": 1475,
+   "y": 399,
+   "w": 34,
+   "h": 26
+  },
+  {
+   "x": 1348,
+   "y": 449,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 408,
+   "y": 1485,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 257,
+   "y": 1424,
+   "w": 18,
+   "h": 16
+  },
+  {
+   "x": 599,
+   "y": 1420,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 253,
+   "y": 1608,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 599,
+   "y": 1608,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 1948,
+   "y": 1487,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 1805,
+   "y": 1434,
+   "w": 18,
+   "h": 16
+  },
+  {
+   "x": 2131,
+   "y": 1430,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 1801,
+   "y": 1600,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2131,
+   "y": 1600,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 383,
+   "y": 533,
+   "w": 34,
+   "h": 26
+  },
+  {
+   "x": 807,
+   "y": 541,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 480,
+   "y": 1213,
+   "w": 24,
+   "h": 20
+  },
+  {
+   "x": 703,
+   "y": 1217,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 828,
+   "y": 1327,
+   "w": 34,
+   "h": 26
+  },
+  {
+   "x": 915,
+   "y": 1376,
+   "w": 30,
+   "h": 24
+  },
+  {
+   "x": 987,
+   "y": 1345,
+   "w": 92,
+   "h": 68
+  },
+  {
+   "x": 1162,
+   "y": 1337,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 1245,
+   "y": 1376,
+   "w": 30,
+   "h": 24
+  },
+  {
+   "x": 1317,
+   "y": 1345,
+   "w": 92,
+   "h": 68
+  },
+  {
+   "x": 1493,
+   "y": 1333,
+   "w": 24,
+   "h": 20
+  },
+  {
+   "x": 1575,
+   "y": 1376,
+   "w": 30,
+   "h": 24
+  },
+  {
+   "x": 728,
+   "y": 1469,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 887,
+   "y": 1469,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1046,
+   "y": 1469,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1205,
+   "y": 1469,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1364,
+   "y": 1469,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 1523,
+   "y": 1469,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 2500,
+   "y": 212,
+   "w": 320,
+   "h": 56
+  },
+  {
+   "x": 2820,
+   "y": 199,
+   "w": 40,
+   "h": 136
+  },
+  {
+   "x": 2568,
+   "y": 179,
+   "w": 48,
+   "h": 14
+  },
+  {
+   "x": 2720,
+   "y": 179,
+   "w": 48,
+   "h": 14
+  },
+  {
+   "x": 2384,
+   "y": 181,
+   "w": 44,
+   "h": 18
+  },
+  {
+   "x": 2968,
+   "y": 179,
+   "w": 28,
+   "h": 18
+  },
+  {
+   "x": 3007,
+   "y": 179,
+   "w": 30,
+   "h": 18
+  },
+  {
+   "x": 2432,
+   "y": 529,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 2832,
+   "y": 531,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 2945,
+   "y": 463,
+   "w": 34,
+   "h": 26
+  },
+  {
+   "x": 2456,
+   "y": 766,
+   "w": 240,
+   "h": 48
+  },
+  {
+   "x": 2456,
+   "y": 914,
+   "w": 240,
+   "h": 48
+  },
+  {
+   "x": 2411,
+   "y": 782,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2715,
+   "y": 782,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2411,
+   "y": 930,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2715,
+   "y": 930,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2902,
+   "y": 755,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 2902,
+   "y": 879,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 2902,
+   "y": 979,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 2305,
+   "y": 1144,
+   "w": 14,
+   "h": 48
+  },
+  {
+   "x": 2481,
+   "y": 1154,
+   "w": 30,
+   "h": 24
+  },
+  {
+   "x": 2827,
+   "y": 1152,
+   "w": 30,
+   "h": 24
+  },
+  {
+   "x": 2786,
+   "y": 1105,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 2648,
+   "y": 1453,
+   "w": 64,
+   "h": 30
+  },
+  {
+   "x": 2745,
+   "y": 1538,
+   "w": 18,
+   "h": 16
+  },
+  {
+   "x": 2465,
+   "y": 1384,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 2776,
+   "y": 1631,
+   "w": 48,
+   "h": 14
+  },
+  {
+   "x": 2309,
+   "y": 211,
+   "w": 34,
+   "h": 26
+  },
+  {
+   "x": 3026,
+   "y": 278,
+   "w": 24,
+   "h": 20
+  },
+  {
+   "x": 2309,
+   "y": 1559,
+   "w": 34,
+   "h": 26
+  },
+  {
+   "x": 2360,
+   "y": 1604,
+   "w": 24,
+   "h": 20
+  },
+  {
+   "x": 2338,
+   "y": 1503,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 3024,
+   "y": 1588,
+   "w": 24,
+   "h": 20
+  },
+  {
+   "x": 3029,
+   "y": 692,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 3034,
+   "y": 827,
+   "w": 20,
+   "h": 14
+  },
+  {
+   "x": 3029,
+   "y": 1328,
+   "w": 26,
+   "h": 16
+  },
+  {
+   "x": 3029,
+   "y": 1460,
+   "w": 26,
+   "h": 16
+  }
+ ],
+ "seats": [
+  {
+   "id": "large1_chair_n1-seat",
+   "sx": 540,
+   "sy": 243,
+   "standX": 540,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large1_chair_s1-seat",
+   "sx": 540,
+   "sy": 337,
+   "standX": 540,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large1_chair_n2-seat",
+   "sx": 660,
+   "sy": 243,
+   "standX": 660,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large1_chair_s2-seat",
+   "sx": 660,
+   "sy": 337,
+   "standX": 660,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large1_chair_n3-seat",
+   "sx": 780,
+   "sy": 243,
+   "standX": 780,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large1_chair_s3-seat",
+   "sx": 780,
+   "sy": 337,
+   "standX": 780,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large1_chair_n4-seat",
+   "sx": 600,
+   "sy": 243,
+   "standX": 600,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large1_chair_s4-seat",
+   "sx": 600,
+   "sy": 337,
+   "standX": 600,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large1_chair_n5-seat",
+   "sx": 720,
+   "sy": 243,
+   "standX": 720,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large1_chair_s5-seat",
+   "sx": 720,
+   "sy": 337,
+   "standX": 720,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large2_chair_n1-seat",
+   "sx": 1700,
+   "sy": 243,
+   "standX": 1700,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large2_chair_s1-seat",
+   "sx": 1700,
+   "sy": 337,
+   "standX": 1700,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large2_chair_n2-seat",
+   "sx": 1820,
+   "sy": 243,
+   "standX": 1820,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large2_chair_s2-seat",
+   "sx": 1820,
+   "sy": 337,
+   "standX": 1820,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large2_chair_n3-seat",
+   "sx": 1940,
+   "sy": 243,
+   "standX": 1940,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large2_chair_s3-seat",
+   "sx": 1940,
+   "sy": 337,
+   "standX": 1940,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large2_chair_n4-seat",
+   "sx": 1760,
+   "sy": 243,
+   "standX": 1760,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large2_chair_s4-seat",
+   "sx": 1760,
+   "sy": 337,
+   "standX": 1760,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "large2_chair_n5-seat",
+   "sx": 1880,
+   "sy": 243,
+   "standX": 1880,
+   "standY": 218,
+   "facing": "south"
+  },
+  {
+   "id": "large2_chair_s5-seat",
+   "sx": 1880,
+   "sy": 337,
+   "standX": 1880,
+   "standY": 362,
+   "facing": "north"
+  },
+  {
+   "id": "meeting1_chair_n1-seat",
+   "sx": 498,
+   "sy": 740,
+   "standX": 498,
+   "standY": 715,
+   "facing": "south"
+  },
+  {
+   "id": "meeting1_chair_s1-seat",
+   "sx": 498,
+   "sy": 826,
+   "standX": 498,
+   "standY": 851,
+   "facing": "north"
+  },
+  {
+   "id": "meeting1_chair_n2-seat",
+   "sx": 562,
+   "sy": 740,
+   "standX": 562,
+   "standY": 715,
+   "facing": "south"
+  },
+  {
+   "id": "meeting1_chair_s2-seat",
+   "sx": 562,
+   "sy": 826,
+   "standX": 562,
+   "standY": 851,
+   "facing": "north"
+  },
+  {
+   "id": "meeting2_chair_n1-seat",
+   "sx": 805,
+   "sy": 740,
+   "standX": 805,
+   "standY": 715,
+   "facing": "south"
+  },
+  {
+   "id": "meeting2_chair_s1-seat",
+   "sx": 805,
+   "sy": 826,
+   "standX": 805,
+   "standY": 851,
+   "facing": "north"
+  },
+  {
+   "id": "meeting2_chair_n2-seat",
+   "sx": 869,
+   "sy": 740,
+   "standX": 869,
+   "standY": 715,
+   "facing": "south"
+  },
+  {
+   "id": "meeting2_chair_s2-seat",
+   "sx": 869,
+   "sy": 826,
+   "standX": 869,
+   "standY": 851,
+   "facing": "north"
+  },
+  {
+   "id": "meeting3_chair_n1-seat",
+   "sx": 498,
+   "sy": 979,
+   "standX": 498,
+   "standY": 954,
+   "facing": "south"
+  },
+  {
+   "id": "meeting3_chair_s1-seat",
+   "sx": 498,
+   "sy": 1065,
+   "standX": 498,
+   "standY": 1090,
+   "facing": "north"
+  },
+  {
+   "id": "meeting3_chair_n2-seat",
+   "sx": 562,
+   "sy": 979,
+   "standX": 562,
+   "standY": 954,
+   "facing": "south"
+  },
+  {
+   "id": "meeting3_chair_s2-seat",
+   "sx": 562,
+   "sy": 1065,
+   "standX": 562,
+   "standY": 1090,
+   "facing": "north"
+  },
+  {
+   "id": "meeting4_chair_n1-seat",
+   "sx": 805,
+   "sy": 979,
+   "standX": 805,
+   "standY": 954,
+   "facing": "south"
+  },
+  {
+   "id": "meeting4_chair_s1-seat",
+   "sx": 805,
+   "sy": 1065,
+   "standX": 805,
+   "standY": 1090,
+   "facing": "north"
+  },
+  {
+   "id": "meeting4_chair_n2-seat",
+   "sx": 869,
+   "sy": 979,
+   "standX": 869,
+   "standY": 954,
+   "facing": "south"
+  },
+  {
+   "id": "meeting4_chair_s2-seat",
+   "sx": 869,
+   "sy": 1065,
+   "standX": 869,
+   "standY": 1090,
+   "facing": "north"
+  },
+  {
+   "id": "pod1_chair-seat",
+   "sx": 184,
+   "sy": 327,
+   "standX": 184,
+   "standY": 352,
+   "facing": "north"
+  },
+  {
+   "id": "pod2_chair-seat",
+   "sx": 184,
+   "sy": 502,
+   "standX": 184,
+   "standY": 527,
+   "facing": "north"
+  },
+  {
+   "id": "pod3_chair-seat",
+   "sx": 184,
+   "sy": 677,
+   "standX": 184,
+   "standY": 702,
+   "facing": "north"
+  },
+  {
+   "id": "pod4_chair-seat",
+   "sx": 184,
+   "sy": 852,
+   "standX": 184,
+   "standY": 877,
+   "facing": "north"
+  },
+  {
+   "id": "pod5_chair-seat",
+   "sx": 184,
+   "sy": 1027,
+   "standX": 184,
+   "standY": 1052,
+   "facing": "north"
+  },
+  {
+   "id": "pod6_chair-seat",
+   "sx": 184,
+   "sy": 1202,
+   "standX": 184,
+   "standY": 1227,
+   "facing": "north"
+  },
+  {
+   "id": "booth1_chair-seat",
+   "sx": 796,
+   "sy": 1615,
+   "standX": 796,
+   "standY": 1590,
+   "facing": "south"
+  },
+  {
+   "id": "booth2_chair-seat",
+   "sx": 955,
+   "sy": 1615,
+   "standX": 955,
+   "standY": 1590,
+   "facing": "south"
+  },
+  {
+   "id": "booth3_chair-seat",
+   "sx": 1114,
+   "sy": 1615,
+   "standX": 1114,
+   "standY": 1590,
+   "facing": "south"
+  },
+  {
+   "id": "booth4_chair-seat",
+   "sx": 1273,
+   "sy": 1615,
+   "standX": 1273,
+   "standY": 1590,
+   "facing": "south"
+  },
+  {
+   "id": "booth5_chair-seat",
+   "sx": 1432,
+   "sy": 1615,
+   "standX": 1432,
+   "standY": 1590,
+   "facing": "south"
+  },
+  {
+   "id": "booth6_chair-seat",
+   "sx": 1591,
+   "sy": 1615,
+   "standX": 1591,
+   "standY": 1590,
+   "facing": "south"
+  },
+  {
+   "id": "pod7_chair-seat",
+   "sx": 1176,
+   "sy": 647,
+   "standX": 1176,
+   "standY": 672,
+   "facing": "north"
+  },
+  {
+   "id": "pod8_chair-seat",
+   "sx": 1297,
+   "sy": 641,
+   "standX": 1297,
+   "standY": 616,
+   "facing": "south"
+  },
+  {
+   "id": "pod9_chair-seat",
+   "sx": 1438,
+   "sy": 647,
+   "standX": 1438,
+   "standY": 672,
+   "facing": "north"
+  },
+  {
+   "id": "pod10_chair-seat",
+   "sx": 1176,
+   "sy": 792,
+   "standX": 1176,
+   "standY": 817,
+   "facing": "north"
+  },
+  {
+   "id": "pod11_chair-seat",
+   "sx": 1307,
+   "sy": 792,
+   "standX": 1307,
+   "standY": 817,
+   "facing": "north"
+  },
+  {
+   "id": "pod12_chair-seat",
+   "sx": 1438,
+   "sy": 792,
+   "standX": 1438,
+   "standY": 817,
+   "facing": "north"
+  },
+  {
+   "id": "pod13_chair-seat",
+   "sx": 1176,
+   "sy": 1036,
+   "standX": 1176,
+   "standY": 1061,
+   "facing": "north"
+  },
+  {
+   "id": "pod14_chair-seat",
+   "sx": 1297,
+   "sy": 1030,
+   "standX": 1297,
+   "standY": 1005,
+   "facing": "south"
+  },
+  {
+   "id": "pod15_chair-seat",
+   "sx": 1438,
+   "sy": 1036,
+   "standX": 1438,
+   "standY": 1061,
+   "facing": "north"
+  },
+  {
+   "id": "pod16_chair-seat",
+   "sx": 1176,
+   "sy": 1185,
+   "standX": 1176,
+   "standY": 1210,
+   "facing": "north"
+  },
+  {
+   "id": "pod17_chair-seat",
+   "sx": 1307,
+   "sy": 1181,
+   "standX": 1307,
+   "standY": 1206,
+   "facing": "north"
+  },
+  {
+   "id": "pod18_chair-seat",
+   "sx": 1438,
+   "sy": 1185,
+   "standX": 1438,
+   "standY": 1210,
+   "facing": "north"
+  },
+  {
+   "id": "pod19_chair-seat",
+   "sx": 1784,
+   "sy": 647,
+   "standX": 1784,
+   "standY": 672,
+   "facing": "north"
+  },
+  {
+   "id": "pod20_chair-seat",
+   "sx": 1905,
+   "sy": 641,
+   "standX": 1905,
+   "standY": 616,
+   "facing": "south"
+  },
+  {
+   "id": "pod21_chair-seat",
+   "sx": 2046,
+   "sy": 647,
+   "standX": 2046,
+   "standY": 672,
+   "facing": "north"
+  },
+  {
+   "id": "pod22_chair-seat",
+   "sx": 1784,
+   "sy": 792,
+   "standX": 1784,
+   "standY": 817,
+   "facing": "north"
+  },
+  {
+   "id": "pod23_chair-seat",
+   "sx": 1915,
+   "sy": 792,
+   "standX": 1915,
+   "standY": 817,
+   "facing": "north"
+  },
+  {
+   "id": "pod24_chair-seat",
+   "sx": 2046,
+   "sy": 792,
+   "standX": 2046,
+   "standY": 817,
+   "facing": "north"
+  },
+  {
+   "id": "pod25_chair-seat",
+   "sx": 1784,
+   "sy": 1036,
+   "standX": 1784,
+   "standY": 1061,
+   "facing": "north"
+  },
+  {
+   "id": "pod26_chair-seat",
+   "sx": 1905,
+   "sy": 1030,
+   "standX": 1905,
+   "standY": 1005,
+   "facing": "south"
+  },
+  {
+   "id": "pod27_chair-seat",
+   "sx": 2046,
+   "sy": 1036,
+   "standX": 2046,
+   "standY": 1061,
+   "facing": "north"
+  },
+  {
+   "id": "pod28_chair-seat",
+   "sx": 1784,
+   "sy": 1185,
+   "standX": 1784,
+   "standY": 1210,
+   "facing": "north"
+  },
+  {
+   "id": "pod29_chair-seat",
+   "sx": 1915,
+   "sy": 1181,
+   "standX": 1915,
+   "standY": 1206,
+   "facing": "north"
+  },
+  {
+   "id": "pod30_chair-seat",
+   "sx": 2046,
+   "sy": 1185,
+   "standX": 2046,
+   "standY": 1210,
+   "facing": "north"
+  },
+  {
+   "id": "office_high_table_1_stool_w-seat",
+   "sx": 1749,
+   "sy": 1340,
+   "standX": 1729,
+   "standY": 1340,
+   "facing": "east"
+  },
+  {
+   "id": "office_high_table_1_stool_e-seat",
+   "sx": 1831,
+   "sy": 1340,
+   "standX": 1851,
+   "standY": 1340,
+   "facing": "west"
+  },
+  {
+   "id": "office_high_table_2_stool_w-seat",
+   "sx": 1989,
+   "sy": 1340,
+   "standX": 1969,
+   "standY": 1340,
+   "facing": "east"
+  },
+  {
+   "id": "office_high_table_2_stool_e-seat",
+   "sx": 2071,
+   "sy": 1340,
+   "standX": 2091,
+   "standY": 1340,
+   "facing": "west"
+  },
+  {
+   "id": "office_high_table_3_stool_w-seat",
+   "sx": 2139,
+   "sy": 1340,
+   "standX": 2119,
+   "standY": 1340,
+   "facing": "east"
+  },
+  {
+   "id": "office_high_table_3_stool_e-seat",
+   "sx": 2221,
+   "sy": 1340,
+   "standX": 2241,
+   "standY": 1340,
+   "facing": "west"
+  },
+  {
+   "id": "north_commons_sofa-left",
+   "sx": 1218,
+   "sy": 214,
+   "standX": 1218,
+   "standY": 250,
+   "facing": "south"
+  },
+  {
+   "id": "north_commons_sofa-right",
+   "sx": 1262,
+   "sy": 214,
+   "standX": 1262,
+   "standY": 250,
+   "facing": "south"
+  },
+  {
+   "id": "north_commons_armchair_coral-seat",
+   "sx": 1182,
+   "sy": 340,
+   "standX": 1182,
+   "standY": 308,
+   "facing": "north"
+  },
+  {
+   "id": "north_commons_armchair_sage-seat",
+   "sx": 1298,
+   "sy": 340,
+   "standX": 1298,
+   "standY": 308,
+   "facing": "north"
+  },
+  {
+   "id": "west_lounge_sofa-left",
+   "sx": 418,
+   "sy": 1430,
+   "standX": 418,
+   "standY": 1466,
+   "facing": "south"
+  },
+  {
+   "id": "west_lounge_sofa-right",
+   "sx": 462,
+   "sy": 1430,
+   "standX": 462,
+   "standY": 1466,
+   "facing": "south"
+  },
+  {
+   "id": "west_lounge_armchair_w-seat",
+   "sx": 358,
+   "sy": 1554,
+   "standX": 358,
+   "standY": 1522,
+   "facing": "north"
+  },
+  {
+   "id": "west_lounge_armchair_e-seat",
+   "sx": 522,
+   "sy": 1554,
+   "standX": 522,
+   "standY": 1522,
+   "facing": "north"
+  },
+  {
+   "id": "south_lounge_sofa-left",
+   "sx": 1958,
+   "sy": 1430,
+   "standX": 1958,
+   "standY": 1466,
+   "facing": "south"
+  },
+  {
+   "id": "south_lounge_sofa-right",
+   "sx": 2002,
+   "sy": 1430,
+   "standX": 2002,
+   "standY": 1466,
+   "facing": "south"
+  },
+  {
+   "id": "south_lounge_armchair_w-seat",
+   "sx": 1902,
+   "sy": 1558,
+   "standX": 1902,
+   "standY": 1526,
+   "facing": "north"
+  },
+  {
+   "id": "south_lounge_armchair_e-seat",
+   "sx": 2058,
+   "sy": 1558,
+   "standX": 2058,
+   "standY": 1526,
+   "facing": "north"
+  },
+  {
+   "id": "garden_bench_north_1-left",
+   "sx": 378,
+   "sy": 594,
+   "standX": 378,
+   "standY": 626,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_north_1-right",
+   "sx": 422,
+   "sy": 594,
+   "standX": 422,
+   "standY": 626,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_north_2-left",
+   "sx": 798,
+   "sy": 594,
+   "standX": 798,
+   "standY": 626,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_north_2-right",
+   "sx": 842,
+   "sy": 594,
+   "standX": 842,
+   "standY": 626,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_southwest_1-left",
+   "sx": 470,
+   "sy": 1268,
+   "standX": 470,
+   "standY": 1300,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_southwest_1-right",
+   "sx": 514,
+   "sy": 1268,
+   "standX": 514,
+   "standY": 1300,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_southwest_2-left",
+   "sx": 694,
+   "sy": 1268,
+   "standX": 694,
+   "standY": 1300,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_southwest_2-right",
+   "sx": 738,
+   "sy": 1268,
+   "standX": 738,
+   "standY": 1300,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_south_1-left",
+   "sx": 823,
+   "sy": 1388,
+   "standX": 823,
+   "standY": 1420,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_south_1-right",
+   "sx": 867,
+   "sy": 1388,
+   "standX": 867,
+   "standY": 1420,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_south_2-left",
+   "sx": 1153,
+   "sy": 1388,
+   "standX": 1153,
+   "standY": 1420,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_south_2-right",
+   "sx": 1197,
+   "sy": 1388,
+   "standX": 1197,
+   "standY": 1420,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_south_3-left",
+   "sx": 1483,
+   "sy": 1388,
+   "standX": 1483,
+   "standY": 1420,
+   "facing": "south"
+  },
+  {
+   "id": "garden_bench_south_3-right",
+   "sx": 1527,
+   "sy": 1388,
+   "standX": 1527,
+   "standY": 1420,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_stool_1-seat",
+   "sx": 2530,
+   "sy": 282,
+   "standX": 2530,
+   "standY": 302,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_stool_2-seat",
+   "sx": 2586,
+   "sy": 282,
+   "standX": 2586,
+   "standY": 302,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_stool_3-seat",
+   "sx": 2642,
+   "sy": 282,
+   "standX": 2642,
+   "standY": 302,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_stool_4-seat",
+   "sx": 2698,
+   "sy": 282,
+   "standX": 2698,
+   "standY": 302,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_stool_5-seat",
+   "sx": 2754,
+   "sy": 282,
+   "standX": 2754,
+   "standY": 302,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_stool_6-seat",
+   "sx": 2805,
+   "sy": 306,
+   "standX": 2785,
+   "standY": 306,
+   "facing": "east"
+  },
+  {
+   "id": "coffee_nw_sofa-left",
+   "sx": 2442,
+   "sy": 470,
+   "standX": 2442,
+   "standY": 506,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_nw_sofa-right",
+   "sx": 2486,
+   "sy": 470,
+   "standX": 2486,
+   "standY": 506,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_nw_armchair-seat",
+   "sx": 2464,
+   "sy": 618,
+   "standX": 2464,
+   "standY": 586,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_ne_lounge_sofa_n-left",
+   "sx": 2842,
+   "sy": 470,
+   "standX": 2842,
+   "standY": 506,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_ne_lounge_sofa_n-right",
+   "sx": 2886,
+   "sy": 470,
+   "standX": 2886,
+   "standY": 506,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_ne_lounge_sofa_s-left",
+   "sx": 2842,
+   "sy": 624,
+   "standX": 2842,
+   "standY": 588,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_ne_lounge_sofa_s-right",
+   "sx": 2886,
+   "sy": 624,
+   "standX": 2886,
+   "standY": 588,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_n_bench_n-seat1",
+   "sx": 2492,
+   "sy": 752,
+   "standX": 2492,
+   "standY": 728,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_n_bench_n-seat2",
+   "sx": 2548,
+   "sy": 752,
+   "standX": 2548,
+   "standY": 728,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_n_bench_n-seat3",
+   "sx": 2604,
+   "sy": 752,
+   "standX": 2604,
+   "standY": 728,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_n_bench_n-seat4",
+   "sx": 2660,
+   "sy": 752,
+   "standX": 2660,
+   "standY": 728,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_n_bench_s-seat1",
+   "sx": 2492,
+   "sy": 828,
+   "standX": 2492,
+   "standY": 852,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_n_bench_s-seat2",
+   "sx": 2548,
+   "sy": 828,
+   "standX": 2548,
+   "standY": 852,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_n_bench_s-seat3",
+   "sx": 2604,
+   "sy": 828,
+   "standX": 2604,
+   "standY": 852,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_n_bench_s-seat4",
+   "sx": 2660,
+   "sy": 828,
+   "standX": 2660,
+   "standY": 852,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_s_bench_n-seat1",
+   "sx": 2492,
+   "sy": 900,
+   "standX": 2492,
+   "standY": 876,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_s_bench_n-seat2",
+   "sx": 2548,
+   "sy": 900,
+   "standX": 2548,
+   "standY": 876,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_s_bench_n-seat3",
+   "sx": 2604,
+   "sy": 900,
+   "standX": 2604,
+   "standY": 876,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_s_bench_n-seat4",
+   "sx": 2660,
+   "sy": 900,
+   "standX": 2660,
+   "standY": 876,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_communal_s_bench_s-seat1",
+   "sx": 2492,
+   "sy": 976,
+   "standX": 2492,
+   "standY": 1000,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_s_bench_s-seat2",
+   "sx": 2548,
+   "sy": 976,
+   "standX": 2548,
+   "standY": 1000,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_s_bench_s-seat3",
+   "sx": 2604,
+   "sy": 976,
+   "standX": 2604,
+   "standY": 1000,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_communal_s_bench_s-seat4",
+   "sx": 2660,
+   "sy": 976,
+   "standX": 2660,
+   "standY": 1000,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_east_round_1_table_chair_left-seat",
+   "sx": 2882,
+   "sy": 770,
+   "standX": 2857,
+   "standY": 770,
+   "facing": "east"
+  },
+  {
+   "id": "coffee_east_round_1_table_chair_right-seat",
+   "sx": 2986,
+   "sy": 770,
+   "standX": 3011,
+   "standY": 770,
+   "facing": "west"
+  },
+  {
+   "id": "coffee_east_round_2_table_chair_left-seat",
+   "sx": 2882,
+   "sy": 894,
+   "standX": 2857,
+   "standY": 894,
+   "facing": "east"
+  },
+  {
+   "id": "coffee_east_round_2_table_chair_right-seat",
+   "sx": 2986,
+   "sy": 894,
+   "standX": 3011,
+   "standY": 894,
+   "facing": "west"
+  },
+  {
+   "id": "coffee_east_round_3_table_chair_left-seat",
+   "sx": 2882,
+   "sy": 994,
+   "standX": 2857,
+   "standY": 994,
+   "facing": "east"
+  },
+  {
+   "id": "coffee_east_round_3_table_chair_right-seat",
+   "sx": 2986,
+   "sy": 994,
+   "standX": 3011,
+   "standY": 994,
+   "facing": "west"
+  },
+  {
+   "id": "coffee_sw_nook_armchair_w-seat",
+   "sx": 2423,
+   "sy": 1166,
+   "standX": 2455,
+   "standY": 1166,
+   "facing": "east"
+  },
+  {
+   "id": "coffee_sw_nook_armchair_e-seat",
+   "sx": 2569,
+   "sy": 1166,
+   "standX": 2537,
+   "standY": 1166,
+   "facing": "west"
+  },
+  {
+   "id": "coffee_private_booth_sofa-left",
+   "sx": 2898,
+   "sy": 1162,
+   "standX": 2898,
+   "standY": 1198,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_private_booth_sofa-right",
+   "sx": 2942,
+   "sy": 1162,
+   "standX": 2942,
+   "standY": 1198,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_lounge_sofa_n-left",
+   "sx": 2658,
+   "sy": 1392,
+   "standX": 2658,
+   "standY": 1428,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_lounge_sofa_n-right",
+   "sx": 2702,
+   "sy": 1392,
+   "standX": 2702,
+   "standY": 1428,
+   "facing": "south"
+  },
+  {
+   "id": "coffee_lounge_sofa_s-left",
+   "sx": 2658,
+   "sy": 1546,
+   "standX": 2658,
+   "standY": 1510,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_lounge_sofa_s-right",
+   "sx": 2702,
+   "sy": 1546,
+   "standX": 2702,
+   "standY": 1510,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_lounge_armchair-seat",
+   "sx": 2550,
+   "sy": 1546,
+   "standX": 2550,
+   "standY": 1514,
+   "facing": "north"
+  },
+  {
+   "id": "coffee_lounge_armchair_e-seat",
+   "sx": 2810,
+   "sy": 1546,
+   "standX": 2810,
+   "standY": 1514,
+   "facing": "north"
+  }
+ ]
+}

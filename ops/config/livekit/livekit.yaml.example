@@ -1,0 +1,24 @@
+# Optional hybrid SFU sidecar — ONLY for >=2 vCPU / >=2 GiB
+# hosts; the default 1-vCPU / 512 MB stretch profile stays mesh-only.
+#
+# LiveKit owns media routing only: Rust `vOffice` remains the sole authority
+# for rooms, roles, locks, chat and screen-share ownership, mints short-lived
+# role-scoped SfuGrant JWTs (microphone + screen share/audio only, never
+# camera) and revokes participants via Twirp RoomService/RemoveParticipant.
+#
+# Generate a secret with: openssl rand -hex 32
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  # Behind a public host set the advertised address/TLS domain in Caddy or
+  # enable use_external_ip; terminate TLS (wss://) at Caddy on 443.
+  use_external_ip: false
+keys:
+  __VOFFICE_SFU_API_KEY__: __VOFFICE_SFU_API_SECRET__
+logging:
+  level: info
+room:
+  # vOffice owns chat/media state; disable unwanted LiveKit features.
+  enable_remote_unmute: false

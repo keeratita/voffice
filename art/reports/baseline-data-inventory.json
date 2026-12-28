@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-24T17:26:02.201Z",
+  "files": [
+    {
+      "name": "accounts.json",
+      "exists": true,
+      "bytes": 21572,
+      "sha256": "e416b7c07a6ddbd73703c9b2adae648e30f85739d0e659b9f87ea22cfc844782",
+      "records": 88,
+      "admins": 1,
+      "schemaHint": "createdAt,displayName,isAdmin,passwordHash,username"
+    },
+    {
+      "name": "bans.json",
+      "exists": true,
+      "bytes": 2141,
+      "sha256": "7cc11eca84bfbf59bd191e31d3900ed30b2b391adb3e19ba965603b52eb206f8",
+      "records": 14,
+      "admins": null,
+      "schemaHint": "bannedAt,hue,name,spaceId,username"
+    },
+    {
+      "name": "claims.json",
+      "exists": true,
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "records": 0,
+      "admins": null,
+      "schemaHint": "[]"
+    }
+  ],
+  "totalAccounts": 88,
+  "totalBans": 14,
+  "totalClaims": 0
+}

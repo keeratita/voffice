@@ -1,0 +1,930 @@
+// GENERATED FILE — do not edit by hand.
+// Source: server/contract/prop_catalog.json; regenerate with `bun run contract:gen`.
+
+export interface PropSeatCatalog {
+suffix?: string;
+label?: string;
+category?: string;
+dx?: number;
+dy?: number;
+sitDX?: number;
+sitDY?: number;
+sitZ?: number;
+standDistance?: number;
+standMode?: "front" | "behind";
+hitR?: number;
+sitR?: number;
+seatSurface?: { dy?: number; z: number; backrest?: boolean };
+}
+
+export interface PropCatalogEntry {
+surface: "ground" | "tabletop" | "wall" | "actor";
+solid?: boolean;
+footprint?: { w: number; h: number };
+footprintRotates?: boolean;
+seats?: PropSeatCatalog[];
+label?: string;
+actorKind?: string;
+gender?: string;
+}
+
+export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
+  "all_in_one": {
+    "footprint": {
+      "h": 9,
+      "w": 28
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "armchair": {
+    "footprint": {
+      "h": 30,
+      "w": 40
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "armchair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 23,
+        "label": "the armchair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 3.5,
+          "z": 13
+        },
+        "sitDX": 0,
+        "sitR": 18,
+        "standDistance": 32,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "bar_return": {
+    "footprint": {
+      "h": 136,
+      "w": 40
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "bar_stool": {
+    "footprint": {
+      "h": 16,
+      "w": 18
+    },
+    "seats": [
+      {
+        "category": "stool",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 15,
+        "label": "a café stool",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 0,
+          "z": 25
+        },
+        "sitDX": 0,
+        "sitR": 14,
+        "standDistance": 20,
+        "standMode": "behind",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "barista_boy": {
+    "actorKind": "barista",
+    "gender": "masc",
+    "label": "a barista",
+    "solid": false,
+    "surface": "actor"
+  },
+  "barista_girl": {
+    "actorKind": "barista",
+    "gender": "fem",
+    "label": "a barista",
+    "solid": false,
+    "surface": "actor"
+  },
+  "bench_husky": {
+    "actorKind": "husky",
+    "label": "Siberian Husky",
+    "solid": false,
+    "surface": "actor"
+  },
+  "bench_planter": {
+    "footprint": {
+      "h": 28,
+      "w": 184
+    },
+    "seats": [
+      {
+        "category": "bench",
+        "dx": -60,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the garden bench",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 1.5,
+          "z": 12
+        },
+        "sitDX": -60,
+        "sitR": 18,
+        "standDistance": 32,
+        "standMode": "front",
+        "suffix": "left"
+      },
+      {
+        "category": "bench",
+        "dx": -16,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the garden bench",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 1.5,
+          "z": 12
+        },
+        "sitDX": -16,
+        "sitR": 18,
+        "standDistance": 32,
+        "standMode": "front",
+        "suffix": "right"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "bin": {
+    "footprint": {
+      "h": 14,
+      "w": 14
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "bistro_table": {
+    "footprint": {
+      "h": 30,
+      "w": 64
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "book_stack": {
+    "footprint": {
+      "h": 12,
+      "w": 14
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "bookshelf": {
+    "footprint": {
+      "h": 14,
+      "w": 48
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "bottle_set": {
+    "footprint": {
+      "h": 8,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "bread_basket": {
+    "footprint": {
+      "h": 12,
+      "w": 14
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "cabinet": {
+    "footprint": {
+      "h": 16,
+      "w": 26
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "cafe_table": {
+    "footprint": {
+      "h": 52,
+      "w": 104
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "card_holder": {
+    "footprint": {
+      "h": 8,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "cash_register": {
+    "footprint": {
+      "h": 10,
+      "w": 14
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "chair": {
+    "footprint": {
+      "h": 26,
+      "w": 28
+    },
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 18,
+        "label": "a chair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 11
+        },
+        "sitDX": 0,
+        "sitR": 15,
+        "standDistance": 25,
+        "standMode": "behind",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "coffee_cart": {
+    "footprint": {
+      "h": 30,
+      "w": 60
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "coffee_machine": {
+    "footprint": {
+      "h": 20,
+      "w": 26
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "coffee_table": {
+    "footprint": {
+      "h": 30,
+      "w": 64
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "communal_bench": {
+    "footprint": {
+      "h": 16,
+      "w": 228
+    },
+    "seats": [
+      {
+        "category": "bench",
+        "dx": -84,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the communal bench",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 0,
+          "z": 11
+        },
+        "sitDX": -84,
+        "sitR": 18,
+        "standDistance": 24,
+        "standMode": "behind",
+        "suffix": "seat1"
+      },
+      {
+        "category": "bench",
+        "dx": -28,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the communal bench",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 0,
+          "z": 11
+        },
+        "sitDX": -28,
+        "sitR": 18,
+        "standDistance": 24,
+        "standMode": "behind",
+        "suffix": "seat2"
+      },
+      {
+        "category": "bench",
+        "dx": 28,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the communal bench",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 0,
+          "z": 11
+        },
+        "sitDX": 28,
+        "sitR": 18,
+        "standDistance": 24,
+        "standMode": "behind",
+        "suffix": "seat3"
+      },
+      {
+        "category": "bench",
+        "dx": 84,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the communal bench",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 0,
+          "z": 11
+        },
+        "sitDX": 84,
+        "sitR": 18,
+        "standDistance": 24,
+        "standMode": "behind",
+        "suffix": "seat4"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "communal_table": {
+    "footprint": {
+      "h": 48,
+      "w": 240
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "counter_bar": {
+    "footprint": {
+      "h": 56,
+      "w": 320
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "cup_stack": {
+    "footprint": {
+      "h": 10,
+      "w": 12
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "desk": {
+    "footprint": {
+      "h": 28,
+      "w": 72
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "desk_bank": {
+    "footprint": {
+      "h": 48,
+      "w": 196
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "desk_bell": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "ficus_tree": {
+    "footprint": {
+      "h": 26,
+      "w": 34
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "floor_lamp": {
+    "footprint": {
+      "h": 16,
+      "w": 18
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "flower_vase": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "fountain": {
+    "footprint": {
+      "h": 68,
+      "w": 92
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "framed_print": {
+    "footprint": {
+      "h": 28,
+      "w": 20
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "fruit_bowl": {
+    "footprint": {
+      "h": 12,
+      "w": 14
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "garden_bench": {
+    "footprint": {
+      "h": 26,
+      "w": 108
+    },
+    "seats": [
+      {
+        "category": "bench",
+        "dx": -22,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the garden bench",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": -22,
+        "sitR": 18,
+        "standDistance": 32,
+        "standMode": "front",
+        "suffix": "left"
+      },
+      {
+        "category": "bench",
+        "dx": 22,
+        "dy": 0,
+        "hitR": 24,
+        "label": "the garden bench",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": 22,
+        "sitR": 18,
+        "standDistance": 32,
+        "standMode": "front",
+        "suffix": "right"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "high_table": {
+    "footprint": {
+      "h": 24,
+      "w": 52
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "jar_set": {
+    "footprint": {
+      "h": 10,
+      "w": 18
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "keyboard": {
+    "footprint": {
+      "h": 7,
+      "w": 26
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "keyboard_compact": {
+    "footprint": {
+      "h": 6,
+      "w": 22
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "laptop": {
+    "footprint": {
+      "h": 16,
+      "w": 28
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "laptop_air": {
+    "footprint": {
+      "h": 15,
+      "w": 28
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "long_table": {
+    "footprint": {
+      "h": 56,
+      "w": 320
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "low_coffee_station": {
+    "footprint": {
+      "h": 18,
+      "w": 44
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "meeting_table": {
+    "footprint": {
+      "h": 48,
+      "w": 132
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "menu_board": {
+    "footprint": {
+      "h": 30,
+      "w": 60
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "menu_easel": {
+    "footprint": {
+      "h": 16,
+      "w": 18
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "monitor": {
+    "footprint": {
+      "h": 9,
+      "w": 24
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "monitor_dual": {
+    "footprint": {
+      "h": 10,
+      "w": 44
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "monitor_wide": {
+    "footprint": {
+      "h": 9,
+      "w": 34
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "mouse": {
+    "footprint": {
+      "h": 7,
+      "w": 6
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "mouse_slim": {
+    "footprint": {
+      "h": 6,
+      "w": 7
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "mug": {
+    "footprint": {
+      "h": 6,
+      "w": 7
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "notebook": {
+    "footprint": {
+      "h": 12,
+      "w": 14
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "paper": {
+    "footprint": {
+      "h": 10,
+      "w": 16
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "parcel_stack": {
+    "footprint": {
+      "h": 16,
+      "w": 20
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "pastry_case": {
+    "footprint": {
+      "h": 16,
+      "w": 28
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "pastry_dome": {
+    "footprint": {
+      "h": 14,
+      "w": 18
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "pen_cup": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "pinboard": {
+    "footprint": {
+      "h": 26,
+      "w": 40
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "plant_large": {
+    "footprint": {
+      "h": 16,
+      "w": 26
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "plant_small": {
+    "footprint": {
+      "h": 14,
+      "w": 20
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "presentation_screen": {
+    "footprint": {
+      "h": 44,
+      "w": 180
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "reception_desk": {
+    "footprint": {
+      "h": 30,
+      "w": 110
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "recycling_station": {
+    "footprint": {
+      "h": 16,
+      "w": 26
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "retro_fridge": {
+    "footprint": {
+      "h": 18,
+      "w": 28
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "serving_tray": {
+    "footprint": {
+      "h": 14,
+      "w": 24
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "side_table": {
+    "footprint": {
+      "h": 24,
+      "w": 30
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "sleeping_cat": {
+    "footprint": {
+      "h": 18,
+      "w": 28
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "sofa": {
+    "footprint": {
+      "h": 32,
+      "w": 92
+    },
+    "seats": [
+      {
+        "category": "sofa",
+        "dx": -22,
+        "dy": 0,
+        "hitR": 27,
+        "label": "the sofa",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 4,
+          "z": 14
+        },
+        "sitDX": -22,
+        "sitR": 24,
+        "standDistance": 36,
+        "standMode": "front",
+        "suffix": "left"
+      },
+      {
+        "category": "sofa",
+        "dx": 22,
+        "dy": 0,
+        "hitR": 27,
+        "label": "the sofa",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 4,
+          "z": 14
+        },
+        "sitDX": 22,
+        "sitR": 24,
+        "standDistance": 36,
+        "standMode": "front",
+        "suffix": "right"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "spawn_corgi": {
+    "actorKind": "corgi",
+    "label": "a happy corgi",
+    "solid": false,
+    "surface": "actor"
+  },
+  "stool": {
+    "footprint": {
+      "h": 16,
+      "w": 18
+    },
+    "seats": [
+      {
+        "category": "stool",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 15,
+        "label": "a café stool",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 0,
+          "z": 13
+        },
+        "sitDX": 0,
+        "sitR": 14,
+        "standDistance": 20,
+        "standMode": "behind",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "tablet": {
+    "footprint": {
+      "h": 14,
+      "w": 22
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "topiary_tree": {
+    "footprint": {
+      "h": 20,
+      "w": 24
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "vending_machine": {
+    "footprint": {
+      "h": 18,
+      "w": 30
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "wall_clock": {
+    "footprint": {
+      "h": 24,
+      "w": 24
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "wall_plaque": {
+    "footprint": {
+      "h": 20,
+      "w": 44
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "wall_shelf": {
+    "footprint": {
+      "h": 14,
+      "w": 44
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "water_cooler": {
+    "footprint": {
+      "h": 16,
+      "w": 22
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "whiteboard": {
+    "footprint": {
+      "h": 28,
+      "w": 90
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "window": {
+    "footprint": {
+      "h": 22,
+      "w": 36
+    },
+    "solid": false,
+    "surface": "wall"
+  }
+} as const;

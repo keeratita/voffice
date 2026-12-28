@@ -1,0 +1,26 @@
+Local container validations (2026-12-25)
+
+Caddy:
+  image: caddy:2-alpine (caddy validate --config rendered Caddyfile -> Valid configuration)
+  live run with staged release static tree: / -> 200; hashed main/styles/assets ->
+  Cache-Control public, max-age=31536000, immutable; HSTS + nosniff headers; /maps/* 5m;
+  /fonts/* 30d; SPA fallback 200; /readyz routed to dead upstream -> 502 (API-only proxy).
+
+systemd:
+  image: debian:bookworm-slim + systemd 252 (252.39-1~deb12u2)
+  rendered ops/config/systemd/voffice.service (memory caps substituted), backup.service,
+  backup.timer copied with stub /opt/voffice/current/voffice-server, /etc/voffice/voffice.env,
+  /usr/local/lib/voffice/ops/backup.sh and system user voffice;
+  `systemd-analyze verify --man=no voffice.service voffice-backup.service voffice-backup.timer`
+  -> exit 0, no warnings (SYSTEMD_VERIFY_OK).
+
+coturn:
+  image: coturn/coturn:latest (turnserver 4.19.2, arm64)
+  Base rendered template on rendered domain/secret/relay bounds:
+    started (timeout 3s, exit 124), relay addresses/ports initialized; no configuration errors.
+  Opt-in TLS render (no-tls removed, tls-listening-port=5349, cert=/etc/coturn/tls.crt,
+    pkey=/etc/coturn/tls.key, self-signed test CN=office.example.test):
+    TLS 1.2 + TLS 1.3 supported, TLS listener configured, relay initialized (exit 124 timeout).
+  Result informed the bootstrap fix: default TURN on writes VOFFICE_TURN_TLS_PORT=0 and
+  omits turns:; VOFFICE_TURN_TLS_CERT/KEY opts into copied 0640 cert/key and port 5349.
+  Forced-relay media path NOT run / not counted as passed.

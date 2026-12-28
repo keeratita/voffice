@@ -1,0 +1,372 @@
+{
+  "schema": "voffice-bake-baseline/1",
+  "measuredAt": "2026-12-24T14:23:48.675Z",
+  "node": "v26.15.1",
+  "platform": "darwin",
+  "bakeVersion": 1,
+  "runs": 5,
+  "totalMsRuns": [
+    4177.99,
+    4309.83,
+    4471.35,
+    4516.12,
+    4495.98
+  ],
+  "medianMs": 4471.35,
+  "artifacts": [
+    {
+      "id": "character.atlas",
+      "family": "character",
+      "deliveryClass": "boot-critical",
+      "imageBytes": 152736,
+      "metaBytes": 56925,
+      "totalRuntimeBytes": 209661,
+      "masterBytes": 1705096,
+      "layerCount": 80,
+      "supersample": 4,
+      "metrics": {
+        "previewSheets": 6,
+        "walkGifs": 2,
+        "frameCount": 3200,
+        "distinctColors": 47,
+        "bytes": 152736
+      }
+    },
+    {
+      "id": "hud.panel_frame_9slice",
+      "family": "hud",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 250,
+      "metaBytes": 1664,
+      "totalRuntimeBytes": 1914,
+      "masterBytes": 881,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "hud.chip_frame_9slice",
+      "family": "hud",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 162,
+      "metaBytes": 1626,
+      "totalRuntimeBytes": 1788,
+      "masterBytes": 506,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "hud.button_frame_9slice",
+      "family": "hud",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 170,
+      "metaBytes": 1627,
+      "totalRuntimeBytes": 1797,
+      "masterBytes": 584,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "hud.divider",
+      "family": "hud",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 171,
+      "metaBytes": 1447,
+      "totalRuntimeBytes": 1618,
+      "masterBytes": 491,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "hud.ornament.corner",
+      "family": "hud",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 157,
+      "metaBytes": 1507,
+      "totalRuntimeBytes": 1664,
+      "masterBytes": 390,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "hud.icons.sheet",
+      "family": "hud",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 452,
+      "metaBytes": 2040,
+      "totalRuntimeBytes": 2492,
+      "masterBytes": 1186,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "hud.skeleton_frame_9slice",
+      "family": "hud",
+      "deliveryClass": "boot-critical",
+      "imageBytes": 146,
+      "metaBytes": 1600,
+      "totalRuntimeBytes": 1746,
+      "masterBytes": 409,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 1508,
+        "artifacts": 7
+      }
+    },
+    {
+      "id": "world.floor.wood",
+      "family": "world",
+      "deliveryClass": "boot-critical",
+      "imageBytes": 1134,
+      "metaBytes": 4634,
+      "totalRuntimeBytes": 5768,
+      "masterBytes": 3458,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.floor.carpets",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 3008,
+      "metaBytes": 5277,
+      "totalRuntimeBytes": 8285,
+      "masterBytes": 15950,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.floor.terrazzo",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 1214,
+      "metaBytes": 4596,
+      "totalRuntimeBytes": 5810,
+      "masterBytes": 3666,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.backdrop.rug_motifs",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 854,
+      "metaBytes": 4937,
+      "totalRuntimeBytes": 5791,
+      "masterBytes": 7768,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.wall.panel",
+      "family": "world",
+      "deliveryClass": "boot-critical",
+      "imageBytes": 236,
+      "metaBytes": 5008,
+      "totalRuntimeBytes": 5244,
+      "masterBytes": 1027,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.fixture.window",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 143,
+      "metaBytes": 4457,
+      "totalRuntimeBytes": 4600,
+      "masterBytes": 355,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.fixture.whiteboard",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 199,
+      "metaBytes": 4515,
+      "totalRuntimeBytes": 4714,
+      "masterBytes": 574,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.fixture.presentation_screen",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 297,
+      "metaBytes": 4531,
+      "totalRuntimeBytes": 4828,
+      "masterBytes": 1304,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.fixture.menu_board",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 176,
+      "metaBytes": 4508,
+      "totalRuntimeBytes": 4684,
+      "masterBytes": 451,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.decals.signage",
+      "family": "world",
+      "deliveryClass": "deferred-decorative",
+      "imageBytes": 549,
+      "metaBytes": 5292,
+      "totalRuntimeBytes": 5841,
+      "masterBytes": 2529,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.prop.material_patterns",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 868,
+      "metaBytes": 6850,
+      "totalRuntimeBytes": 7718,
+      "masterBytes": 4122,
+      "layerCount": 2,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.fixture.wall_life",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 1992,
+      "metaBytes": 6988,
+      "totalRuntimeBytes": 8980,
+      "masterBytes": 6205,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    },
+    {
+      "id": "world.board_variants",
+      "family": "world",
+      "deliveryClass": "contextual-lazy",
+      "imageBytes": 1428,
+      "metaBytes": 5561,
+      "totalRuntimeBytes": 6989,
+      "masterBytes": 5326,
+      "layerCount": 1,
+      "supersample": 4,
+      "metrics": {
+        "familyBytes": 12098,
+        "artifacts": 13
+      }
+    }
+  ],
+  "byFamily": {
+    "character": {
+      "artifacts": 1,
+      "bytes": 209661
+    },
+    "hud": {
+      "artifacts": 7,
+      "bytes": 13019
+    },
+    "world": {
+      "artifacts": 13,
+      "bytes": 79252
+    }
+  },
+  "byDeliveryClass": {
+    "boot-critical": {
+      "artifacts": 4,
+      "bytes": 222419
+    },
+    "deferred-decorative": {
+      "artifacts": 7,
+      "bytes": 17114
+    },
+    "contextual-lazy": {
+      "artifacts": 10,
+      "bytes": 62399
+    }
+  },
+  "totals": {
+    "artifacts": 21,
+    "componentLayerSets": 100,
+    "runtimeBytes": 301932,
+    "imageBytes": 166342,
+    "metaBytes": 135590,
+    "masterBytes": 1762278
+  }
+}

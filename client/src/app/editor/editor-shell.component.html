@@ -1,0 +1,407 @@
+<section #editorWorkspace id="editorWorkspace" class="editor-root" tabindex="-1" role="dialog" aria-modal="true" aria-label="Map Editor" [attr.data-ready]="ready()">
+  <header class="editor-top">
+    <div class="editor-brand">
+      <span class="editor-crest" aria-hidden="true">▦</span>
+      <strong>Map Editor</strong>
+      <span class="editor-rev">rev {{ revision() }}</span>
+    </div>
+    <div class="editor-actions">
+      <button id="editorUndo" type="button" class="editor-btn" [disabled]="!canUndo()" (click)="undo()">Undo</button>
+      <button id="editorRedo" type="button" class="editor-btn" [disabled]="!canRedo()" (click)="redo()">Redo</button>
+      <button id="editorNewMap" type="button" class="editor-btn" (click)="newBlankMap()">Blank map</button>
+      <button id="editorValidate" type="button" class="editor-btn" [disabled]="publishing()" (click)="validateRemote()">Validate</button>
+      <button id="editorPublish" type="button" class="editor-btn editor-primary" [disabled]="publishing() || !ready()" (click)="publish()">Publish</button>
+      <button id="editorExport" type="button" class="editor-btn" (click)="exportJson()">Export JSON</button>
+      <input #importInput id="editorImportFile" class="editor-file" type="file" accept="application/json,.json" (change)="onImportFile($event)" />
+      <button id="editorImport" type="button" class="editor-btn" (click)="importInput.click()">Import JSON</button>
+      <button id="editorTestWalk" type="button" class="editor-btn" [class.active]="walktest()" [attr.aria-pressed]="walktest() ? 'true' : 'false'" [disabled]="!ready()" (click)="toggleWalktest()">Test Walk</button>
+      <button id="editorExit" type="button" class="editor-btn" (click)="closeEditor()">Exit</button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div id="editorError" class="editor-error" role="alert">
+      <div class="editor-error-card">
+        <div class="editor-error-crest" aria-hidden="true">▦</div>
+        <div class="editor-error-body">
+          <p class="editor-error-kicker">Drafting studio · connection notice</p>
+          <h1 class="editor-error-title">Couldn’t open the drafting table</h1>
+          <p class="editor-error-copy">{{ error() }}</p>
+          <div class="editor-error-actions">
+            <button id="editorRetry" type="button" class="editor-btn editor-primary" (click)="retryLoad()">Try again</button>
+            <button id="editorErrorExit" type="button" class="editor-btn" (click)="closeEditor()">Back to office</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (preparing() && !error()) {
+    <div
+      id="editorLoading"
+      class="editor-loader"
+      role="region"
+      aria-label="Opening the Map Editor"
+      aria-busy="true"
+      [attr.data-step]="loadStep()"
+    >
+      <div class="editor-loader-shell">
+        <div class="editor-loader-stage" aria-hidden="true">
+          <div class="editor-loader-lamp">
+            <span class="editor-loader-lamp-cord"></span>
+            <span class="editor-loader-lamp-shade"></span>
+            <span class="editor-loader-lamp-bulb"></span>
+          </div>
+          <div class="editor-loader-room bp-studio">
+            <span class="editor-loader-room-label">STUDIO</span>
+            <span class="editor-loader-door"></span>
+          </div>
+          <div class="editor-loader-room bp-pod">
+            <span class="editor-loader-room-label">POD 01</span>
+            <span class="editor-loader-door"></span>
+          </div>
+          <div class="editor-loader-region"></div>
+          <div class="editor-loader-desk"></div>
+          <div class="editor-loader-laptop"></div>
+          <div class="editor-loader-chair"></div>
+          <div class="editor-loader-plant"></div>
+          <div class="editor-loader-pod-desk"></div>
+          <div class="editor-loader-pod-chair"></div>
+          <div class="editor-loader-stool"></div>
+          <span class="editor-loader-spark s1"></span>
+          <span class="editor-loader-spark s2"></span>
+          <span class="editor-loader-spark s3"></span>
+          <div class="editor-loader-scan"></div>
+        </div>
+
+        <div class="editor-loader-card">
+          <div class="editor-loader-eyebrow">
+            <span class="editor-loader-crest" aria-hidden="true">▦</span>
+            <span>vOffice · Drafting studio</span>
+          </div>
+          <h1 class="editor-loader-title">Opening the Map Editor</h1>
+          <p
+            id="editorLoadingStatus"
+            class="editor-loader-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >{{ loadStatus() }}</p>
+
+          <ol class="editor-loader-steps" aria-label="Loading progress">
+            @for (step of loadingSteps; track $index) {
+              <li
+                class="editor-loader-step"
+                [class.done]="$index < loadStep()"
+                [class.active]="$index === loadStep()"
+                [attr.aria-current]="$index === loadStep() ? 'step' : null"
+              >
+                <span class="editor-loader-step-index" aria-hidden="true">{{ $index + 1 }}</span>
+                <span class="editor-loader-step-label">{{ step }}</span>
+                <span class="editor-loader-step-tick" aria-hidden="true">{{ $index < loadStep() ? "✓" : "" }}</span>
+              </li>
+            }
+          </ol>
+
+          <div class="editor-loader-progress-meta">
+            <div class="editor-loader-progress-labels">
+              <span>Preparing workspace</span>
+              <span>{{ loadPercent() }}%</span>
+            </div>
+            <div
+              class="editor-loader-meter"
+              role="progressbar"
+              aria-label="Preparing Map Editor"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="loadPercent()"
+              [attr.aria-valuetext]="loadStatus()"
+            >
+              <span class="editor-loader-meter-fill" [style.width.%]="loadPercent()"></span>
+            </div>
+          </div>
+
+          <div class="editor-loader-meta">
+            <span class="editor-loader-meta-label">Active map</span>
+            <span class="editor-loader-meta-value">{{ loadMeta() }}</span>
+          </div>
+          <div class="editor-loader-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="editor-loader-tip">
+        <span class="editor-loader-key">Tab</span> moves through tools
+        <span class="editor-loader-dotsep" aria-hidden="true">·</span>
+        <span class="editor-loader-key">Ctrl / ⌘ + Z</span> undoes
+        <span class="editor-loader-dotsep" aria-hidden="true">·</span>
+        <span class="editor-loader-key">Esc</span> closes
+      </div>
+    </div>
+  }
+
+  @if (ready()) {
+    <div class="editor-body">
+      <aside class="editor-left">
+        <div class="editor-toolbar" role="toolbar" aria-label="Editor tools">
+          @for (t of tools; track t.id) {
+            <button
+              type="button"
+              class="editor-tool"
+              [attr.data-tool]="t.id"
+              [attr.aria-pressed]="tool() === t.id ? 'true' : 'false'"
+              [class.active]="tool() === t.id"
+              (click)="chooseTool(t.id)"
+            >{{ t.label }}</button>
+          }
+        </div>
+
+        <div id="editorInspector" class="editor-panel">
+          <h3>Tool options</h3>
+          @if (tool() === "room" || selectedRoom()) {
+            <div class="editor-field">
+              <label for="editorRoomKind">Room kind</label>
+              <select id="editorRoomKind" [value]="roomKind()" (change)="onRoomKindChange($event)">
+                @for (k of roomKinds; track k) {
+                  <option [value]="k">{{ k }}</option>
+                }
+              </select>
+            </div>
+            <div class="editor-field-row">
+              <label>Width <input id="editorRoomW" type="number" min="48" step="16" [value]="roomWidth()" (change)="onRoomWidthChange($event)" /></label>
+              <label>Height <input id="editorRoomH" type="number" min="48" step="16" [value]="roomHeight()" (change)="onRoomHeightChange($event)" /></label>
+            </div>
+          }
+          @if (selectedRoom(); as room) {
+            <div class="editor-selected" [attr.data-selected-room]="room.id">
+              <strong>Room {{ room.id }}</strong>
+              <div class="editor-field-row">
+                <label>X <input id="editorSelRoomX" type="number" step="16" [value]="room.x" (change)="updateSelectedRoomField('x', $event)" /></label>
+                <label>Y <input id="editorSelRoomY" type="number" step="16" [value]="room.y" (change)="updateSelectedRoomField('y', $event)" /></label>
+              </div>
+              <div class="editor-field-row">
+                <label>W <input id="editorSelRoomW" type="number" min="48" step="16" [value]="room.w" (change)="updateSelectedRoomField('w', $event)" /></label>
+                <label>H <input id="editorSelRoomH" type="number" min="48" step="16" [value]="room.h" (change)="updateSelectedRoomField('h', $event)" /></label>
+              </div>
+              <div class="editor-field-row">
+                <label>Cap <input id="editorSelRoomCap" type="number" min="0" step="1" [value]="room.cap ?? 0" (change)="onSelectedRoomCapChange($event)" /></label>
+                <label>Floor
+                  <select id="editorSelRoomFloor" [value]="room.floor?.kind ?? 'wood'" (change)="onSelectedRoomFloorChange($event)">
+                    @for (f of floorKinds; track f) {
+                      <option [value]="f">{{ f }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+              <button id="editorDuplicateRoom" type="button" class="editor-btn small" (click)="duplicateSelectedRoom()">Duplicate</button>
+              <button id="editorDeleteRoom" type="button" class="editor-btn small" (click)="deleteSelection()">Delete room</button>
+            </div>
+          }
+          @if (tool() === "door" || selectedDoor()) {
+            <div class="editor-field-row">
+              <label for="editorDoorSide">Door side</label>
+              <select id="editorDoorSide" [value]="doorSide()" (change)="onDoorSideChange($event)">
+                @for (s of doorSides; track s) {
+                  <option [value]="s">{{ s }}</option>
+                }
+              </select>
+              <label>Width <input id="editorDoorWidth" type="number" min="48" step="8" [value]="doorWidth()" (change)="onDoorWidthChange($event)" /></label>
+              <label>Offset <input id="editorDoorOffset" type="number" step="4" [value]="doorOffset()" (change)="onDoorOffsetChange($event)" /></label>
+            </div>
+            <p class="editor-hint">Click inside a room to cut a door on its nearest wall side.</p>
+          }
+          @if (tool() === "prop" || selectedProp()) {
+            <div class="editor-field-row">
+              <label for="editorPropFacing">Facing</label>
+              <select id="editorPropFacing" [value]="propFacing()" (change)="onPropFacingChange($event)">
+                @for (f of facings; track f) {
+                  <option [value]="f">{{ f }}</option>
+                }
+              </select>
+              <label for="editorPropAccent">Accent</label>
+              <select id="editorPropAccent" [value]="propAccent()" (change)="onPropAccentChange($event)">
+                <option value="">auto</option>
+                @for (a of accentKeys; track a) {
+                  <option [value]="a">{{ a }}</option>
+                }
+              </select>
+            </div>
+            @if (selectedProp(); as prop) {
+              <div class="editor-selected" [attr.data-selected-prop]="prop.id">
+                <strong>{{ prop.id }} · {{ prop.object }}</strong>
+                <div class="editor-field-row">
+                  <label>X <input id="editorSelPropX" type="number" step="16" [value]="prop.x ?? 0" (change)="updateSelectedPropField('x', $event)" /></label>
+                  <label>Y <input id="editorSelPropY" type="number" step="16" [value]="prop.y ?? 0" (change)="updateSelectedPropField('y', $event)" /></label>
+                </div>
+                <div class="editor-field-row">
+                  <label for="editorPropVariant">Variant
+                    <input id="editorPropVariant" type="text" [value]="propVariant()" (change)="onPropVariantChange($event)" />
+                  </label>
+                </div>
+                <button id="editorRotateProp" type="button" class="editor-btn small" (click)="rotateSelectedProp()">Rotate (R)</button>
+                <button id="editorDuplicateProp" type="button" class="editor-btn small" (click)="duplicateSelectedProp()">Duplicate</button>
+                <button id="editorDeleteProp" type="button" class="editor-btn small" (click)="deleteSelection()">Delete prop</button>
+              </div>
+            }
+          }
+          @if (tool() === "region") {
+            <div class="editor-field">
+              <label for="editorRegionName">Open Region name</label>
+              <input id="editorRegionName" type="text" [value]="regionName()" (input)="onRegionNameInput($event)" />
+            </div>
+          }
+          @if (tool() === "floor") {
+            <div class="editor-field-row">
+              <label for="editorFloorKind">Floor</label>
+              <select id="editorFloorKind" [value]="floorKind()" (change)="onFloorKindChange($event)">
+                @for (f of floorKinds; track f) {
+                  <option [value]="f">{{ f }}</option>
+                }
+              </select>
+              <label for="editorFloorTheme">Theme</label>
+              <select id="editorFloorTheme" [value]="floorTheme()" (change)="onFloorThemeChange($event)">
+                @for (t of floorThemes; track t) {
+                  <option [value]="t">{{ t }}</option>
+                }
+              </select>
+              <label for="editorFloorPattern">Rug pattern</label>
+              <select id="editorFloorPattern" [value]="floorPattern()" (change)="onFloorPatternChange($event)">
+                <option value="">auto</option>
+                <option value="border">border</option>
+                <option value="weave">weave</option>
+                <option value="herringbone">herringbone</option>
+              </select>
+            </div>
+          }
+          <p class="editor-hint">16px grid snap · hold Alt for 4px · R rotates · Ctrl/Cmd+Z/Y</p>
+        </div>
+
+        <div class="editor-panel">
+          <h3>Cluster presets</h3>
+          <div class="editor-templates">
+            @for (tpl of templates; track tpl.id) {
+              <button
+                type="button"
+                class="editor-template"
+                [attr.data-template]="tpl.id"
+                (click)="stampTemplate(tpl.id)"
+              >{{ tpl.label }}</button>
+            }
+          </div>
+        </div>
+      </aside>
+
+      <main class="editor-main">
+        <div class="editor-viewbar" role="group" aria-label="Map zoom and pan">
+          <button id="editorZoomOut" type="button" class="editor-btn small" aria-label="Zoom out" (click)="viewport.zoomStep(-1)">−</button>
+          <output id="editorZoomPercent" class="editor-zoom-readout" aria-label="Zoom level">{{ viewport.zoomLabel() }}</output>
+          <button id="editorZoomIn" type="button" class="editor-btn small" aria-label="Zoom in" (click)="viewport.zoomStep(1)">+</button>
+          <button
+            id="editorZoomFit"
+            type="button"
+            class="editor-btn small"
+            [class.active]="viewport.fitMode()"
+            [attr.aria-pressed]="viewport.fitMode() ? 'true' : 'false'"
+            (click)="viewport.fitToViewport()"
+          >Fit</button>
+          <button id="editorZoom100" type="button" class="editor-btn small" (click)="viewport.setActualZoom()">100%</button>
+          <button
+            id="editorPanToggle"
+            type="button"
+            class="editor-btn small"
+            [class.active]="viewport.panMode()"
+            [attr.aria-pressed]="viewport.panMode() ? 'true' : 'false'"
+            (click)="viewport.togglePanMode()"
+          >Pan</button>
+          <span class="editor-zoom-hint">Ctrl/⌘ + wheel zooms · Space-drag or Pan pans</span>
+        </div>
+        <div
+          #canvasScroll
+          id="editorCanvasScroll"
+          class="editor-canvas-scroll"
+          (wheel)="viewport.onCanvasWheel($event)"
+        >
+          <div class="editor-canvas-pair" [style.width.px]="viewW()" [style.height.px]="viewH()">
+            <canvas #baseCanvas id="editorBaseCanvas" class="editor-base" aria-hidden="true"></canvas>
+            <canvas
+              #overlayCanvas
+              id="editorOverlayCanvas"
+              class="editor-overlay"
+              aria-label="Map canvas"
+              [class.pan-ready]="viewport.spaceHeld() || viewport.panMode()"
+              [class.panning]="viewport.panning()"
+              (pointerdown)="onPointerDown($event)"
+              (pointermove)="onPointerMove($event)"
+              (pointerup)="onPointerUp($event)"
+              (pointercancel)="onPointerCancel($event)"
+              (pointerenter)="onCanvasPointerEnter()"
+              (pointerleave)="onCanvasPointerLeave()"
+              (auxclick)="$event.preventDefault()"
+            ></canvas>
+          </div>
+        </div>
+        <footer class="editor-foot">
+          <span id="editorStatus" class="editor-status" role="status">{{ editorStatus() }}</span>
+          <span id="editorCoordinates" class="editor-coords">{{ hoverCoords() }}</span>
+          <span id="editorWalkState" class="editor-walk" role="status">{{ walkStatus() }}</span>
+          <span id="editorPixelAudit" class="editor-pixel">{{ pixelSummary() }}</span>
+          <span class="editor-overlays" role="group" aria-label="Inspection overlays">
+            <label><input #ovCollision type="checkbox" [checked]="showCollision()" (change)="toggleOverlay('collision', $event)" /> Walls &amp; solids</label>
+            <label><input type="checkbox" [checked]="showNav()" (change)="toggleOverlay('nav', $event)" /> Nav cells</label>
+            <label><input type="checkbox" [checked]="showSeats()" (change)="toggleOverlay('seats', $event)" /> Seats</label>
+            <label><input type="checkbox" [checked]="showRegions()" (change)="toggleOverlay('regions', $event)" /> Regions</label>
+          </span>
+        </footer>
+      </main>
+
+      <aside class="editor-right">
+        <div class="editor-panel">
+          <h3>Diagnostics <span id="editorDiagCount" class="editor-count">{{ diagnostics().length }}</span></h3>
+          <div id="editorDiagnostics" class="editor-diags">
+            @for (d of diagnostics(); track $index) {
+              <button
+                type="button"
+                class="editor-diag"
+                [attr.data-code]="d.code"
+                [attr.data-entity]="d.entityId ?? ''"
+                [class.warning]="d.severity === 'warning'"
+                (click)="focusDiagnostic(d)"
+              >{{ d.message }}</button>
+            } @empty {
+              <div class="editor-ok">No issues — map is valid.</div>
+            }
+          </div>
+        </div>
+
+        <div class="editor-panel editor-props-panel">
+          <h3>Props &amp; actors</h3>
+          <input
+            id="editorPropSearch"
+            class="editor-search"
+            type="search"
+            placeholder="Search desk, chair, barista…"
+            aria-label="Search map props"
+            [value]="propSearch()"
+            (input)="onPropSearchInput($event)"
+          />
+          <div id="editorPropList" class="editor-prop-list" role="group" aria-label="Prop palette">
+            @for (item of filteredCatalog(); track item.object) {
+              <button
+                type="button"
+                class="editor-prop-item"
+                [attr.data-object]="item.object"
+                [attr.data-surface]="item.surface"
+                [attr.aria-pressed]="selectedObject() === item.object ? 'true' : 'false'"
+                [class.active]="selectedObject() === item.object"
+                (click)="pickCatalog(item.object)"
+              >
+                <span class="editor-swatch" [attr.data-surface]="item.surface" aria-hidden="true"></span>
+                <span>{{ item.label }}</span>
+              </button>
+            } @empty {
+              <div class="editor-ok">No matching props.</div>
+            }
+          </div>
+        </div>
+      </aside>
+    </div>
+  }
+</section>

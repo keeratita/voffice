@@ -1,0 +1,1318 @@
+{
+ "schema": "voffice-art-manifest/1",
+ "family": "world",
+ "description": "HD world/backdrop master family: layered 4x floor/carpet/terrazzo/rug tiles, 3/4 wall panel, wall fixtures (window/whiteboard/screen/menu board), floor decals, and prop material pattern inputs.",
+ "supersample": 4,
+ "bake": {
+  "sampler": "palette-vote",
+  "coverageThreshold": 0.5,
+  "maxColorDistance": 24
+ },
+ "paletteGroups": {
+  "world-shared": {
+   "description": "Warm Architect Studio + Espresso Café world palette tokens (warm limewash walls, espresso ink, oak floors, travertine terrazzo, sage/slate office ramps, terracotta/ochre café ramps, brass/paper chrome accents). Locked to client palette.ts.",
+   "tokens": {
+    "ink": [
+     46,
+     40,
+     42
+    ],
+    "inkDark": [
+     32,
+     27,
+     29
+    ],
+    "wallHighlight": [
+     246,
+     241,
+     231
+    ],
+    "wallCap": [
+     237,
+     230,
+     214
+    ],
+    "wallFace": [
+     212,
+     203,
+     184
+    ],
+    "wallShade": [
+     176,
+     164,
+     142
+    ],
+    "wallBase": [
+     110,
+     99,
+     84
+    ],
+    "wallShadow": [
+     197,
+     186,
+     166
+    ],
+    "shadow": [
+     177,
+     158,
+     135
+    ],
+    "shadowDark": [
+     147,
+     128,
+     108
+    ],
+    "floorHi": [
+     248,
+     241,
+     229
+    ],
+    "floorBevel": [
+     242,
+     232,
+     216
+    ],
+    "floorA": [
+     238,
+     223,
+     200
+    ],
+    "floorB": [
+     229,
+     211,
+     184
+    ],
+    "floorMid": [
+     221,
+     200,
+     170
+    ],
+    "floorLine": [
+     208,
+     185,
+     153
+    ],
+    "floorGrain": [
+     197,
+     170,
+     134
+    ],
+    "floorDark": [
+     177,
+     144,
+     111
+    ],
+    "terrazzoA": [
+     216,
+     184,
+     148
+    ],
+    "terrazzoB": [
+     201,
+     164,
+     123
+    ],
+    "terrazzoGrout": [
+     173,
+     135,
+     96
+    ],
+    "terrazzoDark": [
+     140,
+     106,
+     76
+    ],
+    "mint": [
+     142,
+     181,
+     158
+    ],
+    "mintHi": [
+     198,
+     220,
+     206
+    ],
+    "mintFront": [
+     111,
+     149,
+     128
+    ],
+    "mintDark": [
+     80,
+     110,
+     94
+    ],
+    "coral": [
+     206,
+     126,
+     104
+    ],
+    "coralHi": [
+     240,
+     195,
+     178
+    ],
+    "coralFront": [
+     173,
+     97,
+     78
+    ],
+    "coralDark": [
+     125,
+     66,
+     52
+    ],
+    "blue": [
+     143,
+     170,
+     194
+    ],
+    "blueHi": [
+     196,
+     214,
+     225
+    ],
+    "blueFront": [
+     107,
+     135,
+     160
+    ],
+    "blueDark": [
+     78,
+     102,
+     125
+    ],
+    "sage": [
+     124,
+     154,
+     109
+    ],
+    "sageHi": [
+     185,
+     206,
+     171
+    ],
+    "sageFront": [
+     95,
+     122,
+     82
+    ],
+    "sageDark": [
+     67,
+     92,
+     58
+    ],
+    "amber": [
+     217,
+     178,
+     102
+    ],
+    "amberHi": [
+     238,
+     218,
+     173
+    ],
+    "amberFront": [
+     180,
+     141,
+     68
+    ],
+    "amberDark": [
+     126,
+     90,
+     34
+    ],
+    "sand": [
+     216,
+     200,
+     178
+    ],
+    "sandHi": [
+     236,
+     226,
+     207
+    ],
+    "sandFront": [
+     168,
+     149,
+     124
+    ],
+    "sandDark": [
+     126,
+     111,
+     92
+    ],
+    "wood": [
+     204,
+     162,
+     116
+    ],
+    "woodHi": [
+     244,
+     225,
+     198
+    ],
+    "woodFront": [
+     156,
+     107,
+     70
+    ],
+    "woodDark": [
+     120,
+     77,
+     48
+    ],
+    "brass": [
+     201,
+     151,
+     62
+    ],
+    "brassHi": [
+     238,
+     214,
+     150
+    ],
+    "brassDark": [
+     133,
+     101,
+     44
+    ],
+    "paper": [
+     247,
+     239,
+     223
+    ],
+    "paperShade": [
+     226,
+     212,
+     188
+    ],
+    "screen": [
+     37,
+     55,
+     72
+    ],
+    "screenGlow": [
+     140,
+     202,
+     216
+    ],
+    "glow": [
+     242,
+     212,
+     154
+    ],
+    "board": [
+     238,
+     230,
+     216
+    ],
+    "boardShade": [
+     213,
+     200,
+     179
+    ],
+    "glassA": [
+     154,
+     180,
+     184
+    ],
+    "glassB": [
+     188,
+     210,
+     207
+    ],
+    "glassHi": [
+     226,
+     236,
+     230
+    ],
+    "metal": [
+     173,
+     162,
+     148
+    ],
+    "metalHi": [
+     216,
+     207,
+     192
+    ],
+    "metalDark": [
+     125,
+     117,
+     106
+    ],
+    "milk": [
+     245,
+     239,
+     228
+    ],
+    "bean": [
+     48,
+     33,
+     33
+    ],
+    "rose": [
+     192,
+     118,
+     100
+    ]
+   }
+  }
+ },
+ "artifacts": [
+  {
+   "id": "world.floor.wood",
+   "name": "World backdrop — cream wood plank floor tile 64×64 (seamless)",
+   "owner": "Client stack backdrop floor painter; boots the spawn-area floor presentation.",
+   "deliveryClass": "boot-critical",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/floor_wood.png",
+    "meta": "world/floor_wood.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 64,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/floor_wood_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "plank-base"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/floor_wood_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "bevel-grain"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "tile": {
+     "size": 64,
+     "repeat": "xy",
+     "pattern": "staggered-16px-planks"
+    },
+    "panel": "spawn-area-office"
+   }
+  },
+  {
+   "id": "world.floor.carpets",
+   "name": "World backdrop — 6 themed carpet tiles 64×64 (mint/coral/blue/sage/amber/sand)",
+   "owner": "Client stack backdrop room/rug painter.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/floor_carpets.png",
+    "meta": "world/floor_carpets.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 192,
+    "height": 128
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/floor_carpets_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "carpet-base"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/floor_carpets_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "carpet-weave"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "atlas": {
+     "cellW": 64,
+     "cellH": 64,
+     "cols": 3,
+     "rows": 2,
+     "repeat": "xy"
+    },
+    "tiles": [
+     {
+      "id": "mint",
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "coral",
+      "index": 1,
+      "x": 64,
+      "y": 0,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "blue",
+      "index": 2,
+      "x": 128,
+      "y": 0,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "sage",
+      "index": 3,
+      "x": 0,
+      "y": 64,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "amber",
+      "index": 4,
+      "x": 64,
+      "y": 64,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "sand",
+      "index": 5,
+      "x": 128,
+      "y": 64,
+      "w": 64,
+      "h": 64
+     }
+    ]
+   }
+  },
+  {
+   "id": "world.floor.terrazzo",
+   "name": "World backdrop — warm coffee-shop terrazzo tile 64×64 (seamless)",
+   "owner": "Client stack backdrop coffee-shop painter.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/floor_terrazzo.png",
+    "meta": "world/floor_terrazzo.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 64,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/floor_terrazzo_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "terrazzo-base"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/floor_terrazzo_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "terrazzo-chips"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "tile": {
+     "size": 64,
+     "repeat": "xy",
+     "pattern": "terrazzo-chips"
+    },
+    "zone": "coffee"
+   }
+  },
+  {
+   "id": "world.backdrop.rug_motifs",
+   "name": "World backdrop — rug motifs 64×64 (border/weave/herringbone)",
+   "owner": "Client stack backdrop rug/lounge painter.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/rug_motifs.png",
+    "meta": "world/rug_motifs.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 192,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/rug_motifs_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "rug-base"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/rug_motifs_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "rug-accent"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "atlas": {
+     "cellW": 64,
+     "cellH": 64,
+     "cols": 3,
+     "rows": 1,
+     "repeat": "xy"
+    },
+    "motifs": [
+     {
+      "id": "border",
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "weave",
+      "index": 1,
+      "x": 64,
+      "y": 0,
+      "w": 64,
+      "h": 64
+     },
+     {
+      "id": "herringbone",
+      "index": 2,
+      "x": 128,
+      "y": 0,
+      "w": 64,
+      "h": 64
+     }
+    ]
+   }
+  },
+  {
+   "id": "world.wall.panel",
+   "name": "World backdrop — 3/4 wall panel strip 64×32 (cap/face/baseboard, repeat-x)",
+   "owner": "Client stack backdrop 3/4 wall painter; draw once for each shared-wall segment.",
+   "deliveryClass": "boot-critical",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/wall_panel.png",
+    "meta": "world/wall_panel.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 64,
+    "height": 32
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/wall_panel_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "wall-strip"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/wall_panel_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "wall-panel-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "tile": {
+     "w": 64,
+     "h": 32,
+     "repeat": "x"
+    },
+    "wallBands": {
+     "outline": [
+      0,
+      0
+     ],
+     "highlight": [
+      1,
+      1
+     ],
+     "cap": [
+      2,
+      4
+     ],
+     "shade": [
+      5,
+      5
+     ],
+     "face": [
+      6,
+      25
+     ],
+     "base": [
+      26,
+      28
+     ],
+     "contactShadow": [
+      29,
+      31
+     ]
+    },
+    "usageNote": "Shared-wall clusters draw one wall run; do not double-paint adjacent shared wall rects."
+   }
+  },
+  {
+   "id": "world.fixture.window",
+   "name": "World wall art — cloth window pane 36×22",
+   "owner": "Client stack backdrop wall fixtures.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/fixture_window.png",
+    "meta": "world/fixture_window.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 36,
+    "height": 22
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/fixture_window_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "window-pane"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "wall-fixture",
+    "object": "window",
+    "faceHeight": 22
+   }
+  },
+  {
+   "id": "world.fixture.whiteboard",
+   "name": "World wall art — whiteboard 90×28",
+   "owner": "Client stack backdrop wall fixtures.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/fixture_whiteboard.png",
+    "meta": "world/fixture_whiteboard.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 90,
+    "height": 28
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/fixture_whiteboard_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "whiteboard"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "wall-fixture",
+    "object": "whiteboard",
+    "placement": "solid wall opposite door where possible"
+   }
+  },
+  {
+   "id": "world.fixture.presentation_screen",
+   "name": "World wall art — presentation screen 180×44",
+   "owner": "Client stack backdrop large-room fixtures.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/fixture_screen.png",
+    "meta": "world/fixture_screen.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 180,
+    "height": 44
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/fixture_screen_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "presentation-screen"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "wall-fixture",
+    "object": "presentation_screen",
+    "placement": "north wall of large rooms"
+   }
+  },
+  {
+   "id": "world.fixture.menu_board",
+   "name": "World wall art — coffee shop menu board 60×30",
+   "owner": "Client stack backdrop coffee-shop fixtures.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/fixture_menu_board.png",
+    "meta": "world/fixture_menu_board.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 60,
+    "height": 30
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/fixture_menu_board_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "menu-board"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "wall-fixture",
+    "object": "menu_board",
+    "placement": "coffee shop north/bar wall"
+   }
+  },
+  {
+   "id": "world.decals.signage",
+   "name": "World floor decals — wayfinding arrows, coffee cup, door arch (6× 32×32)",
+   "owner": "Client stack backdrop floor decals/signage.",
+   "deliveryClass": "deferred-decorative",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/decals_signage.png",
+    "meta": "world/decals_signage.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 96,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/decals_signage_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "decal-base"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/decals_signage_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "decal-highlights"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "atlas": {
+     "cellW": 32,
+     "cellH": 32,
+     "cols": 3,
+     "rows": 2
+    },
+    "cells": [
+     {
+      "id": "arrow_right",
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+     },
+     {
+      "id": "arrow_left",
+      "index": 1,
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32
+     },
+     {
+      "id": "arrow_up",
+      "index": 2,
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32
+     },
+     {
+      "id": "arrow_down",
+      "index": 3,
+      "x": 0,
+      "y": 32,
+      "w": 32,
+      "h": 32
+     },
+     {
+      "id": "coffee_cup",
+      "index": 4,
+      "x": 32,
+      "y": 32,
+      "w": 32,
+      "h": 32
+     },
+     {
+      "id": "door_arch",
+      "index": 5,
+      "x": 64,
+      "y": 32,
+      "w": 32,
+      "h": 32
+     }
+    ]
+   }
+  },
+  {
+   "id": "world.prop.material_patterns",
+   "name": "World prop detail inputs — 6 voxel-material pattern swatches 32×32",
+   "owner": "Client ply2d voxel kit material/detail definitions; used when building palette-locked volumes for cached span sprites.",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/prop_material_patterns.png",
+    "meta": "world/prop_material_patterns.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 96,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/prop_material_patterns_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "material-base"
+    },
+    {
+     "id": "detail",
+     "file": "backdrop/prop_material_patterns_detail@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "material-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "atlas": {
+     "cellW": 32,
+     "cellH": 32,
+     "cols": 3,
+     "rows": 2
+    },
+    "materials": [
+     {
+      "id": "wood",
+      "index": 0,
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "baseToken": "wood",
+      "altToken": "woodFront",
+      "highlightToken": "woodHi",
+      "shadowToken": "woodDark",
+      "detailSeed": 0,
+      "usage": "Material face/detail swatches for ply2d voxel volumes; no live HD input at runtime."
+     },
+     {
+      "id": "fabric",
+      "index": 1,
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "baseToken": "mint",
+      "altToken": "mintFront",
+      "highlightToken": "mintHi",
+      "shadowToken": "mintDark",
+      "detailSeed": 1,
+      "usage": "Material face/detail swatches for ply2d voxel volumes; no live HD input at runtime."
+     },
+     {
+      "id": "metal",
+      "index": 2,
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "baseToken": "metal",
+      "altToken": "metalDark",
+      "highlightToken": "metalHi",
+      "shadowToken": "metalDark",
+      "detailSeed": 2,
+      "usage": "Material face/detail swatches for ply2d voxel volumes; no live HD input at runtime."
+     },
+     {
+      "id": "ceramic",
+      "index": 3,
+      "x": 0,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "baseToken": "paper",
+      "altToken": "paperShade",
+      "highlightToken": "board",
+      "shadowToken": "boardShade",
+      "detailSeed": 3,
+      "usage": "Material face/detail swatches for ply2d voxel volumes; no live HD input at runtime."
+     },
+     {
+      "id": "screen",
+      "index": 4,
+      "x": 32,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "baseToken": "screen",
+      "altToken": "screen",
+      "highlightToken": "screenGlow",
+      "shadowToken": "inkDark",
+      "detailSeed": 4,
+      "usage": "Material face/detail swatches for ply2d voxel volumes; no live HD input at runtime."
+     },
+     {
+      "id": "foliage",
+      "index": 5,
+      "x": 64,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "baseToken": "sage",
+      "altToken": "sageDark",
+      "highlightToken": "sageHi",
+      "shadowToken": "sageDark",
+      "detailSeed": 5,
+      "usage": "Material face/detail swatches for ply2d voxel volumes; no live HD input at runtime."
+     }
+    ]
+   }
+  },
+  {
+   "id": "world.fixture.wall_life",
+   "name": "World wall-life decor atlas — clock, pinboard, framed print, wall shelf, plaque (13 cells)",
+   "owner": "Client stack backdrop wall fixtures (world masters).",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/fixture_wall_life.png",
+    "meta": "world/fixture_wall_life.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 280,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/fixture_wall_life_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "wall-life"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "wall-fixture-atlas",
+    "note": "Wall decor cells: wall_clock morning/afternoon, pinboard notes/mood, framed_print blueprint/botanical/arches/still, wall_shelf jars/vine, wall_plaque espresso/all_hands/focus. Projected inside 40/48px north wall faces by the layout/composer; never overlaps other fixtures.",
+    "atlas": {
+     "width": 280,
+     "height": 64
+    },
+    "cells": [
+     {
+      "id": "wall_clock:morning",
+      "object": "wall_clock",
+      "variant": "morning",
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     },
+     {
+      "id": "wall_clock:afternoon",
+      "object": "wall_clock",
+      "variant": "afternoon",
+      "x": 26,
+      "y": 0,
+      "w": 24,
+      "h": 24
+     },
+     {
+      "id": "pinboard:notes",
+      "object": "pinboard",
+      "variant": "notes",
+      "x": 54,
+      "y": 0,
+      "w": 40,
+      "h": 26
+     },
+     {
+      "id": "pinboard:mood",
+      "object": "pinboard",
+      "variant": "mood",
+      "x": 96,
+      "y": 0,
+      "w": 40,
+      "h": 26
+     },
+     {
+      "id": "wall_plaque:espresso",
+      "object": "wall_plaque",
+      "variant": "espresso",
+      "x": 140,
+      "y": 0,
+      "w": 44,
+      "h": 20
+     },
+     {
+      "id": "wall_plaque:all_hands",
+      "object": "wall_plaque",
+      "variant": "all_hands",
+      "x": 186,
+      "y": 0,
+      "w": 44,
+      "h": 20
+     },
+     {
+      "id": "wall_plaque:focus",
+      "object": "wall_plaque",
+      "variant": "focus",
+      "x": 232,
+      "y": 0,
+      "w": 44,
+      "h": 20
+     },
+     {
+      "id": "framed_print:blueprint",
+      "object": "framed_print",
+      "variant": "blueprint",
+      "x": 0,
+      "y": 31,
+      "w": 20,
+      "h": 28
+     },
+     {
+      "id": "framed_print:botanical",
+      "object": "framed_print",
+      "variant": "botanical",
+      "x": 22,
+      "y": 31,
+      "w": 20,
+      "h": 28
+     },
+     {
+      "id": "framed_print:arches",
+      "object": "framed_print",
+      "variant": "arches",
+      "x": 44,
+      "y": 31,
+      "w": 20,
+      "h": 28
+     },
+     {
+      "id": "framed_print:still",
+      "object": "framed_print",
+      "variant": "still",
+      "x": 66,
+      "y": 31,
+      "w": 20,
+      "h": 28
+     },
+     {
+      "id": "wall_shelf:jars",
+      "object": "wall_shelf",
+      "variant": "jars",
+      "x": 92,
+      "y": 34,
+      "w": 44,
+      "h": 14
+     },
+     {
+      "id": "wall_shelf:vine",
+      "object": "wall_shelf",
+      "variant": "vine",
+      "x": 138,
+      "y": 34,
+      "w": 44,
+      "h": 14
+     }
+    ]
+   }
+  },
+  {
+   "id": "world.board_variants",
+   "name": "World board content variants — whiteboard plan/flow/notes + menu_board brew/pastry (5 cells)",
+   "owner": "Client stack backdrop wall fixtures (world masters).",
+   "deliveryClass": "contextual-lazy",
+   "dependencies": [],
+   "runtime": {
+    "image": "world/board_variants.png",
+    "meta": "world/board_variants.json"
+   },
+   "output": {
+    "kind": "tile",
+    "width": 280,
+    "height": 64
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "backdrop/board_variants_base@4x.png",
+     "paletteGroup": "world-shared",
+     "role": "board-content-variants"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true
+   },
+   "metadata": {
+    "role": "wall-fixture-atlas",
+    "note": "Original whiteboard content moods (90×28 cells; plan/flow/notes) and café menu moods (60×30 cells; brew/pastry). Existing classic whiteboard/menu artifacts remain the default/fallback.",
+    "atlas": {
+     "width": 280,
+     "height": 64
+    },
+    "cells": [
+     {
+      "id": "whiteboard:plan",
+      "object": "whiteboard",
+      "variant": "plan",
+      "x": 0,
+      "y": 0,
+      "w": 90,
+      "h": 28
+     },
+     {
+      "id": "whiteboard:flow",
+      "object": "whiteboard",
+      "variant": "flow",
+      "x": 94,
+      "y": 0,
+      "w": 90,
+      "h": 28
+     },
+     {
+      "id": "whiteboard:notes",
+      "object": "whiteboard",
+      "variant": "notes",
+      "x": 188,
+      "y": 0,
+      "w": 90,
+      "h": 28
+     },
+     {
+      "id": "menu_board:brew",
+      "object": "menu_board",
+      "variant": "brew",
+      "x": 0,
+      "y": 32,
+      "w": 60,
+      "h": 30
+     },
+     {
+      "id": "menu_board:pastry",
+      "object": "menu_board",
+      "variant": "pastry",
+      "x": 64,
+      "y": 32,
+      "w": 60,
+      "h": 30
+     }
+    ]
+   }
+  }
+ ],
+ "authoring": {
+  "tool": "scripts/world_masters.mjs",
+  "schema": "voffice-token-grid/1",
+  "directory": "recipes",
+  "layerRecipes": 20
+ }
+}

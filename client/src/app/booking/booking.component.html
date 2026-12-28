@@ -1,0 +1,171 @@
+<div
+  #modal
+  id="bookingModal"
+  class="modal"
+  [class.is-hidden]="!visible()"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Desk booking"
+  (click)="onBackdrop($event)"
+  (keydown)="onModalKeydown($event)"
+>
+  @if (visible()) {
+    <div class="account-dialog card booking-dialog">
+      <header class="account-head">
+        <div class="account-title">
+          <span class="account-hue" aria-hidden="true">▦</span>
+          <div>
+            <h2>Desk booking</h2>
+            <div class="account-who">
+              <span class="account-name">Scheduled slots · separate from pod claims</span>
+            </div>
+          </div>
+        </div>
+        <button
+          #closeButton
+          id="closeBooking"
+          class="icon-btn account-close"
+          type="button"
+          aria-label="Close desk booking"
+          (click)="close()"
+        >✕</button>
+      </header>
+
+      <div class="account-body">
+        <section class="account-panel">
+          <div class="account-panel-head">
+            <div>
+              <h3>Reserve a slot</h3>
+              <p class="account-help">
+                Bookings reserve time on a desk — they never change Home pod claims or block
+                walking.
+              </p>
+            </div>
+          </div>
+          <div class="booking-grid">
+            <div class="booking-field">
+              <label for="bookingDesk">Desk</label>
+              <select
+                id="bookingDesk"
+                [disabled]="desksLoading() || busy()"
+                [value]="deskId()"
+                (change)="onDeskChange($event)"
+              >
+                @for (desk of desks(); track desk.id) {
+                  <option [value]="desk.id" [selected]="desk.id === deskId()">{{ desk.label }}</option>
+                }
+              </select>
+              @if (desksLoading()) {
+                <span id="bookingDesksStatus" class="field-meta" role="status">Loading desks…</span>
+              }
+            </div>
+            <div class="booking-field">
+              <label for="bookingDuration">Duration</label>
+              <select
+                id="bookingDuration"
+                [disabled]="busy()"
+                (change)="onDurationChange($event)"
+              >
+                @for (d of durations; track d.minutes) {
+                  <option [value]="d.minutes" [selected]="d.minutes === durationMinutes()">{{ d.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="booking-field">
+              <label for="bookingStart">Starts (local time)</label>
+              <input
+                id="bookingStart"
+                type="datetime-local"
+                [disabled]="busy()"
+                [value]="startInput()"
+                (change)="onStartChange($event)"
+              />
+            </div>
+          </div>
+          @if (error()) {
+            <p id="bookingError" class="lobby-err" role="alert">
+              {{ error() }}
+              @if (desks().length === 0) {
+                <button id="retryBooking" class="cbtn" type="button" (click)="refresh()">
+                  Try again
+                </button>
+              }
+            </p>
+          }
+          @if (status()) {
+            <p id="bookingStatus" class="lobby-switch" role="status">{{ status() }}</p>
+          }
+          <div class="booking-actions">
+            <button
+              id="bookingSubmit"
+              class="btn-action save"
+              type="button"
+              [disabled]="busy() || desksLoading() || !deskId()"
+              [attr.aria-busy]="busy()"
+              (click)="reserve()"
+            >
+              {{ busy() ? "Reserving…" : "Reserve desk" }}
+            </button>
+          </div>
+        </section>
+
+        <section class="account-panel">
+          <div class="account-panel-head">
+            <div>
+              <h3>Active &amp; upcoming slots</h3>
+              <p class="account-help">Download any slot as a calendar .ics or cancel your own.</p>
+            </div>
+            <button
+              id="refreshBookings"
+              class="cbtn"
+              type="button"
+              [disabled]="loading()"
+              (click)="refresh()"
+            >{{ loading() ? "Loading…" : "Refresh" }}</button>
+          </div>
+          @if (bookings().length === 0) {
+            <div id="bookingEmpty" class="booking-empty">
+              {{ loading() ? "Loading bookings…" : "No desk slots booked yet." }}
+            </div>
+          } @else {
+            <div id="bookingList" class="booking-list">
+              @for (booking of bookings(); track booking.id) {
+                <div
+                  class="booking-row"
+                  [class.is-own]="isOwn(booking)"
+                  [attr.data-booking-id]="booking.id"
+                  [attr.data-status]="bookingStatus(booking)"
+                >
+                  <div class="booking-row-main">
+                    <div class="booking-row-title">
+                      {{ deskDisplayName(booking.targetId) }} ·
+                      {{ bookingStatus(booking) }} · {{ booking.ownerName }}
+                    </div>
+                    <div class="booking-row-meta">
+                      {{ when(booking.startTs) }} – {{ when(booking.endTs) }} · @{{ booking.username }}
+                    </div>
+                  </div>
+                  <a
+                    class="booking-row-link ics"
+                    [href]="icsHref(booking.id)"
+                    download
+                    [attr.aria-label]="`Download ${deskDisplayName(booking.targetId)} slot at ${when(booking.startTs)} as .ics`"
+                  >.ics</a>
+                  @if (canCancel(booking)) {
+                    <button
+                      class="cbtn booking-cancel"
+                      type="button"
+                      [disabled]="cancellingId() === booking.id"
+                      [attr.aria-label]="`Cancel ${deskDisplayName(booking.targetId)} booking at ${when(booking.startTs)}`"
+                      (click)="cancel(booking)"
+                    >{{ cancellingId() === booking.id ? "Cancelling…" : "Cancel" }}</button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    </div>
+  }
+</div>

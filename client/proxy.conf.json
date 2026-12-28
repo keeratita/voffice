@@ -1,0 +1,74 @@
+{
+  "/signup": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/login": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/signout": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/me": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/ws": {
+    "target": "ws://127.0.0.1:8080",
+    "ws": true
+  },
+  "/maps": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/fonts": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/healthz": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/rtc": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/admin": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/readyz": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/metrics": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/members": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/attachments": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/bookings": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/reset-password": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/forgot-password": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  },
+  "/guest": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false
+  }
+}

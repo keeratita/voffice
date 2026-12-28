@@ -1,0 +1,567 @@
+.dock-stack {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+
+.conversation-dock,
+.presenter-pill,
+.dock-banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--hud-shadow);
+  color: var(--ink);
+}
+
+.presenter-pill {
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.presenter-pill-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.dock-banner {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--paper-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.dock-banner.approved {
+  border-color: var(--sage);
+}
+
+.dock-banner-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dock-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dock-split {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.dock-btn,
+.dock-caret,
+.dock-pill-btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--brass-deep);
+  border-radius: 7px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dock-caret {
+  min-width: 24px;
+  padding: 4px 5px;
+  justify-content: center;
+}
+
+.dock-caret-chevron {
+  display: none;
+}
+
+.dock-btn:hover,
+.dock-caret:hover,
+.dock-pill-btn:hover {
+  background: var(--paper);
+  border-color: var(--ink);
+}
+
+.dock-btn.live {
+  background: var(--sage);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.dock-btn.locked {
+  opacity: 0.6;
+}
+
+.dock-btn.active,
+.dock-pill-btn.active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.dock-pill-btn.primary {
+  background: var(--brass);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.dock-pill-btn.danger {
+  background: var(--ember);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.dock-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-icon svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+}
+
+.dock-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ember);
+  color: var(--ink);
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sage);
+  border: 1px solid var(--ink);
+}
+
+.status-dot[data-status="away"] {
+  background: var(--brass);
+}
+
+.status-dot[data-status="busy"],
+.status-dot[data-status="dnd"] {
+  background: var(--ember);
+}
+
+.dock-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 168px;
+  padding: 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: var(--hud-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 11;
+}
+
+.dock-status-pop {
+  min-width: 210px;
+}
+
+.dock-pop-row {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  padding: 2px 4px;
+}
+
+.dock-pop-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-pop-action:hover,
+.dock-pop-action.active {
+  background: var(--paper-2);
+  border-color: var(--brass-deep);
+}
+
+.dock-status-form {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.dock-status-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--brass-deep);
+  border-radius: 5px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  .dock-stack {
+    bottom: auto;
+    top: calc(116px + env(safe-area-inset-top));
+  }
+  .conversation-dock,
+  .presenter-pill {
+    display: none;
+  }
+}
+
+/* Liquid Glass theme overrides (:host-context(html[data-theme="glass"])) */
+/* --- conversation dock, banners & presenter pill ------------------------ */
+:host-context(html[data-theme="glass"]) :is(.conversation-dock, .presenter-pill, .dock-banner) {
+  padding: 5px 7px;
+  border-color: var(--g-line);
+  border-top-color: var(--g-line-top);
+}
+:host-context(html[data-theme="glass"]) :is(.dock-btn, .dock-caret, .dock-pill-btn) {
+  border-radius: 999px;
+  min-height: 31px;
+  padding: 4px 10px;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+}
+:host-context(html[data-theme="glass"]) .dock-caret {
+  padding: 4px 6px;
+}
+
+/* Split controls read as one continuous glass capsule with an inset
+ segmented hover state instead of two loose mini-pills. */
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) {
+  gap: 0;
+  border: 1px solid var(--g-line);
+  border-top-color: var(--g-line-top);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.065);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0) 58%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 5px 15px rgba(0, 0, 0, 0.2);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret[aria-expanded="true"]) {
+  border-color: rgba(100, 210, 255, 0.48);
+  border-top-color: rgba(143, 214, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 3px rgba(10, 132, 255, 0.14),
+    0 5px 15px rgba(0, 0, 0, 0.2);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-btn,
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-caret {
+  min-height: 29px;
+  height: 29px;
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--g-text);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-btn {
+  padding-right: 9px;
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-caret {
+  position: relative;
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  color: var(--g-text-2);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-caret::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background-color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-btn:hover {
+  background-color: rgba(255, 255, 255, 0.13);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: var(--g-text);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-caret:hover {
+  background-color: rgba(255, 255, 255, 0.13);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: var(--g-accent);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-caret:hover::before,
+:host-context(html[data-theme="glass"])
+  .dock-split:has(> .dock-caret[aria-expanded="true"])
+  > .dock-caret::before {
+  opacity: 0;
+}
+:host-context(html[data-theme="glass"])
+  .dock-split:has(> .dock-caret[aria-expanded="true"])
+  > .dock-caret {
+  background-color: var(--g-blue-soft);
+  background-image: linear-gradient(180deg, rgba(170, 220, 255, 0.26), rgba(10, 132, 255, 0) 68%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  color: var(--g-accent);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-btn.live {
+  background-color: var(--g-green-soft);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(48, 209, 88, 0) 64%);
+  border-color: transparent;
+  color: #c9f7d3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+:host-context(html[data-theme="glass"]) .dock-split:has(> .dock-caret) > .dock-btn.live:hover {
+  background-color: rgba(48, 209, 88, 0.34);
+  color: #dcffe4;
+}
+:host-context(html[data-theme="glass"]) .dock-caret-glyph {
+  display: none;
+}
+:host-context(html[data-theme="glass"]) .dock-caret-chevron {
+  display: block;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  shape-rendering: auto;
+}
+:host-context(html[data-theme="glass"]) .dock-caret[aria-expanded="true"] .dock-caret-chevron {
+  transform: rotate(180deg);
+}
+:host-context(html[data-theme="glass"]) .dock-btn.live {
+  background-color: var(--g-green-soft);
+  border-color: var(--g-green-line);
+  color: #c9f7d3;
+}
+:host-context(html[data-theme="glass"]) .dock-btn.locked {
+  opacity: 0.5;
+}
+:host-context(html[data-theme="glass"]) .dock-btn.active,
+:host-context(html[data-theme="glass"]) .dock-pill-btn.active {
+  background-color: var(--g-blue-soft);
+  border-color: var(--g-blue-line);
+  color: var(--g-accent);
+}
+:host-context(html[data-theme="glass"]) .dock-pill-btn.primary {
+  background-color: var(--g-blue-fill);
+  border-color: var(--g-blue-line);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 6px 16px rgba(10, 106, 255, 0.28);
+}
+:host-context(html[data-theme="glass"]) .dock-pill-btn.danger {
+  background-color: var(--g-red-soft-2);
+  border-color: var(--g-red-line);
+  color: #ffffff;
+}
+:host-context(html[data-theme="glass"]) .dock-badge {
+  background-color: rgba(255, 69, 58, 0.45);
+  border: 1px solid var(--g-red-line);
+  color: #ffffff;
+}
+
+/* Dropdowns: darker readable glass, consistent rounded rows, keycap hint
+ and cyan selection treatment across mic, share quality, and presence. */
+:host-context(html[data-theme="glass"]) .dock-popover {
+  min-width: 206px;
+  padding: 7px;
+  gap: 2px;
+  border: 1px solid var(--g-line);
+  border-top-color: var(--g-line-top);
+  border-radius: 20px;
+  background-color: rgba(16, 18, 25, 0.94);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.55),
+    0 6px 16px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+:host-context(html[data-theme="glass"]) #dockMicPopover {
+  min-width: 232px;
+}
+:host-context(html[data-theme="glass"]) #dockSharePopover {
+  min-width: 198px;
+}
+:host-context(html[data-theme="glass"]) .dock-status-pop {
+  min-width: 238px;
+}
+:host-context(html[data-theme="glass"]) .dock-pop-row {
+  padding: 3px 8px 7px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--g-text-2);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+:host-context(html[data-theme="glass"]) .dock-pop-row kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin: 0 2px;
+  vertical-align: middle;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-top-color: rgba(255, 255, 255, 0.42);
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.09);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 72%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.22);
+  color: var(--g-text);
+  font-family: var(--g-font);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+:host-context(html[data-theme="glass"]) .dock-pop-action {
+  justify-content: flex-start;
+  min-height: 34px;
+  padding: 6px 10px;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--g-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+:host-context(html[data-theme="glass"]) .dock-pop-action:hover {
+  background-color: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--g-text);
+}
+:host-context(html[data-theme="glass"]) .dock-pop-action.active {
+  background-color: var(--g-blue-soft);
+  background-image: linear-gradient(180deg, rgba(170, 220, 255, 0.22), rgba(10, 132, 255, 0) 66%);
+  border-color: var(--g-blue-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--g-accent);
+  font-weight: 600;
+}
+:host-context(html[data-theme="glass"]) .dock-pop-action.active:hover {
+  background-color: rgba(10, 132, 255, 0.36);
+  border-color: #9edfff;
+  color: #c7ecff;
+}
+:host-context(html[data-theme="glass"]) .dock-pop-action.active::after {
+  content: "✓";
+  margin-left: auto;
+  color: var(--g-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+:host-context(html[data-theme="glass"]) .dock-status-form {
+  gap: 6px;
+  margin: 2px 0;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+:host-context(html[data-theme="glass"]) .dock-status-form input {
+  min-height: 31px;
+  padding: 4px 11px;
+  border: 1px solid var(--g-line);
+  border-radius: 999px;
+  background-color: rgba(6, 8, 12, 0.44);
+  color: var(--g-text);
+  caret-color: var(--g-accent);
+  font-family: var(--g-font);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+:host-context(html[data-theme="glass"]) .dock-status-form input::placeholder {
+  color: var(--g-text-3);
+}
+:host-context(html[data-theme="glass"]) .dock-status-form input:hover {
+  border-color: var(--g-line-strong);
+}
+:host-context(html[data-theme="glass"]) .dock-status-form input:focus {
+  border-color: var(--g-blue-line);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(100, 210, 255, 0.18);
+}
+:host-context(html[data-theme="glass"]) .dock-status-form .dock-pill-btn {
+  min-height: 31px;
+  padding: 4px 12px;
+  font-size: 11.5px;
+}
+:host-context(html[data-theme="glass"]) .status-dot,
+:host-context(html[data-theme="glass"]) .live-dot {
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}

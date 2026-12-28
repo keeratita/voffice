@@ -1,0 +1,11 @@
+{
+  "name": "@voffice/tooling",
+  "version": "0.1.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local verification runner, baselines, and content-pipeline tooling",
+  "scripts": {
+    "typecheck": "tsc -p ../tooling/tsconfig.json --noEmit"
+  }
+}

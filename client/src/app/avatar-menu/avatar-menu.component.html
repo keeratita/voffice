@@ -1,0 +1,42 @@
+<div
+  #menu
+  id="avMenu"
+  class="av-menu card"
+  [class.is-hidden]="!visible()"
+  tabindex="-1"
+  role="dialog"
+  aria-label="Avatar actions"
+>
+  <div class="av-menu-head">
+    <span class="dot" id="avMenuDot" [style.background]="hue()"></span>
+    <span id="avMenuName">{{ name() }}</span>
+  </div>
+  <button #firstButton id="pokeBtn" class="cbtn" type="button" (click)="onPoke()">Poke</button>
+  <button id="whisperBtn" class="cbtn" type="button" (click)="onWhisper()">Whisper</button>
+  <div class="av-audio" role="group" aria-label="Peer audio">
+    <div class="av-audio-row">
+      <label for="avPeerVolume" class="av-audio-label">
+        <span>Volume</span>
+        <span id="avPeerVolumeValue">{{ volumePercent() }}%</span>
+      </label>
+      <input
+        id="avPeerVolume"
+        class="av-range"
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        [value]="volumePercent()"
+        [attr.aria-label]="`Volume for ${name()}`"
+        (input)="onVolumeInput($event)"
+      />
+    </div>
+    <button
+      id="avPeerMute"
+      class="cbtn av-mute"
+      type="button"
+      [attr.aria-pressed]="bridge.peerMuted()"
+      (click)="onToggleMute()"
+    >{{ bridge.peerMuted() ? "Unmute" : "Mute" }}</button>
+  </div>
+</div>

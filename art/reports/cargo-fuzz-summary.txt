@@ -1,0 +1,10 @@
+cargo-fuzz 0.13.2 + nightly 1.103.0 (33686a574 2026-12-24), 2026-12-25
+Command (cwd server/fuzz):
+  cargo +nightly fuzz run <target> /tmp/voffice-fuzz-corpus/<target> -- -max_total_time=60 -timeout=10
+  (each target seeded from server/fuzz/corpus/<target>/; tracked corpus left unchanged)
+
+build: ok (release profile with debug assertions + ASan, 36.32s)
+frame_decode: DONE 4,309,451 runs in 61s, cov 1441, ft 6482, no crash/timeout
+ws_frame:     DONE 3,778,077 runs in 61s, cov 1560, ft 7414, no crash/timeout
+move_sweep:   DONE 3,696,541 runs in 61s, cov 1565, ft 5746, no crash/timeout
+total:        11,784,069 executions, 0 crashes, 0 timeouts, artifacts empty

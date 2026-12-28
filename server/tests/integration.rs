@@ -1828,6 +1828,56 @@ async fn position_rejection_wall_speed_teleport_and_resync() {
 }
 
 #[tokio::test]
+async fn batched_legal_moves_are_accepted_and_sustained_overspeed_stays_bounded() {
+    let h = handle("batched-move");
+    let a = sess("p_a", "Alice", false);
+    let b = sess("p_b", "Bob", false);
+    h.join_at(&a, 0, HALL_A.0, HALL_A.1).unwrap();
+    h.join_at(&b, 0, HALL_C.0, HALL_C.1).unwrap();
+    h.step_at(1);
+    let _ = out(&h, "p_a");
+    let _ = out(&h, "p_b");
+
+    // Network batching delivers three 33ms-paced walk frames within 3ms.
+    // Each is a legal per-frame step and must all advance the authoritative
+    // position (previously the compressed arrival spacing tripped overspeed).
+    let mut x = HALL_A.0;
+    let mut t = 100;
+    for _ in 0..3 {
+        t += 1;
+        x += 7.6;
+        h.handle_at(t, "p_a", mv(x, HALL_A.1));
+        assert!(
+            error_codes(&out(&h, "p_a")).is_empty(),
+            "batched legal frame rejected at t={t}"
+        );
+    }
+    h.step_at(200);
+    let observed = out(&h, "p_b")
+        .into_iter()
+        .filter(|f| f.kind == FrameKind::Presence)
+        .filter_map(|f| f.payload::<protocol::PresencePayload>().ok())
+        .rfind(|p| p.id == "p_a")
+        .expect("observer sees batched position");
+    assert!((observed.x - x).abs() < 1e-6);
+
+    // Sustained 24px steps every 33ms exceed the tolerated run speed average
+    // (~727 u/s > 480 u/s); the rechargeable budget must eventually reject.
+    let mut rejected = false;
+    let base_x = HALL_A.0 + 22.8;
+    for i in 0..24 {
+        t += 33;
+        let bx = if i % 2 == 0 { base_x + 24.0 } else { base_x };
+        h.handle_at(t, "p_a", mv(bx, HALL_A.1));
+        if !error_codes(&out(&h, "p_a")).is_empty() {
+            rejected = true;
+            break;
+        }
+    }
+    assert!(rejected, "sustained overspeed must exhaust the move budget");
+}
+
+#[tokio::test]
 async fn ram_last_position_restores_after_relogin_and_resets_on_fresh_server() {
     let h = handle("pos-restore");
     let a = sess("p_a", "Alice", false);

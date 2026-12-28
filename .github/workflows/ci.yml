@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.1
+          components: rustfmt, clippy
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Typecheck client and tooling
+        run: bun run typecheck
+      - name: Check generated contract
+        run: bun run contract:check
+      - name: Format, lint, and clippy
+        run: bun run lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.1
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      # Client/tooling scripts build Rust helper tools with `--offline`, so
+      # populate Cargo's registry cache before running any of them.
+      - name: Fetch Cargo dependencies
+        run: cargo fetch --locked --manifest-path server/Cargo.toml
+      # Prebuild the helper once so parallel test workers use the binary
+      # directly instead of contending on Cargo's build-directory lock.
+      - name: Build offline png helper
+        run: cargo build --locked --release --manifest-path server/Cargo.toml -p voffice-tools --bin png-tool
+      - name: Client tests (Bun + Angular/Vitest)
+        run: bun run test:client
+      - name: Tooling and ops tests
+        run: bun run test:tooling
+      - name: Rust workspace tests
+        run: cargo test --locked --manifest-path server/Cargo.toml --workspace
+      - name: Pipeline drift checks
+        run: bun run verify:pipeline
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.97.1
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      # Bundle checks decode baked PNGs through a Rust helper built offline.
+      - name: Fetch Cargo dependencies
+        run: cargo fetch --locked --manifest-path server/Cargo.toml
+      - name: Build production client
+        run: bun run build
+      - name: Check bundle budgets
+        run: bun run test:bundle
+      - name: Build Rust server with embedded client
+        run: cargo build --locked --manifest-path server/Cargo.toml

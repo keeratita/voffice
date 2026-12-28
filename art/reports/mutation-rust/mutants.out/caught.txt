@@ -1,0 +1,39 @@
+src/domain/identity.rs:19:5: replace normalize_username -> Result<String, &'static str> with Ok(String::new())
+src/domain/identity.rs:19:5: replace normalize_username -> Result<String, &'static str> with Ok("xyzzy".into())
+src/domain/identity.rs:25:9: replace && with || in normalize_username
+src/domain/identity.rs:24:9: replace && with || in normalize_username
+src/domain/identity.rs:23:9: replace && with || in normalize_username
+src/domain/identity.rs:22:22: replace >= with < in normalize_username
+src/domain/identity.rs:23:20: replace <= with > in normalize_username
+src/domain/identity.rs:25:52: replace || with && in normalize_username
+src/domain/identity.rs:26:8: delete ! in normalize_username
+src/domain/identity.rs:33:5: replace validate_password -> Result<(), &'static str> with Ok(())
+src/domain/identity.rs:34:10: replace < with == in validate_password
+src/domain/identity.rs:34:10: replace < with > in validate_password
+src/domain/identity.rs:34:10: replace < with <= in validate_password
+src/domain/identity.rs:37:10: replace > with == in validate_password
+src/domain/identity.rs:37:10: replace > with < in validate_password
+src/domain/identity.rs:37:10: replace > with >= in validate_password
+src/domain/identity.rs:49:5: replace is_format_char -> bool with true
+src/domain/identity.rs:60:5: replace is_allowed_name_char -> bool with true
+src/domain/identity.rs:60:5: replace is_allowed_name_char -> bool with false
+src/domain/identity.rs:60:37: replace || with && in is_allowed_name_char
+src/domain/identity.rs:60:25: replace || with && in is_allowed_name_char
+src/domain/identity.rs:60:30: replace == with != in is_allowed_name_char
+src/domain/identity.rs:65:5: replace normalize_display_name -> Result<String, &'static str> with Ok(String::new())
+src/domain/identity.rs:65:5: replace normalize_display_name -> Result<String, &'static str> with Ok("xyzzy".into())
+src/domain/identity.rs:67:14: replace == with != in normalize_display_name
+src/domain/identity.rs:70:14: replace > with == in normalize_display_name
+src/domain/identity.rs:70:14: replace > with < in normalize_display_name
+src/domain/identity.rs:70:14: replace > with >= in normalize_display_name
+src/domain/identity.rs:75:54: replace || with && in normalize_display_name
+src/domain/identity.rs:75:57: delete ! in normalize_display_name
+src/domain/rate.rs:7:5: replace prune_window with ()
+src/domain/rate.rs:8:34: replace < with == in prune_window
+src/domain/rate.rs:8:34: replace < with > in prune_window
+src/domain/rate.rs:8:34: replace < with <= in prune_window
+src/domain/rate.rs:17:5: replace allow_event -> bool with true
+src/domain/rate.rs:17:5: replace allow_event -> bool with false
+src/domain/rate.rs:18:21: replace < with == in allow_event
+src/domain/rate.rs:18:21: replace < with > in allow_event
+src/domain/rate.rs:18:21: replace < with <= in allow_event

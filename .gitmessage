@@ -1,0 +1,28 @@
+# <type>(<scope>): <concise imperative summary, max 72 characters>
+#
+# 1. Objective
+#    What does this change achieve, and why is it needed?
+#
+# 2. Description
+#    Summarize the implementation, affected areas, and regenerated artifacts.
+#
+# 3. Related issue (if any)
+#    Fixes #<number> | Refs #<number> | None
+#
+# 4. Reproduction (if any)
+#    Steps, input, or environment needed to reproduce the issue or verify the change.
+#
+# 5. Build + Lint + Tests
+#    Build: ...
+#    Lint: ...
+#    Tests: ...
+#
+# 6. Screenshots (if any)
+#    Paths or references to before/after captures for UI changes.
+#
+# Trailer requirements (uncomment and fill in below the body):
+# Signed-off-by: Full Name <email>
+# Assisted-by: <Model or Agent name> (<providerID>/<modelID>)
+#
+# Commit types: feat, fix, refactor, perf, docs, test, build, ci, chore, style
+# Do not commit secrets, .env, local data, build artifacts, or untracked captures.

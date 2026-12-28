@@ -1,0 +1,19 @@
+[Unit]
+Description=vOffice SQLite online backup + retention
+After=local-fs.target
+
+[Service]
+Type=oneshot
+# Backups are root-owned (0700 dirs): a compromised voffice app process must
+# not be able to tamper with or delete recovery snapshots. Hardening below
+# keeps this privileged oneshot tightly sandboxed.
+EnvironmentFile=-/etc/voffice/backup.env
+ExecStart=/usr/local/lib/voffice/ops/backup.sh --data-dir /var/lib/voffice --backup-dir /var/backups/voffice
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/voffice /var/backups/voffice
+UMask=0077

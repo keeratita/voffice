@@ -1,0 +1,209 @@
+<section
+  id="bootLoading"
+  class="boot-loading"
+  aria-label="Opening vOffice"
+  role="region"
+  [class.is-hidden]="!visible()"
+  [attr.aria-hidden]="visible() ? 'false' : 'true'"
+  [attr.data-phase]="phase()"
+>
+  <div class="boot-loading-content">
+    <div class="boot-loading-building" aria-hidden="true">
+      <svg
+        class="boot-loading-facade"
+        viewBox="0 0 256 196"
+        shape-rendering="crispEdges"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <pattern id="bootFacadeBrick" width="32" height="10" patternUnits="userSpaceOnUse">
+            <rect width="32" height="10" fill="#1E3144" />
+            <rect y="9" width="32" height="1" fill="#1A2B3D" />
+            <rect x="15" width="1" height="9" fill="#1A2B3D" />
+            <rect x="31" width="1" height="9" fill="#1A2B3D" />
+          </pattern>
+          <pattern id="bootFacadeDentil" width="16" height="4" patternUnits="userSpaceOnUse">
+            <rect width="16" height="4" fill="#96702A" />
+            <rect x="4" width="6" height="4" fill="#0D1824" />
+          </pattern>
+        </defs>
+
+        <!-- pavement & street light -->
+        <rect x="0" y="176" width="256" height="10" fill="#162838" />
+        <rect x="0" y="176" width="256" height="2" fill="#31506A" />
+        <rect x="0" y="184" width="256" height="2" fill="#0D1824" />
+        <rect x="0" y="186" width="256" height="10" fill="#0C151F" />
+        <rect x="8" y="179" width="2" height="5" fill="#0E1B28" />
+        <rect x="62" y="179" width="2" height="5" fill="#0E1B28" />
+        <rect x="93" y="179" width="2" height="5" fill="#0E1B28" />
+        <rect x="157" y="179" width="2" height="5" fill="#0E1B28" />
+        <rect x="194" y="179" width="2" height="5" fill="#0E1B28" />
+        <rect x="248" y="179" width="2" height="5" fill="#0E1B28" />
+        <g class="facade-spill facade-spill-world">
+          <rect x="34" y="176" width="54" height="3" fill="#EBC781" fill-opacity=".5" />
+          <rect x="28" y="179" width="66" height="3" fill="#D9AC58" fill-opacity=".34" />
+          <rect x="22" y="182" width="78" height="3" fill="#D9AC58" fill-opacity=".2" />
+          <rect x="16" y="185" width="90" height="4" fill="#D9AC58" fill-opacity=".1" />
+        </g>
+        <g class="facade-spill facade-spill-characters">
+          <rect x="168" y="176" width="54" height="3" fill="#EBC781" fill-opacity=".5" />
+          <rect x="162" y="179" width="66" height="3" fill="#D9AC58" fill-opacity=".34" />
+          <rect x="156" y="182" width="78" height="3" fill="#D9AC58" fill-opacity=".2" />
+          <rect x="150" y="185" width="90" height="4" fill="#D9AC58" fill-opacity=".1" />
+        </g>
+        <g class="facade-spill facade-spill-door">
+          <rect x="112" y="176" width="32" height="3" fill="#F1D190" fill-opacity=".66" />
+          <rect x="108" y="179" width="40" height="3" fill="#EBC781" fill-opacity=".44" />
+          <rect x="104" y="182" width="48" height="3" fill="#D9AC58" fill-opacity=".26" />
+          <rect x="100" y="185" width="56" height="4" fill="#D9AC58" fill-opacity=".13" />
+        </g>
+
+        <!-- rooftop water tank, loft skylight & aerial -->
+        <rect x="184" y="1" width="14" height="1" fill="#162B3D" />
+        <rect x="180" y="2" width="22" height="2" fill="#1D3549" />
+        <rect x="175" y="4" width="32" height="2" fill="#29465D" />
+        <rect x="172" y="6" width="38" height="13" fill="#1D3448" />
+        <rect x="174" y="6" width="2" height="13" fill="#365770" />
+        <rect x="203" y="6" width="7" height="13" fill="#142637" />
+        <rect x="172" y="10" width="38" height="2" fill="#0D1A27" />
+        <rect x="172" y="15" width="38" height="2" fill="#0D1A27" />
+        <rect x="176" y="19" width="3" height="8" fill="#0D1A27" />
+        <rect x="204" y="19" width="3" height="8" fill="#0D1A27" />
+        <rect x="186" y="20" width="12" height="2" fill="#0D1A27" />
+        <rect x="44" y="14" width="42" height="13" fill="#1B3044" />
+        <rect x="44" y="13" width="42" height="2" fill="#34526C" />
+        <rect x="52" y="18" width="24" height="6" fill="#0E1B28" />
+        <rect x="63" y="18" width="2" height="6" fill="#2A4257" />
+        <rect x="93" y="5" width="8" height="22" fill="#172A3C" />
+        <rect x="91" y="4" width="12" height="2" fill="#324F68" />
+        <rect x="98" y="1" width="2" height="4" fill="#324F68" />
+
+        <!-- brick wall & pilasters -->
+        <rect x="20" y="40" width="216" height="132" fill="url(#bootFacadeBrick)" />
+        <rect x="20" y="40" width="8" height="132" fill="#263E53" />
+        <rect x="228" y="40" width="8" height="132" fill="#263E53" />
+        <rect x="20" y="40" width="2" height="132" fill="#3B5C76" />
+        <rect x="234" y="40" width="2" height="132" fill="#3B5C76" />
+        <rect x="222" y="40" width="3" height="132" fill="#0E1A27" />
+        <rect x="20" y="156" width="216" height="16" fill="#172A3C" />
+        <rect x="16" y="172" width="224" height="4" fill="#8F6A29" />
+        <rect x="16" y="172" width="224" height="1" fill="#C9973E" />
+
+        <!-- brass cornice & floor belt -->
+        <rect x="14" y="26" width="228" height="2" fill="#D9AC58" />
+        <rect x="16" y="28" width="224" height="6" fill="#B58330" />
+        <rect x="18" y="34" width="220" height="4" fill="url(#bootFacadeDentil)" />
+        <rect x="20" y="38" width="216" height="2" fill="#0C1723" />
+        <rect x="16" y="102" width="224" height="3" fill="#35536B" />
+        <rect x="16" y="102" width="224" height="1" fill="#456783" />
+        <rect x="16" y="105" width="224" height="3" fill="#0E1A27" />
+
+        <!-- upper window surrounds -->
+        <rect x="42" y="48" width="58" height="46" fill="#142637" />
+        <rect x="40" y="46" width="62" height="3" fill="#324F67" />
+        <rect x="42" y="94" width="58" height="3" fill="#3A5973" />
+        <rect x="40" y="97" width="62" height="2" fill="#0D1824" />
+        <rect x="156" y="48" width="58" height="46" fill="#142637" />
+        <rect x="154" y="46" width="62" height="3" fill="#324F67" />
+        <rect x="156" y="94" width="58" height="3" fill="#3A5973" />
+        <rect x="154" y="97" width="62" height="2" fill="#0D1824" />
+        <!-- lower window surrounds -->
+        <rect x="30" y="108" width="62" height="46" fill="#142637" />
+        <rect x="28" y="108" width="66" height="3" fill="#324F67" />
+        <rect x="30" y="150" width="62" height="3" fill="#3A5973" />
+        <rect x="28" y="153" width="66" height="2" fill="#0D1824" />
+        <rect x="164" y="108" width="62" height="46" fill="#142637" />
+        <rect x="162" y="108" width="66" height="3" fill="#324F67" />
+        <rect x="164" y="150" width="62" height="3" fill="#3A5973" />
+        <rect x="162" y="153" width="66" height="2" fill="#0D1824" />
+
+        <!-- entrance portal -->
+        <rect x="104" y="106" width="48" height="70" fill="#20394D" />
+        <rect x="102" y="106" width="52" height="3" fill="#3E5F7A" />
+        <rect x="104" y="109" width="48" height="3" fill="#172C3F" />
+        <rect x="104" y="112" width="48" height="6" fill="#243E54" />
+        <rect x="118" y="114" width="20" height="3" fill="#A87A2B" />
+        <rect x="121" y="115" width="14" height="1" fill="#142331" />
+        <rect x="104" y="118" width="6" height="58" fill="#2A465C" />
+        <rect x="146" y="118" width="6" height="58" fill="#2A465C" />
+        <rect x="104" y="118" width="1" height="58" fill="#476984" />
+        <rect x="151" y="118" width="1" height="58" fill="#476984" />
+        <rect x="110" y="120" width="36" height="56" fill="#0C1723" />
+        <g class="facade-porch-glow">
+          <rect x="116" y="121" width="24" height="5" fill="#E8C27D" />
+          <rect x="125" y="121" width="1" height="5" fill="#3A4E5E" />
+          <rect x="134" y="121" width="1" height="5" fill="#3A4E5E" />
+        </g>
+        <!-- porch lanterns (unlit housings + session-lit glass) -->
+        <rect x="96" y="124" width="8" height="2" fill="#3C5B75" />
+        <rect x="95" y="126" width="10" height="11" fill="#27425A" />
+        <rect x="95" y="137" width="10" height="1" fill="#3C5B75" />
+        <rect x="98" y="128" width="4" height="7" fill="#0F1B27" />
+        <rect x="152" y="124" width="8" height="2" fill="#3C5B75" />
+        <rect x="151" y="126" width="10" height="11" fill="#27425A" />
+        <rect x="151" y="137" width="10" height="1" fill="#3C5B75" />
+        <rect x="154" y="128" width="4" height="7" fill="#0F1B27" />
+        <g class="facade-porch-glow">
+          <rect x="98" y="128" width="4" height="7" fill="#F1CF8C" />
+          <rect x="154" y="128" width="4" height="7" fill="#F1CF8C" />
+          <circle cx="100" cy="131" r="7" fill="#D9AC58" fill-opacity=".16" />
+          <circle cx="156" cy="131" r="7" fill="#D9AC58" fill-opacity=".16" />
+        </g>
+        <!-- entry steps -->
+        <rect x="106" y="176" width="44" height="3" fill="#2B455C" />
+        <rect x="106" y="176" width="44" height="1" fill="#3D5D77" />
+        <rect x="100" y="179" width="56" height="2" fill="#22384C" />
+      </svg>
+      <div class="boot-loading-windows">
+        @for (stage of stages(); track stage.key) {
+          <span
+            class="boot-loading-window"
+            [attr.data-stage]="stage.key"
+            [class.lit]="stage.state === 'ready'"
+          ></span>
+        }
+      </div>
+      <span class="boot-loading-door" [class.checking]="phase() === 'session'"></span>
+    </div>
+
+    <h1 class="wordmark" aria-label="vOffice">
+      <span>v</span><span>O</span><span>f</span><span>f</span><span>i</span><span>c</span><span>e</span>
+    </h1>
+    <p class="tagline">the office that glows at the end of the day</p>
+
+    <div class="boot-loading-panel">
+      <div
+        id="bootLoadingStatus"
+        class="boot-loading-status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >{{ statusText() }}</div>
+      <div
+        class="boot-loading-meter"
+        role="progressbar"
+        aria-label="Loading required assets"
+        aria-valuemin="0"
+        [attr.aria-valuemax]="totalStages"
+        [attr.aria-valuenow]="completedCount()"
+        [attr.aria-valuetext]="progressValueText()"
+      >
+        <span class="boot-loading-meter-fill" [style.transform]="meterTransform()"></span>
+      </div>
+      <ul class="boot-loading-stages" aria-label="Required assets">
+        @for (stage of stages(); track stage.key) {
+          <li
+            class="boot-loading-stage"
+            [attr.data-stage]="stage.key"
+            [attr.data-state]="stage.state"
+            [attr.aria-label]="`${stage.label}: ${stage.state === 'ready' ? 'ready' : 'loading'}`"
+          >
+            <span>{{ stage.label }}</span>
+            <span class="boot-loading-tick" aria-hidden="true">{{ stage.state === "ready" ? "✓" : "" }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</section>

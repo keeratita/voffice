@@ -1,0 +1,87 @@
+<div id="signs" class="tags-layer" aria-hidden="true" [class.is-hidden]="!bridge.officeVisible()">
+  @for (plaque of bridge.plaques(); track plaque.id) {
+    <div
+      class="plaque"
+      [class.small]="plaque.small"
+      [class.show]="bridge.hoverRegion() === plaque.id"
+      [attr.data-region]="plaque.id"
+      [attr.data-base]="plaque.base"
+    >{{ plaque.label }}</div>
+  }
+</div>
+<div class="zoom-dial card" role="group" aria-label="Map controls" [class.is-hidden]="!bridge.officeVisible()">
+  <button
+    id="zoomIn"
+    type="button"
+    aria-label="Zoom in"
+    data-tooltip="Zoom in"
+    [disabled]="bridge.zoomInDisabled()"
+    [attr.aria-disabled]="bridge.zoomInDisabled() ? 'true' : 'false'"
+    (click)="bridge.requestZoomIn()"
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="6.5" cy="6.5" r="4.7"/>
+      <line x1="10.4" y1="10.4" x2="13.6" y2="13.6"/>
+      <line x1="5" y1="6.5" x2="8" y2="6.5"/>
+      <line x1="6.5" y1="5" x2="6.5" y2="8"/>
+    </svg>
+  </button>
+  <button
+    id="zoomFit"
+    type="button"
+    aria-label="Fit to screen"
+    data-tooltip="Fit to screen"
+    (click)="bridge.requestZoomFit()"
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/>
+    </svg>
+  </button>
+  <button
+    id="zoomOut"
+    type="button"
+    aria-label="Zoom out"
+    data-tooltip="Zoom out"
+    [disabled]="bridge.zoomOutDisabled()"
+    [attr.aria-disabled]="bridge.zoomOutDisabled() ? 'true' : 'false'"
+    (click)="bridge.requestZoomOut()"
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="6.5" cy="6.5" r="4.7"/>
+      <line x1="10.4" y1="10.4" x2="13.6" y2="13.6"/>
+      <line x1="5" y1="6.5" x2="8" y2="6.5"/>
+    </svg>
+  </button>
+  <button
+    id="goToCharacter"
+    type="button"
+    aria-label="Go to my Character"
+    data-tooltip="Go to my Character"
+    (click)="bridge.requestGoToCharacter()"
+  >
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="4.2"/>
+      <path d="M8 1v2.6M8 12.4V15M1 8h2.6M12.4 8H15"/>
+    </svg>
+  </button>
+</div>
+<div
+  id="objectTip"
+  class="object-tip"
+  role="tooltip"
+  [class.is-hidden]="!bridge.tooltip()"
+  [style.left]="tipLeft()"
+  [style.top]="tipTop()"
+>
+  @if (bridge.tooltip(); as tip) {
+    <b>{{ tip.name }}</b>
+    <span>{{ tip.id }}</span>
+  }
+</div>
+<div
+  id="voiceRing"
+  class="voice-ring"
+  aria-hidden="true"
+  [class.on]="bridge.voiceRingOn()"
+  [style.box-shadow]="ringShadow()"
+></div>

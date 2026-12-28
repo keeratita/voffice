@@ -1,0 +1,503 @@
+<div
+  #modal
+  id="adminModal"
+  class="modal"
+  [class.is-hidden]="!visible()"
+  (click)="onBackdrop($event)"
+  (keydown)="onKeydown($event)"
+>
+  <div class="cabinet filing-cabinet card" role="dialog" aria-modal="true" aria-label="Filing Cabinet">
+    <header class="cabinet-head">
+      <div class="cabinet-title">
+        <span class="cabinet-crest" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="4.5" rx="1" />
+            <rect x="4" y="10" width="16" height="4.5" rx="1" />
+            <rect x="4" y="16" width="16" height="4.5" rx="1" />
+            <path d="M10 6.25h4M10 12.25h4M10 18.25h4" />
+          </svg>
+        </span>
+        <div>
+          <h2>The Filing Cabinet</h2>
+          <p class="cabinet-sub">Moderation, bans &amp; invitations</p>
+        </div>
+      </div>
+      <button
+        #closeButton
+        id="cabinetClose"
+        class="icon-btn cabinet-close"
+        type="button"
+        aria-label="Close cabinet"
+        (click)="close()"
+      >✕</button>
+    </header>
+
+    <div class="cabinet-tabs" role="group" aria-label="Cabinet sections">
+      <button
+        id="ctabPeople"
+        class="ctab"
+        type="button"
+        [attr.aria-pressed]="activeTab() === 'people'"
+        (click)="selectTab('people')"
+        (keydown)="onTabKeydown($event, 'people')"
+      >People<span class="ctab-count" aria-hidden="true">{{ people().length }}</span></button>
+      <button
+        id="ctabBanned"
+        class="ctab"
+        type="button"
+        [attr.aria-pressed]="activeTab() === 'banned'"
+        (click)="selectTab('banned')"
+        (keydown)="onTabKeydown($event, 'banned')"
+      >Banned<span class="ctab-count" aria-hidden="true">{{ bans().length }}</span></button>
+      @if (keeper()) {
+        <button
+          id="ctabInvites"
+          class="ctab"
+          type="button"
+          [attr.aria-pressed]="activeTab() === 'invites'"
+          (click)="selectTab('invites')"
+          (keydown)="onTabKeydown($event, 'invites')"
+        >Invites<span class="ctab-count" aria-hidden="true">{{ invites().length }}</span></button>
+      }
+    </div>
+
+    <div id="cabinetBody" class="cabinet-body">
+      @switch (activeTab()) {
+        @case ("people") {
+          <div class="cab-pane">
+            <div class="pane-head">
+              <div>
+                <h3>People in the office</h3>
+                <p class="pane-help">Kick ends their session; Ban blocks the account; Mute or Timeout pauses comms.</p>
+              </div>
+              <span class="pane-count">{{ people().length }} present</span>
+            </div>
+            @if (resetError()) {
+              <p id="resetLinkErr" class="lobby-err" role="alert">{{ resetError() }}</p>
+            }
+            @if (resetLink()) {
+              <div id="resetLinkBox" class="reset-link-box" role="status">
+                <span class="reset-link-label">Reset link for @{{ resetTarget() }} · valid 15 minutes</span>
+                <code id="resetLinkValue">{{ resetLink() }}</code>
+                <button id="copyResetLink" class="cbtn" type="button" (click)="copyResetLink()">Copy link</button>
+              </div>
+            }
+            @for (person of people(); track person.id) {
+              <div class="crow person-row" [attr.data-username]="person.username ?? null">
+                <span class="sw" [style.background]="person.hue" aria-hidden="true"></span>
+                <div class="crow-main">
+                  <div class="nm">{{ person.name }}</div>
+                  @if (person.username) {
+                    <div class="em">@{{ person.username }}</div>
+                  }
+                  @if (person.isModerator || person.muted || person.timedOut) {
+                    <div class="person-tags">
+                      @if (person.isModerator) {
+                        <span class="role-tag">moderator</span>
+                      }
+                      @if (person.muted) {
+                        <span class="sanction-tag">muted</span>
+                      }
+                      @if (person.timedOut) {
+                        <span class="sanction-tag">timed out</span>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="acts">
+                  <button
+                    class="cbtn kick"
+                    type="button"
+                    [attr.aria-label]="`Kick ${person.name}`"
+                    (click)="onKick(person)"
+                  >Kick</button>
+                  <button
+                    class="cbtn ban"
+                    type="button"
+                    [attr.aria-label]="`Ban ${person.name}`"
+                    (click)="onBan(person)"
+                  >Ban</button>
+                </div>
+                @if (canModerate() && person.username) {
+                  <div
+                    class="mod-acts"
+                    role="group"
+                    [attr.aria-label]="`Moderation actions for ${person.name}`"
+                  >
+                    <button
+                      class="cbtn mod-mute"
+                      type="button"
+                      [attr.aria-label]="person.muted ? `Unmute ${person.name}` : `Mute ${person.name}`"
+                      (click)="onMute(person)"
+                    >{{ person.muted ? "Unmute" : "Mute" }}</button>
+                    @if (person.timedOut) {
+                      <button
+                        class="cbtn mod-untimeout"
+                        type="button"
+                        [attr.aria-label]="`Clear ${person.name}'s timeout`"
+                        (click)="onClearTimeout(person)"
+                      >Clear timeout</button>
+                    } @else {
+                      <select
+                        class="mod-duration"
+                        [attr.aria-label]="`Timeout duration for ${person.name}`"
+                        (change)="onDurationChange(person.id, $event)"
+                      >
+                        @for (preset of timeoutPresets; track preset.seconds) {
+                          <option
+                            [value]="preset.seconds"
+                            [selected]="durationFor(person.id) === preset.seconds"
+                          >{{ preset.label }}</option>
+                        }
+                      </select>
+                      <button
+                        class="cbtn mod-timeout"
+                        type="button"
+                        [attr.aria-label]="`Timeout ${person.name}`"
+                        (click)="onTimeout(person)"
+                      >Timeout</button>
+                    }
+                    @if (keeper()) {
+                      <button
+                        class="cbtn mod-role"
+                        type="button"
+                        [attr.aria-label]="
+                          person.isModerator
+                            ? `Remove ${person.name}'s moderator role`
+                            : `Make ${person.name} a moderator`
+                        "
+                        (click)="onRole(person, !person.isModerator)"
+                      >{{ person.isModerator ? "Remove moderator" : "Make moderator" }}</button>
+                      <button
+                        class="cbtn mod-reset-link"
+                        type="button"
+                        [disabled]="resetBusy()"
+                        [attr.aria-busy]="resetBusy() && resetTarget() === person.username"
+                        [attr.aria-label]="`Mint password reset link for ${person.name}`"
+                        (click)="onResetLink(person)"
+                      >{{ resetBusy() && resetTarget() === person.username ? "Minting…" : "Reset link" }}</button>
+                    }
+                  </div>
+                }
+              </div>
+            } @empty {
+              <div class="c-empty"><span class="empty-glyph" aria-hidden="true">◌</span>the office is empty…</div>
+            }
+          </div>
+        }
+        @case ("banned") {
+          <div class="cab-pane">
+            <div class="pane-head">
+              <div>
+                <h3>Banned accounts</h3>
+                <p class="pane-help">Unban restores their access. Bans stay until lifted here.</p>
+              </div>
+              <span class="pane-count">{{ bans().length }} banned</span>
+            </div>
+            @for (ban of bans(); track ban.username) {
+              <div class="crow ban-row">
+                <span class="sw sw-banned" [style.background]="ban.hue" aria-hidden="true"></span>
+                <div class="crow-main">
+                  <div class="nm">{{ ban.name }}</div>
+                  <div class="em">@{{ ban.username }}</div>
+                </div>
+                <div class="acts">
+                  <button
+                    class="cbtn unban"
+                    type="button"
+                    [attr.aria-label]="`Unban ${ban.name} (@${ban.username})`"
+                    (click)="onUnban(ban)"
+                  >Unban</button>
+                </div>
+              </div>
+            } @empty {
+              <div class="c-empty"><span class="empty-glyph" aria-hidden="true">◌</span>nobody is in the drawer yet. feel free.</div>
+            }
+          </div>
+        }
+        @case ("invites") {
+          <div class="invites-pane cab-pane">
+            <section class="invite-code-section">
+              <div class="pane-head">
+                <div>
+                  <h3>Invitation or guest link</h3>
+                  <p class="pane-help">A signup invite opens account creation; a guest pass opens the office briefly as a scoped guest. Plaintext is shown once.</p>
+                </div>
+              </div>
+              <div class="crow invite">
+                <div class="ic">{{ mintedToken() ? mintedShareValue() : "mint an invite or guest pass" }}</div>
+                <div class="invite-code-info">
+                  <div class="nm">{{ mintedKind() === "guest_pass" ? "scoped guest link" : "the office's invitation code" }}</div>
+                  <div class="em">{{ mintedKind() === "guest_pass" ? "opens the office with a guest badge and Region geofence" : "new accounts need it — share it privately" }}</div>
+                </div>
+                <div class="acts">
+                  <button
+                    id="copyInvite"
+                    class="cbtn"
+                    type="button"
+                    [disabled]="!mintedToken()"
+                    [attr.aria-disabled]="!mintedToken()"
+                    (click)="copyInvite()"
+                  >
+                    {{ mintedKind() === "guest_pass" ? "Copy link" : "Copy code" }}
+                  </button>
+                </div>
+              </div>
+              <div class="c-mint">
+                <button
+                  id="copyInviteAlt"
+                  class="cbtn mint"
+                  type="button"
+                  [disabled]="!mintedToken()"
+                  [attr.aria-disabled]="!mintedToken()"
+                  (click)="copyInvite()"
+                >
+                  ✦ {{ mintedKind() === "guest_pass" ? "Copy the guest link" : "Copy the invitation code" }}
+                </button>
+                <span class="c-hint">shown once — share privately</span>
+              </div>
+            </section>
+
+            <form id="inviteMintForm" class="invite-mint-form" novalidate (submit)="onMintSubmit($event)">
+              <div class="invite-form-head">
+                <h3>{{ guestKind() ? "Mint a scoped guest pass" : "Mint an invitation" }}</h3>
+                <span class="c-hint">{{ guestKind() ? "defaults: 12 hours · single use · whole office" : "defaults: 7 days · single use" }}</span>
+              </div>
+              <div class="invite-kind" role="group" aria-label="Mint kind">
+                <button
+                  id="inviteKindInvite"
+                  type="button"
+                  class="cbtn"
+                  [attr.aria-pressed]="!guestKind() ? 'true' : 'false'"
+                  (click)="onKindChange('invite')"
+                >Signup invite</button>
+                <button
+                  id="inviteKindGuest"
+                  type="button"
+                  class="cbtn"
+                  [attr.aria-pressed]="guestKind() ? 'true' : 'false'"
+                  (click)="onKindChange('guest_pass')"
+                >Guest pass</button>
+              </div>
+              <div class="invite-form-grid">
+                <div class="invite-field">
+                  <label for="inviteLabel">Label (optional)</label>
+                  <input
+                    id="inviteLabel"
+                    autocomplete="off"
+                    [formField]="inviteForm.label"
+                    [attr.aria-invalid]="inviteForm.label().touched() && inviteForm.label().invalid()"
+                    [attr.aria-describedby]="
+                      `inviteLabelHelp${labelError() ? ' inviteLabelErr' : ''}${mintError() ? ' inviteMintErr' : ''}`
+                    "
+                  />
+                  <span id="inviteLabelHelp" class="c-hint">up to 64 printable characters</span>
+                  @if (labelError()) {
+                    <p id="inviteLabelErr" class="lobby-err" role="alert">{{ labelError() }}</p>
+                  }
+                </div>
+                @if (guestKind()) {
+                  <div class="invite-field">
+                    <label for="inviteHours">Expires in (hours)</label>
+                    <input
+                      id="inviteHours"
+                      autocomplete="off"
+                      inputmode="numeric"
+                      [formField]="inviteForm.expiryHours"
+                      [attr.aria-invalid]="inviteForm.expiryHours().touched() && inviteForm.expiryHours().invalid()"
+                      [attr.aria-describedby]="
+                        `inviteHoursHelp${expiryError() ? ' inviteHoursErr' : ''}${mintError() ? ' inviteMintErr' : ''}`
+                      "
+                    />
+                    <span id="inviteHoursHelp" class="c-hint">1–24 hours</span>
+                    @if (expiryError()) {
+                      <p id="inviteHoursErr" class="lobby-err" role="alert">{{ expiryError() }}</p>
+                    }
+                  </div>
+                } @else {
+                  <div class="invite-field">
+                    <label for="inviteDays">Expires in (days)</label>
+                    <input
+                      id="inviteDays"
+                      autocomplete="off"
+                      inputmode="numeric"
+                      [formField]="inviteForm.expiryDays"
+                      [attr.aria-invalid]="inviteForm.expiryDays().touched() && inviteForm.expiryDays().invalid()"
+                      [attr.aria-describedby]="
+                        `inviteDaysHelp${expiryError() ? ' inviteDaysErr' : ''}${mintError() ? ' inviteMintErr' : ''}`
+                      "
+                    />
+                    <span id="inviteDaysHelp" class="c-hint">1–30 days</span>
+                    @if (expiryError()) {
+                      <p id="inviteDaysErr" class="lobby-err" role="alert">{{ expiryError() }}</p>
+                    }
+                  </div>
+                }
+                <div class="invite-field">
+                  <label for="inviteUses">Max uses</label>
+                  <input
+                    id="inviteUses"
+                    autocomplete="off"
+                    inputmode="numeric"
+                    [formField]="inviteForm.maxUses"
+                    [attr.aria-invalid]="inviteForm.maxUses().touched() && inviteForm.maxUses().invalid()"
+                    [attr.aria-describedby]="
+                      `inviteUsesHelp${maxUsesError() ? ' inviteUsesErr' : ''}${mintError() ? ' inviteMintErr' : ''}`
+                    "
+                  />
+                  <span id="inviteUsesHelp" class="c-hint">1–10000</span>
+                  @if (maxUsesError()) {
+                    <p id="inviteUsesErr" class="lobby-err" role="alert">{{ maxUsesError() }}</p>
+                  }
+                </div>
+                @if (guestKind()) {
+                  <div class="invite-field invite-regions-field">
+                    <label for="inviteRegions">Allowed Regions (optional)</label>
+                    <select
+                      id="inviteRegions"
+                      multiple
+                      size="4"
+                      [disabled]="regionsBlocked()"
+                      [attr.aria-describedby]="`inviteRegionsHelp${mapError() ? ' inviteRegionsErr' : ''}${mintError() ? ' inviteMintErr' : ''}`"
+                      (change)="onRegionsChange($event)"
+                    >
+                      @for (region of regionChoices(); track region.id) {
+                        <option [value]="region.id" [selected]="isRegionAllowed(region.id)">{{ region.name }}</option>
+                      }
+                    </select>
+                    <span id="inviteRegionsHelp" class="c-hint">
+                      {{ mapLoading() ? "loading Regions…" : "none selected = whole office" }} · {{ allowedRegions().length }} selected
+                    </span>
+                    @if (mapError()) {
+                      <p id="inviteRegionsErr" class="lobby-err" role="alert">
+                        {{ mapError() }}
+                        <button id="retryRegions" class="cbtn" type="button" (click)="reloadRegions()">Retry</button>
+                      </p>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="invite-mint-actions">
+                <button
+                  id="mintInvite"
+                  class="cbtn mint"
+                  type="submit"
+                  [disabled]="mintBusy() || regionsBlocked()"
+                  [attr.aria-busy]="mintBusy()"
+                >
+                  {{ mintBusy() ? "Minting…" : guestKind() ? "Mint guest pass" : "Mint invite" }}
+                </button>
+                <span class="c-hint">shown once after minting</span>
+              </div>
+              <p id="inviteMintErr" class="lobby-err" [class.is-hidden]="!mintError()" role="alert">
+                {{ mintError() ?? "" }}
+              </p>
+            </form>
+
+            <section class="invite-list-section">
+              <div class="invite-list-head">
+                <div>
+                  <h3>Invitations</h3>
+                  <span class="c-hint">Mint history, usage and revocation</span>
+                </div>
+                <button
+                  id="refreshInvites"
+                  class="cbtn"
+                  type="button"
+                  [disabled]="listLoading()"
+                  (click)="reloadInvites()"
+                >
+                  Refresh
+                </button>
+              </div>
+              @if (listLoading()) {
+                <div class="c-empty" role="status">looking in the drawer…</div>
+              } @else if (listError()) {
+                <div class="invite-error">
+                  <div class="c-empty" role="alert">{{ listError() }}</div>
+                  <button id="retryInvites" class="cbtn" type="button" (click)="reloadInvites()">
+                    Try again
+                  </button>
+                </div>
+              } @else if (invites().length === 0) {
+                <div class="c-empty">no invitations yet — mint one above.</div>
+              } @else {
+                <div id="inviteList" class="invite-list">
+                  @for (invite of invites(); track invite.id) {
+                    <div class="invite-item" [attr.data-invite-id]="invite.id" [attr.data-status]="inviteStatus(invite)">
+                      <div class="crow invite-row">
+                        <span class="sw" [class.sw-revoked]="inviteStatus(invite) === 'revoked'" aria-hidden="true"></span>
+                        <div class="invite-info">
+                          <div class="nm">{{ invite.label || "untitled invitation" }}</div>
+                          <div class="em">{{ inviteMeta(invite) }}</div>
+                        </div>
+                        <div class="acts">
+                          <button
+                            class="cbtn history"
+                            type="button"
+                            [attr.aria-expanded]="expandedId() === invite.id"
+                            [attr.aria-controls]="`usage-${invite.id}`"
+                            (click)="toggleUsage(invite.id)"
+                          >
+                            History
+                          </button>
+                          @if (canRevoke(invite)) {
+                            <button
+                              class="cbtn revoke"
+                              type="button"
+                              [disabled]="revokingId() === invite.id"
+                              [attr.aria-busy]="revokingId() === invite.id"
+                              (click)="revoke(invite)"
+                            >
+                              {{ revokingId() === invite.id ? "Revoking…" : "Revoke" }}
+                            </button>
+                          }
+                        </div>
+                      </div>
+                      @if (expandedId() === invite.id) {
+                        <div
+                          class="invite-usage"
+                          [attr.id]="`usage-${invite.id}`"
+                          role="region"
+                          [attr.aria-label]="`Usage history for ${invite.label || 'invitation'}`"
+                        >
+                          @if (usageLoading()) {
+                            <div class="em" role="status">loading history…</div>
+                          } @else if (usageError()) {
+                            <div class="invite-error">
+                              <div class="em" role="alert">{{ usageError() }}</div>
+                              <button class="cbtn" type="button" (click)="retryUsage()">
+                                Try again
+                              </button>
+                            </div>
+                          } @else if (usageRows().length === 0) {
+                            <div class="em">no one has used this code yet.</div>
+                          } @else {
+                            @for (entry of usageRows(); track entry.username) {
+                              <div class="usage-row">
+                                <span>{{ entry.username }}</span>
+                                <span class="em">{{ formatWhen(entry.usedAt) }}</span>
+                              </div>
+                            }
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          </div>
+        }
+      }
+    </div>
+
+    <footer class="cabinet-foot">
+      <div>
+        <h3>Session</h3>
+        <p class="account-help">Signing out ends this session on this device.</p>
+      </div>
+      <button id="logoutBtn" class="cbtn logout" type="button" (click)="onSignOut()">Sign out</button>
+    </footer>
+  </div>
+</div>

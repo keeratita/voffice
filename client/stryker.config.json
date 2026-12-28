@@ -1,0 +1,33 @@
+{
+  "$schema": "../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts",
+    "related": false
+  },
+  "mutate": [
+    "src/world/remoteInterpolation.ts",
+    "src/world/overlayTransforms.ts",
+    "src/world/hoverPick.ts",
+    "src/world/characterViews.ts",
+    "src/zoom.ts"
+  ],
+  "testFiles": [
+    "src/world/*.test.ts",
+    "tests/zoom.test.ts"
+  ],
+  "disableTypeChecks": false,
+  "coverageAnalysis": "perTest",
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": {
+    "fileName": "../art/reports/mutation-client.json"
+  },
+  "thresholds": {
+    "high": 90,
+    "low": 80,
+    "break": 80
+  }
+}

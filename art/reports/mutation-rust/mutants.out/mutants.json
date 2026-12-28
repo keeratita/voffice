@@ -1,0 +1,1314 @@
+[
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace normalize_username -> Result<String, &'static str> with Ok(String::new())\n@@ -11,27 +11,17 @@\n \n pub use voffice_contract::limits::{\n     NAME_MAX_GLYPHS, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,\n };\n \n /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n-    let u = raw.trim().to_lowercase();\n-    let mut chars = u.chars();\n-    let first = chars.next();\n-    let ok = u.len() >= USERNAME_MIN\n-        && u.len() <= USERNAME_MAX\n-        && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n-    if !ok {\n-        return Err(MSG_USERNAME_RULES);\n-    }\n-    Ok(u)\n+    Ok(String::new()) /* ~ changed by cargo-mutants ~ */\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n     if n < PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n     if n > PASSWORD_MAX {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:19:5: replace normalize_username -> Result<String, &'static str> with Ok(String::new())",
+    "package": "voffice-server",
+    "replacement": "Ok(String::new())",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 29
+      },
+      "start": {
+        "column": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace normalize_username -> Result<String, &'static str> with Ok(\"xyzzy\".into())\n@@ -11,27 +11,17 @@\n \n pub use voffice_contract::limits::{\n     NAME_MAX_GLYPHS, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,\n };\n \n /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n-    let u = raw.trim().to_lowercase();\n-    let mut chars = u.chars();\n-    let first = chars.next();\n-    let ok = u.len() >= USERNAME_MIN\n-        && u.len() <= USERNAME_MAX\n-        && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n-    if !ok {\n-        return Err(MSG_USERNAME_RULES);\n-    }\n-    Ok(u)\n+    Ok(\"xyzzy\".into()) /* ~ changed by cargo-mutants ~ */\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n     if n < PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n     if n > PASSWORD_MAX {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:19:5: replace normalize_username -> Result<String, &'static str> with Ok(\"xyzzy\".into())",
+    "package": "voffice-server",
+    "replacement": "Ok(\"xyzzy\".into())",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 29
+      },
+      "start": {
+        "column": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace && with || in normalize_username\n@@ -17,17 +17,17 @@\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n     let ok = u.len() >= USERNAME_MIN\n         && u.len() <= USERNAME_MAX\n         && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n+        || /* ~ changed by cargo-mutants ~ */ chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:25:9: replace && with || in normalize_username",
+    "package": "voffice-server",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 25
+      },
+      "start": {
+        "column": 9,
+        "line": 25
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace && with || in normalize_username\n@@ -16,17 +16,17 @@\n /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n     let ok = u.len() >= USERNAME_MIN\n         && u.len() <= USERNAME_MAX\n-        && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n+        || /* ~ changed by cargo-mutants ~ */ first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:24:9: replace && with || in normalize_username",
+    "package": "voffice-server",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 24
+      },
+      "start": {
+        "column": 9,
+        "line": 24
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace && with || in normalize_username\n@@ -15,17 +15,17 @@\n \n /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n     let ok = u.len() >= USERNAME_MIN\n-        && u.len() <= USERNAME_MAX\n+        || /* ~ changed by cargo-mutants ~ */ u.len() <= USERNAME_MAX\n         && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:23:9: replace && with || in normalize_username",
+    "package": "voffice-server",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 23
+      },
+      "start": {
+        "column": 9,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace >= with < in normalize_username\n@@ -14,17 +14,17 @@\n };\n \n /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n-    let ok = u.len() >= USERNAME_MIN\n+    let ok = u.len() < /* ~ changed by cargo-mutants ~ */ USERNAME_MIN\n         && u.len() <= USERNAME_MAX\n         && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:22:22: replace >= with < in normalize_username",
+    "package": "voffice-server",
+    "replacement": "<",
+    "span": {
+      "end": {
+        "column": 24,
+        "line": 22
+      },
+      "start": {
+        "column": 22,
+        "line": 22
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace <= with > in normalize_username\n@@ -15,17 +15,17 @@\n \n /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n     let ok = u.len() >= USERNAME_MIN\n-        && u.len() <= USERNAME_MAX\n+        && u.len() > /* ~ changed by cargo-mutants ~ */ USERNAME_MAX\n         && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:23:20: replace <= with > in normalize_username",
+    "package": "voffice-server",
+    "replacement": ">",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 23
+      },
+      "start": {
+        "column": 20,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace || with && in normalize_username\n@@ -17,17 +17,17 @@\n /// normalized to lowercase (case-insensitive logins).\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n     let ok = u.len() >= USERNAME_MIN\n         && u.len() <= USERNAME_MAX\n         && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n+        && chars.all(|c| c.is_ascii_alphanumeric() && /* ~ changed by cargo-mutants ~ */ matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:25:52: replace || with && in normalize_username",
+    "package": "voffice-server",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 54,
+        "line": 25
+      },
+      "start": {
+        "column": 52,
+        "line": 25
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ delete ! in normalize_username\n@@ -18,17 +18,17 @@\n pub fn normalize_username(raw: &str) -> Result<String, &'static str> {\n     let u = raw.trim().to_lowercase();\n     let mut chars = u.chars();\n     let first = chars.next();\n     let ok = u.len() >= USERNAME_MIN\n         && u.len() <= USERNAME_MAX\n         && first.map(|c| c.is_ascii_alphanumeric()).unwrap_or(false)\n         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n-    if !ok {\n+    if  /* ~ changed by cargo-mutants ~ */ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n     if n < PASSWORD_MIN {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_username",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 16
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "src/domain/identity.rs:26:8: delete ! in normalize_username",
+    "package": "voffice-server",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 9,
+        "line": 26
+      },
+      "start": {
+        "column": 8,
+        "line": 26
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace validate_password -> Result<(), &'static str> with Ok(())\n@@ -25,24 +25,17 @@\n         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n-    let n = password.chars().count();\n-    if n < PASSWORD_MIN {\n-        return Err(MSG_PASSWORD_SHORT);\n-    }\n-    if n > PASSWORD_MAX {\n-        return Err(MSG_PASSWORD_LONG);\n-    }\n-    Ok(())\n+    Ok(()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Unicode format characters (Cf) — invisible but identity-bearing: a name\n /// with a trailing zero-width space renders identically to the plain name\n /// while being a different identity key (bans, claims, moderation bind to\n /// the exact string). Bidi overrides (U+202A–U+202E) can also make a name\n /// *look* like someone else's. Reject the common ranges.\n fn is_format_char(c: char) -> bool {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:33:5: replace validate_password -> Result<(), &'static str> with Ok(())",
+    "package": "voffice-server",
+    "replacement": "Ok(())",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 40
+      },
+      "start": {
+        "column": 5,
+        "line": 33
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace < with == in validate_password\n@@ -26,17 +26,17 @@\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n-    if n < PASSWORD_MIN {\n+    if n == /* ~ changed by cargo-mutants ~ */ PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n     if n > PASSWORD_MAX {\n         return Err(MSG_PASSWORD_LONG);\n     }\n     Ok(())\n }\n \n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:34:10: replace < with == in validate_password",
+    "package": "voffice-server",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 34
+      },
+      "start": {
+        "column": 10,
+        "line": 34
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace < with > in validate_password\n@@ -26,17 +26,17 @@\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n-    if n < PASSWORD_MIN {\n+    if n > /* ~ changed by cargo-mutants ~ */ PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n     if n > PASSWORD_MAX {\n         return Err(MSG_PASSWORD_LONG);\n     }\n     Ok(())\n }\n \n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:34:10: replace < with > in validate_password",
+    "package": "voffice-server",
+    "replacement": ">",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 34
+      },
+      "start": {
+        "column": 10,
+        "line": 34
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace < with <= in validate_password\n@@ -26,17 +26,17 @@\n     if !ok {\n         return Err(MSG_USERNAME_RULES);\n     }\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n-    if n < PASSWORD_MIN {\n+    if n <= /* ~ changed by cargo-mutants ~ */ PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n     if n > PASSWORD_MAX {\n         return Err(MSG_PASSWORD_LONG);\n     }\n     Ok(())\n }\n \n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:34:10: replace < with <= in validate_password",
+    "package": "voffice-server",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 34
+      },
+      "start": {
+        "column": 10,
+        "line": 34
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace > with == in validate_password\n@@ -29,17 +29,17 @@\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n     if n < PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n-    if n > PASSWORD_MAX {\n+    if n == /* ~ changed by cargo-mutants ~ */ PASSWORD_MAX {\n         return Err(MSG_PASSWORD_LONG);\n     }\n     Ok(())\n }\n \n /// Unicode format characters (Cf) — invisible but identity-bearing: a name\n /// with a trailing zero-width space renders identically to the plain name\n /// while being a different identity key (bans, claims, moderation bind to\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:37:10: replace > with == in validate_password",
+    "package": "voffice-server",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 37
+      },
+      "start": {
+        "column": 10,
+        "line": 37
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace > with < in validate_password\n@@ -29,17 +29,17 @@\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n     if n < PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n-    if n > PASSWORD_MAX {\n+    if n < /* ~ changed by cargo-mutants ~ */ PASSWORD_MAX {\n         return Err(MSG_PASSWORD_LONG);\n     }\n     Ok(())\n }\n \n /// Unicode format characters (Cf) — invisible but identity-bearing: a name\n /// with a trailing zero-width space renders identically to the plain name\n /// while being a different identity key (bans, claims, moderation bind to\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:37:10: replace > with < in validate_password",
+    "package": "voffice-server",
+    "replacement": "<",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 37
+      },
+      "start": {
+        "column": 10,
+        "line": 37
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace > with >= in validate_password\n@@ -29,17 +29,17 @@\n     Ok(u)\n }\n \n pub fn validate_password(password: &str) -> Result<(), &'static str> {\n     let n = password.chars().count();\n     if n < PASSWORD_MIN {\n         return Err(MSG_PASSWORD_SHORT);\n     }\n-    if n > PASSWORD_MAX {\n+    if n >= /* ~ changed by cargo-mutants ~ */ PASSWORD_MAX {\n         return Err(MSG_PASSWORD_LONG);\n     }\n     Ok(())\n }\n \n /// Unicode format characters (Cf) — invisible but identity-bearing: a name\n /// with a trailing zero-width space renders identically to the plain name\n /// while being a different identity key (bans, claims, moderation bind to\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "validate_password",
+      "return_type": "-> Result<(), &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 41
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:37:10: replace > with >= in validate_password",
+    "package": "voffice-server",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 37
+      },
+      "start": {
+        "column": 10,
+        "line": 37
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace is_format_char -> bool with true\n@@ -41,20 +41,17 @@\n }\n \n /// Unicode format characters (Cf) — invisible but identity-bearing: a name\n /// with a trailing zero-width space renders identically to the plain name\n /// while being a different identity key (bans, claims, moderation bind to\n /// the exact string). Bidi overrides (U+202A–U+202E) can also make a name\n /// *look* like someone else's. Reject the common ranges.\n fn is_format_char(c: char) -> bool {\n-    matches!(c,\n-        '\\u{00AD}' | '\\u{200B}'..='\\u{200F}' | '\\u{2028}'..='\\u{202E}'\n-        | '\\u{2060}'..='\\u{206F}' | '\\u{FEFF}' | '\\u{FFF9}'..='\\u{FFFB}'\n-        | '\\u{1D173}'..='\\u{1D17A}')\n+    true /* ~ changed by cargo-mutants ~ */\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n     c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_format_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 53
+        },
+        "start": {
+          "column": 1,
+          "line": 43
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:49:5: replace is_format_char -> bool with true",
+    "package": "voffice-server",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 52
+      },
+      "start": {
+        "column": 5,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace is_format_char -> bool with false\n@@ -41,20 +41,17 @@\n }\n \n /// Unicode format characters (Cf) — invisible but identity-bearing: a name\n /// with a trailing zero-width space renders identically to the plain name\n /// while being a different identity key (bans, claims, moderation bind to\n /// the exact string). Bidi overrides (U+202A–U+202E) can also make a name\n /// *look* like someone else's. Reject the common ranges.\n fn is_format_char(c: char) -> bool {\n-    matches!(c,\n-        '\\u{00AD}' | '\\u{200B}'..='\\u{200F}' | '\\u{2028}'..='\\u{202E}'\n-        | '\\u{2060}'..='\\u{206F}' | '\\u{FEFF}' | '\\u{FFF9}'..='\\u{FFFB}'\n-        | '\\u{1D173}'..='\\u{1D17A}')\n+    false /* ~ changed by cargo-mutants ~ */\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n     c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_format_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 53
+        },
+        "start": {
+          "column": 1,
+          "line": 43
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:49:5: replace is_format_char -> bool with false",
+    "package": "voffice-server",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 52
+      },
+      "start": {
+        "column": 5,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace is_allowed_name_char -> bool with true\n@@ -52,17 +52,17 @@\n         | '\\u{1D173}'..='\\u{1D17A}')\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n-    c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n+    true /* ~ changed by cargo-mutants ~ */\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_allowed_name_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 61
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:60:5: replace is_allowed_name_char -> bool with true",
+    "package": "voffice-server",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 75,
+        "line": 60
+      },
+      "start": {
+        "column": 5,
+        "line": 60
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace is_allowed_name_char -> bool with false\n@@ -52,17 +52,17 @@\n         | '\\u{1D173}'..='\\u{1D17A}')\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n-    c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n+    false /* ~ changed by cargo-mutants ~ */\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_allowed_name_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 61
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:60:5: replace is_allowed_name_char -> bool with false",
+    "package": "voffice-server",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 75,
+        "line": 60
+      },
+      "start": {
+        "column": 5,
+        "line": 60
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace || with && in is_allowed_name_char\n@@ -52,17 +52,17 @@\n         | '\\u{1D173}'..='\\u{1D17A}')\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n-    c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n+    c.is_alphanumeric() || c == ' ' && /* ~ changed by cargo-mutants ~ */ matches!(c, '-' | '_' | '.' | '\\'')\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_allowed_name_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 61
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:60:37: replace || with && in is_allowed_name_char",
+    "package": "voffice-server",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 39,
+        "line": 60
+      },
+      "start": {
+        "column": 37,
+        "line": 60
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace || with && in is_allowed_name_char\n@@ -52,17 +52,17 @@\n         | '\\u{1D173}'..='\\u{1D17A}')\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n-    c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n+    c.is_alphanumeric() && /* ~ changed by cargo-mutants ~ */ c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_allowed_name_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 61
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:60:25: replace || with && in is_allowed_name_char",
+    "package": "voffice-server",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 60
+      },
+      "start": {
+        "column": 25,
+        "line": 60
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace == with != in is_allowed_name_char\n@@ -52,17 +52,17 @@\n         | '\\u{1D173}'..='\\u{1D17A}')\n }\n \n /// Display-name allowlist: letters (any script), digits, space, and a\n /// small punctuation set. Everything else — including the characters\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n-    c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n+    c.is_alphanumeric() || c != /* ~ changed by cargo-mutants ~ */ ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "is_allowed_name_char",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 61
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:60:30: replace == with != in is_allowed_name_char",
+    "package": "voffice-server",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 60
+      },
+      "start": {
+        "column": 30,
+        "line": 60
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace normalize_display_name -> Result<String, &'static str> with Ok(String::new())\n@@ -57,31 +57,17 @@\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n     c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n-    let name = raw.trim();\n-    let count = name.chars().count();\n-    if count == 0 {\n-        return Err(MSG_NAME_REQUIRED);\n-    }\n-    if count > NAME_MAX_GLYPHS {\n-        return Err(MSG_NAME_TOO_LONG);\n-    }\n-    if name\n-        .chars()\n-        .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n-    {\n-        return Err(MSG_NAME_CHARS);\n-    }\n-    Ok(name.to_string())\n+    Ok(String::new()) /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n     fn login_names_normalize_and_validate() {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:65:5: replace normalize_display_name -> Result<String, &'static str> with Ok(String::new())",
+    "package": "voffice-server",
+    "replacement": "Ok(String::new())",
+    "span": {
+      "end": {
+        "column": 25,
+        "line": 79
+      },
+      "start": {
+        "column": 5,
+        "line": 65
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace normalize_display_name -> Result<String, &'static str> with Ok(\"xyzzy\".into())\n@@ -57,31 +57,17 @@\n /// that could carry markup (`< > & \"`), the admin-list separator (`|`),\n /// and emoji — is refused.\n fn is_allowed_name_char(c: char) -> bool {\n     c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n-    let name = raw.trim();\n-    let count = name.chars().count();\n-    if count == 0 {\n-        return Err(MSG_NAME_REQUIRED);\n-    }\n-    if count > NAME_MAX_GLYPHS {\n-        return Err(MSG_NAME_TOO_LONG);\n-    }\n-    if name\n-        .chars()\n-        .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n-    {\n-        return Err(MSG_NAME_CHARS);\n-    }\n-    Ok(name.to_string())\n+    Ok(\"xyzzy\".into()) /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n     fn login_names_normalize_and_validate() {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/identity.rs:65:5: replace normalize_display_name -> Result<String, &'static str> with Ok(\"xyzzy\".into())",
+    "package": "voffice-server",
+    "replacement": "Ok(\"xyzzy\".into())",
+    "span": {
+      "end": {
+        "column": 25,
+        "line": 79
+      },
+      "start": {
+        "column": 5,
+        "line": 65
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace == with != in normalize_display_name\n@@ -59,17 +59,17 @@\n fn is_allowed_name_char(c: char) -> bool {\n     c.is_alphanumeric() || c == ' ' || matches!(c, '-' | '_' | '.' | '\\'')\n }\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n-    if count == 0 {\n+    if count != /* ~ changed by cargo-mutants ~ */ 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n     if count > NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n         .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:67:14: replace == with != in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 16,
+        "line": 67
+      },
+      "start": {
+        "column": 14,
+        "line": 67
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace > with == in normalize_display_name\n@@ -62,17 +62,17 @@\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n-    if count > NAME_MAX_GLYPHS {\n+    if count == /* ~ changed by cargo-mutants ~ */ NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n         .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n     {\n         return Err(MSG_NAME_CHARS);\n     }\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:70:14: replace > with == in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 70
+      },
+      "start": {
+        "column": 14,
+        "line": 70
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace > with < in normalize_display_name\n@@ -62,17 +62,17 @@\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n-    if count > NAME_MAX_GLYPHS {\n+    if count < /* ~ changed by cargo-mutants ~ */ NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n         .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n     {\n         return Err(MSG_NAME_CHARS);\n     }\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:70:14: replace > with < in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": "<",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 70
+      },
+      "start": {
+        "column": 14,
+        "line": 70
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace > with >= in normalize_display_name\n@@ -62,17 +62,17 @@\n \n /// Validate a display name: trimmed, 1..=15 glyphs, allowlisted chars.\n pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {\n     let name = raw.trim();\n     let count = name.chars().count();\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n-    if count > NAME_MAX_GLYPHS {\n+    if count >= /* ~ changed by cargo-mutants ~ */ NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n         .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n     {\n         return Err(MSG_NAME_CHARS);\n     }\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:70:14: replace > with >= in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 70
+      },
+      "start": {
+        "column": 14,
+        "line": 70
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace || with && in normalize_display_name\n@@ -67,17 +67,17 @@\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n     if count > NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n-        .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n+        .any(|c| c.is_control() || is_format_char(c) && /* ~ changed by cargo-mutants ~ */ !is_allowed_name_char(c))\n     {\n         return Err(MSG_NAME_CHARS);\n     }\n     Ok(name.to_string())\n }\n \n #[cfg(test)]\n mod tests {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:75:54: replace || with && in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 75
+      },
+      "start": {
+        "column": 54,
+        "line": 75
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ replace || with && in normalize_display_name\n@@ -67,17 +67,17 @@\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n     if count > NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n-        .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n+        .any(|c| c.is_control() && /* ~ changed by cargo-mutants ~ */ is_format_char(c) || !is_allowed_name_char(c))\n     {\n         return Err(MSG_NAME_CHARS);\n     }\n     Ok(name.to_string())\n }\n \n #[cfg(test)]\n mod tests {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/identity.rs:75:33: replace || with && in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 75
+      },
+      "start": {
+        "column": 33,
+        "line": 75
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/identity.rs\n+++ delete ! in normalize_display_name\n@@ -67,17 +67,17 @@\n     if count == 0 {\n         return Err(MSG_NAME_REQUIRED);\n     }\n     if count > NAME_MAX_GLYPHS {\n         return Err(MSG_NAME_TOO_LONG);\n     }\n     if name\n         .chars()\n-        .any(|c| c.is_control() || is_format_char(c) || !is_allowed_name_char(c))\n+        .any(|c| c.is_control() || is_format_char(c) ||  /* ~ changed by cargo-mutants ~ */is_allowed_name_char(c))\n     {\n         return Err(MSG_NAME_CHARS);\n     }\n     Ok(name.to_string())\n }\n \n #[cfg(test)]\n mod tests {\n",
+    "file": "src/domain/identity.rs",
+    "function": {
+      "function_name": "normalize_display_name",
+      "return_type": "-> Result<String, &'static str>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 80
+        },
+        "start": {
+          "column": 1,
+          "line": 63
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "src/domain/identity.rs:75:57: delete ! in normalize_display_name",
+    "package": "voffice-server",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 58,
+        "line": 75
+      },
+      "start": {
+        "column": 57,
+        "line": 75
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace prune_window with ()\n@@ -1,20 +1,15 @@\n //! Pure sliding-window rate policy shared by Chat/Poke/Relay/Claim moves and\n //! auth throttles (no IO/clock; callers inject `now` in milliseconds).\n \n use std::collections::VecDeque;\n \n pub fn prune_window(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64) {\n-    while let Some(&t) = bucket.front() {\n-        if now.saturating_sub(t) < window_ms {\n-            break;\n-        }\n-        bucket.pop_front();\n-    }\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n     prune_window(bucket, now, window_ms);\n     if bucket.len() < cap {\n         bucket.push_back(now);\n         true\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "prune_window",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 13
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/rate.rs:7:5: replace prune_window with ()",
+    "package": "voffice-server",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 12
+      },
+      "start": {
+        "column": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace < with == in prune_window\n@@ -1,16 +1,16 @@\n //! Pure sliding-window rate policy shared by Chat/Poke/Relay/Claim moves and\n //! auth throttles (no IO/clock; callers inject `now` in milliseconds).\n \n use std::collections::VecDeque;\n \n pub fn prune_window(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64) {\n     while let Some(&t) = bucket.front() {\n-        if now.saturating_sub(t) < window_ms {\n+        if now.saturating_sub(t) == /* ~ changed by cargo-mutants ~ */ window_ms {\n             break;\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "prune_window",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 13
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/rate.rs:8:34: replace < with == in prune_window",
+    "package": "voffice-server",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 8
+      },
+      "start": {
+        "column": 34,
+        "line": 8
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace < with > in prune_window\n@@ -1,16 +1,16 @@\n //! Pure sliding-window rate policy shared by Chat/Poke/Relay/Claim moves and\n //! auth throttles (no IO/clock; callers inject `now` in milliseconds).\n \n use std::collections::VecDeque;\n \n pub fn prune_window(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64) {\n     while let Some(&t) = bucket.front() {\n-        if now.saturating_sub(t) < window_ms {\n+        if now.saturating_sub(t) > /* ~ changed by cargo-mutants ~ */ window_ms {\n             break;\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "prune_window",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 13
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/rate.rs:8:34: replace < with > in prune_window",
+    "package": "voffice-server",
+    "replacement": ">",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 8
+      },
+      "start": {
+        "column": 34,
+        "line": 8
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace < with <= in prune_window\n@@ -1,16 +1,16 @@\n //! Pure sliding-window rate policy shared by Chat/Poke/Relay/Claim moves and\n //! auth throttles (no IO/clock; callers inject `now` in milliseconds).\n \n use std::collections::VecDeque;\n \n pub fn prune_window(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64) {\n     while let Some(&t) = bucket.front() {\n-        if now.saturating_sub(t) < window_ms {\n+        if now.saturating_sub(t) <= /* ~ changed by cargo-mutants ~ */ window_ms {\n             break;\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "prune_window",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 13
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/rate.rs:8:34: replace < with <= in prune_window",
+    "package": "voffice-server",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 8
+      },
+      "start": {
+        "column": 34,
+        "line": 8
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace allow_event -> bool with true\n@@ -9,23 +9,17 @@\n             break;\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n-    prune_window(bucket, now, window_ms);\n-    if bucket.len() < cap {\n-        bucket.push_back(now);\n-        true\n-    } else {\n-        false\n-    }\n+    true /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n     fn sliding_window_prunes_and_caps() {\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "allow_event",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 24
+        },
+        "start": {
+          "column": 1,
+          "line": 15
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/rate.rs:17:5: replace allow_event -> bool with true",
+    "package": "voffice-server",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 23
+      },
+      "start": {
+        "column": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace allow_event -> bool with false\n@@ -9,23 +9,17 @@\n             break;\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n-    prune_window(bucket, now, window_ms);\n-    if bucket.len() < cap {\n-        bucket.push_back(now);\n-        true\n-    } else {\n-        false\n-    }\n+    false /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n     fn sliding_window_prunes_and_caps() {\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "allow_event",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 24
+        },
+        "start": {
+          "column": 1,
+          "line": 15
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/domain/rate.rs:17:5: replace allow_event -> bool with false",
+    "package": "voffice-server",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 23
+      },
+      "start": {
+        "column": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace < with == in allow_event\n@@ -10,17 +10,17 @@\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n     prune_window(bucket, now, window_ms);\n-    if bucket.len() < cap {\n+    if bucket.len() == /* ~ changed by cargo-mutants ~ */ cap {\n         bucket.push_back(now);\n         true\n     } else {\n         false\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "allow_event",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 24
+        },
+        "start": {
+          "column": 1,
+          "line": 15
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/rate.rs:18:21: replace < with == in allow_event",
+    "package": "voffice-server",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 18
+      },
+      "start": {
+        "column": 21,
+        "line": 18
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace < with > in allow_event\n@@ -10,17 +10,17 @@\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n     prune_window(bucket, now, window_ms);\n-    if bucket.len() < cap {\n+    if bucket.len() > /* ~ changed by cargo-mutants ~ */ cap {\n         bucket.push_back(now);\n         true\n     } else {\n         false\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "allow_event",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 24
+        },
+        "start": {
+          "column": 1,
+          "line": 15
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/rate.rs:18:21: replace < with > in allow_event",
+    "package": "voffice-server",
+    "replacement": ">",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 18
+      },
+      "start": {
+        "column": 21,
+        "line": 18
+      }
+    }
+  },
+  {
+    "diff": "--- src/domain/rate.rs\n+++ replace < with <= in allow_event\n@@ -10,17 +10,17 @@\n         }\n         bucket.pop_front();\n     }\n }\n \n /// Allow one event if fewer than `cap` occurred within `window_ms`; records it.\n pub fn allow_event(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64, cap: usize) -> bool {\n     prune_window(bucket, now, window_ms);\n-    if bucket.len() < cap {\n+    if bucket.len() <= /* ~ changed by cargo-mutants ~ */ cap {\n         bucket.push_back(now);\n         true\n     } else {\n         false\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/domain/rate.rs",
+    "function": {
+      "function_name": "allow_event",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 24
+        },
+        "start": {
+          "column": 1,
+          "line": 15
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/domain/rate.rs:18:21: replace < with <= in allow_event",
+    "package": "voffice-server",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 18
+      },
+      "start": {
+        "column": 21,
+        "line": 18
+      }
+    }
+  }
+]

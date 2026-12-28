@@ -1,0 +1,151 @@
+{
+  "generatedAt": "2026-12-24T17:26:02.200Z",
+  "files": 24,
+  "rawBytes": 2219454,
+  "gzipBytes": 705238,
+  "byExtension": {
+    ".png": {
+      "files": 21,
+      "rawBytes": 166342,
+      "gzipBytes": 130306
+    },
+    ".html": {
+      "files": 1,
+      "rawBytes": 43011,
+      "gzipBytes": 9475
+    },
+    ".js": {
+      "files": 1,
+      "rawBytes": 1975617,
+      "gzipBytes": 558203
+    },
+    ".css": {
+      "files": 1,
+      "rawBytes": 34484,
+      "gzipBytes": 7254
+    }
+  },
+  "sourceMaps": [],
+  "fileList": [
+    {
+      "path": "assets/board_variants-JYSYNYUW.png",
+      "bytes": 1428,
+      "gzipBytes": 1451
+    },
+    {
+      "path": "assets/button_frame_9slice-URYB6WKY.png",
+      "bytes": 170,
+      "gzipBytes": 193
+    },
+    {
+      "path": "assets/character_sheet-KPEG5NXD.png",
+      "bytes": 152736,
+      "gzipBytes": 117419
+    },
+    {
+      "path": "assets/chip_frame_9slice-EZW3LX7F.png",
+      "bytes": 162,
+      "gzipBytes": 185
+    },
+    {
+      "path": "assets/decals_signage-ND6RYYXR.png",
+      "bytes": 549,
+      "gzipBytes": 572
+    },
+    {
+      "path": "assets/divider-2BEIFPEY.png",
+      "bytes": 171,
+      "gzipBytes": 194
+    },
+    {
+      "path": "assets/fixture_menu_board-MXGZZ7TV.png",
+      "bytes": 176,
+      "gzipBytes": 197
+    },
+    {
+      "path": "assets/fixture_screen-7WFRI46V.png",
+      "bytes": 297,
+      "gzipBytes": 315
+    },
+    {
+      "path": "assets/fixture_wall_life-SXEOF7IW.png",
+      "bytes": 1992,
+      "gzipBytes": 2015
+    },
+    {
+      "path": "assets/fixture_whiteboard-QJWXBA64.png",
+      "bytes": 199,
+      "gzipBytes": 222
+    },
+    {
+      "path": "assets/fixture_window-UODCCVQR.png",
+      "bytes": 143,
+      "gzipBytes": 166
+    },
+    {
+      "path": "assets/floor_carpets-GT7BL2BR.png",
+      "bytes": 3008,
+      "gzipBytes": 1977
+    },
+    {
+      "path": "assets/floor_terrazzo-TCWRMG3L.png",
+      "bytes": 1214,
+      "gzipBytes": 1237
+    },
+    {
+      "path": "assets/floor_wood-JSVXQ6HR.png",
+      "bytes": 1134,
+      "gzipBytes": 1157
+    },
+    {
+      "path": "assets/icons_sheet-2PIREUHL.png",
+      "bytes": 452,
+      "gzipBytes": 475
+    },
+    {
+      "path": "assets/ornament_corner-VNTG4TDO.png",
+      "bytes": 157,
+      "gzipBytes": 180
+    },
+    {
+      "path": "assets/panel_frame_9slice-NFB4SR4C.png",
+      "bytes": 250,
+      "gzipBytes": 273
+    },
+    {
+      "path": "assets/prop_material_patterns-SNLOVQNZ.png",
+      "bytes": 868,
+      "gzipBytes": 891
+    },
+    {
+      "path": "assets/rug_motifs-F56AEUNQ.png",
+      "bytes": 854,
+      "gzipBytes": 778
+    },
+    {
+      "path": "assets/skeleton_frame_9slice-46XAKIYU.png",
+      "bytes": 146,
+      "gzipBytes": 162
+    },
+    {
+      "path": "assets/wall_panel-NADP2MC3.png",
+      "bytes": 236,
+      "gzipBytes": 247
+    },
+    {
+      "path": "index.html",
+      "bytes": 43011,
+      "gzipBytes": 9475
+    },
+    {
+      "path": "main-6O27LXOQ.js",
+      "bytes": 1975617,
+      "gzipBytes": 558203
+    },
+    {
+      "path": "styles-4D7RGTC3.css",
+      "bytes": 34484,
+      "gzipBytes": 7254
+    }
+  ]
+}

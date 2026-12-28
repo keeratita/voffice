@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Local push gate: lint/format/clippy style checks only (no test suite).
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+exec bun run lint

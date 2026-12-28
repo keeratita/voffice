@@ -1,0 +1,101 @@
+:host {
+  display: contents;
+}
+.virtual-dpad-toggle {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  width: 32px;
+  height: 32px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--brass-deep);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--hud-shadow);
+  z-index: 8;
+  touch-action: none;
+  cursor: pointer;
+}
+.virtual-dpad-toggle svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  stroke: currentColor;
+}
+.virtual-dpad-toggle.active {
+  background: var(--sage-highlight);
+  border-color: var(--sage);
+}
+.virtual-dpad-toggle:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+.virtual-dpad {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(116px + env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+  border: 2px solid var(--brass-deep);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--paper) 0 48%, var(--paper-2) 100%);
+  box-shadow: var(--hud-shadow);
+  touch-action: none;
+  user-select: none;
+  z-index: 8;
+}
+.virtual-dpad-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #c9973e80;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.virtual-dpad-ring .run-ring {
+  stroke: var(--sage);
+  stroke-dasharray: 3 4;
+  opacity: 0.55;
+}
+.virtual-dpad.is-running .virtual-dpad-ring .run-ring {
+  opacity: 1;
+  stroke-width: 2;
+}
+.virtual-dpad-knob {
+  position: absolute;
+  left: 36px;
+  top: 36px;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--brass);
+  box-shadow:
+    inset 0 -2px 0 #2a211833,
+    0 2px 6px #1119224c;
+  pointer-events: none;
+  transition: transform var(--motion-instant) linear;
+}
+.virtual-dpad.is-dragging .virtual-dpad-knob {
+  background: var(--brass-highlight);
+  transition: none;
+}
+.virtual-dpad.is-running .virtual-dpad-knob {
+  border-color: var(--sage);
+  box-shadow:
+    0 0 0 2px var(--sage),
+    inset 0 -2px 0 #2a211833;
+}
+@media (prefers-reduced-motion: reduce) {
+  .virtual-dpad-knob {
+    transition: none;
+  }
+}

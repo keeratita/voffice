@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-24T17:26:16.484Z",
+  "clients": 100,
+  "signupStatuses": {
+    "200": 100
+  },
+  "wsStates": {
+    "welcomed": 59,
+    "error:space_full": 36,
+    "timeout(4s)": 5
+  },
+  "errorCodes": {
+    "space_full": 36
+  },
+  "welcomed": 59,
+  "metrics": {
+    "joins_total": 64,
+    "join_refused": 36,
+    "ws_opens": 64,
+    "ws_closes": 0,
+    "ws_errors": 0,
+    "rate_limited": 0,
+    "frames_errored": 0,
+    "moves_rejected": 0,
+    "presence_pushes": 0,
+    "presence_gone": 0,
+    "audit_mods": 0,
+    "claims_changed": 0,
+    "relay_frames": 0,
+    "cursor": 13
+  },
+  "signupMs": 5844,
+  "joinSetupMs": 4004,
+  "totalMs": 10555
+}

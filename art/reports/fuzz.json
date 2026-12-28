@@ -1,0 +1,11 @@
+{
+  "schema": "voffice-fuzz-smoke/1",
+  "generatedAt": "2026-12-25T10:50:05.474Z",
+  "seconds": 60,
+  "corpusOfSamples": 17,
+  "framesSent": 25134,
+  "socketsOpened": 1,
+  "wsErrorsMetric": 9606,
+  "failures": [],
+  "passed": true
+}

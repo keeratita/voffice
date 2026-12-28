@@ -1,0 +1,2 @@
+src/domain/identity.rs:49:5: replace is_format_char -> bool with false
+src/domain/identity.rs:75:33: replace || with && in normalize_display_name

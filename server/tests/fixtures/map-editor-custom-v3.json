@@ -1,0 +1,191 @@
+{
+  "schema": "voffice-layout/3",
+  "version": 3,
+  "meta": {
+    "mapId": "default",
+    "revision": 2,
+    "name": "Studio Annex",
+    "profile": "custom"
+  },
+  "size": {
+    "w": 560,
+    "h": 340
+  },
+  "wallThickness": 7,
+  "bars": [],
+  "rooms": [
+    {
+      "id": "studio",
+      "kind": "open_room",
+      "x": 48,
+      "y": 48,
+      "w": 160,
+      "h": 128,
+      "cap": 0,
+      "doors": [
+        {
+          "side": "south",
+          "width": 64,
+          "offset": 0
+        },
+        {
+          "side": "east",
+          "width": 64,
+          "offset": 0
+        }
+      ],
+      "region": {
+        "name": "Studio",
+        "plaque": "STUDIO"
+      },
+      "floor": {
+        "kind": "wood",
+        "theme": "sand"
+      }
+    },
+    {
+      "id": "pod_alpha",
+      "kind": "pod",
+      "x": 336,
+      "y": 48,
+      "w": 152,
+      "h": 142,
+      "cap": 5,
+      "doors": [
+        {
+          "side": "south",
+          "width": 64,
+          "offset": 0
+        }
+      ],
+      "region": {
+        "name": "Pod Alpha",
+        "plaque": "ALPHA"
+      },
+      "floor": {
+        "kind": "terrazzo",
+        "theme": "blue"
+      }
+    }
+  ],
+  "openRegions": [
+    {
+      "id": "annex_lounge",
+      "name": "Annex Lounge",
+      "plaque": "ANNEX LOUNGE",
+      "rect": {
+        "x": 48,
+        "y": 252,
+        "w": 160,
+        "h": 72
+      }
+    }
+  ],
+  "props": [
+    {
+      "id": "studio_desk",
+      "object": "desk",
+      "zone": "studio",
+      "x": 88,
+      "y": 80
+    },
+    {
+      "id": "studio_chair",
+      "object": "chair",
+      "zone": "studio",
+      "x": 108,
+      "y": 110,
+      "facing": "north"
+    },
+    {
+      "id": "pod_desk",
+      "object": "desk",
+      "zone": "pod_alpha",
+      "x": 392,
+      "y": 90
+    },
+    {
+      "id": "pod_chair",
+      "object": "chair",
+      "zone": "pod_alpha",
+      "x": 412,
+      "y": 124,
+      "facing": "north"
+    },
+    {
+      "id": "lounge_sofa",
+      "object": "sofa",
+      "zone": "annex_lounge",
+      "x": 88,
+      "y": 266,
+      "facing": "south",
+      "accent": "coral"
+    },
+    {
+      "id": "lounge_barista",
+      "object": "barista_boy",
+      "zone": "annex_lounge",
+      "x": 180,
+      "y": 270,
+      "facing": "south"
+    },
+    {
+      "id": "lounge_corgi",
+      "object": "spawn_corgi",
+      "zone": "annex_lounge",
+      "x": 60,
+      "y": 305,
+      "facing": "south"
+    }
+  ],
+  "floorZones": [
+    {
+      "id": "studio_floor",
+      "zone": "studio",
+      "roomId": "studio",
+      "layer": 0,
+      "kind": "wood",
+      "theme": "sand",
+      "rect": {
+        "x": 48,
+        "y": 48,
+        "w": 160,
+        "h": 128
+      }
+    },
+    {
+      "id": "pod_alpha_floor",
+      "zone": "pod_alpha",
+      "roomId": "pod_alpha",
+      "layer": 0,
+      "kind": "terrazzo",
+      "theme": "blue",
+      "rect": {
+        "x": 336,
+        "y": 48,
+        "w": 152,
+        "h": 142
+      }
+    }
+  ],
+  "spawn": {
+    "id": "office_spawn",
+    "label": "Office floor spawn",
+    "x": 260,
+    "y": 310,
+    "zone": "office"
+  },
+  "starts": [],
+  "walls": [
+    {
+      "id": "partition_1",
+      "x": 220,
+      "y": 16,
+      "w": 64,
+      "h": 7,
+      "northFace": 40
+    }
+  ],
+  "actors": [],
+  "portals": []
+}

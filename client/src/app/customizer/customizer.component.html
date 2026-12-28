@@ -1,0 +1,171 @@
+<div
+  #modal
+  id="customizerModal"
+  class="modal"
+  [class.is-hidden]="!visible()"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Customize Character"
+  (click)="onBackdrop($event)"
+  (keydown)="onKeydown($event)"
+>
+  <div class="customizer card" [class.closing]="closing()">
+    <header class="customizer-head">
+      <h2>Customize Character</h2>
+      <button
+        #closeButton
+        id="closeCustomizer"
+        class="icon-btn"
+        type="button"
+        aria-label="Close customizer"
+        (click)="close()"
+      >✕</button>
+    </header>
+    <div class="customizer-body">
+      <div
+        id="charTabList"
+        class="char-tab-list"
+        role="tablist"
+        aria-label="Character options"
+        aria-orientation="vertical"
+      >
+        @for (tab of tabs; track tab.id) {
+          <button
+            [id]="tab.tabId"
+            class="char-tab"
+            type="button"
+            role="tab"
+            [class.active]="activeTab() === tab.id"
+            [attr.aria-selected]="activeTab() === tab.id ? 'true' : 'false'"
+            [attr.aria-controls]="tab.panelId"
+            [tabIndex]="activeTab() === tab.id ? 0 : -1"
+            (click)="selectTab(tab.id)"
+            (keydown)="onTabKeydown($event, tab.id)"
+          >{{ tab.label }}</button>
+        }
+      </div>
+      <div class="preview-pane">
+        <div class="preview-stage">
+          <div class="preview-grid" role="group" aria-label="Character preview directions">
+            @for (direction of previewDirections; track direction.canvasId) {
+              <figure class="preview-tile">
+                <canvas
+                  [id]="direction.canvasId"
+                  class="preview-canvas"
+                  width="96"
+                  height="112"
+                  role="img"
+                  [attr.aria-label]="
+                    direction.label === 'Front'
+                      ? 'Live Character preview'
+                      : `${direction.label} preview`
+                  "
+                ></canvas>
+                <figcaption>{{ direction.label }}</figcaption>
+              </figure>
+            }
+          </div>
+        </div>
+        <div class="preview-modes" role="group" aria-label="Preview motion">
+          <button
+            id="previewWalk"
+            class="zbtn mini mode-btn"
+            type="button"
+            aria-label="Walk preview"
+            [class.on]="mode() === 'walk'"
+            [attr.aria-pressed]="mode() === 'walk' ? 'true' : 'false'"
+            (click)="setMode('walk')"
+          >Walk</button>
+          <button
+            id="previewStand"
+            class="zbtn mini mode-btn"
+            type="button"
+            aria-label="Stand preview"
+            [class.on]="mode() === 'stand'"
+            [attr.aria-pressed]="mode() === 'stand' ? 'true' : 'false'"
+            (click)="setMode('stand')"
+          >Stand</button>
+        </div>
+      </div>
+      <div class="options-pane">
+        <div id="characterRows" class="char-panels">
+          @for (panel of panels; track panel.tab) {
+            <div
+              [id]="panel.panelId"
+              class="char-panel"
+              role="tabpanel"
+              [attr.aria-labelledby]="panel.tabId"
+              [hidden]="activeTab() !== panel.tab"
+              [class.is-hidden]="activeTab() !== panel.tab"
+            >
+              @for (section of panel.sections; track $index) {
+                @if (section.label) {
+                  <section class="opt-section">
+                    <div class="opt-section-label">{{ section.label }}</div>
+                    <div class="opt-grid">
+                      @for (option of section.options; track option.key) {
+                        <button
+                          type="button"
+                          class="opt-btn opt-card"
+                          [title]="option.title"
+                          [attr.aria-label]="option.title"
+                          [attr.aria-pressed]="isPressed(option) ? 'true' : 'false'"
+                          [hidden]="!isAllowed(option)"
+                          [disabled]="!isAllowed(option)"
+                          (click)="onOption(option)"
+                        >
+                          <canvas
+                            [class.opt-thumb]="option.canvasKind === 'thumb'"
+                            [class.opt-swatch]="option.canvasKind === 'swatch'"
+                            [width]="64"
+                            [height]="option.canvasKind === 'thumb' ? 92 : 16"
+                            aria-hidden="true"
+                            [attr.data-opt-canvas]="option.key"
+                          ></canvas>
+                          <span class="opt-name">{{ option.label }}</span>
+                        </button>
+                      }
+                    </div>
+                  </section>
+                } @else {
+                  <div class="opt-grid">
+                    @for (option of section.options; track option.key) {
+                      <button
+                        type="button"
+                        class="opt-btn opt-card"
+                        [title]="option.title"
+                        [attr.aria-label]="option.title"
+                        [attr.aria-pressed]="isPressed(option) ? 'true' : 'false'"
+                        [hidden]="!isAllowed(option)"
+                        [disabled]="!isAllowed(option)"
+                        (click)="onOption(option)"
+                      >
+                        <canvas
+                          [class.opt-thumb]="option.canvasKind === 'thumb'"
+                          [class.opt-swatch]="option.canvasKind === 'swatch'"
+                          [width]="64"
+                          [height]="option.canvasKind === 'thumb' ? 92 : 16"
+                          aria-hidden="true"
+                          [attr.data-opt-canvas]="option.key"
+                        ></canvas>
+                        <span class="opt-name">{{ option.label }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          }
+        </div>
+        <div class="customizer-actions">
+          <button id="cancelCustomizer" class="btn-action cancel" type="button" (click)="close()">
+            Cancel
+          </button>
+          <button id="saveCustomizer" class="btn-action save" type="button" (click)="onSave()">
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-12-27T14:24:54.252Z",
+  "schema": "voffice-client100/2",
+  "avatars": 100,
+  "frames": 180,
+  "frameMs": {
+    "count": 180,
+    "p50": 17,
+    "p95": 17,
+    "max": 17
+  },
+  "averageFps": 60,
+  "updateMs": {
+    "count": 180,
+    "p50": 0.2,
+    "p95": 0.2,
+    "max": 0.3
+  },
+  "averageUpdateMs": 0.15,
+  "heapStartBytes": 10368580,
+  "heapEndBytes": 10383716,
+  "heapSlopeBytesPerMinute": 277216,
+  "heapElapsedMs": 3276,
+  "heapSampleCount": 14,
+  "steadyState": {
+    "allocationsBefore": 558,
+    "allocationsAfter": 558,
+    "allocationDelta": 0,
+    "compositorFramesBefore": 12,
+    "compositorFramesAfter": 12,
+    "viewStatesBefore": 101,
+    "viewStatesAfter": 101,
+    "overlayEntriesBefore": 255,
+    "overlayEntriesAfter": 255
+  },
+  "audit": {
+    "partialAlpha": 0,
+    "distinctColors": 252,
+    "pendingWorld": false,
+    "width": 3200,
+    "height": 1800
+  },
+  "bootPerf": {
+    "critical": {
+      "map": 63,
+      "fixtures": 60,
+      "world-boot": 24,
+      "character-atlas": 51,
+      "total": 63
+    },
+    "firstFrameMs": 272,
+    "lazyMs": {
+      "contextual": 70,
+      "deferred": 132
+    }
+  }
+}

@@ -1,0 +1,479 @@
+<header class="region-sign card" aria-live="polite" [class.is-hidden]="!bridge.officeVisible()">
+  <h2 id="regionName" [attr.aria-label]="bridge.regionName()">{{ bridge.regionName() }}</h2>
+  <span id="regionOcc" class="chip" [class.is-hidden]="occupancy() === null">@if (occupancy()?.unlimited) {<span>{{ occupancy()?.count }}/</span><span class="occ-inf">∞</span>} @else {<span>{{ occupancy()?.count }}/{{ occupancy()?.cap }}</span>}</span>
+  <button
+    id="claimBtn"
+    class="chip-btn"
+    type="button"
+    [class.is-hidden]="bridge.claimHidden()"
+    [class.locked]="bridge.claimLocked()"
+    (click)="bridge.requestClaim()"
+  >{{ bridge.claimLabel() }}</button>
+  <button
+    id="lockBtn"
+    class="chip-btn lock-btn"
+    type="button"
+    [class.is-hidden]="!bridge.lockVisible()"
+    [class.is-pod-locked]="bridge.lockLocked()"
+    [attr.aria-pressed]="bridge.lockLocked() ? 'true' : 'false'"
+    [attr.aria-label]="bridge.lockLabel()"
+    (click)="onTogglePodLock()"
+  >{{ bridge.lockLabel() }}</button>
+  <button
+    id="podDrawerBtn"
+    class="chip-btn pod-drawer-btn"
+    type="button"
+    [class.is-hidden]="podDrawerCount() === 0"
+    [attr.aria-expanded]="podDrawerVisible() ? 'true' : 'false'"
+    aria-controls="podDrawer"
+    [attr.aria-label]="podDrawerVisible() ? 'Close pod guests and occupants' : 'Show pod guests and occupants'"
+    (click)="togglePodDrawer()"
+  >{{ podDrawerLabel() }}</button>
+  <button
+    id="knockBtn"
+    class="chip-btn knock-btn"
+    type="button"
+    [class.is-hidden]="!bridge.knockTarget()"
+    [attr.aria-label]="knockAria()"
+    [attr.aria-disabled]="knockBusy() ? 'true' : 'false'"
+    [disabled]="knockBusy()"
+    (click)="onKnock()"
+  >{{ knockLabel() }}</button>
+  <button
+    id="editorBtn"
+    class="chip-btn editor-btn-entry"
+    type="button"
+    aria-label="Map Editor"
+    [class.is-hidden]="!bridge.editorVisible()"
+    (click)="openEditor()"
+  >Map</button>
+  <button
+    id="keeperUnlockBtn"
+    class="chip-btn keeper-unlock-btn"
+    type="button"
+    [class.is-hidden]="!bridge.keeperTarget()"
+    [attr.aria-label]="keeperUnlockAria()"
+    (click)="onKeeperUnlock()"
+  >Keeper unlock</button>
+  <span
+    id="connectionStatus"
+    class="chip connection-chip"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    [attr.data-phase]="bridge.connectionPhase()"
+    [class.is-hidden]="!connectionVisible()"
+    [class.show]="connectionVisible()"
+  >{{ connectionLabel() }}</span>
+</header>
+<section
+  id="knockPrompts"
+  class="knock-prompts card"
+  role="region"
+  aria-label="Pod access"
+  aria-live="polite"
+  [class.is-hidden]="!knockPanelVisible()"
+>
+  <div class="knock-prompts-head">
+    <span class="knock-prompts-title">At your door</span>
+    <span class="knock-prompts-count">{{ knockHeadCount() }}</span>
+  </div>
+  @for (req of bridge.knockRequests(); track knockTrack(req)) {
+    <div class="knock-prompt" [attr.data-region]="req.region" [attr.data-username]="req.username">
+      <span class="knock-chip" [style.background]="req.hue" aria-hidden="true">{{
+        initialOf(req.name)
+      }}</span>
+      <span class="knock-copy">
+        <strong>{{ req.name }}</strong>
+        <span>wants into {{ req.podName }}</span>
+      </span>
+      <button
+        class="knock-action admit"
+        type="button"
+        [attr.aria-label]="`Admit ${req.name} to ${req.podName}`"
+        (click)="onRespondKnock(req, true)"
+      >Admit</button>
+      <button
+        class="knock-action deny"
+        type="button"
+        [attr.aria-label]="`Decline ${req.name} for ${req.podName}`"
+        (click)="onRespondKnock(req, false)"
+      >Decline</button>
+    </div>
+  }
+</section>
+<section
+  id="podDrawer"
+  class="pod-drawer knock-prompts card"
+  role="region"
+  aria-label="Pod guests and occupants"
+  [class.is-hidden]="!podDrawerVisible()"
+>
+  <div class="pod-drawer-head">
+    <span class="pod-drawer-title">{{ podDrawerLabel() }}</span>
+  </div>
+  @if (bridge.podGuests().length > 0) {
+    <div id="podGuestList" class="pod-guests" role="group" aria-label="Allowed guests">
+      <div class="pod-guests-title">Allowed inside {{ bridge.podGuests()[0]?.podName }}</div>
+      @for (guest of bridge.podGuests(); track guestTrack(guest)) {
+        <div
+          class="knock-prompt pod-guest-row"
+          [attr.data-region]="guest.region"
+          [attr.data-username]="guest.username"
+        >
+          <span class="knock-chip" [style.background]="guest.hue" aria-hidden="true">{{
+            initialOf(guest.name)
+          }}</span>
+          <span class="knock-copy">
+            <strong>{{ guest.name }}</strong>
+            <span>@{{ guest.username }}</span>
+          </span>
+          <button
+            class="knock-action deny remove-guest"
+            type="button"
+            [attr.aria-label]="`Remove ${guest.name} from ${guest.podName}`"
+            (click)="onRemoveGuest(guest)"
+          >Remove</button>
+        </div>
+      }
+    </div>
+  }
+  @if (bridge.podOccupants().length > 0) {
+    <div id="podOccupants" class="pod-occupants" role="group" aria-label="People in your pod">
+      <div class="pod-occupants-title">
+        In {{ bridge.podOccupants()[0]?.podName }} · remove for 5 minutes
+      </div>
+      @for (occupant of bridge.podOccupants(); track occupantTrack(occupant)) {
+        <div
+          class="knock-prompt pod-occupant-row"
+          [attr.data-region]="occupant.region"
+          [attr.data-username]="occupant.username"
+        >
+          <span class="knock-chip" [style.background]="occupant.hue" aria-hidden="true">{{
+            initialOf(occupant.name)
+          }}</span>
+          <span class="knock-copy">
+            <strong>{{ occupant.name }}</strong>
+            <span>@{{ occupant.username }}</span>
+          </span>
+          <button
+            class="knock-action deny remove-occupant"
+            type="button"
+            [attr.aria-label]="`Remove ${occupant.name} from ${occupant.podName} for 5 minutes`"
+            (click)="onRemoveOccupant(occupant)"
+          >Remove 5m</button>
+        </div>
+      }
+    </div>
+  }
+</section>
+<button
+  id="gearBtn"
+  class="gear"
+  type="button"
+  aria-label="Filing Cabinet"
+  data-tooltip="Filing Cabinet"
+  [class.is-hidden]="!bridge.gearVisible()"
+  (click)="bridge.requestCabinet()"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+</button>
+
+<div
+  id="zoneCue"
+  class="zone-cue"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  [class.show]="bridge.zoneCueVisible()"
+  [class.is-hidden]="!bridge.officeVisible()"
+>{{ bridge.zoneCueText() }}</div>
+<div
+  id="characterCue"
+  class="zone-cue character-cue"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  [class.show]="bridge.characterCueVisible()"
+  [class.is-hidden]="!bridge.officeVisible()"
+>{{ bridge.characterCueText() }}</div>
+<div
+  id="worldStatus"
+  class="world-status"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  [class.show]="bridge.worldStatusVisible()"
+  [class.is-hidden]="!bridge.officeVisible()"
+>{{ bridge.worldStatusText() }}</div>
+<button
+  id="onlineToggle"
+  class="online-pill card"
+  type="button"
+  [class.is-hidden]="!bridge.officeVisible()"
+  [attr.aria-expanded]="rosterOpen()"
+  aria-controls="onlineRoster"
+  (click)="toggleRoster()"
+>
+  <span class="online-count"
+    ><span id="onlineCount">{{ bridge.onlineCount() }}</span
+    ><span class="online-label">online</span></span
+  >
+  <span id="onlineDots" class="dots" aria-hidden="true"
+    >@for (hue of bridge.onlineHues(); track $index) {<i [style.background]="hue"></i>}</span
+  >
+  <svg class="online-caret" viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M3 4.5 6 7.5 9 4.5" />
+  </svg>
+</button>
+<section
+  id="onlineRoster"
+  class="online-roster"
+  aria-label="People"
+  [class.is-hidden]="!bridge.officeVisible() || !rosterOpen()"
+>
+  <div class="online-roster-head">
+    <span class="roster-title">In the office</span>
+    <span class="roster-count">{{ bridge.onlineCount() }} online</span>
+  </div>
+  <div class="roster-tools">
+    <div class="roster-search">
+      <svg viewBox="0 0 16 16" fill="none" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+        <circle cx="6.8" cy="6.8" r="4.3" /><path d="m10 10 4 4" />
+      </svg>
+      <input
+        id="rosterSearch"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search people or @handle…"
+        aria-label="Search people"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+      />
+      @if (searchQuery()) {
+        <button
+          class="roster-search-clear"
+          type="button"
+          aria-label="Clear people search"
+          (click)="clearSearch()"
+        >✕</button>
+      }
+    </div>
+  </div>
+  @if (profile(); as person) {
+    <section
+      id="profileCard"
+      class="profile-card"
+      [attr.aria-label]="`Profile for ${person.name}`"
+    >
+      <div class="profile-top">
+        <span class="member-chip profile-chip" [style.background]="person.hue" aria-hidden="true">{{
+          initialOf(person.name)
+        }}</span>
+        <div class="profile-info">
+          <div class="profile-name-row">
+            <h3 id="profileName" class="profile-name">{{ person.name }}</h3>
+            @if (person.isMe) {
+              <span class="member-you">You</span>
+            }
+            @if (person.guest) {
+              <span class="member-you member-guest" data-guest-badge>Guest</span>
+            }
+          </div>
+          @if (person.username) {
+            <span id="profileHandle" class="profile-handle">@{{ person.username }}</span>
+          }
+          <span id="profileWhere" class="profile-where">{{ person.where }}</span>
+          @if (person.muted || person.timedOut) {
+            <span id="profileModeration" class="profile-sanction">{{ moderationText(person) }}</span>
+          }
+          @if (person.online !== false) {
+            <span
+              id="profileStatus"
+              class="profile-status"
+              [attr.data-status]="presenceStatusOf(person)"
+            >
+              <span class="status-dot" aria-hidden="true"></span>{{ presenceText(person) }}
+            </span>
+          }
+        </div>
+      </div>
+      @if (person.isMe) {
+        <form id="presenceForm" class="presence-form" (submit)="onSavePresence($event)">
+          <div class="presence-form-head">
+            <span class="presence-form-title">Your status</span>
+            <span class="presence-form-current">{{ presenceText(person) }}</span>
+          </div>
+          <div class="status-choices" role="group" aria-label="Availability">
+            @for (st of presenceStatuses; track st) {
+              <button
+                class="status-choice"
+                type="button"
+                [attr.data-status]="st"
+                [attr.aria-pressed]="draftStatus() === st ? 'true' : 'false'"
+                [class.selected]="draftStatus() === st"
+                (click)="onSelectDraftStatus(st)"
+              >
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>{{ statusLabel(st) }}</span>
+              </button>
+            }
+          </div>
+          <label class="presence-text-label" for="presenceText">
+            <span>Status text</span>
+            <span class="presence-text-count">{{ draftTextLength() }}/{{ statusTextMax }}</span>
+          </label>
+          <input
+            id="presenceText"
+            class="presence-text-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="64"
+            placeholder="What are you up to?"
+            [value]="draftText()"
+            (input)="onDraftTextInput($event)"
+          />
+          <div class="presence-form-actions">
+            <button id="presenceSave" class="profile-action primary" type="submit">Set status</button>
+          </div>
+          <p id="presenceHint" class="presence-hint">
+            Do not disturb silences chat alerts, poke chimes and toasts while unread badges
+            still count.
+          </p>
+        </form>
+      }
+      <div class="profile-actions">
+        @if (!person.isMe) {
+          <button
+            id="profileWhisper"
+            class="profile-action primary"
+            type="button"
+            [attr.aria-label]="whisperAria(person)"
+            (click)="onProfileWhisper(person)"
+          >Whisper</button>
+          @if (person.present) {
+            <button
+              id="profilePoke"
+              class="profile-action"
+              type="button"
+              [attr.aria-label]="`Poke ${person.name}`"
+              (click)="onProfilePoke(person)"
+            >Poke</button>
+          }
+        }
+        <button
+          id="profileClose"
+          class="profile-action"
+          type="button"
+          aria-label="Close profile"
+          (click)="closeProfile(true)"
+        >Close</button>
+      </div>
+    </section>
+  }
+  <div class="online-roster-list" role="group" aria-label="People directory">
+    @for (user of filteredPeople(); track user.id) {
+      <div class="online-person" [class.is-offline]="user.online === false">
+        @if (user.isMe) {
+          <button
+            class="online-member is-me"
+            type="button"
+            aria-label="Open your profile"
+            (click)="openProfile($event, user)"
+          >
+            <span class="member-chip" [style.background]="user.hue" aria-hidden="true">{{
+              initialOf(user.name)
+            }}</span>
+            <span class="member-info">
+              <span class="member-name-row">
+                <span class="member-name">{{ user.name }}</span>
+                @if (user.guest) {
+                  <span class="member-you member-guest" data-guest-badge>Guest</span>
+                }
+                @if (user.username) {
+                  <span class="member-handle">@{{ user.username }}</span>
+                }
+              </span>
+              <span class="member-where">{{ user.where }}</span>
+              @if (user.muted || user.timedOut) {
+                <span class="member-sanction">{{ moderationText(user) }}</span>
+              }
+              @if (user.online !== false) {
+                <span class="member-status" [attr.data-status]="presenceStatusOf(user)">
+                  <span class="status-dot" aria-hidden="true"></span>{{ presenceText(user) }}
+                </span>
+              }
+            </span>
+            <span class="member-you">You</span>
+          </button>
+        } @else {
+          <button
+            class="online-member is-peer"
+            type="button"
+            [attr.aria-label]="whisperAria(user)"
+            (click)="onWhisper(user)"
+          >
+            <span class="member-chip" [style.background]="user.hue" aria-hidden="true">{{
+              initialOf(user.name)
+            }}</span>
+            <span class="member-info">
+              <span class="member-name-row">
+                <span class="member-name">{{ user.name }}</span>
+                @if (user.guest) {
+                  <span class="member-you member-guest" data-guest-badge>Guest</span>
+                }
+                @if (user.username) {
+                  <span class="member-handle">@{{ user.username }}</span>
+                }
+              </span>
+              <span class="member-where">{{ user.where }}</span>
+              @if (user.muted || user.timedOut) {
+                <span class="member-sanction">{{ moderationText(user) }}</span>
+              }
+              @if (user.online !== false) {
+                <span class="member-status" [attr.data-status]="presenceStatusOf(user)">
+                  <span class="status-dot" aria-hidden="true"></span>{{ presenceText(user) }}
+                </span>
+              }
+            </span>
+            <span class="member-action" aria-hidden="true">Whisper</span>
+          </button>
+        }
+        <button
+          class="member-profile-btn"
+          type="button"
+          [attr.aria-label]="`View profile for ${user.name}`"
+          title="View profile"
+          (click)="openProfile($event, user)"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.2" y="3" width="11.6" height="10" rx="1.8" />
+            <circle cx="6" cy="7" r="1.7" />
+            <path d="M8.8 6.2h2.9M8.8 8.4h2.9M4.1 10.6c.6-1.1 1.2-1.6 1.9-1.6s1.3.5 1.9 1.6" />
+          </svg>
+        </button>
+      </div>
+    } @empty {
+      <div class="online-empty">
+        @if (searchQuery().trim()) {
+          No one matches “{{ searchQuery().trim() }}”.
+        } @else {
+          No one else is here yet.
+        }
+      </div>
+    }
+  </div>
+  @if (chat.directoryPhase() === "loading" && chat.directory().length === 0) {
+    <div class="roster-status" role="status">Loading the office directory…</div>
+  } @else if (chat.directoryPhase() === "error") {
+    <div class="roster-note roster-error" role="alert">
+      <span>Directory unavailable — showing people in the office only.</span>
+      <button id="retryRosterDirectory" class="roster-retry" type="button" (click)="onRetryDirectory()">
+        Try again
+      </button>
+    </div>
+  }
+
+</section>

@@ -1,0 +1,381 @@
+{
+  "schema": "voffice-baked-art/1",
+  "artifact": "world.floor.wood",
+  "name": "World backdrop — cream wood plank floor tile 64×64 (seamless)",
+  "owner": "Client stack backdrop floor painter; boots the spawn-area floor presentation.",
+  "family": "world",
+  "deliveryClass": "boot-critical",
+  "kind": "tile",
+  "supersample": 4,
+  "width": 64,
+  "height": 64,
+  "palette": {
+    "amber": [
+      217,
+      178,
+      102
+    ],
+    "amberDark": [
+      126,
+      90,
+      34
+    ],
+    "amberFront": [
+      180,
+      141,
+      68
+    ],
+    "amberHi": [
+      238,
+      218,
+      173
+    ],
+    "bean": [
+      48,
+      33,
+      33
+    ],
+    "blue": [
+      143,
+      170,
+      194
+    ],
+    "blueDark": [
+      78,
+      102,
+      125
+    ],
+    "blueFront": [
+      107,
+      135,
+      160
+    ],
+    "blueHi": [
+      196,
+      214,
+      225
+    ],
+    "board": [
+      238,
+      230,
+      216
+    ],
+    "boardShade": [
+      213,
+      200,
+      179
+    ],
+    "brass": [
+      201,
+      151,
+      62
+    ],
+    "brassDark": [
+      133,
+      101,
+      44
+    ],
+    "brassHi": [
+      238,
+      214,
+      150
+    ],
+    "coral": [
+      206,
+      126,
+      104
+    ],
+    "coralDark": [
+      125,
+      66,
+      52
+    ],
+    "coralFront": [
+      173,
+      97,
+      78
+    ],
+    "coralHi": [
+      240,
+      195,
+      178
+    ],
+    "floorA": [
+      238,
+      223,
+      200
+    ],
+    "floorB": [
+      229,
+      211,
+      184
+    ],
+    "floorBevel": [
+      242,
+      232,
+      216
+    ],
+    "floorDark": [
+      177,
+      144,
+      111
+    ],
+    "floorGrain": [
+      197,
+      170,
+      134
+    ],
+    "floorHi": [
+      248,
+      241,
+      229
+    ],
+    "floorLine": [
+      208,
+      185,
+      153
+    ],
+    "floorMid": [
+      221,
+      200,
+      170
+    ],
+    "glassA": [
+      154,
+      180,
+      184
+    ],
+    "glassB": [
+      188,
+      210,
+      207
+    ],
+    "glassHi": [
+      226,
+      236,
+      230
+    ],
+    "glow": [
+      242,
+      212,
+      154
+    ],
+    "ink": [
+      46,
+      40,
+      42
+    ],
+    "inkDark": [
+      32,
+      27,
+      29
+    ],
+    "metal": [
+      173,
+      162,
+      148
+    ],
+    "metalDark": [
+      125,
+      117,
+      106
+    ],
+    "metalHi": [
+      216,
+      207,
+      192
+    ],
+    "milk": [
+      245,
+      239,
+      228
+    ],
+    "mint": [
+      142,
+      181,
+      158
+    ],
+    "mintDark": [
+      80,
+      110,
+      94
+    ],
+    "mintFront": [
+      111,
+      149,
+      128
+    ],
+    "mintHi": [
+      198,
+      220,
+      206
+    ],
+    "paper": [
+      247,
+      239,
+      223
+    ],
+    "paperShade": [
+      226,
+      212,
+      188
+    ],
+    "rose": [
+      192,
+      118,
+      100
+    ],
+    "sage": [
+      124,
+      154,
+      109
+    ],
+    "sageDark": [
+      67,
+      92,
+      58
+    ],
+    "sageFront": [
+      95,
+      122,
+      82
+    ],
+    "sageHi": [
+      185,
+      206,
+      171
+    ],
+    "sand": [
+      216,
+      200,
+      178
+    ],
+    "sandDark": [
+      126,
+      111,
+      92
+    ],
+    "sandFront": [
+      168,
+      149,
+      124
+    ],
+    "sandHi": [
+      236,
+      226,
+      207
+    ],
+    "screen": [
+      37,
+      55,
+      72
+    ],
+    "screenGlow": [
+      140,
+      202,
+      216
+    ],
+    "shadow": [
+      177,
+      158,
+      135
+    ],
+    "shadowDark": [
+      147,
+      128,
+      108
+    ],
+    "terrazzoA": [
+      216,
+      184,
+      148
+    ],
+    "terrazzoB": [
+      201,
+      164,
+      123
+    ],
+    "terrazzoDark": [
+      140,
+      106,
+      76
+    ],
+    "terrazzoGrout": [
+      173,
+      135,
+      96
+    ],
+    "wallBase": [
+      110,
+      99,
+      84
+    ],
+    "wallCap": [
+      237,
+      230,
+      214
+    ],
+    "wallFace": [
+      212,
+      203,
+      184
+    ],
+    "wallHighlight": [
+      246,
+      241,
+      231
+    ],
+    "wallShade": [
+      176,
+      164,
+      142
+    ],
+    "wallShadow": [
+      197,
+      186,
+      166
+    ],
+    "wood": [
+      204,
+      162,
+      116
+    ],
+    "woodDark": [
+      120,
+      77,
+      48
+    ],
+    "woodFront": [
+      156,
+      107,
+      70
+    ],
+    "woodHi": [
+      244,
+      225,
+      198
+    ]
+  },
+  "layerRoles": [
+    {
+      "id": "base",
+      "role": "plank-base"
+    },
+    {
+      "id": "detail",
+      "role": "bevel-grain"
+    }
+  ],
+  "gate": {
+    "hardAlpha": true,
+    "partialAlpha": 0,
+    "distinctColors": 8,
+    "maxColors": 256
+  },
+  "tile": {
+    "size": 64,
+    "repeat": "xy",
+    "pattern": "staggered-16px-planks"
+  },
+  "panel": "spawn-area-office"
+}

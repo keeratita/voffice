@@ -1,0 +1,93 @@
+# Design
+
+vOffice is a warm, lit interior rather than a generic dashboard. A hard-pixel office map and
+Espresso Café wing sit at the centre of the screen; Liquid Glass HUD chrome hugs the corners
+and stays out of the way of the world. The interface prioritises clarity, calm, and legible
+state over decorative noise.
+
+## Visual direction
+
+- **World** — Warm Architect Studio + Espresso Café. Oak office floors, travertine café
+  terrazzo, limewash walls with 3/4 perspective faces, stepped contact shadows, plants,
+  warm lights and late-evening windows. Furniture is voxel-inspired pixel art drawn to scale
+  beside 56 px-tall Characters.
+- **Pixel rules** — nearest-neighbour integer scaling, hard edges, zero partial alpha on baked
+  runtime art, audited palette of at most 256 opaque colours per image. HD masters under
+  `art/masters/` are build-time sources and never loaded in the browser.
+- **Chrome** — Liquid Glass HUD and dialogs: translucent glass surfaces, restrained borders
+  and spatial depth, over the fixed pixel world. Text uses self-hosted **Bitcount Prop Single**
+  (UI, UI-adjacent data), **Doto** (display/wordmark) and **Chakra Petch** (Thai glyphs).
+- **Colour** — warm parchment/brass/sage map-art anchors paired with sage/celadon and
+  slate-blue office ramps, terracotta and ochre café ramps. Palette tokens live in
+  `client/src/map/stack/palette.ts`; the overview schematic and HUD reuse the same token
+  system.
+
+## Screens
+
+- **First-load page** — pixel façade with window lights and a progress meter tracking the
+  required map/fixtures, world tile and Character loading stages, followed by a session
+  check. No login form is rendered while the page is showing.
+- **Lobby** — centred wordmark, dusk map backdrop, drifting motes, focused login/sign-up
+  forms with inline validation and the app version. Invitation code is required to create an
+  account; password reset flows live in the same card.
+- **Office** — the interactive map at 1× detail zoom by default; zoom ladder runs from an
+  overview fit through 2×–4×. A top-centre Region sign shows the current area and occupancy,
+  map controls include zoom and recentre-to-Character, and a floating viewer-only panel sits
+  at the bottom for the Character customizer and chat ledger.
+- **Filing Cabinet** — staff modal with People, Banned and Invites tabs, role-sanction chips
+  and guarded moderation actions.
+- **Map Editor** — Keeper-only lazy workspace for the active map: palette-locked editing,
+  validate/publish, diagnostics and walktest.
+- **Mini mode** — compact Document Picture-in-Picture presence and voice controls with
+  counts-only unread flags; shows only `Sharing · N watching [Stop]` while presenting.
+
+## Domain vocabulary
+
+Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
+
+- a **Room** is physical geometry; a **Region** is logical membership (walled rooms plus
+  wall-less open seating areas);
+- the **Character** is the in-world visual sprite, worn by a **Participant/Avatar**;
+- **Here** chat is ephemeral (Region + open-floor Nearby); **Messages** contains direct and
+  group conversations with bounded persisted history.
+
+## UX flows
+
+1. **First load → session → office** — loading stages complete, `/me` resolves, then accepted
+   sessions enter the office directly; 401 opens the focused login lobby; unavailable checks
+   or boot failures show the recoverable fallback. Sign-out returns to the lobby without
+   replaying the loading page.
+2. **Navigate** — WASD/arrow keys or click-to-walk follow routed paths; Shift runs. Crossing a
+   Region updates the sign and announces the change once. Sliding doors open visually near a
+   Character; seats are clickable/auto-sit and sync seated state to peers.
+3. **Presence, voice, stage** — the self-card shows availability, status, voice roster and
+   controls. Microphones are join-muted; push-to-talk and audio preferences are device-local.
+   Large fixed rooms use a listen-only stage with a raise-hand speaker queue.
+4. **Chat** — a contextual ledger switches between **Here** (current Region or Nearby on
+   open floor) and **Messages** (direct and group conversations), plus **Whispers** via a
+   colleague directory. Reactions, edits, deletes, reply quotes, mentions, search and image
+   attachments are supported with per-channel retention rules.
+5. **Screen sharing** — presets (Data saver, Balanced, Sharp), one presenter per scope,
+   request/hand-over flow, a floating local preview and a viewer stage with zoom, pan,
+   fullscreen and Picture-in-Picture.
+6. **Pods and moderation** — claim one Home pod, lock/knock/admit/revoke guests, use room
+   moderation from the owner drawer; staff use the Filing Cabinet for roles, invites, bans,
+   mutes, communication timeouts and room timeouts.
+7. **Failure and recovery** — reconnect state, offline chat pause, explicit retry of failed
+   sends, non-blocking placeholders for lazy assets, and typed refusal toasts. Control focus
+   stays recoverable and inputs are never trapped by the canvas.
+
+## Motion and accessibility
+
+- Motion tokens live in `client/src/app.css` and `client/src/interaction.ts`; interaction is
+  CSS transform/opacity based, non-blocking and collapses to instant/static under
+  `prefers-reduced-motion`. Ambient animation (fountains, doors, pets, decorations) freezes
+  under reduced motion.
+- All controls are real DOM elements with visible focus, keyboard parity, focus trapping for
+  modals and roving tab focus in tablists. Interactive targets meet at least 24×24 CSS px
+  on touch.
+- State is never conveyed by colour alone; live regions announce Region changes, connection
+  state, loading progress, chat alerts and presenter events. Phone portrait and landscape
+  layouts keep primary actions reachable with touch-safe spacing.
+- The canvas does not intercept typing in focused inputs and suppresses the browser context
+  menu app-wide; text selection is restricted to chat text and editable fields.

@@ -1,0 +1,174 @@
+<section
+  #stage
+  id="presenterStage"
+  class="presenter-stage"
+  aria-label="Screen share"
+  [class.is-hidden]="!bridge.visible()"
+  [class.is-minimized]="minimized()"
+  [class.is-focused]="focusMode()"
+  [class.is-zoomed]="isZoomed()"
+  [class.is-fullscreen]="fullscreen()"
+  [attr.aria-hidden]="bridge.visible() ? 'false' : 'true'"
+  [attr.aria-describedby]="bridge.visible() ? 'presenterLabel presenterAudience' : null"
+  [attr.data-minimized]="minimized() ? 'true' : 'false'"
+  [attr.data-zoom]="zoomLevel()"
+  [attr.data-focus]="focusMode() ? 'true' : 'false'"
+  [attr.data-fullscreen]="fullscreen() ? 'true' : 'false'"
+>
+  <div class="presenter-head">
+    <div class="presenter-meta">
+      <div class="presenter-title">
+        <span id="presenterName" class="presenter-name">{{ presenterName() }}</span>
+        <span class="presenter-state">is sharing their screen</span>
+      </div>
+      <div id="presenterAudience" class="presenter-audience" role="status" aria-live="polite">
+        {{ audienceHint() }}
+      </div>
+      @if (viewers().length > 0) {
+        <div id="presenterViewers" class="presenter-viewers" role="list" aria-label="People watching">
+          <span class="presenter-viewers-label">Watching:</span>
+          @for (name of viewers(); track $index) {
+            <span class="presenter-viewer" role="listitem">{{ name }}</span>
+          }
+        </div>
+      }
+      <span id="presenterLabel" class="presenter-label">{{ bridge.label() }}</span>
+    </div>
+    <div
+      id="presenterControls"
+      class="presenter-controls"
+      role="group"
+      aria-label="Presenter controls"
+    >
+      @if (minimized()) {
+        @if (pipActive()) {
+          <span id="presenterPipState" class="presenter-label">
+            Popped out · {{ presenterName() }}
+          </span>
+        }
+        <button
+          #restoreButton
+          id="presenterRestore"
+          class="presenter-ctl"
+          type="button"
+          (click)="onRestoreClick()"
+        >
+          {{ pipActive() ? "Return" : "Restore" }}
+        </button>
+      } @else {
+        <button
+          #minimizeButton
+          id="presenterMinimize"
+          class="presenter-ctl"
+          type="button"
+          title="Minimize without stopping the stream"
+          (click)="minimize()"
+        >
+          Minimize
+        </button>
+        <button
+          #focusToggle
+          id="presenterFocusToggle"
+          class="presenter-ctl presenter-focus-toggle"
+          type="button"
+          [class.active]="focusMode()"
+          [attr.aria-pressed]="focusMode() ? 'true' : 'false'"
+          [attr.aria-label]="focusMode() ? 'Switch back to Map view' : 'Focus on the presenter stage'"
+          (click)="toggleFocusMode()"
+        >
+          {{ focusLabel() }}
+        </button>
+        <div class="presenter-size presenter-zoom" role="group" aria-label="Video zoom">
+          <button
+            id="presenterFit"
+            class="presenter-ctl"
+            type="button"
+            [attr.aria-pressed]="zoomLevel() === 'fit' ? 'true' : 'false'"
+            aria-label="Fit shared screen to the stage"
+            (click)="setZoomLevel('fit')"
+          >
+            Fit
+          </button>
+          <button
+            id="presenterZoomOut"
+            class="presenter-ctl presenter-zoom-step"
+            type="button"
+            [disabled]="!canZoomOut()"
+            aria-label="Zoom out"
+            (click)="zoomBy(-1)"
+          >
+            −
+          </button>
+          <span id="presenterZoomReadout" class="presenter-zoom-readout" aria-live="off">
+            {{ zoomReadout() }}
+          </span>
+          <button
+            id="presenterZoomIn"
+            class="presenter-ctl presenter-zoom-step"
+            type="button"
+            [disabled]="!canZoomIn()"
+            aria-label="Zoom in"
+            (click)="zoomBy(1)"
+          >
+            +
+          </button>
+        </div>
+        @if (pipSupported()) {
+          <button
+            id="presenterPopOut"
+            class="presenter-ctl"
+            type="button"
+            [attr.aria-pressed]="pipActive() ? 'true' : 'false'"
+            aria-label="Pop out shared screen in picture-in-picture"
+            title="Watch the share in a floating window"
+            (click)="popOut()"
+          >
+            Pop out
+          </button>
+        }
+        <button
+          id="presenterFullscreen"
+          class="presenter-ctl"
+          type="button"
+          [attr.aria-pressed]="fullscreen() ? 'true' : 'false'"
+          [attr.aria-label]="fullscreenLabel()"
+          [attr.aria-disabled]="!fullscreenSupported() ? 'true' : 'false'"
+          [attr.title]="fullscreenSupported() ? fullscreenLabel() : 'Full screen is unavailable in this browser'"
+          [disabled]="!fullscreenSupported()"
+          (click)="toggleFullscreen()"
+        >
+          {{ fullscreen() ? "Exit full screen" : "Full screen" }}
+        </button>
+      }
+    </div>
+  </div>
+  <div
+    #viewport
+    id="presenterViewport"
+    class="presenter-viewport"
+    [class.is-fit]="zoomLevel() === 'fit'"
+    [class.is-zoomed]="isZoomed()"
+    [class.dragging]="dragging()"
+    [attr.aria-hidden]="minimized() ? 'true' : 'false'"
+    [attr.inert]="minimized() ? '' : null"
+    (pointerdown)="onViewportPointerDown($event)"
+    (pointermove)="onViewportPointerMove($event)"
+    (pointerup)="onViewportPointerUp($event)"
+    (pointercancel)="onViewportPointerUp($event)"
+  >
+    <video
+      #presenterVideo
+      id="presenterVideo"
+      muted
+      autoplay
+      playsinline
+      aria-label="Live screen share"
+      (loadedmetadata)="onVideoMetadata($event)"
+      (enterpictureinpicture)="onEnterPip()"
+      (leavepictureinpicture)="onLeavePip()"
+      (webkitpresentationmodechanged)="onWebkitPresentationChange()"
+      [style.width]="videoWidthStyle()"
+      [style.height.px]="scaledHeight()"
+    ></video>
+  </div>
+</section>

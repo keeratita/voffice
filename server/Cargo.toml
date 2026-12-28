@@ -1,0 +1,55 @@
+[workspace]
+members = ["contract", "tools"]
+resolver = "2"
+
+[package]
+name = "voffice-server"
+version = "0.1.0"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+edition = "2021"
+description = "vOffice server — single binary: static client, invitation-gated accounts, presence WebSocket, media signaling, moderation and persistence"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tower-http = { version = "0.6", features = ["trace"] }
+tower = "0.5"
+cookie = "0.18"
+rand = "0.8"
+sha2 = "0.10"
+sha1 = "0.10"
+hmac = "0.12"
+argon2 = "0.5"
+base64 = "0.22"
+rust-embed = "8"
+url = "2"
+mime = "0.3"
+thiserror = "1"
+futures-util = { version = "0.3", features = ["sink"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "0.26"
+anyhow = "1"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "any", "postgres", "mysql", "sqlite-bundled", "tls-rustls-ring-webpki"] }
+voffice-contract = { path = "contract", version = "0.1.0" }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tempfile = "3"
+tokio-tungstenite = "0.29"
+proptest = "1"
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "actor_100"
+harness = false
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

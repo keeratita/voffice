@@ -1,0 +1,6 @@
+[run]
+bun = true
+
+[test]
+preload = ["./tests/setup.ts"]
+pathIgnorePatterns = ["src/app/**"]

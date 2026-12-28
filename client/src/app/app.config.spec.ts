@@ -1,0 +1,53 @@
+import { HttpClient } from "@angular/common/http";
+import { TestBed } from "@angular/core/testing";
+import { describe, expect, it } from "vitest";
+import { ACCOUNT_BRIDGE, accountBridge } from "./account-bridge";
+import { AUDIO_BRIDGE, audioBridge } from "./audio-bridge";
+import { AVATAR_MENU_BRIDGE, avatarMenuBridge } from "./avatar-menu-bridge";
+import { BOOKING_BRIDGE, bookingBridge } from "./booking-bridge";
+import { BOOT_FALLBACK_BRIDGE, bootFallbackBridge } from "./boot-fallback-bridge";
+import { BOOT_LOADING_BRIDGE, bootLoadingBridge } from "./boot-loading-bridge";
+import { VOFFICE_BOOT } from "./boot-token";
+import { CABINET_BRIDGE, cabinetBridge } from "./cabinet-bridge";
+import { CHAT_BRIDGE, chatBridge } from "./chat-bridge";
+import { CUSTOMIZER_BRIDGE, customizerBridge } from "./customizer-bridge";
+import { EDITOR_LAUNCHER_BRIDGE, editorLauncherBridge } from "./editor-launcher-bridge";
+import { LOBBY_BRIDGE, lobbyBridge } from "./lobby-bridge";
+import { MINI_MODE_BRIDGE, miniModeBridge } from "./mini-mode/mini-mode-bridge";
+import { OVERLAY_BRIDGE, overlayBridge } from "./overlay-bridge";
+import { PRESENTER_BRIDGE, presenterBridge } from "./presenter-bridge";
+import { SELF_CARD_BRIDGE, selfCardBridge } from "./self-card-bridge";
+import { SessionService } from "./services/session.service";
+import { STATUS_BRIDGE, statusBridge } from "./status-bridge";
+import { TOAST_BRIDGE, toastBridge } from "./toast-bridge";
+import { VOICE_BRIDGE, voiceBridge } from "./voice-bridge";
+import { appConfig } from "./app.config";
+import { bootVOfficeWithResult } from "../main";
+
+describe("appConfig production provider contract", () => {
+  it("resolves HTTP/session/boot and binds every bridge token to its singleton", async () => {
+    await TestBed.configureTestingModule({ providers: appConfig.providers }).compileComponents();
+    expect(TestBed.inject(HttpClient)).toBeTruthy();
+    expect(TestBed.inject(VOFFICE_BOOT)).toBe(bootVOfficeWithResult);
+    expect(TestBed.inject(SessionService)).toBeTruthy();
+
+    expect(TestBed.inject(ACCOUNT_BRIDGE)).toBe(accountBridge);
+    expect(TestBed.inject(AUDIO_BRIDGE)).toBe(audioBridge);
+    expect(TestBed.inject(AVATAR_MENU_BRIDGE)).toBe(avatarMenuBridge);
+    expect(TestBed.inject(BOOKING_BRIDGE)).toBe(bookingBridge);
+    expect(TestBed.inject(BOOT_FALLBACK_BRIDGE)).toBe(bootFallbackBridge);
+    expect(TestBed.inject(BOOT_LOADING_BRIDGE)).toBe(bootLoadingBridge);
+    expect(TestBed.inject(CABINET_BRIDGE)).toBe(cabinetBridge);
+    expect(TestBed.inject(CHAT_BRIDGE)).toBe(chatBridge);
+    expect(TestBed.inject(CUSTOMIZER_BRIDGE)).toBe(customizerBridge);
+    expect(TestBed.inject(EDITOR_LAUNCHER_BRIDGE)).toBe(editorLauncherBridge);
+    expect(TestBed.inject(LOBBY_BRIDGE)).toBe(lobbyBridge);
+    expect(TestBed.inject(MINI_MODE_BRIDGE)).toBe(miniModeBridge);
+    expect(TestBed.inject(OVERLAY_BRIDGE)).toBe(overlayBridge);
+    expect(TestBed.inject(PRESENTER_BRIDGE)).toBe(presenterBridge);
+    expect(TestBed.inject(SELF_CARD_BRIDGE)).toBe(selfCardBridge);
+    expect(TestBed.inject(STATUS_BRIDGE)).toBe(statusBridge);
+    expect(TestBed.inject(TOAST_BRIDGE)).toBe(toastBridge);
+    expect(TestBed.inject(VOICE_BRIDGE)).toBe(voiceBridge);
+  });
+});

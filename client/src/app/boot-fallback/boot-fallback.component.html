@@ -1,0 +1,25 @@
+<div
+  id="bootFallback"
+  class="boot-fallback"
+  role="alertdialog"
+  aria-modal="true"
+  aria-labelledby="bootFallbackTitle"
+  aria-describedby="bootFallbackMessage"
+  [class.is-hidden]="!bridge.visible()"
+  [attr.aria-hidden]="bridge.visible() ? 'false' : 'true'"
+  [attr.data-reason]="bridge.reason() || null"
+>
+  <div class="boot-fallback-card card">
+    <h2 id="bootFallbackTitle">The office couldn't open</h2>
+    <p id="bootFallbackMessage">{{ bridge.message() }}</p>
+    <button
+      #retryButton
+      id="bootFallbackRetry"
+      class="btn-action save"
+      type="button"
+      (click)="onRetry()"
+    >
+      Try again
+    </button>
+  </div>
+</div>

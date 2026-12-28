@@ -1,0 +1,265 @@
+@if (visible()) {
+  <div id="dockStack" class="dock-stack">
+    @if (self.shareRequests().length > 0) {
+      <div id="dockShareRequests" class="dock-banner" role="alert">
+        @for (req of self.shareRequests(); track req.id) {
+          <span class="dock-banner-row">
+            <span class="dock-banner-dot" [style.background]="req.hue" aria-hidden="true"></span>
+            <span>{{ req.name }} wants to present</span>
+            <button
+              type="button"
+              class="dock-pill-btn primary"
+              [attr.aria-label]="`Hand over to ${req.name}`"
+              (click)="self.requestRespondShareRequest(req.id, true)"
+            >Hand over</button>
+            <button
+              type="button"
+              class="dock-pill-btn"
+              [attr.aria-label]="`Decline ${req.name}`"
+              (click)="self.requestRespondShareRequest(req.id, false)"
+            >Decline</button>
+          </span>
+        }
+      </div>
+    } @else if (self.shareRequestApproved()) {
+      <div id="dockShareApproved" class="dock-banner approved" role="status" aria-live="polite">
+        <span>You're approved to present</span>
+        <button type="button" class="dock-pill-btn primary" (click)="self.requestShare()">
+          Start sharing now
+        </button>
+        <button type="button" class="dock-pill-btn" (click)="self.requestCancelShareRequest()">
+          Cancel
+        </button>
+      </div>
+    }
+
+    @if (self.shareLive()) {
+      <div id="presenterPill" class="presenter-pill" role="region" aria-label="Active screen share">
+        <span class="presenter-pill-state">
+          <span class="live-dot" aria-hidden="true"></span>
+          Sharing · {{ watchingCount() }} watching
+        </span>
+        <button
+          type="button"
+          class="dock-pill-btn"
+          [disabled]="!self.shareHasAudio()"
+          [attr.aria-pressed]="self.shareAudioMuted() ? 'true' : 'false'"
+          (click)="self.requestToggleShareAudio()"
+        >{{ self.shareHasAudio() ? (self.shareAudioMuted() ? "Unmute" : "Audio") : "No audio" }}</button>
+        <button
+          type="button"
+          class="dock-pill-btn"
+          [attr.aria-pressed]="!self.sharePreviewCollapsed() ? 'true' : 'false'"
+          (click)="onTogglePreview()"
+        >Preview ▾</button>
+        <button
+          type="button"
+          class="dock-pill-btn"
+          [class.active]="self.sharePinMovement()"
+          [attr.aria-pressed]="self.sharePinMovement() ? 'true' : 'false'"
+          (click)="onTogglePin()"
+        >Pin</button>
+        <button type="button" class="dock-pill-btn" (click)="self.requestReplaceShare()">
+          Replace
+        </button>
+        <button type="button" class="dock-pill-btn danger" (click)="self.requestShare()">
+          Stop
+        </button>
+      </div>
+    }
+
+    <nav id="conversationDock" class="conversation-dock" aria-label="Conversation controls">
+      <div class="dock-split">
+        <button
+          id="dockMicBtn"
+          type="button"
+          class="dock-btn"
+          [class.live]="self.micLive()"
+          [class.locked]="micLocked()"
+          [attr.aria-label]="micAria()"
+          [attr.aria-pressed]="self.micLive() ? 'true' : 'false'"
+          [attr.aria-disabled]="micLocked() ? 'true' : 'false'"
+          (click)="self.requestMic()"
+        >
+          <span class="dock-icon" aria-hidden="true">
+            @if (self.micLive()) {
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/></svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M3 3 21 21"/></svg>
+            }
+          </span>
+          <span class="dock-label">{{ micStateLabel() }}</span>
+        </button>
+        <button
+          id="dockMicCaret"
+          type="button"
+          class="dock-caret"
+          aria-label="Microphone and audio options"
+          aria-controls="dockMicPopover"
+          [attr.aria-expanded]="openPopover() === 'mic' ? 'true' : 'false'"
+          (click)="togglePopover('mic')"
+        >
+          <span class="dock-caret-glyph" aria-hidden="true">▾</span>
+          <svg
+            class="dock-caret-chevron"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2.75 4.5 6 7.75 9.25 4.5" />
+          </svg>
+        </button>
+        @if (openPopover() === "mic") {
+          <div id="dockMicPopover" class="dock-popover" role="dialog" aria-label="Microphone options">
+            <div class="dock-pop-row">Press <kbd>M</kbd> to toggle mic</div>
+            <button
+              type="button"
+              class="dock-pop-action"
+              (click)="self.requestAudio(); openPopover.set(null)"
+            >Open audio devices &amp; meter…</button>
+          </div>
+        }
+      </div>
+
+      <div class="dock-split">
+        <button
+          id="dockShareBtn"
+          type="button"
+          class="dock-btn"
+          [class.live]="self.shareLive()"
+          [class.locked]="micLocked()"
+          [attr.aria-label]="shareAria()"
+          [attr.aria-pressed]="self.shareLive() ? 'true' : 'false'"
+          [attr.aria-disabled]="micLocked() ? 'true' : 'false'"
+          (click)="onShareClick()"
+        >
+          <span class="dock-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="square"><rect x="4" y="6" width="16" height="11" rx="1"/><path d="M12 2.5 9.2 5.7h5.6z"/></svg>
+          </span>
+          <span class="dock-label">{{ shareBtnLabel() }}</span>
+        </button>
+        <button
+          id="dockShareCaret"
+          type="button"
+          class="dock-caret"
+          aria-label="Screen share quality"
+          aria-controls="dockSharePopover"
+          [attr.aria-expanded]="openPopover() === 'share' ? 'true' : 'false'"
+          (click)="togglePopover('share')"
+        >
+          <span class="dock-caret-glyph" aria-hidden="true">▾</span>
+          <svg
+            class="dock-caret-chevron"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2.75 4.5 6 7.75 9.25 4.5" />
+          </svg>
+        </button>
+        @if (openPopover() === "share") {
+          <div id="dockSharePopover" class="dock-popover" role="dialog" aria-label="Share quality">
+            @for (preset of qualityPresets; track preset.id) {
+              <button
+                type="button"
+                class="dock-pop-action"
+                [class.active]="self.shareQuality() === preset.id"
+                [attr.aria-pressed]="self.shareQuality() === preset.id ? 'true' : 'false'"
+                (click)="onSelectQuality(preset.id)"
+              >{{ preset.label }}</button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="dock-split">
+        <button
+          id="dockStatusBtn"
+          type="button"
+          class="dock-btn"
+          [attr.aria-label]="`Status: ${currentStatusLabel()}`"
+          aria-controls="dockStatusPopover"
+          [attr.aria-expanded]="openPopover() === 'status' ? 'true' : 'false'"
+          (click)="togglePopover('status')"
+        >
+          <span class="status-dot" [attr.data-status]="status.selfStatus()" aria-hidden="true"></span>
+          <span class="dock-label">{{ currentStatusLabel() }}</span>
+        </button>
+        @if (openPopover() === "status") {
+          <div id="dockStatusPopover" class="dock-popover dock-status-pop" role="dialog" aria-label="Set presence status">
+            @for (st of presenceStatuses; track st) {
+              <button
+                type="button"
+                class="dock-pop-action"
+                [class.active]="status.selfStatus() === st"
+                [attr.aria-pressed]="status.selfStatus() === st ? 'true' : 'false'"
+                (click)="onPickStatus(st)"
+              >
+                <span class="status-dot" [attr.data-status]="st" aria-hidden="true"></span>
+                <span>{{ statusLabel(st) }}</span>
+              </button>
+            }
+            <form class="dock-status-form" (submit)="onSaveStatusText($event)">
+              <input
+                type="text"
+                [attr.maxlength]="statusTextMax"
+                placeholder="Status note…"
+                aria-label="Status note"
+                [value]="draftStatusText()"
+                (input)="onStatusTextInput($event)"
+              />
+              <button type="submit" class="dock-pill-btn primary">Save</button>
+            </form>
+            <button
+              id="dockBookingBtn"
+              type="button"
+              class="dock-pop-action"
+              (click)="openBooking()"
+            >Desk booking &amp; slots…</button>
+            @if (mini.supported()) {
+              <button
+                id="dockMiniModeBtn"
+                type="button"
+                class="dock-pop-action"
+                (click)="openMiniMode()"
+              >{{ mini.open() ? "Mini mode is open" : "Mini mode — floating controls…" }}</button>
+            }
+          </div>
+        }
+      </div>
+
+      @if (voice.active()) {
+        <button
+          id="dockGroupBtn"
+          type="button"
+          class="dock-btn"
+          [attr.aria-label]="`Group · ${groupCount()} members`"
+          (click)="onToggleGroup()"
+        >
+          <span class="dock-label">Group · {{ groupCount() }}</span>
+        </button>
+      }
+
+      <button
+        id="dockChatBtn"
+        type="button"
+        class="dock-btn"
+        [class.active]="chat.ledgerOpen()"
+        [attr.aria-label]="chatUnread() > 0 ? `Chat (${chatUnread()} unread)` : 'Chat'"
+        [attr.aria-pressed]="chat.ledgerOpen() ? 'true' : 'false'"
+        (click)="onToggleChat()"
+      >
+        <span class="dock-label">Chat</span>
+        @if (chatUnread() > 0) {
+          <span class="dock-badge" aria-hidden="true">{{ chatUnread() }}</span>
+        }
+      </button>
+    </nav>
+  </div>
+}

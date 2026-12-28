@@ -1,0 +1,2789 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 4.2666059579999995,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.001018333,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:19:5: replace normalize_username -> Result<String, &'static str> with Ok(String::new())",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 5
+            },
+            "end": {
+              "line": 29,
+              "column": 10
+            }
+          },
+          "replacement": "Ok(String::new())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_19_col_5.log",
+      "diff_path": "diff/src__domain__identity.rs_line_19_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.146251083,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.040498167,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:19:5: replace normalize_username -> Result<String, &'static str> with Ok(\"xyzzy\".into())",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 5
+            },
+            "end": {
+              "line": 29,
+              "column": 10
+            }
+          },
+          "replacement": "Ok(\"xyzzy\".into())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_19_col_5_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_19_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.2198597079999995,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.017753625,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:25:9: replace && with || in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 25,
+              "column": 9
+            },
+            "end": {
+              "line": 25,
+              "column": 11
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_25_col_9.log",
+      "diff_path": "diff/src__domain__identity.rs_line_25_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.220147583,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.005649083,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:24:9: replace && with || in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 24,
+              "column": 9
+            },
+            "end": {
+              "line": 24,
+              "column": 11
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_24_col_9.log",
+      "diff_path": "diff/src__domain__identity.rs_line_24_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.191321958,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.015068167,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:23:9: replace && with || in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 9
+            },
+            "end": {
+              "line": 23,
+              "column": 11
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_23_col_9.log",
+      "diff_path": "diff/src__domain__identity.rs_line_23_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.244085791,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.050739958,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:22:22: replace >= with < in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 22,
+              "column": 22
+            },
+            "end": {
+              "line": 22,
+              "column": 24
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_22_col_22.log",
+      "diff_path": "diff/src__domain__identity.rs_line_22_col_22.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.187089125,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.083066375,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:23:20: replace <= with > in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 20
+            },
+            "end": {
+              "line": 23,
+              "column": 22
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_23_col_20.log",
+      "diff_path": "diff/src__domain__identity.rs_line_23_col_20.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 4.993990625,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.480068834,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:25:52: replace || with && in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 25,
+              "column": 52
+            },
+            "end": {
+              "line": 25,
+              "column": 54
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_25_col_52.log",
+      "diff_path": "diff/src__domain__identity.rs_line_25_col_52.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.067103458,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.288775583,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:26:8: delete ! in normalize_username",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_username",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 26,
+              "column": 8
+            },
+            "end": {
+              "line": 26,
+              "column": 9
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_26_col_8.log",
+      "diff_path": "diff/src__domain__identity.rs_line_26_col_8.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.483413125,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.066334583,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:33:5: replace validate_password -> Result<(), &'static str> with Ok(())",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 33,
+              "column": 5
+            },
+            "end": {
+              "line": 40,
+              "column": 11
+            }
+          },
+          "replacement": "Ok(())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_33_col_5.log",
+      "diff_path": "diff/src__domain__identity.rs_line_33_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.36295275,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.087361167,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:34:10: replace < with == in validate_password",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 34,
+              "column": 10
+            },
+            "end": {
+              "line": 34,
+              "column": 11
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_34_col_10.log",
+      "diff_path": "diff/src__domain__identity.rs_line_34_col_10.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.465365833,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.159264041,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:34:10: replace < with > in validate_password",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 34,
+              "column": 10
+            },
+            "end": {
+              "line": 34,
+              "column": 11
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_34_col_10_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_34_col_10_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.45259775,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.11307175,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:34:10: replace < with <= in validate_password",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 34,
+              "column": 10
+            },
+            "end": {
+              "line": 34,
+              "column": 11
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_34_col_10_002.log",
+      "diff_path": "diff/src__domain__identity.rs_line_34_col_10_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.488549292,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.1237875,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:37:10: replace > with == in validate_password",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 37,
+              "column": 10
+            },
+            "end": {
+              "line": 37,
+              "column": 11
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_37_col_10.log",
+      "diff_path": "diff/src__domain__identity.rs_line_37_col_10.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.513329,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.099605,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:37:10: replace > with < in validate_password",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 37,
+              "column": 10
+            },
+            "end": {
+              "line": 37,
+              "column": 11
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_37_col_10_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_37_col_10_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.530105625,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.082890459,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:37:10: replace > with >= in validate_password",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "validate_password",
+            "return_type": "-> Result<(), &'static str>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 41,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 37,
+              "column": 10
+            },
+            "end": {
+              "line": 37,
+              "column": 11
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_37_col_10_002.log",
+      "diff_path": "diff/src__domain__identity.rs_line_37_col_10_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.5997122919999995,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.153001,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:49:5: replace is_format_char -> bool with true",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_format_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 43,
+                "column": 1
+              },
+              "end": {
+                "line": 53,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 5
+            },
+            "end": {
+              "line": 52,
+              "column": 37
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_49_col_5.log",
+      "diff_path": "diff/src__domain__identity.rs_line_49_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.614482625,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.159138834,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:49:5: replace is_format_char -> bool with false",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_format_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 43,
+                "column": 1
+              },
+              "end": {
+                "line": 53,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 5
+            },
+            "end": {
+              "line": 52,
+              "column": 37
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__domain__identity.rs_line_49_col_5_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_49_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.636721792,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.143507333,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:60:5: replace is_allowed_name_char -> bool with true",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_allowed_name_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 61,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 60,
+              "column": 5
+            },
+            "end": {
+              "line": 60,
+              "column": 75
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_60_col_5.log",
+      "diff_path": "diff/src__domain__identity.rs_line_60_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.676343625,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.196973084,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:60:5: replace is_allowed_name_char -> bool with false",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_allowed_name_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 61,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 60,
+              "column": 5
+            },
+            "end": {
+              "line": 60,
+              "column": 75
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_60_col_5_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_60_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.689610625,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.444555209,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:60:37: replace || with && in is_allowed_name_char",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_allowed_name_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 61,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 60,
+              "column": 37
+            },
+            "end": {
+              "line": 60,
+              "column": 39
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_60_col_37.log",
+      "diff_path": "diff/src__domain__identity.rs_line_60_col_37.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.732870917,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.198088917,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:60:25: replace || with && in is_allowed_name_char",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_allowed_name_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 61,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 60,
+              "column": 25
+            },
+            "end": {
+              "line": 60,
+              "column": 27
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_60_col_25.log",
+      "diff_path": "diff/src__domain__identity.rs_line_60_col_25.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.7559965,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.228781209,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:60:30: replace == with != in is_allowed_name_char",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "is_allowed_name_char",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 61,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 60,
+              "column": 30
+            },
+            "end": {
+              "line": 60,
+              "column": 32
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_60_col_30.log",
+      "diff_path": "diff/src__domain__identity.rs_line_60_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.749343208,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.189213167,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:65:5: replace normalize_display_name -> Result<String, &'static str> with Ok(String::new())",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 65,
+              "column": 5
+            },
+            "end": {
+              "line": 79,
+              "column": 25
+            }
+          },
+          "replacement": "Ok(String::new())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_65_col_5.log",
+      "diff_path": "diff/src__domain__identity.rs_line_65_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.85686275,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.209173333,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:65:5: replace normalize_display_name -> Result<String, &'static str> with Ok(\"xyzzy\".into())",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 65,
+              "column": 5
+            },
+            "end": {
+              "line": 79,
+              "column": 25
+            }
+          },
+          "replacement": "Ok(\"xyzzy\".into())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_65_col_5_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_65_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.875322833,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.207305625,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:67:14: replace == with != in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 67,
+              "column": 14
+            },
+            "end": {
+              "line": 67,
+              "column": 16
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_67_col_14.log",
+      "diff_path": "diff/src__domain__identity.rs_line_67_col_14.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.920482583,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.279296042,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:70:14: replace > with == in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 70,
+              "column": 14
+            },
+            "end": {
+              "line": 70,
+              "column": 15
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_70_col_14.log",
+      "diff_path": "diff/src__domain__identity.rs_line_70_col_14.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.552344209,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.023874125,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:70:14: replace > with < in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 70,
+              "column": 14
+            },
+            "end": {
+              "line": 70,
+              "column": 15
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_70_col_14_001.log",
+      "diff_path": "diff/src__domain__identity.rs_line_70_col_14_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.88921925,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.248445417,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:70:14: replace > with >= in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 70,
+              "column": 14
+            },
+            "end": {
+              "line": 70,
+              "column": 15
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_70_col_14_002.log",
+      "diff_path": "diff/src__domain__identity.rs_line_70_col_14_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.959996541,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.254467375,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:75:54: replace || with && in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 75,
+              "column": 54
+            },
+            "end": {
+              "line": 75,
+              "column": 56
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_75_col_54.log",
+      "diff_path": "diff/src__domain__identity.rs_line_75_col_54.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.085315125,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.299012084,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:75:33: replace || with && in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 75,
+              "column": 33
+            },
+            "end": {
+              "line": 75,
+              "column": 35
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__domain__identity.rs_line_75_col_33.log",
+      "diff_path": "diff/src__domain__identity.rs_line_75_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.975796416,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.276188375,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/identity.rs:75:57: delete ! in normalize_display_name",
+          "package": "voffice-server",
+          "file": "src/domain/identity.rs",
+          "function": {
+            "function_name": "normalize_display_name",
+            "return_type": "-> Result<String, &'static str>",
+            "span": {
+              "start": {
+                "line": 63,
+                "column": 1
+              },
+              "end": {
+                "line": 80,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 75,
+              "column": 57
+            },
+            "end": {
+              "line": 75,
+              "column": 58
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__identity.rs_line_75_col_57.log",
+      "diff_path": "diff/src__domain__identity.rs_line_75_col_57.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.040785125,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.393501333,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:7:5: replace prune_window with ()",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "prune_window",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 1
+              },
+              "end": {
+                "line": 13,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 7,
+              "column": 5
+            },
+            "end": {
+              "line": 12,
+              "column": 6
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_7_col_5.log",
+      "diff_path": "diff/src__domain__rate.rs_line_7_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.101743083,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.36079825,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:8:34: replace < with == in prune_window",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "prune_window",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 1
+              },
+              "end": {
+                "line": 13,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 8,
+              "column": 34
+            },
+            "end": {
+              "line": 8,
+              "column": 35
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_8_col_34.log",
+      "diff_path": "diff/src__domain__rate.rs_line_8_col_34.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.15983225,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.307234417,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:8:34: replace < with > in prune_window",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "prune_window",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 1
+              },
+              "end": {
+                "line": 13,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 8,
+              "column": 34
+            },
+            "end": {
+              "line": 8,
+              "column": 35
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_8_col_34_001.log",
+      "diff_path": "diff/src__domain__rate.rs_line_8_col_34_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.106882042,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.360211458,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:8:34: replace < with <= in prune_window",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "prune_window",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 1
+              },
+              "end": {
+                "line": 13,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 8,
+              "column": 34
+            },
+            "end": {
+              "line": 8,
+              "column": 35
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_8_col_34_002.log",
+      "diff_path": "diff/src__domain__rate.rs_line_8_col_34_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.18481275,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.353919458,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:17:5: replace allow_event -> bool with true",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "allow_event",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 1
+              },
+              "end": {
+                "line": 24,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 17,
+              "column": 5
+            },
+            "end": {
+              "line": 23,
+              "column": 6
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_17_col_5.log",
+      "diff_path": "diff/src__domain__rate.rs_line_17_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.231988583,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.352241708,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:17:5: replace allow_event -> bool with false",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "allow_event",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 1
+              },
+              "end": {
+                "line": 24,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 17,
+              "column": 5
+            },
+            "end": {
+              "line": 23,
+              "column": 6
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_17_col_5_001.log",
+      "diff_path": "diff/src__domain__rate.rs_line_17_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.20886625,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.601393167,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:18:21: replace < with == in allow_event",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "allow_event",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 1
+              },
+              "end": {
+                "line": 24,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 18,
+              "column": 21
+            },
+            "end": {
+              "line": 18,
+              "column": 22
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_18_col_21.log",
+      "diff_path": "diff/src__domain__rate.rs_line_18_col_21.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.23513425,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.411237542,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:18:21: replace < with > in allow_event",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "allow_event",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 1
+              },
+              "end": {
+                "line": 24,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 18,
+              "column": 21
+            },
+            "end": {
+              "line": 18,
+              "column": 22
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_18_col_21_001.log",
+      "diff_path": "diff/src__domain__rate.rs_line_18_col_21_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.174510834,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.4003961670000002,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/domain/rate.rs:18:21: replace < with <= in allow_event",
+          "package": "voffice-server",
+          "file": "src/domain/rate.rs",
+          "function": {
+            "function_name": "allow_event",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 1
+              },
+              "end": {
+                "line": 24,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 18,
+              "column": 21
+            },
+            "end": {
+              "line": 18,
+              "column": 22
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__domain__rate.rs_line_18_col_21_002.log",
+      "diff_path": "diff/src__domain__rate.rs_line_18_col_21_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.267136792,
+          "process_status": "Success",
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=voffice-server@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.406588542,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/Users/big/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=voffice-server@0.1.0",
+            "--lib",
+            "domain::"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 41,
+  "missed": 2,
+  "caught": 39,
+  "timeout": 0,
+  "unviable": 0,
+  "success": 0,
+  "start_time": "2026-12-25T11:08:03.123566Z",
+  "end_time": "2026-12-25T11:13:35.526526Z",
+  "cargo_mutants_version": "27.1.0"
+}

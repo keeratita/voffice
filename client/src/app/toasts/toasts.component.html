@@ -1,0 +1,13 @@
+<div
+  id="toasts"
+  class="toasts"
+  aria-live="assertive"
+  [class.is-hidden]="!bridge.officeVisible()"
+>
+  @for (toast of bridge.toasts(); track toast.id) {
+    <div class="toast" [class.out]="toast.out">
+      <span class="stamp" [style.background]="toast.color"></span>
+      <span>{{ toast.text }}</span>
+    </div>
+  }
+</div>

@@ -1,0 +1,249 @@
+<section id="lobby" class="screen" [class.is-hidden]="!visible()">
+  <canvas id="lobbyMap" width="3200" height="1800" aria-hidden="true"></canvas>
+  <div class="lobby-scrim" aria-hidden="true"></div>
+  <div class="lobby-card">
+    <h1 class="wordmark" aria-label="vOffice">
+      <span>v</span><span>O</span><span>f</span><span>f</span><span>i</span><span>c</span><span>e</span>
+    </h1>
+    <p class="tagline">the office that glows at the end of the day</p>
+    <p class="privacy">a private office — sign in with your account</p>
+
+    @if (visible()) {
+    <form
+      id="loginForm"
+      novalidate
+      [class.is-hidden]="mode() !== 'login'"
+      [class.error]="loginFormError()"
+      (submit)="onLoginSubmit($event)"
+    >
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✦</span>
+        <label for="loginUser">Username</label>
+        <input
+          id="loginUser"
+          autocomplete="username"
+          placeholder="your username…"
+          [formField]="loginForm.username"
+          [attr.aria-invalid]="loginForm.username().touched() && loginForm.username().invalid()"
+          [attr.aria-describedby]="
+            loginForm.username().touched() && loginForm.username().invalid() ? 'loginErr' : null
+          "
+        />
+      </div>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✉</span>
+        <label for="loginPass">Password</label>
+        <input
+          id="loginPass"
+          type="password"
+          autocomplete="current-password"
+          placeholder="your password…"
+          [formField]="loginForm.password"
+          [attr.aria-invalid]="loginForm.password().touched() && loginForm.password().invalid()"
+          [attr.aria-describedby]="
+            loginForm.password().touched() && loginForm.password().invalid() ? 'loginErr' : null
+          "
+        />
+      </div>
+      @if (resetNotice()) {
+        <p id="loginNotice" class="lobby-switch" role="status">{{ resetNotice() }}</p>
+      }
+      <p id="loginErr" class="lobby-err" [class.is-hidden]="!loginError()" role="alert">
+        {{ loginError() ?? "" }}
+      </p>
+      <button type="submit" class="cta" [disabled]="busy()" [attr.aria-busy]="busy()">{{ loginResource.isLoading() ? "Signing in…" : "Enter the office" }}</button>
+      <p class="lobby-switch">
+        <button type="button" id="toForgot" class="linklike" (click)="showForgot()">
+          forgot password?
+        </button>
+      </p>
+      <p class="lobby-switch">
+        new here?
+        <button type="button" id="toSignup" class="linklike" (click)="showSignup()">
+          create an account
+        </button>
+      </p>
+    </form>
+
+    <form
+      id="signupForm"
+      novalidate
+      [class.is-hidden]="mode() !== 'signup'"
+      [class.error]="signupFormError()"
+      (submit)="onSignupSubmit($event)"
+    >
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✉</span>
+        <label for="signupInvite">Invitation code</label>
+        <input
+          id="signupInvite"
+          autocomplete="off"
+          placeholder="your invitation code…"
+          [formField]="signupForm.invite"
+          [attr.aria-invalid]="signupForm.invite().touched() && signupForm.invite().invalid()"
+          [attr.aria-describedby]="
+            signupForm.invite().touched() && signupForm.invite().invalid() ? 'signupErr' : null
+          "
+        />
+      </div>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✦</span>
+        <label for="signupUser">Username</label>
+        <input
+          id="signupUser"
+          autocomplete="username"
+          placeholder="3–15 chars: letters, digits, . _ -"
+          [formField]="signupForm.username"
+          [attr.aria-invalid]="signupForm.username().touched() && signupForm.username().invalid()"
+          [attr.aria-describedby]="
+            signupForm.username().touched() && signupForm.username().invalid() ? 'signupErr' : null
+          "
+        />
+      </div>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✉</span>
+        <label for="signupPass">Password</label>
+        <input
+          id="signupPass"
+          type="password"
+          autocomplete="new-password"
+          placeholder="8–128 characters"
+          [formField]="signupForm.password"
+          [attr.aria-invalid]="signupForm.password().touched() && signupForm.password().invalid()"
+          [attr.aria-describedby]="
+            signupForm.password().touched() && signupForm.password().invalid() ? 'signupErr' : null
+          "
+        />
+      </div>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✦</span>
+        <label for="signupName">Display name</label>
+        <input
+          id="signupName"
+          autocomplete="off"
+          placeholder="what should we call you? (max 15)"
+          [formField]="signupForm.displayName"
+          [attr.aria-invalid]="
+            signupForm.displayName().touched() && signupForm.displayName().invalid()
+          "
+          [attr.aria-describedby]="
+            signupForm.displayName().touched() && signupForm.displayName().invalid()
+              ? 'signupErr'
+              : null
+          "
+        />
+      </div>
+      <p id="signupErr" class="lobby-err" [class.is-hidden]="!signupError()" role="alert">
+        {{ signupError() ?? "" }}
+      </p>
+      <button type="submit" class="cta" [disabled]="busy()" [attr.aria-busy]="busy()">{{ signupResource.isLoading() ? "Creating account…" : "Create account" }}</button>
+      <p class="lobby-switch">
+        already a member?
+        <button type="button" id="toLogin" class="linklike" (click)="showLogin()">sign in</button>
+      </p>
+    </form>
+    <form
+      id="resetForm"
+      novalidate
+      [class.is-hidden]="mode() !== 'reset'"
+      [class.error]="resetFormError()"
+      (submit)="onResetSubmit($event)"
+    >
+      <p class="lobby-switch">choose a new password for your account</p>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✦</span>
+        <label for="resetPass">New password</label>
+        <input
+          id="resetPass"
+          type="password"
+          autocomplete="new-password"
+          placeholder="8–128 characters"
+          [formField]="resetForm.password"
+          [attr.aria-invalid]="resetForm.password().touched() && resetForm.password().invalid()"
+          [attr.aria-describedby]="
+            resetForm.password().touched() && resetForm.password().invalid() ? 'resetErr' : null
+          "
+        />
+      </div>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✦</span>
+        <label for="resetConfirm">Confirm password</label>
+        <input
+          id="resetConfirm"
+          type="password"
+          autocomplete="new-password"
+          placeholder="repeat your new password"
+          [formField]="resetForm.confirm"
+          [attr.aria-invalid]="resetForm.confirm().touched() && resetForm.confirm().invalid()"
+          [attr.aria-describedby]="
+            resetForm.confirm().touched() && resetForm.confirm().invalid() ? 'resetErr' : null
+          "
+        />
+      </div>
+      <p id="resetErr" class="lobby-err" [class.is-hidden]="!resetError()" role="alert">
+        {{ resetError() ?? "" }}
+      </p>
+      <button id="resetSubmit" type="submit" class="cta" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ resetResource.isLoading() ? "Setting password…" : "Set new password" }}
+      </button>
+      <p class="lobby-switch">
+        remembered it?
+        <button type="button" id="resetToLogin" class="linklike" (click)="showLogin()">
+          sign in
+        </button>
+      </p>
+    </form>
+    <form
+      id="forgotForm"
+      novalidate
+      [class.is-hidden]="mode() !== 'forgot'"
+      [class.error]="forgotFormError()"
+      (submit)="onForgotSubmit($event)"
+    >
+      <p class="lobby-switch">request a reset link from your keeper's mailbox</p>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">✦</span>
+        <label for="forgotUser">Username</label>
+        <input
+          id="forgotUser"
+          autocomplete="username"
+          placeholder="your username…"
+          [formField]="forgotForm.username"
+          [attr.aria-invalid]="forgotForm.username().touched() && forgotForm.username().invalid()"
+          [attr.aria-describedby]="
+            forgotForm.username().touched() && forgotForm.username().invalid() ? 'forgotErr' : null
+          "
+        />
+      </div>
+      @if (forgotNotice()) {
+        <p id="forgotNotice" class="lobby-switch" role="status">{{ forgotNotice() }}</p>
+      }
+      <p id="forgotErr" class="lobby-err" [class.is-hidden]="!forgotError()" role="alert">
+        {{ forgotError() ?? "" }}
+      </p>
+      <button id="forgotSubmit" type="submit" class="cta" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ forgotResource.isLoading() ? "Sending…" : "Send reset link" }}
+      </button>
+      <p class="lobby-switch">
+        remembered it?
+        <button type="button" id="forgotToLogin" class="linklike" (click)="showLogin()">
+          sign in
+        </button>
+      </p>
+    </form>
+    }
+    <p class="lobby-version" aria-label="Application version">vOffice {{ appVersion }}</p>
+  </div>
+  <div id="motes" aria-hidden="true">
+    @for (mote of motes; track $index) {
+      <span
+        [style.left]="mote.left"
+        [style.--dx]="mote.dx"
+        [style.--d]="mote.duration"
+        [style.--dd]="mote.delay"
+        [style.width]="mote.size"
+        [style.height]="mote.size"
+      ></span>
+    }
+  </div>
+</section>

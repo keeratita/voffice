@@ -1,0 +1,115 @@
+@if (visible()) {
+  <section id="groupStrip" class="group-strip" aria-label="Voice group">
+    <div class="group-strip-row" role="list">
+      @for (chip of visibleChips(); track chip.id) {
+        <div class="group-chip-wrap" role="listitem">
+          <button
+            type="button"
+            class="group-chip"
+            [class.is-speaking]="chip.speaking"
+            [class.is-live]="chip.micLive && !chip.speaking"
+            [class.is-muted]="!chip.micLive"
+            [class.is-locally-muted]="chip.locallyMuted"
+            [class.is-presenting]="chip.presenting"
+            [class.is-me]="chip.isMe"
+            [disabled]="chip.isMe"
+            [attr.aria-label]="chip.statusLabel"
+            [attr.aria-expanded]="!chip.isMe ? selectedPeerId() === chip.id : null"
+            [attr.aria-controls]="!chip.isMe && selectedPeerId() === chip.id ? 'groupPeerPopover' : null"
+            (click)="onChipClick(chip, $event)"
+          >
+            <span class="group-dot" [style.background]="chip.hueHex" aria-hidden="true"></span>
+            <span class="group-name">
+              {{ chip.name }}@if (chip.isMe) {<span class="group-you"> (you)</span>}
+            </span>
+            @if (chip.presenting) {
+              <svg class="group-ico group-ico-share" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="6" width="16" height="11" rx="1" />
+                <path d="M12 2.5 9.2 5.7h5.6z" />
+              </svg>
+            }
+            @if (chip.speaking) {
+              <span class="group-bars" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </span>
+            } @else if (chip.micLive) {
+              <svg class="group-ico group-ico-live" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="12" rx="3" />
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+              </svg>
+            } @else {
+              <svg class="group-ico group-ico-muted" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="12" rx="3" />
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+                <path d="M3 3 21 21" />
+              </svg>
+            }
+          </button>
+
+          @if (selectedPeerId() === chip.id && !chip.isMe) {
+            <div
+              id="groupPeerPopover"
+              class="group-popover"
+              role="dialog"
+              [attr.aria-label]="`${chip.name} audio controls`"
+            >
+              <div class="group-pop-head">
+                <span class="group-dot" [style.background]="chip.hueHex" aria-hidden="true"></span>
+                <span class="group-pop-name">{{ chip.name }}</span>
+                <button
+                  type="button"
+                  class="group-pop-close"
+                  aria-label="Close audio controls"
+                  (click)="closePopover(true)"
+                >
+                  ×
+                </button>
+              </div>
+              <button
+                type="button"
+                class="group-pop-btn"
+                [class.is-active]="chip.locallyMuted"
+                [attr.aria-pressed]="chip.locallyMuted"
+                (click)="toggleMuteSelected()"
+              >
+                {{ chip.locallyMuted ? "Unmute for me" : "Mute for me" }}
+              </button>
+              <label class="group-pop-vol">
+                <span>Volume {{ selectedVolumePercent() }}%</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  [value]="selectedVolumePercent()"
+                  [attr.aria-label]="`${chip.name} volume`"
+                  (input)="onVolumeInput($event)"
+                />
+              </label>
+              <div class="group-pop-actions">
+                <button type="button" class="group-pop-btn" (click)="whisperSelected()">
+                  Whisper
+                </button>
+                <button type="button" class="group-pop-btn" (click)="pokeSelected()">Poke</button>
+                <button type="button" class="group-pop-btn" (click)="profileSelected()">
+                  Profile
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+      @if (overflowCount() > 0) {
+        <span class="group-overflow" [attr.aria-label]="`${overflowCount()} more people in voice`">
+          +{{ overflowCount() }}
+        </span>
+      }
+      @if (stageSummary(); as stage) {
+        <span class="group-stage-meta">{{ stage.text }}</span>
+        <button type="button" class="group-stage-btn" (click)="onStageAction()">
+          {{ stage.actionLabel }}
+        </button>
+      }
+    </div>
+  </section>
+}

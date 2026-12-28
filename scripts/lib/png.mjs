@@ -1,0 +1,215 @@
+// Minimal, deterministic PNG codec for the offline art/layout pipelines.
+// Uses the pure-Rust `png-tool` binary (flate2/miniz_oxide) for zlib
+// deflate/inflate so Bun emits identical PNG bytes without `node:zlib` drift.
+//
+// Supported input: 8-bit RGB (color type 2) and RGBA (color type 6),
+// non-interlaced. Output: 8-bit RGBA, non-interlaced, fixed filter 0.
+// Everything the pipeline authors/emits is RGBA8, so this is deliberately
+// narrow and fails loudly on anything else instead of guessing.
+
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const RELEASE_BIN = path.join(ROOT, "server/target/release/png-tool");
+const DEBUG_BIN = path.join(ROOT, "server/target/debug/png-tool");
+
+let cachedBin = null;
+
+function resolvePngTool() {
+  if (cachedBin && existsSync(cachedBin)) return cachedBin;
+  if (existsSync(RELEASE_BIN)) {
+    cachedBin = RELEASE_BIN;
+    return cachedBin;
+  }
+  if (existsSync(DEBUG_BIN)) {
+    cachedBin = DEBUG_BIN;
+    return cachedBin;
+  }
+  const built = spawnSync(
+    "cargo",
+    [
+      "build",
+      "--offline",
+      "--release",
+      "--manifest-path",
+      path.join(ROOT, "server/Cargo.toml"),
+      "-p",
+      "voffice-tools",
+      "--bin",
+      "png-tool",
+    ],
+    { encoding: "utf8" }
+  );
+  if (built.status !== 0) {
+    throw new Error(`failed to build png-tool: ${built.stderr || built.stdout}`);
+  }
+  cachedBin = RELEASE_BIN;
+  return cachedBin;
+}
+
+function runPngTool(args, input) {
+  const bin = resolvePngTool();
+  const res = spawnSync(bin, args, {
+    input,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (res.status !== 0) {
+    const err = res.stderr ? res.stderr.toString("utf8").trim() : `exit ${res.status}`;
+    throw new Error(`png-tool ${args.join(" ")} failed: ${err}`);
+  }
+  return res.stdout;
+}
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const typeBytes = Buffer.from(type, "latin1");
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])), 0);
+  return Buffer.concat([len, typeBytes, data, crc]);
+}
+
+/** Decode an 8-bit RGB/RGBA non-interlaced PNG into RGBA bytes. */
+export function decodePng(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
+  if (buf.length < 8 || !buf.subarray(0, 8).equals(SIGNATURE)) {
+    throw new Error("not a PNG file (bad signature)");
+  }
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idat = [];
+  while (pos + 8 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString("latin1", pos + 4, pos + 8);
+    const start = pos + 8;
+    const end = start + len;
+    if (end + 4 > buf.length) throw new Error(`truncated PNG chunk ${type}`);
+    const data = buf.subarray(start, end);
+    const expected = buf.readUInt32BE(end);
+    const actual = crc32(buf.subarray(pos + 4, end));
+    if (expected !== actual) throw new Error(`bad PNG CRC in chunk ${type}`);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      const compression = data[10];
+      const filter = data[11];
+      interlace = data[12];
+      if (bitDepth !== 8) throw new Error(`unsupported PNG bit depth ${bitDepth}`);
+      if (colorType !== 6 && colorType !== 2) {
+        throw new Error(`unsupported PNG color type ${colorType} (need RGBA or RGB)`);
+      }
+      if (compression !== 0 || filter !== 0) throw new Error("unsupported PNG compression/filter method");
+      if (interlace !== 0) throw new Error("interlaced PNG is unsupported");
+    } else if (type === "IDAT") {
+      idat.push(data);
+    } else if (type === "IEND") {
+      break;
+    }
+    pos = end + 4;
+  }
+  if (!width || !height) throw new Error("PNG missing IHDR");
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = runPngTool(["inflate"], Buffer.concat(idat));
+  if (raw.length !== (stride + 1) * height) {
+    throw new Error(`PNG data size mismatch: got ${raw.length}, expected ${(stride + 1) * height}`);
+  }
+  const out = new Uint8Array(width * height * 4);
+  let prev = new Uint8Array(stride);
+  let cur = new Uint8Array(stride);
+  let rawPos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[rawPos++];
+    for (let i = 0; i < stride; i++) cur[i] = raw[rawPos++];
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? cur[i - bpp] : 0;
+      const b = prev[i];
+      const c = i >= bpp ? prev[i - bpp] : 0;
+      let v = cur[i];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      } else if (filter !== 0) {
+        throw new Error(`unsupported PNG filter type ${filter}`);
+      }
+      cur[i] = v & 255;
+    }
+    for (let x = 0; x < width; x++) {
+      const si = x * bpp;
+      const di = (y * width + x) * 4;
+      out[di] = cur[si];
+      out[di + 1] = cur[si + 1];
+      out[di + 2] = cur[si + 2];
+      out[di + 3] = colorType === 6 ? cur[si + 3] : 255;
+    }
+    const tmp = prev;
+    prev = cur;
+    cur = tmp;
+  }
+  return { width, height, data: out };
+}
+
+/** Encode RGBA bytes into a deterministic PNG (filter 0, Rust miniz_oxide level 9). */
+export function encodePng(width, height, rgba, opts = {}) {
+  if (rgba.length !== width * height * 4) {
+    throw new Error(`encodePng: ${rgba.length} bytes != ${width}x${height}x4`);
+  }
+  const level = opts.level ?? 9;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const stride = width * 4;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 0; // filter None
+    Buffer.from(rgba.buffer, rgba.byteOffset + y * stride, stride).copy(
+      raw,
+      y * (stride + 1) + 1
+    );
+  }
+  const compressed = runPngTool(["deflate", String(level)], raw);
+  return Buffer.concat([
+    SIGNATURE,
+    chunk("IHDR", ihdr),
+    chunk("IDAT", compressed),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+export const PNG_SIGNATURE = SIGNATURE;

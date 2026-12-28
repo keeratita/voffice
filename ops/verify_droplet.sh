@@ -6,6 +6,9 @@
 # schema "voffice-droplet-verify/1". Missing or failed evidence is recorded as
 # a failed gate: every gate still runs and JSON is always printed.
 set -euo pipefail
+# Embedded Bun checks use single-quoted JavaScript where `$` and `${...}` are
+# JS regex/template syntax rather than shell expansion.
+# shellcheck disable=SC2016
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ops/lib/common.sh

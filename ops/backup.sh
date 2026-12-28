@@ -44,7 +44,11 @@ chmod 0700 "$BACKUP_DIR" "$DAILY" "$WEEKLY"
 TMP_FILES=()
 cleanup() {
   local f
-  for f in "${TMP_FILES[@]:-}"; do [ -n "$f" ] && rm -f "$f" 2>/dev/null || true; done
+  for f in "${TMP_FILES[@]:-}"; do
+    if [ -n "$f" ]; then
+      rm -f "$f" 2>/dev/null || true
+    fi
+  done
 }
 trap cleanup EXIT
 

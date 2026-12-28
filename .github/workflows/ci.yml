@@ -68,14 +68,20 @@ jobs:
           workspaces: server
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      # Client/tooling scripts build Rust helper tools with `--offline`, so
+      # populate Cargo's registry cache before running any of them.
+      - name: Fetch Cargo dependencies
+        run: cargo fetch --locked --manifest-path server/Cargo.toml
+      # Prebuild the helper once so parallel test workers use the binary
+      # directly instead of contending on Cargo's build-directory lock.
+      - name: Build offline png helper
+        run: cargo build --locked --release --manifest-path server/Cargo.toml -p voffice-tools --bin png-tool
       - name: Client tests (Bun + Angular/Vitest)
         run: bun run test:client
       - name: Tooling and ops tests
         run: bun run test:tooling
       - name: Rust workspace tests
         run: cargo test --locked --manifest-path server/Cargo.toml --workspace
-      # Runs `cargo run --offline --release` for the map audit, so dependencies
-      # must already be fetched by the Rust test step above.
       - name: Pipeline drift checks
         run: bun run verify:pipeline
 
@@ -100,6 +106,9 @@ jobs:
           workspaces: server
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      # Bundle checks decode baked PNGs through a Rust helper built offline.
+      - name: Fetch Cargo dependencies
+        run: cargo fetch --locked --manifest-path server/Cargo.toml
       - name: Build production client
         run: bun run build
       - name: Check bundle budgets

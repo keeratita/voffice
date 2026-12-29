@@ -37,6 +37,11 @@ pub enum FrameKind {
     MapUpdate,
     Move,
     Presence,
+    /// S→C batched compact walk poses for capable clients (capability
+    /// `pose-batch`); full `presence` remains for static state, joins,
+    /// resyncs and clients without the capability.
+    #[serde(rename = "pose-batch")]
+    PoseBatch,
     Scope,
     #[serde(rename = "convo-teardown")]
     ConvoTeardown,
@@ -171,12 +176,51 @@ impl Frame {
         serde_json::from_value(self.payload.clone()).map_err(|_| FrameError::BadFrame)
     }
 
+    /// Static `Frame` serializer that streams directly into JSON without an
+    /// intermediate `serde_json::Value` DOM allocation.
     pub fn json(kind: FrameKind, payload: &impl Serialize) -> String {
-        serde_json::to_string(&Frame::new(
-            kind,
-            serde_json::to_value(payload).expect("payload serializes"),
-        ))
+        #[derive(Serialize)]
+        struct WireFrameRef<'a, T: Serialize> {
+            v: u8,
+            t: FrameKind,
+            #[serde(flatten)]
+            payload: &'a T,
+        }
+        serde_json::to_string(&WireFrameRef {
+            v: VERSION,
+            t: kind,
+            payload,
+        })
         .expect("frame serializes")
+    }
+
+    /// Serialize directly into UTF-8 JSON bytes without an intermediate
+    /// `serde_json::Value` DOM allocation.
+    pub fn json_bytes(kind: FrameKind, payload: &impl Serialize) -> Vec<u8> {
+        #[derive(Serialize)]
+        struct WireFrameRef<'a, T: Serialize> {
+            v: u8,
+            t: FrameKind,
+            #[serde(flatten)]
+            payload: &'a T,
+        }
+        serde_json::to_vec(&WireFrameRef {
+            v: VERSION,
+            t: kind,
+            payload,
+        })
+        .expect("frame serializes")
+    }
+
+    /// Deserialize the payload by consuming the frame (avoids cloning the
+    /// `serde_json::Value` DOM on inbound hot paths).
+    pub fn into_payload<T: for<'de> Deserialize<'de>>(self) -> Result<T, FrameError> {
+        serde_json::from_value(self.payload).map_err(|_| FrameError::BadFrame)
+    }
+
+    /// Borrow a top-level string field without cloning or re-deserializing.
+    pub fn extract_str_field(&self, key: &str) -> Option<&str> {
+        self.payload.get(key).and_then(serde_json::Value::as_str)
     }
 }
 
@@ -200,6 +244,168 @@ pub struct JoinPayload {
     pub y: f64,
     #[serde(default)]
     pub dir: String,
+    /// Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]).
+    /// Older servers ignore unknown fields; older clients omit the list and
+    /// keep receiving per-mover `presence` movement frames.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<String>,
+}
+
+/// Capability advertised in `JoinPayload.capabilities` for batched compact
+/// walking poses (`pose-batch`).
+pub const POSE_BATCH_CAPABILITY: &str = "pose-batch";
+/// Capability advertised in `JoinPayload.capabilities` for binary batched
+/// walking poses (WebSocket binary frame with opcode [`BIN_OPCODE_POSE_BATCH`]).
+pub const POSE_BIN_CAPABILITY: &str = "pose-bin";
+/// Capability advertised in `JoinPayload.capabilities` (S→C) and
+/// `WelcomePayload.capabilities` (C→S) for raw-deflate JSON envelopes
+/// (WebSocket binary frame with opcode [`BIN_OPCODE_DEFLATE_JSON`]).
+pub const WS_DEFLATE_CAPABILITY: &str = "ws-deflate";
+/// Binary WebSocket frame opcode for compact stateless `pose-batch` updates.
+pub const BIN_OPCODE_POSE_BATCH: u8 = 0x01;
+/// Binary WebSocket frame opcode for raw-deflate UTF-8 JSON frames.
+pub const BIN_OPCODE_DEFLATE_JSON: u8 = 0x02;
+/// Minimum serialized JSON frame size before `ws-deflate` is attempted.
+pub const WS_DEFLATE_MIN_BYTES: usize = 256;
+/// Maximum pose entries allowed in a single binary `pose-batch` frame.
+pub const MAX_POSE_BATCH_POSES: usize = 256;
+/// 20-bit unsigned centipixel range (0.00..=10,485.75 px).
+pub const POSE_BIN_MAX_COORD_CENTIPX: u32 = 0x000F_FFFF;
+
+/// Write an unsigned LEB128 varint (at most 10 bytes for u64).
+pub fn write_uleb128(out: &mut Vec<u8>, mut value: u64) {
+    loop {
+        let mut byte = (value & 0x7f) as u8;
+        value >>= 7;
+        if value != 0 {
+            byte |= 0x80;
+        }
+        out.push(byte);
+        if value == 0 {
+            break;
+        }
+    }
+}
+
+/// Read an unsigned LEB128 varint; returns `None` on truncation or overflow.
+pub fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u64> {
+    let mut result = 0u64;
+    let mut shift = 0u32;
+    loop {
+        let byte = *buf.get(*pos)?;
+        *pos += 1;
+        if shift == 63 && byte > 1 {
+            return None;
+        }
+        result |= u64::from(byte & 0x7f) << shift;
+        if byte & 0x80 == 0 {
+            return Some(result);
+        }
+        shift += 7;
+        if shift >= 64 {
+            return None;
+        }
+    }
+}
+
+/// Pack one pose entry into `[uleb128 uid][6-byte packed centipx+flags]`.
+/// Returns `false` if the alias is 0, direction is invalid, or coordinates
+/// fall outside `[0, 10485.75]` px (caller falls back to JSON `pose-batch`).
+pub fn encode_pose_entry_bin(out: &mut Vec<u8>, pose: &PoseDeltaPayload) -> bool {
+    if pose.u == 0 || (pose.d != -1 && pose.d != 1) || !pose.x.is_finite() || !pose.y.is_finite() {
+        return false;
+    }
+    if pose.x < 0.0 || pose.y < 0.0 {
+        return false;
+    }
+    let rx = (pose.x * 100.0).round();
+    let ry = (pose.y * 100.0).round();
+    if rx > POSE_BIN_MAX_COORD_CENTIPX as f64 || ry > POSE_BIN_MAX_COORD_CENTIPX as f64 {
+        return false;
+    }
+    let xi = rx as u32;
+    let yi = ry as u32;
+    write_uleb128(out, pose.u);
+    let b0 = (xi & 0xff) as u8;
+    let b1 = ((xi >> 8) & 0xff) as u8;
+    let b2 = (((xi >> 16) & 0x0f) | ((yi & 0x0f) << 4)) as u8;
+    let b3 = ((yi >> 4) & 0xff) as u8;
+    let b4 = ((yi >> 12) & 0xff) as u8;
+    let b5 = u8::from(pose.d == -1) | (u8::from(pose.r) << 1);
+    out.extend_from_slice(&[b0, b1, b2, b3, b4, b5]);
+    true
+}
+
+/// Encode a `pose-batch` binary frame (`[0x01][uleb128 count][entries...]`).
+/// Returns `None` if empty, over [`MAX_POSE_BATCH_POSES`], or any entry falls
+/// outside the 20-bit centipixel range.
+pub fn encode_pose_batch_bin(poses: &[PoseDeltaPayload]) -> Option<Vec<u8>> {
+    if poses.is_empty() || poses.len() > MAX_POSE_BATCH_POSES {
+        return None;
+    }
+    let mut out = Vec::with_capacity(2 + poses.len() * 7);
+    out.push(BIN_OPCODE_POSE_BATCH);
+    write_uleb128(&mut out, poses.len() as u64);
+    for pose in poses {
+        if !encode_pose_entry_bin(&mut out, pose) {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+/// Decode a `pose-batch` binary frame strictly (rejects wrong opcode,
+/// non-zero reserved bits, invalid uid, trailing garbage, or over-cap count).
+pub fn decode_pose_batch_bin(buf: &[u8]) -> Option<Vec<PoseDeltaPayload>> {
+    if buf.first().copied() != Some(BIN_OPCODE_POSE_BATCH) {
+        return None;
+    }
+    let mut pos = 1usize;
+    let count = read_uleb128(buf, &mut pos)? as usize;
+    if count == 0 || count > MAX_POSE_BATCH_POSES {
+        return None;
+    }
+    let mut poses = Vec::with_capacity(count);
+    for _ in 0..count {
+        let u = read_uleb128(buf, &mut pos)?;
+        if u == 0 || pos + 6 > buf.len() {
+            return None;
+        }
+        let b0 = buf[pos] as u32;
+        let b1 = buf[pos + 1] as u32;
+        let b2 = buf[pos + 2] as u32;
+        let b3 = buf[pos + 3] as u32;
+        let b4 = buf[pos + 4] as u32;
+        let b5 = buf[pos + 5];
+        pos += 6;
+        if b5 & 0xfc != 0 {
+            return None;
+        }
+        let xi = b0 | (b1 << 8) | ((b2 & 0x0f) << 16);
+        let yi = (b2 >> 4) | (b3 << 4) | (b4 << 12);
+        let d = if b5 & 0x01 != 0 { -1 } else { 1 };
+        let r = b5 & 0x02 != 0;
+        poses.push(PoseDeltaPayload {
+            u,
+            x: xi as f64 / 100.0,
+            y: yi as f64 / 100.0,
+            d,
+            r,
+        });
+    }
+    if pos != buf.len() {
+        return None;
+    }
+    Some(poses)
+}
+
+/// Stream a JSON `pose-batch` frame directly into bytes without `serde(flatten)`.
+pub fn encode_pose_batch_json(poses: &[PoseDeltaPayload]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(32 + poses.len() * 48);
+    out.extend_from_slice(br#"{"v":1,"t":"pose-batch","poses":"#);
+    serde_json::to_writer(&mut out, poses).expect("pose batch serializes");
+    out.push(b'}');
+    out
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -233,6 +439,11 @@ pub struct WelcomePayload {
     /// by username so duplicate display names cannot claim each other's home.
     #[serde(default)]
     pub mine: Option<String>,
+    /// Additive server-supported inbound protocol capabilities (e.g.
+    /// [`WS_DEFLATE_CAPABILITY`]). Older clients ignore this field; older
+    /// servers omit it so clients never send binary envelopes unannounced.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<String>,
 }
 
 /// S→C map revision update (Map Editor publish). All references are immutable
@@ -348,43 +559,76 @@ pub struct PresencePayload {
     pub x: f64,
     pub y: f64,
     pub dir: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub run: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub mic: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub share: bool,
     pub hue: String,
     /// The participant's avatar model style (customizer); absent = default.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub style: String,
     /// Durable account handle (matches GET /members); additive, empty on
     /// legacy frames and removal frames.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub username: String,
     /// Availability state; additive, absent on legacy frames (= online).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_online_status")]
     pub status: PresenceStatus,
     /// Short free-form status line; trimmed/validated server-side (≤64 glyphs).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub status_text: String,
     /// True on the removal frame: the participant left / was kicked / banned —
     /// clients must drop the avatar and its participant record. Additive since
     /// v1 (present absent = normal broadcast).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub gone: bool,
     /// Server-muted mic/share sanction (additive, legacy=false).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub muted: bool,
     /// Active timed communications timeout (additive, legacy=false).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub timed_out: bool,
     /// Additive seat id while this Character is seated (empty = standing).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub seat: String,
     /// Guest-pass visitor badge (lowest rank; additive, legacy=false).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub guest: bool,
+    /// Compact numeric participant alias used by `pose-batch` entries.
+    /// Absent/0 on removal frames and legacy peers.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub uid: u64,
+}
+
+/// One walking pose in a batched `pose-batch` frame. Field names are short
+/// because this is the per-tick crowd hot path: a numerical participant alias
+/// replaces the 64-hex session id, and only movement state is repeated.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PoseDeltaPayload {
+    /// Numeric participant alias from `PresencePayload.uid`.
+    pub u: u64,
+    pub x: f64,
+    pub y: f64,
+    /// Facing: -1 = left, 1 = right.
+    pub d: i8,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub r: bool,
+}
+
+/// Batched movement frame: one array per recipient per server tick.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PoseBatchPayload {
+    pub poses: Vec<PoseDeltaPayload>,
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+fn is_online_status(status: &PresenceStatus) -> bool {
+    *status == PresenceStatus::Online
 }
 
 impl Default for PresencePayload {
@@ -408,6 +652,7 @@ impl Default for PresencePayload {
             timed_out: false,
             seat: String::new(),
             guest: false,
+            uid: 0,
         }
     }
 }
@@ -1472,6 +1717,12 @@ pub const FRAME_SPECS: &[FrameSpec] = &[
         valid_shapes: &["PresencePayload"],
     },
     FrameSpec {
+        kind: FrameKind::PoseBatch,
+        direction: Direction::ServerToClient,
+        ts_payload: "PoseBatchPayload",
+        valid_shapes: &["PoseBatchPayload"],
+    },
+    FrameSpec {
         kind: FrameKind::Scope,
         direction: Direction::ServerToClient,
         ts_payload: "ScopePayload",
@@ -1744,6 +1995,7 @@ impl FrameKind {
         Self::MapUpdate,
         Self::Move,
         Self::Presence,
+        Self::PoseBatch,
         Self::Scope,
         Self::ConvoTeardown,
         Self::Chat,
@@ -1797,6 +2049,7 @@ impl FrameKind {
             Self::MapUpdate => "map-update",
             Self::Move => "move",
             Self::Presence => "presence",
+            Self::PoseBatch => "pose-batch",
             Self::Scope => "scope",
             Self::ConvoTeardown => "convo-teardown",
             Self::Chat => "chat",
@@ -1858,6 +2111,7 @@ pub fn golden_fixtures() -> WireFixture {
                 x: 1200.0,
                 y: 466.0,
                 dir: "right".into(),
+                capabilities: vec![POSE_BATCH_CAPABILITY.into()],
             },
         ),
         sample(
@@ -1876,6 +2130,7 @@ pub fn golden_fixtures() -> WireFixture {
                 claims: vec![],
                 style: "megaman-x".into(),
                 mine: None,
+                capabilities: vec![],
             },
         ),
         sample(
@@ -1928,6 +2183,28 @@ pub fn golden_fixtures() -> WireFixture {
                 timed_out: false,
                 seat: String::new(),
                 guest: false,
+                uid: 1,
+            },
+        ),
+        sample(
+            FrameKind::PoseBatch,
+            &PoseBatchPayload {
+                poses: vec![
+                    PoseDeltaPayload {
+                        u: 1,
+                        x: 705.25,
+                        y: 867.0,
+                        d: -1,
+                        r: false,
+                    },
+                    PoseDeltaPayload {
+                        u: 2,
+                        x: 540.5,
+                        y: 218.75,
+                        d: 1,
+                        r: true,
+                    },
+                ],
             },
         ),
         sample(
@@ -1951,6 +2228,7 @@ pub fn golden_fixtures() -> WireFixture {
                 timed_out: false,
                 seat: "large1_chair_n1-seat".into(),
                 guest: false,
+                uid: 2,
             },
         ),
         sample(

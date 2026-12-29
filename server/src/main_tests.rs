@@ -1635,6 +1635,33 @@ async fn map_publish_persists_serves_versioned_and_restarts() {
     assert_eq!(active_doc["rooms"].as_array().unwrap().len(), 2);
 
     let req = axum::http::Request::builder()
+        .uri("/maps/office.json")
+        .header(axum::http::header::ACCEPT_ENCODING, "gzip")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let gz_resp = tower::ServiceExt::oneshot(router.clone(), req)
+        .await
+        .unwrap();
+    assert_eq!(gz_resp.status(), StatusCode::OK);
+    assert_eq!(gz_resp.headers()["content-encoding"], "gzip");
+    assert_eq!(gz_resp.headers()["vary"], "Accept-Encoding");
+    let etag = gz_resp.headers()["etag"].to_str().unwrap().to_string();
+    let gz_bytes = axum::body::to_bytes(gz_resp.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    assert!(gz_bytes.len() < body.len());
+
+    let req = axum::http::Request::builder()
+        .uri("/maps/office.json")
+        .header(axum::http::header::IF_NONE_MATCH, &etag)
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let (s, headers, empty) = send_to(&router, req).await;
+    assert_eq!(s, StatusCode::NOT_MODIFIED);
+    assert_eq!(headers["etag"], etag);
+    assert!(empty.is_empty());
+
+    let req = axum::http::Request::builder()
         .uri("/maps/layout-fixtures.json")
         .body(axum::body::Body::empty())
         .unwrap();

@@ -20,7 +20,7 @@ use crate::db::{ChatHistoryRow, Db};
 use crate::domain::collision::{swept_blocked, COLLIDER, SWEEP_STEP};
 use crate::domain::rate::allow_event as rate_allow;
 use crate::domain::voice_policy::{
-    assign_area, VoiceArea, VoiceMember, VoiceRole, MAX_VOICE_SCOPE, STAGE_SPEAKERS,
+    assign_area, zone_for, VoiceArea, VoiceMember, VoiceRole, MAX_VOICE_SCOPE, STAGE_SPEAKERS,
 };
 use crate::map::{MapDoc, Region};
 use crate::messages::*;
@@ -57,7 +57,16 @@ mod share;
 mod stage;
 mod whispers;
 
-use outbox::{SessionOutbox, SpaceSnapshot};
+use outbox::SpaceSnapshot;
+pub use outbox::{deflate_json_frame, inflate_json_frame, SessionOutbox};
+
+/// Additive per-connection wire capabilities negotiated in `JoinPayload`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct JoinCapabilities {
+    pub pose_batch: bool,
+    pub pose_bin: bool,
+    pub ws_deflate: bool,
+}
 
 // --- world constants ----------------------
 const CONNECT_R: f64 = 120.0;
@@ -103,7 +112,12 @@ const POKE_WINDOW_MS: u64 = 10_000;
 const POKE_RATE: usize = 3;
 const CLAIM_WINDOW_MS: u64 = 2_000;
 const RELAY_WINDOW_MS: u64 = 10_000;
-const RELAY_RATE: usize = 30;
+/// A bounded ten-peer mesh (nine peers each) needs ~5 signaling frames per
+/// peer (offer/answer + ICE candidates) at bundle-up and again when the first
+/// screen-share track adds a video m-line — ~90 frames per participant.
+/// 240 per 10s leaves headroom while remaining a fraction of the 240/s
+/// transport burst and far below an outbox flood.
+const RELAY_RATE: usize = 240;
 const MEDIA_WINDOW_MS: u64 = 1_000;
 const MEDIA_RATE: usize = 5; // media-state frames (presence rides)
 const AVATAR_WINDOW_MS: u64 = 1_000;
@@ -159,15 +173,17 @@ pub const IDLE_MS: u64 = 60_000;
 
 #[derive(Debug, Clone)]
 pub enum OutEvent {
-    /// Shared immutable serialized frame (clones are refcount bumps, not
-    /// string copies across recipients).
-    Frame(std::sync::Arc<str>),
+    /// Shared immutable UTF-8 JSON frame (refcounted zero-copy clone).
+    Frame(Arc<str>),
+    /// Shared immutable binary frame (`0x01` pose-bin or `0x02` deflate-json).
+    Binary(Arc<[u8]>),
 }
 
 impl OutEvent {
     fn bytes(&self) -> usize {
         match self {
             OutEvent::Frame(text) => text.len(),
+            OutEvent::Binary(data) => data.len(),
         }
     }
 }
@@ -187,6 +203,11 @@ struct Participant {
     is_moderator: bool,
     /// Guest-pass visitor (cannot claim pods / use DMs / /members).
     is_guest: bool,
+    /// Client advertised the compact batched `pose-batch` capability at join
+    /// (legacy clients keep receiving per-mover `presence` movement frames).
+    supports_pose_batch: bool,
+    /// Client advertised binary batched walking poses (`pose-bin`).
+    supports_pose_bin: bool,
     /// Guest-pass Region geofence (none = whole office).
     allowed_regions: Option<HashSet<String>>,
     x: f64,
@@ -337,14 +358,16 @@ impl Participant {
     fn enqueue_event(&self, ev: OutEvent, ephemeral: bool) {
         self.outbox.enqueue(ev, ephemeral);
     }
-    fn enqueue_raw(&self, text: std::sync::Arc<str>, ephemeral: bool) {
-        self.enqueue_event(OutEvent::Frame(text), ephemeral);
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn enqueue_raw(&self, text: impl Into<Arc<str>>, ephemeral: bool) {
+        self.enqueue_event(OutEvent::Frame(text.into()), ephemeral);
     }
     fn frame(&self, kind: FrameKind, payload: &impl serde::Serialize) {
-        let text = std::sync::Arc::from(protocol::Frame::json(kind, payload));
+        let text = Arc::from(protocol::Frame::json(kind, payload));
         // Only presence deltas are droppable/rebroadcastable; scope, control,
         // moderation and chat are reliable within the byte-bounded outbox.
-        self.enqueue_raw(text, matches!(kind, FrameKind::Presence));
+        // Deflate compression runs per-socket in `infra::ws` outside the actor lock.
+        self.enqueue_event(OutEvent::Frame(text), matches!(kind, FrameKind::Presence));
     }
 }
 
@@ -414,6 +437,9 @@ struct SpaceInner {
     map_rev: u32,
     metrics: Arc<Metrics>,
     now: u64,
+    /// Participant/occupancy state changed since the last published snapshot
+    /// (movement within one Region does not rebuild the snapshot per frame).
+    snapshot_dirty: bool,
     /// Configurable participant admission cap.
     max_participants: usize,
     /// Shared outbox registry updated on join/drop so WS `flush` never locks SpaceInner.
@@ -466,6 +492,7 @@ impl SpaceInner {
             outboxes,
             map_id: "default".into(),
             map_rev: 1,
+            snapshot_dirty: false,
             map,
             pepper,
             participants: HashMap::new(),
@@ -551,6 +578,16 @@ impl SpaceInner {
         self.wall_grid.blocked(&self.walls, x, y, COLLIDER)
     }
 
+    /// Collect outboxes that received at least one frame since the last flush
+    /// so WS pumps are woken once per actor boundary after releasing the mutex.
+    fn take_pending_notifies(&self) -> Vec<SessionOutbox> {
+        self.participants
+            .values()
+            .filter(|p| p.outbox.take_pending_notify())
+            .map(|p| p.outbox.clone())
+            .collect()
+    }
+
     fn rate_ok(now: u64, window: u64, cap: usize, bucket: &mut VecDeque<u64>) -> bool {
         rate_allow(bucket, now, window, cap)
     }
@@ -568,6 +605,7 @@ impl SpaceInner {
     }
 
     // --- joiner/leaver ---------------------------------------------------
+    #[allow(clippy::too_many_arguments)]
     fn join(
         &mut self,
         session: &Session,
@@ -576,6 +614,7 @@ impl SpaceInner {
         y: f64,
         style: &str,
         guest_regions: Option<HashSet<String>>,
+        caps: JoinCapabilities,
     ) -> Result<(), &'static str> {
         if self.bans.contains_key(&session.username) {
             return Err(ERR_BANNED);
@@ -630,6 +669,8 @@ impl SpaceInner {
                 is_admin: session.is_admin,
                 is_moderator: self.moderators.contains(&session.username) && !session.is_guest(),
                 is_guest: session.is_guest(),
+                supports_pose_batch: caps.pose_batch,
+                supports_pose_bin: caps.pose_bin,
                 allowed_regions: guest_regions,
                 x,
                 y,
@@ -716,6 +757,7 @@ impl SpaceInner {
         let Some(p) = self.participants.remove(&id) else {
             return;
         };
+        self.snapshot_dirty = true;
         p.outbox.close();
         // Defensive position-restore guarantee: remember the participant's
         // last coordinates even if their freshest position was server-relocated
@@ -834,7 +876,7 @@ impl SpaceInner {
     /// control characters; updates are last-write-wins like media/avatar.
     fn handle_status(&mut self, id: String, frame: Frame, now: u64) -> Result<(), ErrorPayload> {
         let s: StatusPayload = frame
-            .payload()
+            .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_STATUS))?;
         let text = s.text.trim().to_string();
         if text.chars().count() > STATUS_TEXT_MAX || text.chars().any(|c| c.is_control()) {
@@ -860,7 +902,7 @@ impl SpaceInner {
     /// no longer name-deterministic once customized.
     fn handle_avatar(&mut self, id: String, frame: Frame, now: u64) -> Result<(), ErrorPayload> {
         let a: AvatarPayload = frame
-            .payload()
+            .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_AVATAR))?;
         if !Self::valid_style(&a.style) {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_AVATAR_STYLE));
@@ -913,7 +955,7 @@ impl SpaceInner {
 
     fn handle_poke(&mut self, id: String, frame: Frame, now: u64) -> Result<(), ErrorPayload> {
         let p: PokePayload = frame
-            .payload()
+            .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_POKE))?;
         if let Some(e) = self.timeout_error(&id, now) {
             return Err(e);
@@ -956,8 +998,9 @@ impl SpaceInner {
     }
 
     fn handle_relay(&mut self, id: String, frame: Frame, now: u64) -> Result<(), ErrorPayload> {
+        let kind = frame.kind;
         let r: RelayPayload = frame
-            .payload()
+            .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_RELAY))?;
         // size caps: SDP bodies and candidates are arbitrary-length strings —
         // without caps a peer can flood the target's outbox with MBs per frame
@@ -975,7 +1018,7 @@ impl SpaceInner {
             return Err(err(ERR_UNDELIVERABLE, MSG_UNDELIVERABLE_TARGET_OFFLINE));
         }
         let in_scope = self.participants.get(&id).unwrap().scope.contains(&target);
-        match frame.kind {
+        match kind {
             FrameKind::Offer => {
                 if !in_scope {
                     return Err(err(ERR_NOT_IN_SCOPE, MSG_NOT_IN_SCOPE_MEDIA_GATE));
@@ -994,17 +1037,14 @@ impl SpaceInner {
         Metrics::bump(&self.metrics, &MetricsKey::RelayFrames);
         // stamp the sender — the receiver keys its peer by `from`; a relayed
         // payload must never carry a spoofed sender
-        let out = protocol::Frame::json(
-            frame.kind,
-            &RelayPayload {
-                from: id.clone(),
-                target: r.target.clone(),
-                sdp: r.sdp.clone(),
-                candidate: r.candidate.clone(),
-            },
-        );
+        let relayed = RelayPayload {
+            from: id,
+            target: r.target,
+            sdp: r.sdp,
+            candidate: r.candidate,
+        };
         if let Some(p) = self.participants.get_mut(&target) {
-            p.enqueue_raw(out.into(), false);
+            p.frame(kind, &relayed);
         }
         Ok(())
     }
@@ -1027,16 +1067,18 @@ impl SpaceInner {
         // links depend only on positions, which change only via moves (dirty)
         // skip the O(n²) pass when nobody moved this tick
         if !self.moved_ids.is_empty() {
+            // recompute_links marks scopes_dirty only when the link graph or a
+            // spatial huddle zone actually changed; pure in-room motion does
+            // not rebuild every scope assignment each tick.
             self.recompute_links();
-            // spatial huddle zones can change even when the link graph does
-            self.scopes_dirty = true;
         }
         self.prune_moderations(now);
         self.push_resyncs();
+        let had_scopes_dirty = self.scopes_dirty;
         if self.scopes_dirty {
-            self.push_scope_diffs(now);
+            self.push_scope_diffs(now); // also reconciles SFU grants
         }
-        if self.sfu.is_some() {
+        if self.sfu.is_some() && !had_scopes_dirty {
             // Refresh short-TTL SFU grants (and expire/revoke stale state).
             self.sync_sfu_grants(now);
         }
@@ -1091,6 +1133,19 @@ fn presence_payload(p: &Participant, id: &str, muted: bool, timed_out: bool) -> 
         timed_out,
         seat: p.seat.clone(),
         guest: p.is_guest,
+        uid: p.uid,
+    }
+}
+
+/// Compact wire coordinate (centipixels): removes long f64 tails from the
+/// per-tick pose path while staying orders of magnitude below the collider
+/// radius and pixel-art integer zoom.
+pub(super) fn pack_pose_coord(value: f64) -> f64 {
+    let packed = (value * 100.0).round() / 100.0;
+    if packed == 0.0 {
+        0.0
+    } else {
+        packed
     }
 }
 
@@ -1109,10 +1164,9 @@ fn broadcast_gone(g: &mut SpaceInner, id: &str) {
         ..Default::default()
     };
     Metrics::bump(&g.metrics, &MetricsKey::PresenceGone);
-    let out: std::sync::Arc<str> =
-        std::sync::Arc::from(protocol::Frame::json(FrameKind::Presence, &gone));
+    let out: Arc<str> = Arc::from(protocol::Frame::json(FrameKind::Presence, &gone));
     for p in g.participants.values_mut() {
-        p.enqueue_raw(out.clone(), true);
+        p.enqueue_event(OutEvent::Frame(out.clone()), true);
     }
 }
 
@@ -1160,6 +1214,7 @@ pub struct SpaceHandle {
     snapshot: Arc<RwLock<Arc<SpaceSnapshot>>>,
     pub cfg: Arc<Config>,
     pub map: Arc<MapDoc>,
+    pub map_cache: Arc<crate::maps::MapResponseCache>,
     pub sessions: Store,
     pub metrics: Arc<Metrics>,
     base: std::time::Instant,
@@ -1212,6 +1267,7 @@ impl SpaceHandle {
             snapshot: Arc::new(RwLock::new(initial_snapshot)),
             cfg,
             map,
+            map_cache: Arc::new(crate::maps::MapResponseCache::default()),
             sessions,
             metrics: shared,
             base: std::time::Instant::now(),
@@ -1301,14 +1357,16 @@ impl SpaceHandle {
         self.snapshot.read().unwrap().banned.contains(username)
     }
 
-    fn publish_snapshot(&self, g: &SpaceInner) {
+    fn publish_snapshot(&self, g: &mut SpaceInner) {
         *self.snapshot.write().unwrap() = Arc::new(build_snapshot(g));
+        g.snapshot_dirty = false;
     }
 
     /// Test seam: seed a ban without a full admin session.
     #[doc(hidden)]
     pub fn seed_ban(&self, username: &str) {
         let mut g = self.inner.lock().unwrap();
+        g.snapshot_dirty = true;
         let at = g.now / 1000;
         g.bans.insert(
             username.to_string(),
@@ -1321,7 +1379,7 @@ impl SpaceHandle {
             },
         );
         g.dirty_bans = true;
-        self.publish_snapshot(&g);
+        self.publish_snapshot(&mut g);
     }
 
     /// Propagate a display-name change by durable account username (accounts
@@ -1343,18 +1401,53 @@ impl SpaceHandle {
                 touched = true;
             }
         }
-        if touched {
+        let to_notify = if touched {
             g.dirty_claims = true;
             // propagate the renamed plaque immediately, not only on a later
             // persistence tick; the owner's presence name follows via dirty
             g.push_claims();
-        }
+            g.take_pending_notifies()
+        } else {
+            Vec::new()
+        };
+        drop(g);
+        notify_outboxes(to_notify);
     }
 
     /// Realtime join (ws pump): register the session's avatar; the welcome is
     /// queued in the participant's outbox.
     pub fn join(&self, session: &Session, x: f64, y: f64) -> Result<WelcomePayload, String> {
-        self.join_at(session, now_ms(&self.base), x, y)
+        self.join_with_capabilities(session, x, y, false)
+    }
+
+    /// Realtime join with the client's advertised pose-batch capability.
+    pub fn join_with_capabilities(
+        &self,
+        session: &Session,
+        x: f64,
+        y: f64,
+        supports_pose_batch: bool,
+    ) -> Result<WelcomePayload, String> {
+        self.join_with_caps(
+            session,
+            x,
+            y,
+            JoinCapabilities {
+                pose_batch: supports_pose_batch,
+                ..Default::default()
+            },
+        )
+    }
+
+    /// Realtime join with the full negotiated wire capability set.
+    pub fn join_with_caps(
+        &self,
+        session: &Session,
+        x: f64,
+        y: f64,
+        caps: JoinCapabilities,
+    ) -> Result<WelcomePayload, String> {
+        self.join_at_with_caps(session, now_ms(&self.base), x, y, caps)
     }
 
     /// Deterministic join (tests). Marks every participant dirty so the
@@ -1366,6 +1459,41 @@ impl SpaceHandle {
         now: u64,
         x: f64,
         y: f64,
+    ) -> Result<WelcomePayload, String> {
+        self.join_at_with_caps(session, now, x, y, JoinCapabilities::default())
+    }
+
+    /// Deterministic join seam with an explicit pose-batch capability flag.
+    #[doc(hidden)]
+    pub fn join_at_with_capabilities(
+        &self,
+        session: &Session,
+        now: u64,
+        x: f64,
+        y: f64,
+        supports_pose_batch: bool,
+    ) -> Result<WelcomePayload, String> {
+        self.join_at_with_caps(
+            session,
+            now,
+            x,
+            y,
+            JoinCapabilities {
+                pose_batch: supports_pose_batch,
+                ..Default::default()
+            },
+        )
+    }
+
+    /// Deterministic join seam with the full negotiated wire capability set.
+    #[doc(hidden)]
+    pub fn join_at_with_caps(
+        &self,
+        session: &Session,
+        now: u64,
+        x: f64,
+        y: f64,
+        caps: JoinCapabilities,
     ) -> Result<WelcomePayload, String> {
         // Restore the persisted Character style for returning accounts (the
         // wire style token is opaque; unknown tokens fall back client-side).
@@ -1413,7 +1541,7 @@ impl SpaceHandle {
         };
         let mut g = self.inner.lock().unwrap();
         g.now = now;
-        g.join(session, now, x, y, &saved_style, guest_regions)
+        g.join(session, now, x, y, &saved_style, guest_regions, caps)
             .map_err(|e| {
                 Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
                 e.to_string()
@@ -1446,6 +1574,7 @@ impl SpaceHandle {
                 .get(&session.id)
                 .map(|p| p.style.clone())
                 .unwrap_or_default(),
+            capabilities: vec![protocol::WS_DEFLATE_CAPABILITY.to_string()],
         };
         // Send the joiner a snapshot of every already-present peer without
         // rebroadcasting all N peers to the entire room (O(N) instead of O(N²)).
@@ -1479,7 +1608,7 @@ impl SpaceHandle {
         g.push_recent_history(&session.id);
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&g);
+        self.publish_snapshot(&mut g);
         Self::persist_if_dirty(
             &mut g,
             &self.db,
@@ -1490,7 +1619,9 @@ impl SpaceHandle {
             &self.ban_gate,
             false,
         );
+        let to_notify = g.take_pending_notifies();
         drop(g);
+        notify_outboxes(to_notify);
         self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
         Ok(welcome)
     }
@@ -1509,37 +1640,35 @@ impl SpaceHandle {
         // so the client can flip that bubble to failed + retry (errors for
         // other frame kinds stay uncorrelated).
         let correlation = match frame.kind {
-            FrameKind::Chat => frame
-                .payload::<ChatPayload>()
-                .ok()
-                .map(|p| p.id)
-                .filter(|s| !s.is_empty()),
-            FrameKind::Whisper => frame
-                .payload::<crate::protocol::WhisperPayload>()
-                .ok()
-                .map(|p| p.id)
-                .filter(|s| !s.is_empty()),
-            FrameKind::ChatEdit => frame
-                .payload::<ChatEditPayload>()
-                .ok()
-                .map(|p| p.id)
-                .filter(|s| !s.is_empty()),
-            FrameKind::ChatDelete => frame
-                .payload::<ChatDeletePayload>()
-                .ok()
-                .map(|p| p.id)
-                .filter(|s| !s.is_empty()),
+            FrameKind::Chat | FrameKind::Whisper | FrameKind::ChatEdit | FrameKind::ChatDelete => {
+                frame
+                    .extract_str_field("id")
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            }
             FrameKind::Reaction => frame
-                .payload::<ReactionPayload>()
-                .ok()
-                .map(|p| p.target)
-                .filter(|s| !s.is_empty()),
+                .extract_str_field("target")
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
             _ => None,
         };
+        let reconcile_sfu = matches!(
+            frame.kind,
+            FrameKind::ModAction
+                | FrameKind::Kick
+                | FrameKind::Ban
+                | FrameKind::Unban
+                | FrameKind::PodLock
+                | FrameKind::PodGuest
+        );
         let rejected = g.handle(session_id, frame, now);
-        // Any moderation/demotion/lock/media transition reconciles SFU
-        // cohort grants in the same actor boundary (immediate revoke + re-mint).
-        g.sync_sfu_grants(now);
+        // Moderation/lock gates can change any cohort's SFU publish rights in
+        // the same actor boundary (immediate revoke + re-mint); routine
+        // move/chat/relay frames rely on the 20Hz scope/expiry reconciliation
+        // instead of rescanning every participant per frame.
+        if reconcile_sfu {
+            g.sync_sfu_grants(now);
+        }
         if let Err(mut payload) = rejected {
             if payload.id.is_empty() {
                 if let Some(id) = correlation {
@@ -1557,7 +1686,11 @@ impl SpaceHandle {
         let revokes = std::mem::take(&mut g.pending_session_revokes);
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&g);
+        // Snapshot readers only observe participant/ban/occupancy changes;
+        // rebuilding on every move/chat/relay frame is O(N) wasted work.
+        if g.snapshot_dirty {
+            self.publish_snapshot(&mut g);
+        }
         Self::persist_if_dirty(
             &mut g,
             &self.db,
@@ -1568,7 +1701,9 @@ impl SpaceHandle {
             &self.ban_gate,
             false,
         );
+        let to_notify = g.take_pending_notifies();
         drop(g);
+        notify_outboxes(to_notify);
         for username in revokes {
             self.sessions.revoke_all(&username);
         }
@@ -1595,7 +1730,11 @@ impl SpaceHandle {
         }
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&g);
+        // Snapshot fields (occupancy, bans, online handles) only change on
+        // join/leave/ban/Region-cross; don't rebuild O(N) maps every tick.
+        if g.snapshot_dirty {
+            self.publish_snapshot(&mut g);
+        }
         Self::persist_if_dirty(
             &mut g,
             &self.db,
@@ -1606,7 +1745,9 @@ impl SpaceHandle {
             &self.ban_gate,
             true,
         );
+        let to_notify = g.take_pending_notifies();
         drop(g);
+        notify_outboxes(to_notify);
         self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
     }
 
@@ -1647,7 +1788,7 @@ impl SpaceHandle {
         g.push_scope_diffs(now);
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&g);
+        self.publish_snapshot(&mut g);
         Self::persist_if_dirty(
             &mut g,
             &self.db,
@@ -1658,7 +1799,9 @@ impl SpaceHandle {
             &self.ban_gate,
             false,
         );
+        let to_notify = g.take_pending_notifies();
         drop(g);
+        notify_outboxes(to_notify);
         self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
     }
 
@@ -1673,15 +1816,27 @@ impl SpaceHandle {
         }
     }
 
-    /// Drain a session's outbox without locking `Mutex<SpaceInner>`.
-    /// `None` = the session is no longer a participant (closed + empty).
-    pub fn drain(&self, session_id: &str) -> Option<Vec<OutEvent>> {
-        let outbox = self.outboxes.read().unwrap().get(session_id).cloned()?;
+    /// Look up the session's lock-decoupled outbox handle (used by the WS pump
+    /// to sleep on `notified()` without locking `SpaceInner`).
+    pub fn outbox(&self, session_id: &str) -> Option<SessionOutbox> {
+        self.outboxes.read().unwrap().get(session_id).cloned()
+    }
+
+    /// Drain a known `SessionOutbox` without re-reading the outboxes map lock
+    /// on the hot path; cleans up the registry entry once closed.
+    pub fn drain_outbox(&self, outbox: &SessionOutbox, session_id: &str) -> Option<Vec<OutEvent>> {
         let drained = outbox.drain();
         if drained.is_none() {
             self.outboxes.write().unwrap().remove(session_id);
         }
         drained
+    }
+
+    /// Drain a session's outbox without locking `Mutex<SpaceInner>`.
+    /// `None` = the session is no longer a participant (closed + empty).
+    pub fn drain(&self, session_id: &str) -> Option<Vec<OutEvent>> {
+        let outbox = self.outbox(session_id)?;
+        self.drain_outbox(&outbox, session_id)
     }
 
     /// Authoritative occupancy tally read from the lock-free snapshot.
@@ -1913,6 +2068,12 @@ impl SpaceHandle {
             });
             push_handle(pending_writes, handle);
         }
+    }
+}
+
+fn notify_outboxes(outboxes: Vec<SessionOutbox>) {
+    for outbox in outboxes {
+        outbox.notify_one();
     }
 }
 

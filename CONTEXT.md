@@ -74,9 +74,11 @@ microphone and screen share/audio are allowed, camera never is.
 voice with everyone in that Region (gated by capacity and stage rules); on open floor the
 server links proximate avatars into a Floor group. Microphones start join-muted.
 
-**Listen-only stage** — In large fixed rooms with more than ten occupants (or configured
-Regions), speakers are promoted to a bounded stage (up to three) while listeners subscribe
-without publishing. Listeners raise a hand to join a FIFO speaker queue.
+**Listen-only stage** — In SFU-enabled deployments, large fixed rooms with more than ten
+occupants promote speakers to a bounded stage (up to three) while listeners subscribe
+without publishing. Listeners raise a hand to join a FIFO speaker queue. Without an SFU
+there is no media distributor, so a large-room cohort over ten is partitioned into bounded
+spatial huddles of at most ten; up to three speakers are not formed in that mode.
 
 **Speaker queue** — Bounded waiting list for the listen-only stage; raise/cancel/yield
 controls belong to the self-card voice panel.

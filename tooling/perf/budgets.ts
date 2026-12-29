@@ -25,6 +25,37 @@ export const CLIENT100_BUDGETS: Client100Budgets = {
   maxSteadyAllocations: 0,
 };
 
+// Locked budgets for the 30–40 CCU walk/talk/share-signalling probe
+// (tooling/perf/soak40.ts). The server tick histogram buckets are the same
+// microseconds scale as the 100-CCU soak; egress is the measured worst case
+// for 40 pose-batch-capable walkers clustered in one Region plus ~30%
+// headroom. A regression to per-mover full presence exceeds this budget.
+export interface Soak40Budgets {
+  clients: number;
+  maxTickP95Us: number;
+  maxTickP99Us: number;
+  minTicksPerSecond: number;
+  maxRssMb: number;
+  maxRssGrowthMb: number;
+  maxEgressBytesPerSecond: number;
+  maxMovesRejected: number;
+  maxRateLimited: number;
+  maxErrorFrames: number;
+}
+
+export const SOAK40_BUDGETS: Soak40Budgets = {
+  clients: 40,
+  maxTickP95Us: 2000,
+  maxTickP99Us: 5000,
+  minTicksPerSecond: 10,
+  maxRssMb: 180,
+  maxRssGrowthMb: 20,
+  maxEgressBytesPerSecond: 1_750_000,
+  maxMovesRejected: 0,
+  maxRateLimited: 0,
+  maxErrorFrames: 0,
+};
+
 export interface BundleBudgets {
   /** Raw production Angular initial JS+CSS+HTML bytes (matches angular.json warning). */
   maxInitialRawBytes: number;

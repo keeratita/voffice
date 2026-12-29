@@ -10,7 +10,7 @@ impl SpaceInner {
         now: u64,
     ) -> Result<(), ErrorPayload> {
         let m: MovePayload = frame
-            .payload()
+            .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOVE))?;
         // Validate an optional seat reference before rate/position work so
         // a seat-only change survives move-rate coalescing and invalid seat ids
@@ -208,6 +208,7 @@ impl SpaceInner {
             let new = self.map.region_of(p.x, p.y).map(|r| r.id.clone());
             if old != new {
                 region_changed = true;
+                self.snapshot_dirty = true;
                 if let Some(r) = old {
                     if let Some(list) = self.region_arrival.get_mut(&r) {
                         list.retain(|(_, x)| x != &id);

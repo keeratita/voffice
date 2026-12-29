@@ -22,7 +22,9 @@ use crate::config::SESSION_COOKIE;
 use crate::metrics::{Metrics, MetricsKey};
 use crate::protocol::{self, FrameKind, JoinPayload};
 use crate::session::Session;
-use crate::space::{OutEvent, PING_MS, TICK_MS};
+use crate::space::{
+    deflate_json_frame, inflate_json_frame, JoinCapabilities, OutEvent, SessionOutbox, PING_MS,
+};
 
 /// First-frame (join) deadline: a pre-join connection must not park a socket
 /// indefinitely. Together with `MAX_WS_CONNECTIONS` this bounds pre-join DoS.
@@ -194,6 +196,7 @@ async fn handle_socket(
         }
     };
     let mut join_owner: Option<(u64, tokio::sync::watch::Receiver<bool>)> = None;
+    let mut supports_ws_deflate = false;
     let joined = match first {
         Some(Ok(Message::Text(text))) if text.len() <= protocol::MAX_FRAME_BYTES => {
             match protocol::Frame::parse(text.as_bytes()) {
@@ -204,7 +207,22 @@ async fn handle_socket(
                             // for the same session cookie is shut down before
                             // its pump can touch the replacement outbox.
                             let (generation, stop_rx) = space.begin_ws_join(&sid);
-                            match space.join(&session, j.x, j.y) {
+                            let caps = JoinCapabilities {
+                                pose_batch: j
+                                    .capabilities
+                                    .iter()
+                                    .any(|cap| cap == protocol::POSE_BATCH_CAPABILITY),
+                                pose_bin: j
+                                    .capabilities
+                                    .iter()
+                                    .any(|cap| cap == protocol::POSE_BIN_CAPABILITY),
+                                ws_deflate: j
+                                    .capabilities
+                                    .iter()
+                                    .any(|cap| cap == protocol::WS_DEFLATE_CAPABILITY),
+                            };
+                            supports_ws_deflate = caps.ws_deflate;
+                            match space.join_with_caps(&session, j.x, j.y, caps) {
                                 Ok(_) => {
                                     join_owner = Some((generation, stop_rx));
                                     true
@@ -284,11 +302,17 @@ async fn handle_socket(
     );
 
     // --- the pump ---------------------------------------------------------
-    // The actor broadcasts presence/scope/claims at its own 20Hz cadence, so
-    // the outbox is drained on a matching fast timer — never waiting for the
-    // client's next message (or the 20s keepalive) to move frames.
-    let mut drain_ticks = tokio::time::interval(Duration::from_millis(TICK_MS));
-    drain_ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    // Sleep on the session outbox's `Notify` instead of polling at 20 Hz:
+    // idle sockets consume zero wakeups, and actor/relay frames flush
+    // immediately instead of waiting for a 50 ms drain timer.
+    let Some(outbox) = space.outbox(&sid) else {
+        if space.end_ws_join(&sid, join_generation) {
+            space.leave(&sid);
+        }
+        Metrics::bump(&space.metrics, &MetricsKey::WsCloses);
+        let _ = ws.close().await;
+        return;
+    };
     let mut ping = tokio::time::interval(Duration::from_millis(PING_MS));
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut frame_times: VecDeque<Instant> = VecDeque::new();
@@ -298,53 +322,45 @@ async fn handle_socket(
         if *stop_rx.borrow() {
             break;
         }
-        // 1. flush whatever the actor queued (drain + send)
-        if !flush(&mut ws, &space, &sid).await {
+        // 1. flush whatever the actor queued (batched feed + single flush;
+        // ws-deflate runs here per-socket outside the Space actor lock)
+        if !flush(&mut ws, &space, &outbox, &sid, supports_ws_deflate).await {
             break;
         }
         tokio::select! {
             _ = stop_rx.changed() => break,
+            _ = outbox.notified() => {
+                // Next loop iteration drains and flushes immediately.
+            }
             msg = ws.next() => {
                 let Some(msg) = msg else { break }; // socket closed
                 match msg {
                     Ok(Message::Text(text)) => {
-                        let now = Instant::now();
-                        while frame_times
-                            .front()
-                            .is_some_and(|t| now.duration_since(*t) >= FRAME_WINDOW)
-                        {
-                            frame_times.pop_front();
-                        }
-                        if frame_times.len() >= FRAME_BURST {
-                            Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
+                        if !allow_inbound_frame(&mut frame_times, &space.metrics) {
                             continue;
                         }
-                        frame_times.push_back(now);
-                        space.touch(&sid);
-                        if text.len() > protocol::MAX_FRAME_BYTES {
-                            // reject before parsing (transport bound)
-                            let _ = ws
-                                .send(Message::Text(err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_FRAME_TOO_LARGE).into()))
-                                .await;
-                            Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
-                            continue;
-                        }
-                        match protocol::Frame::parse(text.as_bytes()) {
-                            Ok(frame) => space.handle(&sid, frame),
-                            Err(protocol::FrameError::UnknownVersion(_)) => {
-                                let _ = ws
-                                    .send(Message::Text(
-                                        err_frame(ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION).into(),
-                                    ))
-                                    .await;
-                                Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+                        handle_inbound_json(&mut ws, &space, &sid, text.as_bytes()).await;
+                    }
+                    Ok(Message::Binary(data)) => {
+                        if data.first().copied() == Some(protocol::BIN_OPCODE_DEFLATE_JSON) {
+                            if !allow_inbound_frame(&mut frame_times, &space.metrics) {
+                                continue;
                             }
-                            Err(_) => {
-                                let _ = ws
-                                    .send(Message::Text(err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME).into()))
-                                    .await;
-                                Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+                            match inflate_json_frame(&data[1..], protocol::MAX_FRAME_BYTES) {
+                                Some(raw) => handle_inbound_json(&mut ws, &space, &sid, &raw).await,
+                                None => {
+                                    space.touch(&sid);
+                                    let _ = ws
+                                        .send(Message::Text(
+                                            err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME)
+                                                .into(),
+                                        ))
+                                        .await;
+                                    Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+                                }
                             }
+                        } else {
+                            space.touch(&sid); // unknown binary opcode → ignored
                         }
                     }
                     Ok(Message::Ping(p)) => {
@@ -355,15 +371,11 @@ async fn handle_socket(
                         space.touch(&sid);
                     }
                     Ok(Message::Close(_)) => break,
-                    Ok(_) => space.touch(&sid), // Binary → ignored (no binary protocol)
                     Err(_) => {
                         Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
                         break; // transport error → drop
                     }
                 }
-            }
-            _ = drain_ticks.tick() => {
-                // the actor's outbox is flushed here at 20Hz
             }
             _ = ping.tick() => {
                 // Live sockets must not outlive session expiry/revocation: a
@@ -389,27 +401,130 @@ async fn handle_socket(
     let _ = ws.close().await;
 }
 
-/// Drain the actor's outbox for this session; `false` = the session is gone
-/// (or the socket died) → the pump should close.
-async fn flush(ws: &mut WebSocket, space: &crate::space::SpaceHandle, sid: &str) -> bool {
-    let Some(events) = space.drain(sid) else {
+fn allow_inbound_frame(frame_times: &mut VecDeque<Instant>, metrics: &Arc<Metrics>) -> bool {
+    let now = Instant::now();
+    while frame_times
+        .front()
+        .is_some_and(|t| now.duration_since(*t) >= FRAME_WINDOW)
+    {
+        frame_times.pop_front();
+    }
+    if frame_times.len() >= FRAME_BURST {
+        Metrics::bump(metrics, &MetricsKey::RateLimited);
+        return false;
+    }
+    frame_times.push_back(now);
+    true
+}
+
+async fn handle_inbound_json(
+    ws: &mut WebSocket,
+    space: &crate::space::SpaceHandle,
+    sid: &str,
+    raw: &[u8],
+) {
+    if raw.len() > protocol::MAX_FRAME_BYTES {
+        // reject before parsing (transport bound)
+        space.touch(sid);
+        let _ = ws
+            .send(Message::Text(
+                err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_FRAME_TOO_LARGE).into(),
+            ))
+            .await;
+        Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+        return;
+    }
+    match protocol::Frame::parse(raw) {
+        // Valid frames refresh liveness inside `handle`;
+        // avoid a second actor lock per inbound frame.
+        Ok(frame) => space.handle(sid, frame),
+        Err(protocol::FrameError::UnknownVersion(_)) => {
+            space.touch(sid);
+            let _ = ws
+                .send(Message::Text(
+                    err_frame(ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION).into(),
+                ))
+                .await;
+            Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+        }
+        Err(_) => {
+            space.touch(sid);
+            let _ = ws
+                .send(Message::Text(
+                    err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME).into(),
+                ))
+                .await;
+            Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+        }
+    }
+}
+
+struct ArcStrBytes(Arc<str>);
+
+impl AsRef<[u8]> for ArcStrBytes {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_bytes()
+    }
+}
+
+/// Drain the actor's outbox for this session with batched `feed` + single
+/// `flush` and zero-copy `Bytes::from_owner` handoff; compresses eligible
+/// UTF-8 frames outside the Space actor lock when the client negotiated
+/// `ws-deflate`. Returns `false` when gone/closed.
+async fn flush(
+    ws: &mut WebSocket,
+    space: &crate::space::SpaceHandle,
+    outbox: &SessionOutbox,
+    sid: &str,
+    supports_ws_deflate: bool,
+) -> bool {
+    let Some(events) = space.drain_outbox(outbox, sid) else {
         return false;
     };
+    if events.is_empty() {
+        return true;
+    }
+    let mut bytes_out = 0u64;
     for ev in events {
         match ev {
             OutEvent::Frame(text) => {
-                let len = text.len() as u64;
-                if ws
-                    .send(Message::Text(text.as_ref().to_owned().into()))
-                    .await
-                    .is_err()
-                {
+                if supports_ws_deflate && text.len() >= protocol::WS_DEFLATE_MIN_BYTES {
+                    if let Some(compressed) = deflate_json_frame(text.as_bytes()) {
+                        bytes_out += compressed.len() as u64;
+                        let bytes = axum::body::Bytes::from_owner(compressed);
+                        if ws.feed(Message::Binary(bytes)).await.is_err() {
+                            return false;
+                        }
+                        continue;
+                    }
+                }
+                bytes_out += text.len() as u64;
+                let msg = match axum::extract::ws::Utf8Bytes::try_from(
+                    axum::body::Bytes::from_owner(ArcStrBytes(text)),
+                ) {
+                    Ok(utf8) => Message::Text(utf8),
+                    Err(_) => return false,
+                };
+                if ws.feed(msg).await.is_err() {
                     return false;
                 }
-                space.metrics.ws_bytes_out.fetch_add(len, Ordering::Relaxed);
+            }
+            OutEvent::Binary(data) => {
+                bytes_out += data.len() as u64;
+                let bytes = axum::body::Bytes::from_owner(data);
+                if ws.feed(Message::Binary(bytes)).await.is_err() {
+                    return false;
+                }
             }
         }
     }
+    if ws.flush().await.is_err() {
+        return false;
+    }
+    space
+        .metrics
+        .ws_bytes_out
+        .fetch_add(bytes_out, Ordering::Relaxed);
     true
 }
 
@@ -627,6 +742,7 @@ mod tests {
                         x: 1200.0,
                         y: 466.0,
                         dir: "right".into(),
+                        capabilities: vec![],
                     },
                 )
                 .into(),
@@ -666,6 +782,108 @@ mod tests {
             closed,
             "revoked session closes the live socket on ping check"
         );
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn ws_accepts_deflated_inbound_json_and_rejects_zip_bomb() {
+        use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+        use tokio_tungstenite::tungstenite::Message as WireMessage;
+
+        let state = ws_test_state("ws-deflate-in");
+        let cookie = state.sessions.create("alice", "Alice", "h", false).unwrap();
+        let app = axum::Router::new()
+            .route(
+                "/ws",
+                axum::routing::get(ws_handler).layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    ws_guard,
+                )),
+            )
+            .with_state(state.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let mut request = format!("ws://{addr}/ws").into_client_request().unwrap();
+        request.headers_mut().insert(
+            "origin",
+            axum::http::HeaderValue::from_static("http://localhost:8080"),
+        );
+        request.headers_mut().insert(
+            "cookie",
+            axum::http::HeaderValue::from_str(&format!("vo_session={cookie}")).unwrap(),
+        );
+        let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+        socket
+            .send(WireMessage::Text(
+                protocol::Frame::json(
+                    FrameKind::Join,
+                    &JoinPayload {
+                        x: 1200.0,
+                        y: 466.0,
+                        dir: "right".into(),
+                        capabilities: vec![
+                            protocol::POSE_BATCH_CAPABILITY.into(),
+                            protocol::POSE_BIN_CAPABILITY.into(),
+                            protocol::WS_DEFLATE_CAPABILITY.into(),
+                        ],
+                    },
+                )
+                .into(),
+            ))
+            .await
+            .unwrap();
+
+        // Send a deflated valid chat frame (padded > WS_DEFLATE_MIN_BYTES) and
+        // confirm no error frame comes back.
+        let mv_json = protocol::Frame::json(
+            FrameKind::Status,
+            &crate::protocol::StatusPayload {
+                status: crate::protocol::PresenceStatus::Busy,
+                text: " ".repeat(260) + "deep work",
+            },
+        );
+        let compressed = crate::space::deflate_json_frame(mv_json.as_bytes()).unwrap();
+        socket
+            .send(WireMessage::Binary(axum::body::Bytes::from_owner(
+                compressed,
+            )))
+            .await
+            .unwrap();
+
+        // Send a compressed frame that inflates past MAX_FRAME_BYTES; server
+        // must reject it with bad_frame without crashing or disconnecting.
+        let bomb = "x".repeat(protocol::MAX_FRAME_BYTES + 1024);
+        let bomb_gz = crate::space::deflate_json_frame(bomb.as_bytes()).unwrap();
+        socket
+            .send(WireMessage::Binary(axum::body::Bytes::from_owner(bomb_gz)))
+            .await
+            .unwrap();
+
+        let got_bad_frame = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                match socket.next().await {
+                    Some(Ok(WireMessage::Text(t))) if t.contains(ERR_BAD_FRAME) => break true,
+                    Some(Ok(WireMessage::Binary(b)))
+                        if b.first() == Some(&protocol::BIN_OPCODE_DEFLATE_JSON) =>
+                    {
+                        if let Some(raw) = inflate_json_frame(&b[1..], protocol::MAX_FRAME_BYTES) {
+                            if String::from_utf8_lossy(&raw).contains(ERR_BAD_FRAME) {
+                                break true;
+                            }
+                        }
+                    }
+                    Some(Ok(_)) => continue,
+                    _ => break false,
+                }
+            }
+        })
+        .await
+        .unwrap_or(false);
+        assert!(got_bad_frame, "oversized deflated frame rejected cleanly");
         server.abort();
     }
 }

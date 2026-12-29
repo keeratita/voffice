@@ -1,0 +1,100 @@
+{
+  "schema": "voffice-soak-40/1",
+  "generatedAt": "2026-12-29T05:23:07.903Z",
+  "scenario": "large",
+  "clients": 40,
+  "activeWalkers": 40,
+  "moveHz": 20,
+  "sfuPolicy": true,
+  "voiceRoles": {
+    "speaker": 3,
+    "speaker:listen_only": 0,
+    "listener": 37,
+    "listener:listen_only": 37
+  },
+  "durationSeconds": 12,
+  "rtt": {
+    "configuredMs": 900,
+    "jitterMs": 0,
+    "samples": 14,
+    "p50": 904,
+    "p95": 905,
+    "max": 905
+  },
+  "tick": {
+    "count": 246,
+    "perSecond": 20.5,
+    "meanUs": 575.34,
+    "p95": {
+      "upperBoundUs": 1000,
+      "bucket": "tick_us_le_1000"
+    },
+    "p99": {
+      "upperBoundUs": 1000,
+      "bucket": "tick_us_le_1000"
+    },
+    "histogram": {
+      "le500": 74,
+      "le1000": 245,
+      "le2000": 246,
+      "le5000": 246,
+      "le10000": 246,
+      "inf": 246
+    }
+  },
+  "egress": {
+    "bytes": 75942048,
+    "bytesPerSecond": 6327449,
+    "mbps": 50.62
+  },
+  "clientsObserved": {
+    "frames": 345852,
+    "framesPerClientPerSecond": 720.4,
+    "bytes": 72984366
+  },
+  "voiceSignalling": {
+    "relayFramesAccepted": 0,
+    "expectedMeetingRelays": 0
+  },
+  "server": {
+    "rssMb": {
+      "count": 25,
+      "p50": 65,
+      "p95": 66,
+      "max": 66
+    },
+    "rssGrowthMb": 1,
+    "cpuPercent": {
+      "count": 25,
+      "p50": 19,
+      "p95": 21,
+      "max": 21
+    }
+  },
+  "metrics": {
+    "presencePushes": 234,
+    "rateLimited": 0,
+    "framesErrored": 0,
+    "movesRejected": 0,
+    "relayFrames": 0,
+    "steadyErrorFrames": 0,
+    "totalErrorFrames": 0,
+    "errorCodes": {}
+  },
+  "budgets": {
+    "clients": 40,
+    "maxTickP95Us": 2000,
+    "maxTickP99Us": 5000,
+    "minTicksPerSecond": 10,
+    "maxRssMb": 180,
+    "maxRssGrowthMb": 20,
+    "maxEgressBytesPerSecond": 8000000,
+    "maxMovesRejected": 0,
+    "maxRateLimited": 0,
+    "maxErrorFrames": 0
+  },
+  "failures": [],
+  "passed": true,
+  "profile": "release",
+  "note": "Walks at 230 px/s, drives the real server's presence, movement, voice-signalling and share-policy paths, and applies optional SFU policy/grants; media RTP is carried by the browser mesh or LiveKit sidecar and is not synthesised here."
+}

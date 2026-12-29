@@ -2,9 +2,112 @@
 // built/parsed by `wire.ts`, join-first handshake, reconnect with jittered
 // backoff 1–30s.
 
-import { buildFrame, parseFrame } from "./wire";
+import {
+  BIN_OPCODE_DEFLATE_JSON,
+  BIN_OPCODE_POSE_BATCH,
+  buildFrame,
+  LIMITS,
+  parseFrame,
+  POSE_BATCH_CAPABILITY,
+  POSE_BIN_CAPABILITY,
+  WS_DEFLATE_CAPABILITY,
+  WS_DEFLATE_MIN_BYTES,
+} from "./wire";
 import type { Frame, PresenceStatus } from "./wire";
 import type { ClientState } from "./state";
+import { decodePoseBatchBinary, salvagePoseBatchFrame } from "./world/poseBatch";
+
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+
+function hasDecompressionStream(): boolean {
+  return typeof DecompressionStream === "function";
+}
+
+function hasCompressionStream(): boolean {
+  return typeof CompressionStream === "function";
+}
+
+function roundCentipx(value: number): number {
+  const rounded = Math.round(value * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}
+
+/** Inflate a raw-deflate UTF-8 JSON envelope while enforcing a hard output cap
+ * so malformed or adversarial payloads cannot expand past `maxBytes`. */
+async function inflateRawBounded(payload: Uint8Array, maxBytes: number): Promise<string | null> {
+  if (!hasDecompressionStream()) return null;
+  const ds = new DecompressionStream("deflate-raw");
+  const writer = ds.writable.getWriter();
+  const copy = new Uint8Array(payload.byteLength);
+  copy.set(payload);
+  const writePromise = writer
+    .write(copy)
+    .then(() => writer.close())
+    .catch(() => {
+      // Truncated/corrupt streams abort the reader below.
+    });
+  const reader = ds.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    await writePromise;
+    if (total === 0) return null;
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return utf8Decoder.decode(merged);
+  } catch {
+    return null;
+  }
+}
+
+/** Deflate an outbound JSON frame into `[0x02][raw-deflate]` if it strictly
+ * shrinks; returns `null` otherwise so callers send plain UTF-8 text. */
+async function deflateRawFrame(text: string): Promise<ArrayBuffer | null> {
+  if (!hasCompressionStream()) return null;
+  const raw = utf8Encoder.encode(text);
+  if (raw.byteLength < WS_DEFLATE_MIN_BYTES) return null;
+  try {
+    const cs = new CompressionStream("deflate-raw");
+    const writer = cs.writable.getWriter();
+    await writer.write(raw);
+    await writer.close();
+    const reader = cs.readable.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      chunks.push(value);
+    }
+    if (total + 1 >= raw.byteLength) return null;
+    const out = new Uint8Array(total + 1);
+    out[0] = BIN_OPCODE_DEFLATE_JSON;
+    let offset = 1;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out.buffer;
+  } catch {
+    return null;
+  }
+}
 
 /** Transport lifecycle surfaced to the HUD: connecting until the server's
  * `welcome` lands, then live; a dropped socket retries with an incrementing
@@ -81,6 +184,9 @@ export class Connection {
   private backoff = 1_000;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private joined = false;
+  private serverSupportsDeflate = false;
+  private decodeQueue: Promise<void> | null = null;
+  private sendChain: Promise<void> | null = null;
   private sendQueue: QueuedFrame[] = [];
   private lastMoveAt = 0;
   private lastSentX: number | null = null;
@@ -191,7 +297,11 @@ export class Connection {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const url = `${proto}//${location.host}/ws`;
     const ws = new WebSocket(url);
+    ws.binaryType = "arraybuffer";
     this.ws = ws;
+    this.serverSupportsDeflate = false;
+    this.decodeQueue = null;
+    this.sendChain = null;
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.backoff = 1_000;
@@ -203,7 +313,18 @@ export class Connection {
       // join position, not the pre-drop last sent)
       this.lastSentX = null;
       this.lastSentY = null;
-      this.send({ v: 1, t: "join", x: this.state.meX, y: this.state.meY, dir: "right" });
+      // Capability-gated protocol features: older servers ignore the extra
+      // join field; older clients omit it and keep receiving legacy presence.
+      const capabilities = [POSE_BATCH_CAPABILITY, POSE_BIN_CAPABILITY];
+      if (hasDecompressionStream()) capabilities.push(WS_DEFLATE_CAPABILITY);
+      this.send({
+        v: 1,
+        t: "join",
+        x: this.state.meX,
+        y: this.state.meY,
+        dir: "right",
+        capabilities,
+      });
       const now = Date.now();
       for (const queued of this.sendQueue.splice(0)) {
         // Stale queued non-position frames expire instead of replaying a
@@ -214,21 +335,53 @@ export class Connection {
     };
     ws.onmessage = (ev: MessageEvent) => {
       if (this.ws !== ws) return;
-      try {
-        const f = parseFrame(String(ev.data));
-        // The join handshake completes only when the server welcomes us —
-        // socket open alone does not mean the room is live.
-        if (f.t === "welcome") this.updateStatus("live", 0);
-        this.cb.onFrame(f);
-      } catch {
-        // garbage/unknown-version frames never wedge the client either
+      const data: unknown = ev.data;
+      if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+        const bytes =
+          data instanceof ArrayBuffer
+            ? new Uint8Array(data)
+            : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const opcode = bytes[0];
+        if (opcode === BIN_OPCODE_POSE_BATCH) {
+          const run = () => {
+            if (this.ws !== ws) return;
+            const poses = decodePoseBatchBinary(bytes, BIN_OPCODE_POSE_BATCH);
+            if (poses) this.cb.onFrame({ v: 1, t: "pose-batch", poses } as Frame);
+          };
+          if (this.decodeQueue) this.enqueueDecode(ws, run);
+          else run();
+          return;
+        }
+        if (opcode === BIN_OPCODE_DEFLATE_JSON) {
+          // Copy synchronously in case the runtime reuses the backing view.
+          const payload = bytes.slice(1);
+          this.enqueueDecode(ws, async () => {
+            const text = await inflateRawBounded(payload, LIMITS.maxFrameBytes);
+            if (this.ws !== ws || text === null) return;
+            this.dispatchText(text);
+          });
+          return;
+        }
+        return;
       }
+      const text = String(data);
+      if (this.decodeQueue) {
+        this.enqueueDecode(ws, () => {
+          if (this.ws !== ws) return;
+          this.dispatchText(text);
+        });
+        return;
+      }
+      this.dispatchText(text);
     };
     ws.onclose = () => {
       // A stale socket from a previous session must never touch the new one.
       if (this.ws !== ws) return;
       this.ws = null;
       this.joined = false;
+      this.serverSupportsDeflate = false;
+      this.decodeQueue = null;
+      this.sendChain = null;
       if (!this.closed) this.scheduleReconnect();
       this.cb.onClose(this.closed ? "normal" : "error");
     };
@@ -260,6 +413,35 @@ export class Connection {
     }, delay);
   }
 
+  private dispatchText(text: string): void {
+    try {
+      const f = parseFrame(text);
+      // The join handshake completes only when the server welcomes us —
+      // socket open alone does not mean the room is live.
+      if (f.t === "welcome") {
+        this.serverSupportsDeflate =
+          Array.isArray(f.capabilities) && f.capabilities.includes(WS_DEFLATE_CAPABILITY);
+        this.updateStatus("live", 0);
+      }
+      this.cb.onFrame(f);
+    } catch {
+      // Ephemeral pose batches degrade per-entry instead of dropping a
+      // whole tick when one alias/coordinate is malformed.
+      const poses = salvagePoseBatchFrame(text);
+      if (poses) this.cb.onFrame({ v: 1, t: "pose-batch", poses } as Frame);
+      // Other garbage/unknown-version frames never wedge the client.
+    }
+  }
+
+  private enqueueDecode(ws: WebSocket, task: () => void | Promise<void>): void {
+    const prev = this.decodeQueue ?? Promise.resolve();
+    const next = prev.then(task).catch(() => {});
+    this.decodeQueue = next;
+    void next.finally(() => {
+      if (this.ws === ws && this.decodeQueue === next) this.decodeQueue = null;
+    });
+  }
+
   send(f: object): void {
     const t = (f as { t?: unknown }).t;
     this.sendRaw(JSON.stringify(f), typeof t === "string" ? t : "");
@@ -267,8 +449,44 @@ export class Connection {
 
   private sendRaw(text: string, kind: string): void {
     if (this.closed) return;
-    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.joined) {
-      this.ws.send(text);
+    const ws = this.ws;
+    if (ws && ws.readyState === WebSocket.OPEN && this.joined) {
+      const shouldCompress =
+        this.serverSupportsDeflate &&
+        kind !== "join" &&
+        kind !== "move" &&
+        text.length >= WS_DEFLATE_MIN_BYTES &&
+        hasCompressionStream();
+      if (shouldCompress || this.sendChain) {
+        const prev = this.sendChain ?? Promise.resolve();
+        const next = prev
+          .then(async () => {
+            if (this.closed || this.ws !== ws || ws.readyState !== WebSocket.OPEN || !this.joined) {
+              return;
+            }
+            if (shouldCompress) {
+              const compressed = await deflateRawFrame(text);
+              if (
+                this.closed ||
+                this.ws !== ws ||
+                ws.readyState !== WebSocket.OPEN ||
+                !this.joined
+              ) {
+                return;
+              }
+              ws.send(compressed ?? text);
+              return;
+            }
+            ws.send(text);
+          })
+          .catch(() => {});
+        this.sendChain = next;
+        void next.finally(() => {
+          if (this.ws === ws && this.sendChain === next) this.sendChain = null;
+        });
+        return;
+      }
+      ws.send(text);
     } else if (!this.joined) {
       // queued until the join handshake completes; Connection.close clears
       // this so an intentional sign-out cannot leak frames into a later login.
@@ -316,6 +534,8 @@ export class Connection {
         sy = ly + (dy / d) * maxStep;
       }
     }
+    sx = roundCentipx(sx);
+    sy = roundCentipx(sy);
     this.lastMoveAt = now;
     this.lastSentX = sx;
     this.lastSentY = sy;
@@ -557,6 +777,9 @@ export class Connection {
   close(): void {
     this.closed = true;
     this.joined = false;
+    this.serverSupportsDeflate = false;
+    this.decodeQueue = null;
+    this.sendChain = null;
     this.sendQueue = [];
     this.unbindNetworkEvents();
     if (this.reconnectTimer) {

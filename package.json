@@ -34,6 +34,7 @@
     "e2e": "bun --bun playwright test --config e2e/playwright.config.ts",
     "perf:100": "bun tooling/perf/client100.ts",
     "soak:100": "bun tooling/perf/soak100.ts",
+    "soak:40": "bun tooling/perf/soak40.ts",
     "install-hooks": "bun tooling/scripts/install-hooks.ts",
     "contract:gen": "cargo run -q --manifest-path server/Cargo.toml -p voffice-contract --bin emit-contract",
     "contract:check": "cargo run -q --manifest-path server/Cargo.toml -p voffice-contract --bin emit-contract -- --check",

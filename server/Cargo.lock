@@ -2740,6 +2740,7 @@ dependencies = [
  "base64",
  "cookie",
  "criterion",
+ "flate2",
  "futures-util",
  "hmac 0.12.1",
  "http-body-util",

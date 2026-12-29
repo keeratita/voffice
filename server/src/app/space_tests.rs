@@ -62,6 +62,7 @@ fn out_frames(h: &SpaceHandle, id: &str) -> Vec<crate::protocol::Frame> {
         .into_iter()
         .filter_map(|e| match e {
             OutEvent::Frame(t) => crate::protocol::Frame::parse(t.as_bytes()).ok(),
+            OutEvent::Binary(_) => None,
         })
         .collect()
 }
@@ -94,15 +95,15 @@ fn prioritized_outbox_drops_presence_before_reliable_frames() {
         let g = h.inner.lock().unwrap();
         let p = g.participants.get("p1").unwrap();
         for i in 0..100 {
-            p.enqueue_raw(std::sync::Arc::from(format!("ctrl{i}")), false);
+            p.enqueue_raw(format!("ctrl{i}"), false);
         }
         for i in 0..156 {
-            p.enqueue_raw(std::sync::Arc::from(format!("pres{i}")), true);
+            p.enqueue_raw(format!("pres{i}"), true);
         }
         assert_eq!(p.outbox.len(), OUTBOX_CAP);
         // persistent backpressure: reliable frames remain, ephemerals shed
         for i in 0..200 {
-            p.enqueue_raw(std::sync::Arc::from(format!("ctrl-n{i}")), false);
+            p.enqueue_raw(format!("ctrl-n{i}"), false);
         }
         assert!(p.outbox.needs_resync(), "overflow schedules a full resync");
         assert!(p.outbox.len() <= OUTBOX_CAP);
@@ -130,14 +131,14 @@ fn byte_budget_prunes_ephemeral_presence_and_keeps_reliable() {
     {
         let g = h.inner.lock().unwrap();
         let p = g.participants.get("p1").unwrap();
-        p.enqueue_raw(std::sync::Arc::from(big_ctrl.clone()), false);
+        p.enqueue_raw(big_ctrl.clone(), false);
         for _ in 0..56 {
-            p.enqueue_raw(std::sync::Arc::from(small_pres.clone()), true);
+            p.enqueue_raw(small_pres.clone(), true);
         }
         assert!(p.outbox.len() < OUTBOX_CAP);
         assert!(p.outbox.bytes().saturating_add(4096) > OUTBOX_BYTE_CAP);
         // incoming reliable frame fits after shedding ephemerals only
-        p.enqueue_raw(std::sync::Arc::from("r".repeat(4096)), false);
+        p.enqueue_raw("r".repeat(4096), false);
         assert!(p.outbox.len() <= OUTBOX_CAP);
         assert!(p.outbox.bytes() <= OUTBOX_BYTE_CAP);
         assert!(p
@@ -338,13 +339,13 @@ fn spatial_interest_sends_near_immediately_and_throttles_distant_moves() {
     assert!(
         bob_frames
             .iter()
-            .any(|OutEvent::Frame(f)| f.contains("\"p1\"")),
+            .any(|ev| matches!(ev, OutEvent::Frame(f) if f.contains("\"p1\""))),
         "nearby peer receives immediate movement delta"
     );
     assert!(
         !cara_frames
             .iter()
-            .any(|OutEvent::Frame(f)| f.contains("\"p1\"")),
+            .any(|ev| matches!(ev, OutEvent::Frame(f) if f.contains("\"p1\""))),
         "distant peer is throttled before DISTANT_PRESENCE_MS"
     );
 
@@ -352,9 +353,204 @@ fn spatial_interest_sends_near_immediately_and_throttles_distant_moves() {
     h.step_at(200 + interest::DISTANT_PRESENCE_MS + 10);
     let cara_summary = h.drain("p3").unwrap();
     assert!(
-        cara_summary
-            .iter()
-            .any(|OutEvent::Frame(f)| f.contains("\"p1\"") && f.contains("410")),
+        cara_summary.iter().any(
+            |ev| matches!(ev, OutEvent::Frame(f) if f.contains("\"p1\"") && f.contains("410"))
+        ),
         "distant peer receives latest position after summary interval"
     );
+}
+
+#[test]
+fn pose_bin_codec_round_trips_and_rejects_invalid_or_out_of_range() {
+    use crate::protocol::{
+        decode_pose_batch_bin, encode_pose_batch_bin, encode_pose_batch_json, PoseDeltaPayload,
+        BIN_OPCODE_POSE_BATCH,
+    };
+
+    let poses = vec![
+        PoseDeltaPayload {
+            u: 1,
+            x: 0.0,
+            y: 0.0,
+            d: 1,
+            r: false,
+        },
+        PoseDeltaPayload {
+            u: 300, // multi-byte ULEB128
+            x: 1234.56,
+            y: 567.89,
+            d: -1,
+            r: true,
+        },
+        PoseDeltaPayload {
+            u: 42,
+            x: 10_485.75,
+            y: 1_800.0,
+            d: 1,
+            r: false,
+        },
+    ];
+    let encoded = encode_pose_batch_bin(&poses).expect("in-range poses encode");
+    assert_eq!(encoded[0], BIN_OPCODE_POSE_BATCH);
+    let json = encode_pose_batch_json(&poses);
+    assert!(
+        encoded.len() < json.len() / 4,
+        "binary batch {}B should be far smaller than JSON {}B",
+        encoded.len(),
+        json.len()
+    );
+    let decoded = decode_pose_batch_bin(&encoded).expect("valid binary batch decodes");
+    assert_eq!(decoded.len(), poses.len());
+    for (got, want) in decoded.iter().zip(&poses) {
+        assert_eq!(got.u, want.u);
+        assert!((got.x - want.x).abs() < 1e-9);
+        assert!((got.y - want.y).abs() < 1e-9);
+        assert_eq!(got.d, want.d);
+        assert_eq!(got.r, want.r);
+    }
+
+    // Out-of-range coordinate returns None so caller falls back to JSON.
+    assert!(encode_pose_batch_bin(&[PoseDeltaPayload {
+        u: 1,
+        x: 10_485.76,
+        y: 10.0,
+        d: 1,
+        r: false,
+    }])
+    .is_none());
+    // Corrupt opcode, reserved bits, truncated body, and trailing garbage fail.
+    let mut bad_opcode = encoded.clone();
+    bad_opcode[0] = 0x7f;
+    assert!(decode_pose_batch_bin(&bad_opcode).is_none());
+    let mut bad_reserved = encoded.clone();
+    bad_reserved[8] |= 0x04;
+    assert!(decode_pose_batch_bin(&bad_reserved).is_none());
+    assert!(decode_pose_batch_bin(&encoded[..encoded.len() - 1]).is_none());
+    let mut trailing = encoded.clone();
+    trailing.push(0x00);
+    assert!(decode_pose_batch_bin(&trailing).is_none());
+    assert!(decode_pose_batch_bin(&[BIN_OPCODE_POSE_BATCH, 0x00]).is_none());
+}
+
+#[test]
+fn ws_deflate_compresses_large_json_and_caps_inflation() {
+    let small = br#"{"v":1,"t":"chat","text":"hi"}"#;
+    assert!(deflate_json_frame(small).is_none());
+
+    let large = format!(
+        r#"{{"v":1,"t":"offer","from":"{}","target":"{}","sdp":"{}","candidate":""}}"#,
+        "a".repeat(64),
+        "b".repeat(64),
+        "a=rtpmap:96 opus/48000/2\r\n".repeat(40)
+    );
+    let compressed = deflate_json_frame(large.as_bytes()).expect("large SDP compresses");
+    assert_eq!(compressed[0], crate::protocol::BIN_OPCODE_DEFLATE_JSON);
+    assert!(compressed.len() * 3 < large.len());
+    let inflated = inflate_json_frame(&compressed[1..], crate::protocol::MAX_FRAME_BYTES)
+        .expect("inflates cleanly");
+    assert_eq!(inflated, large.as_bytes());
+    // Hard output cap rejects payloads exceeding max_bytes (zip-bomb defense).
+    assert!(inflate_json_frame(&compressed[1..], 64).is_none());
+}
+
+#[test]
+fn space_sends_pose_bin_and_deflated_frames_only_to_capable_peers() {
+    use crate::protocol::{decode_pose_batch_bin, BIN_OPCODE_DEFLATE_JSON, BIN_OPCODE_POSE_BATCH};
+
+    let h = test_handle();
+    let now = std::time::SystemTime::now();
+    let mk_sess = |id: &str, user: &str, name: &str| Session {
+        id: id.into(),
+        username: user.into(),
+        name: name.into(),
+        hue: hue_of(user),
+        is_admin: false,
+        created: now,
+        expires: now + std::time::Duration::from_secs(3600),
+    };
+    let a = mk_sess("p_a", "alice", "Alice");
+    let b = mk_sess("p_b", "bob", "Bob");
+    let c = mk_sess("p_c", "cara", "Cara");
+    let caps = JoinCapabilities {
+        pose_batch: true,
+        pose_bin: true,
+        ws_deflate: true,
+    };
+    h.join_at_with_caps(&a, 100, 300.0, 300.0, caps).unwrap();
+    h.join_at_with_caps(&b, 100, 320.0, 300.0, caps).unwrap();
+    h.join_at(&c, 100, 340.0, 300.0).unwrap();
+    h.step_at(150);
+    // Capable joiner received welcome advertising inbound ws-deflate.
+    let b_initial = h.drain("p_b").unwrap();
+    let welcome = b_initial
+        .iter()
+        .filter_map(|ev| match ev {
+            OutEvent::Frame(t) => crate::protocol::Frame::parse(t.as_bytes()).ok(),
+            OutEvent::Binary(data) if data.first() == Some(&BIN_OPCODE_DEFLATE_JSON) => {
+                inflate_json_frame(&data[1..], crate::protocol::MAX_FRAME_BYTES)
+                    .and_then(|raw| crate::protocol::Frame::parse(&raw).ok())
+            }
+            OutEvent::Binary(_) => None,
+        })
+        .find(|f| f.kind == FrameKind::Welcome)
+        .expect("welcome delivered");
+    let wp: WelcomePayload = welcome.payload().unwrap();
+    assert!(wp
+        .capabilities
+        .iter()
+        .any(|cap| cap == crate::protocol::WS_DEFLATE_CAPABILITY));
+    let _ = h.drain("p_a");
+    let _ = h.drain("p_c");
+
+    // Movement-only update: Bob gets binary 0x01 pose-bin; legacy Cara gets JSON presence.
+    h.handle_at(
+        200,
+        "p_a",
+        crate::protocol::Frame::new(
+            FrameKind::Move,
+            serde_json::json!({ "x": 312.34, "y": 300.0, "dir": "right", "run": true }),
+        ),
+    );
+    h.step_at(250);
+    let b_move = h.drain("p_b").unwrap();
+    let bin_pose = b_move
+        .iter()
+        .find_map(|ev| match ev {
+            OutEvent::Binary(data) if data.first() == Some(&BIN_OPCODE_POSE_BATCH) => {
+                decode_pose_batch_bin(data)
+            }
+            _ => None,
+        })
+        .expect("capable peer receives binary pose-bin");
+    assert_eq!(bin_pose.len(), 1);
+    assert!((bin_pose[0].x - 312.34).abs() < 1e-9);
+    assert!(bin_pose[0].r);
+    let c_move = h.drain("p_c").unwrap();
+    assert!(c_move
+        .iter()
+        .all(|ev| matches!(ev, OutEvent::Frame(t) if t.contains("\"t\":\"presence\""))));
+
+    // Large WebRTC SDP offer stays plain JSON inside the actor outbox (deflate
+    // runs off-lock in `infra::ws`), keeping actor ticks free of zlib work.
+    let sdp = "a=rtpmap:96 opus/48000/2\r\n".repeat(40);
+    h.handle_at(
+        300,
+        "p_a",
+        crate::protocol::Frame::new(
+            FrameKind::Offer,
+            serde_json::json!({ "target": "p_b", "sdp": sdp, "candidate": "" }),
+        ),
+    );
+    let b_offer = h.drain("p_b").unwrap();
+    let offer_frame = b_offer
+        .iter()
+        .find_map(|ev| match ev {
+            OutEvent::Frame(t) => crate::protocol::Frame::parse(t.as_bytes()).ok(),
+            _ => None,
+        })
+        .expect("offer queued for target");
+    assert_eq!(offer_frame.kind, FrameKind::Offer);
+    let relay: RelayPayload = offer_frame.payload().unwrap();
+    assert_eq!(relay.from, "p_a");
+    assert_eq!(relay.sdp, sdp);
 }

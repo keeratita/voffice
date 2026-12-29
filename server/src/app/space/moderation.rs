@@ -214,7 +214,7 @@ impl SpaceInner {
         let out: std::sync::Arc<str> =
             std::sync::Arc::from(protocol::Frame::json(FrameKind::Roles, &payload));
         for p in self.participants.values_mut() {
-            p.enqueue_raw(out.clone(), false);
+            p.enqueue_event(OutEvent::Frame(out.clone()), false);
         }
     }
 
@@ -645,6 +645,7 @@ impl SpaceInner {
             }
             self.bans.remove(&username);
             self.dirty_bans = true;
+            self.snapshot_dirty = true;
             self.pending_audit.push((
                 actor_ref,
                 "unban".into(),
@@ -752,6 +753,7 @@ impl SpaceInner {
         }
         self.dirty_claims = true;
         self.dirty_bans = true;
+        self.snapshot_dirty = true;
         self.pending_session_revokes.push(username.clone());
         self.push_claims();
         if role_changed {

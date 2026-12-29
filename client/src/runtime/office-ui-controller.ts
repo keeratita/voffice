@@ -1487,6 +1487,11 @@ export class OfficeUiController {
     }
   }
 
+  /** Logical Region id at a world point (null on open floor). */
+  regionIdAt(x: number, y: number): string | null {
+    return this.regionAt(x, y)?.id ?? null;
+  }
+
   private regionAt(x: number, y: number): Region | null {
     return regionOf(this.regions, x, y);
   }

@@ -168,8 +168,9 @@ bun run e2e                # Playwright E2E (auto-starts an isolated test server
 bun run test:bundle        # production bundle and baked asset budgets
 ```
 
-Extra probes: `bun run bench:rust`, `bun run fuzz`, `bun run ops:test`,
-`bun run baseline`.
+Extra probes: `bun run soak:40` (30–40 CCU walk/talk/share-signalling validation, optional
+`--rtt-ms`/`--rtt-jitter-ms` latency simulation and `--sfu` stage-policy validation),
+`bun run bench:rust`, `bun run fuzz`, `bun run ops:test`, `bun run baseline`.
 
 ## Project layout
 

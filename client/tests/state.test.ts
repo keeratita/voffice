@@ -44,6 +44,30 @@ describe("participants", () => {
     expect(st.participantById("b")?.name).toBe("Maya");
   });
 
+  test("pose-batch resolves the uid alias and cleans up on removal", () => {
+    const st = new ClientState();
+    st.applyPresence({
+      id: "p1", uid: 77, name: "Maya", hue: "h", x: 10, y: 20, dir: "right",
+      mic: false, share: false, guest: false,
+    });
+    expect(st.participantByUid(77)?.id).toBe("p1");
+    const updated = st.applyPose({ u: 77, x: 50.25, y: 60.5, d: -1, r: true });
+    expect(updated).toMatchObject({ id: "p1", x: 50.25, y: 60.5, dir: "left", run: true });
+    expect(st.applyPose({ u: 999, x: 0, y: 0, d: 1 })).toBeUndefined();
+    expect(st.applyPose({ u: 77, x: Number.NaN, y: 60.5, d: 1 })).toBeUndefined();
+    expect(st.participantById("p1")?.x).toBe(50.25);
+    st.removeParticipant("p1");
+    expect(st.participantByUid(77)).toBeUndefined();
+  });
+
+  test("replacing a participant row cleans a stale pose alias", () => {
+    const st = new ClientState();
+    st.addParticipant({ ...p("a", "Alex"), uid: 91 });
+    expect(st.participantByUid(91)?.id).toBe("a");
+    st.addParticipant(p("a", "Alex")); // welcome/reconnect replacement without uid
+    expect(st.participantByUid(91)).toBeUndefined();
+  });
+
   test("applyPresence carries status/text with legacy online defaults", () => {
     const st = new ClientState();
     st.applyPresence({

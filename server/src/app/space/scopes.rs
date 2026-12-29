@@ -11,6 +11,20 @@ impl SpaceInner {
         if moved_sessions.is_empty() {
             return;
         }
+        // A spatial huddle zone can drift without changing the link graph;
+        // scope diffs are rebuilt only when a link or a held zone changed.
+        let mut zone_drift = false;
+        for id in &moved_sessions {
+            let (Some(p), Some(prev)) =
+                (self.participants.get(id), self.voice_zones.get(id).copied())
+            else {
+                continue;
+            };
+            if zone_for(p.x, p.y, Some(prev)) != prev {
+                zone_drift = true;
+                break;
+            }
+        }
         let moved_uids: HashSet<u64> = moved_sessions
             .iter()
             .filter_map(|id| self.participants.get(id).map(|p| p.uid))
@@ -96,7 +110,7 @@ impl SpaceInner {
                 }
             }
         }
-        if changed {
+        if changed || zone_drift {
             self.scopes_dirty = true;
         }
     }
@@ -157,9 +171,14 @@ impl SpaceInner {
         for (region, arrivals) in &region_order {
             let kind = self.map.kind_of(region).unwrap_or("");
             let cap = self.map.cap_of(region).unwrap_or(0) as usize;
+            // Listen-only stage needs a media distributor: with SFU enabled
+            // listeners subscribe to speakers in the LiveKit room. Without
+            // SFU a >10 large-room cohort falls back to bounded spatial
+            // huddles so participants can still talk and share in groups
+            // instead of becoming silent receive-only listeners.
             let area = if cap > 0 {
                 VoiceArea::Bounded(cap)
-            } else if kind == "large" {
+            } else if kind == "large" && self.sfu.is_some() {
                 VoiceArea::AllHands
             } else {
                 VoiceArea::Huddle

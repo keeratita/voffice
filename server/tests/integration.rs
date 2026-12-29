@@ -18,10 +18,11 @@ use voffice_server::protocol::{
     self, ChatKind, ChatPayload, ChatSearchResultsPayload, ClaimPayload, ErrorPayload, Frame,
     FrameKind, HistoryPagePayload, HistoryRequestPayload, KnockOutPayload, KnockPayload,
     KnockResultPayload, MediaStatePayload, ModActionPayload, ModPayload, ModerationAction,
-    ModerationPayload, MovePayload, PodGuestPayload, PodLockPayload, PokePayload, PresencePayload,
-    PresenceStatus, RelayPayload, RoleAction, RolePayload, RolesPayload, ScopePayload,
-    SfuGrantPayload, ShareEventKind, ShareEventPayload, ShareRequestAction, ShareRequestPayload,
-    StageAction, StageActionPayload, StagePayload, StatusPayload, WhisperPayload,
+    ModerationPayload, MovePayload, PodGuestPayload, PodLockPayload, PokePayload, PoseBatchPayload,
+    PresencePayload, PresenceStatus, RelayPayload, RoleAction, RolePayload, RolesPayload,
+    ScopePayload, SfuGrantPayload, ShareEventKind, ShareEventPayload, ShareRequestAction,
+    ShareRequestPayload, StageAction, StageActionPayload, StagePayload, StatusPayload,
+    WhisperPayload,
 };
 use voffice_server::session::{hue_of, Session};
 use voffice_server::space::{OutEvent, SpaceHandle, MAX_WS_PER_SESSION};
@@ -86,6 +87,19 @@ fn frame(kind: FrameKind, v: impl Serialize) -> Frame {
     Frame::new(kind, serde_json::to_value(v).unwrap())
 }
 
+/// Enabled SFU sidecar policy for stage/cohort tests (no network is called
+/// unless a test installs a revoker or the policy only mints grants).
+fn test_sfu_config() -> voffice_server::sfu::SfuConfig {
+    voffice_server::sfu::SfuConfig {
+        url: "wss://sfu.example.test".into(),
+        api_url: "http://127.0.0.1:7880".into(),
+        api_key: "lk-key".into(),
+        api_secret: "test-secret".into(),
+        ttl_seconds: 300,
+        opt_in_scopes: vec![],
+    }
+}
+
 fn mv(x: f64, y: f64) -> Frame {
     frame(
         FrameKind::Move,
@@ -120,6 +134,7 @@ fn out(space: &SpaceHandle, id: &str) -> Vec<Frame> {
         .into_iter()
         .filter_map(|e| match e {
             OutEvent::Frame(t) => Frame::parse(t.as_bytes()).ok(),
+            OutEvent::Binary(_) => None,
         })
         .collect()
 }
@@ -3824,6 +3839,121 @@ async fn relay_is_scope_gated_and_requires_an_offer() {
 }
 
 #[tokio::test]
+async fn ten_peer_mesh_offer_answer_and_ice_burst_stays_inside_relay_budget() {
+    let h = handle("relay-mesh-10");
+    let doc = map::load_and_audit(&h.cfg.map_file).unwrap();
+    // Scan the physical room but keep only points inside the logical meeting
+    // Region (the room geometry extends above its Region by the north face).
+    let spots: Vec<(f64, f64)> = free_spots_in_room(&doc, "meeting1", 24)
+        .into_iter()
+        .filter(|(x, y)| {
+            doc.region_of(*x, *y)
+                .map(|r| r.id == "meeting1")
+                .unwrap_or(false)
+        })
+        .take(10)
+        .collect();
+    assert_eq!(spots.len(), 10, "ten free spots inside meeting1 Region");
+    let ids: Vec<String> = (0..10).map(|i| format!("p{i:02}")).collect();
+    for (i, (x, y)) in spots.iter().enumerate() {
+        let s = sess(&ids[i], &format!("User{i:02}"), false);
+        h.join_at(&s, 1000, *x, *y).unwrap();
+    }
+    h.step_at(1100);
+    for id in &ids {
+        let _ = out(&h, id);
+    }
+    // Each mesh peer negotiates with nine others: offer/answer + four ICE
+    // candidates per side (what a host+reflexive+relay gather produces).
+    let relay = |from: &str, kind: FrameKind, target: &str, body: &str, now: u64| {
+        h.handle_at(
+            now,
+            from,
+            frame(
+                kind,
+                RelayPayload {
+                    from: String::new(),
+                    target: target.into(),
+                    sdp: if kind == FrameKind::Ice {
+                        String::new()
+                    } else {
+                        body.into()
+                    },
+                    candidate: if kind == FrameKind::Ice {
+                        body.into()
+                    } else {
+                        String::new()
+                    },
+                },
+            ),
+        );
+    };
+    // Two full waves: initial bundle-up plus the screen-share video m-line
+    // renegotiation, which repeats the full mesh's offer/answer/ICE volume.
+    for wave in 0..2 {
+        for a in 0..10 {
+            for b in (a + 1)..10 {
+                relay(
+                    &ids[a],
+                    FrameKind::Offer,
+                    &ids[b],
+                    &format!("offer-{wave}"),
+                    2000 + wave,
+                );
+                relay(
+                    &ids[b],
+                    FrameKind::Answer,
+                    &ids[a],
+                    &format!("answer-{wave}"),
+                    2000 + wave,
+                );
+                for k in 0..4 {
+                    relay(
+                        &ids[a],
+                        FrameKind::Ice,
+                        &ids[b],
+                        &format!("a-{wave}-{k}"),
+                        2000 + wave,
+                    );
+                    relay(
+                        &ids[b],
+                        FrameKind::Ice,
+                        &ids[a],
+                        &format!("b-{wave}-{k}"),
+                        2000 + wave,
+                    );
+                }
+            }
+        }
+    }
+    let mut p00_frames = Vec::new();
+    for id in &ids {
+        let frames = out(&h, id);
+        assert!(
+            error_codes(&frames).is_empty(),
+            "{id} must not be rate-limited during a 10-peer mesh negotiation: {:?}",
+            error_codes(&frames)
+        );
+        if id == "p00" {
+            p00_frames = frames;
+        }
+    }
+    let answers = p00_frames
+        .iter()
+        .filter(|f| f.kind == FrameKind::Answer)
+        .count();
+    let ice = p00_frames
+        .iter()
+        .filter(|f| f.kind == FrameKind::Ice)
+        .count();
+    assert_eq!(
+        answers, 18,
+        "p00 collects an answer from every peer per wave"
+    );
+    assert_eq!(ice, 72, "p00 collects four candidates per peer per wave");
+}
+
+#[tokio::test]
 async fn scope_split_emits_the_exact_teardown_list_and_kills_pending_offers() {
     let h = handle("teardown");
     let a = sess("p_a", "Alice", false);
@@ -4268,6 +4398,9 @@ async fn version_mismatch_and_garbage_parse_errors() {
             FrameKind::SfuGrant => {
                 let _: protocol::SfuGrantPayload = f.payload().unwrap();
             }
+            FrameKind::PoseBatch => {
+                let _: protocol::PoseBatchPayload = f.payload().unwrap();
+            }
             FrameKind::Error => {
                 let _: protocol::ErrorPayload = f.payload().unwrap();
             }
@@ -4418,6 +4551,7 @@ async fn capacity_admits_100_ccu_with_headroom_and_refuses_overflow() {
 #[tokio::test]
 async fn large_room_over_10_enters_listen_only_stage_then_rejoins_as_active() {
     let h = handle("stage");
+    h.set_sfu_for_test(Some(test_sfu_config()));
     let root = h.cfg.map_file.clone();
     let doc = map::load_and_audit(&root).unwrap();
     let spots = free_spots_in_room(&doc, "large1", 11);
@@ -4436,14 +4570,13 @@ async fn large_room_over_10_enters_listen_only_stage_then_rejoins_as_active() {
             .iter()
             .map(|(id, frames)| (id.clone(), settled_scope(frames).unwrap_or_default()))
             .collect();
-    // deterministic earliest speakers, everyone else listen-only
+    // deterministic earliest speakers, everyone else listen-only; the
+    // SFU-backed cohort routes stage media through LiveKit so the mesh scope
+    // stays empty for both speakers and listeners.
     let speaker_scope = latest_scope(&frames_by_id["p00"]);
     assert_eq!(speaker_scope.role, "speaker");
     assert!(!speaker_scope.listen_only);
-    assert_eq!(
-        settled["p00"],
-        ["p01", "p02"].into_iter().map(String::from).collect()
-    );
+    assert!(settled["p00"].is_empty());
     let listener_scope = latest_scope(&frames_by_id["p10"]);
     assert_eq!(listener_scope.role, "listener");
     assert!(listener_scope.listen_only);
@@ -4492,6 +4625,153 @@ async fn floor_huddle_partition_never_exceeds_10_and_is_mutual() {
             assert!(by_id[p].contains(id), "partner relation mutual {id}<->{p}");
         }
     }
+}
+
+#[tokio::test]
+async fn mesh_only_large_room_over_ten_partitions_into_bounded_huddles() {
+    let h = handle("large-mesh-huddle");
+    let doc = map::load_and_audit(&h.cfg.map_file).unwrap();
+    let spots = free_spots_in_room(&doc, "large1", 40);
+    let ids: Vec<String> = (0..40).map(|i| format!("p{i:02}")).collect();
+    for (i, (x, y)) in spots.iter().enumerate() {
+        let s = sess(&ids[i], &format!("User{i:02}"), false);
+        h.join_at(&s, 1000, *x, *y).unwrap();
+    }
+    h.step_at(1100);
+    let mut by_id: std::collections::HashMap<String, std::collections::HashSet<String>> =
+        std::collections::HashMap::new();
+    for id in &ids {
+        let frames = out(&h, id);
+        assert!(
+            frames.iter().all(|f| f.kind != FrameKind::Stage),
+            "mesh-only large room must not form a silent listen-only stage"
+        );
+        let scope = latest_scope(&frames);
+        assert_eq!(scope.role, "active");
+        assert!(!scope.listen_only);
+        assert!(settled_scope(&frames).is_some());
+        by_id.insert(id.clone(), settled_scope(&frames).unwrap_or_default());
+    }
+    for (id, partners) in &by_id {
+        assert!(partners.len() <= 9, "scope partners ≤9 for {id}");
+        assert!(!partners.contains(id));
+        for p in partners {
+            assert!(by_id[p].contains(id), "partner relation mutual {id}<->{p}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn pose_batch_compacts_walking_for_capable_clients_and_legacy_keeps_presence() {
+    let h = handle("pose-batch");
+    let a = sess("p_a", "Alice", false);
+    let b = sess("p_b", "Bob", false);
+    let c = sess("p_c", "Cara", false);
+    let d = sess("p_d", "Dan", false);
+    h.join_at_with_capabilities(&a, 100, HALL_A.0, HALL_A.1, true)
+        .unwrap();
+    h.join_at_with_capabilities(&b, 100, HALL_A.0, HALL_A.1, true)
+        .unwrap();
+    h.join_at_with_capabilities(&c, 100, HALL_A.0, HALL_A.1, true)
+        .unwrap();
+    h.join_at(&d, 100, HALL_A.0, HALL_A.1).unwrap();
+    h.step_at(150);
+    let c_initial = out(&h, "p_c");
+    let uid_of = |id: &str| -> u64 {
+        c_initial
+            .iter()
+            .filter(|f| f.kind == FrameKind::Presence)
+            .filter_map(|f| f.payload::<PresencePayload>().ok())
+            .find(|p| p.id == id)
+            .map(|p| p.uid)
+            .expect("initial presence snapshot carries the peer alias")
+    };
+    let (uid_a, uid_b) = (uid_of("p_a"), uid_of("p_b"));
+    assert!(uid_a > 0 && uid_b > 0 && uid_a != uid_b);
+    for id in ["p_a", "p_b", "p_d"] {
+        let _ = out(&h, id);
+    }
+
+    // Two movers in the same tick: the capable recipient gets ONE pose-batch
+    // with both compact quantised poses; the legacy recipient gets the full
+    // presence frames it knows how to parse.
+    h.set_now(200);
+    h.handle_at(200, "p_a", mv(HALL_A.0 + 0.567, HALL_A.1));
+    h.handle_at(200, "p_b", mv(HALL_A.0 + 0.234, HALL_A.1));
+    h.step_at(250);
+    let c_frames = out(&h, "p_c");
+    let batches: Vec<PoseBatchPayload> = c_frames
+        .iter()
+        .filter(|f| f.kind == FrameKind::PoseBatch)
+        .map(|f| f.payload().unwrap())
+        .collect();
+    assert_eq!(batches.len(), 1, "one batch per capable recipient per tick");
+    assert_eq!(batches[0].poses.len(), 2);
+    assert!(
+        c_frames.iter().all(|f| f.kind != FrameKind::Presence),
+        "movement-only updates must not rebuild full presence for capable clients"
+    );
+    let pose_a = batches[0].poses.iter().find(|p| p.u == uid_a).unwrap();
+    assert!((pose_a.x - (HALL_A.0 + 0.57)).abs() < 1e-9);
+    assert_eq!(pose_a.d, 1);
+    assert!(!pose_a.r);
+    let pose_b = batches[0].poses.iter().find(|p| p.u == uid_b).unwrap();
+    assert!((pose_b.x - (HALL_A.0 + 0.23)).abs() < 1e-9);
+
+    // Movers receive each other's poses but never their own.
+    let a_frames = out(&h, "p_a");
+    let a_poses: Vec<PoseBatchPayload> = a_frames
+        .iter()
+        .filter(|f| f.kind == FrameKind::PoseBatch)
+        .map(|f| f.payload().unwrap())
+        .collect();
+    assert_eq!(a_poses.len(), 1);
+    assert_eq!(a_poses[0].poses.len(), 1);
+    assert_eq!(a_poses[0].poses[0].u, uid_b);
+
+    let d_frames = out(&h, "p_d");
+    assert!(
+        d_frames.iter().all(|f| f.kind != FrameKind::PoseBatch),
+        "a legacy join does not advertise pose-batch and keeps legacy frames"
+    );
+    let mut d_presence_ids: Vec<String> = d_frames
+        .iter()
+        .filter(|f| f.kind == FrameKind::Presence)
+        .filter_map(|f| f.payload::<PresencePayload>().ok())
+        .filter(|p| !p.gone)
+        .map(|p| p.id)
+        .collect();
+    d_presence_ids.sort();
+    assert_eq!(d_presence_ids, vec!["p_a".to_string(), "p_b".to_string()]);
+
+    // Non-movement state still travels as full presence to capable clients in
+    // the same tick when the state signature changes.
+    h.handle_at(
+        300,
+        "p_a",
+        frame(
+            FrameKind::Status,
+            StatusPayload {
+                status: PresenceStatus::Busy,
+                text: "focus".into(),
+            },
+        ),
+    );
+    h.step_at(350);
+    let c_state = out(&h, "p_c");
+    let status_frame = c_state
+        .iter()
+        .find_map(|f| {
+            (f.kind == FrameKind::Presence)
+                .then(|| f.payload::<PresencePayload>().ok())
+                .flatten()
+                .filter(|p| p.id == "p_a")
+        })
+        .expect("metadata update still broadcasts full presence");
+    assert_eq!(status_frame.uid, uid_a);
+    assert_eq!(status_frame.status, PresenceStatus::Busy);
+    assert_eq!(status_frame.status_text, "focus");
+    assert!(c_state.iter().all(|f| f.kind != FrameKind::PoseBatch));
 }
 
 #[tokio::test]
@@ -5662,6 +5942,7 @@ async fn chat_attachments_bind_owner_validate_channels_and_purge_with_messages()
 #[tokio::test]
 async fn listen_only_stage_speaker_queue_raise_cancel_yield_and_promotion() {
     let h = handle("stage-queue");
+    h.set_sfu_for_test(Some(test_sfu_config()));
     let root = h.cfg.map_file.clone();
     let doc = map::load_and_audit(&root).unwrap();
     // 12 occupants keep the stage alive (>10) through one speaker leaving.
@@ -5779,9 +6060,9 @@ async fn listen_only_stage_speaker_queue_raise_cancel_yield_and_promotion() {
     assert_eq!(promoted.role, "speaker");
     assert!(!promoted.listen_only);
     let p10_scope = settled_scope(&p10_frames).unwrap_or_default();
-    assert_eq!(
-        p10_scope,
-        ["p01", "p02"].into_iter().map(String::from).collect()
+    assert!(
+        p10_scope.is_empty(),
+        "SFU speaker's media is routed in the LiveKit room, not a mesh scope"
     );
     let yielded = latest_scope(&frame_of("p00"));
     assert_eq!(yielded.role, "listener");
@@ -6276,6 +6557,7 @@ async fn region_session_catch_up_survives_everyone_flood_and_wipes_at_zero_and_p
 #[tokio::test]
 async fn stage_region_chat_routes_to_listeners_and_rejects_nearby_inside() {
     let h = handle("stage-region-chat");
+    h.set_sfu_for_test(Some(test_sfu_config()));
     let root = h.cfg.map_file.clone();
     let doc = map::load_and_audit(&root).unwrap();
     let spots = free_spots_in_room(&doc, "large1", 12);
@@ -6379,6 +6661,61 @@ fn join_at_broadcasts_linearly_without_rebroadcasting_existing_peers() {
         .map(|f| serde_json::from_value(f.payload).unwrap())
         .collect();
     assert_eq!(joiner_presence.len(), 21);
+}
+
+#[tokio::test]
+async fn forty_occupant_large_room_sfu_cohort_has_three_publishers_and_subscribe_only_listeners() {
+    use voffice_server::sfu::SfuConfig;
+    let h = handle("sfu-40");
+    h.set_sfu_for_test(Some(SfuConfig {
+        url: "wss://sfu.example.test".into(),
+        api_url: "http://127.0.0.1:7880".into(),
+        api_key: "lk-key".into(),
+        api_secret: "test-secret".into(),
+        ttl_seconds: 300,
+        opt_in_scopes: vec![],
+    }));
+    let root = h.cfg.map_file.clone();
+    let doc = map::load_and_audit(&root).unwrap();
+    let spots = free_spots_in_room(&doc, "large1", 40);
+    for (i, (x, y)) in spots.iter().enumerate() {
+        let s = sess(&format!("p{i:02}"), &format!("User{i:02}"), false);
+        h.join_at(&s, 1000 + i as u64, *x, *y).unwrap();
+    }
+    h.step_at(2000);
+    let mut publishers = 0;
+    let mut listeners = 0;
+    for i in 0..40 {
+        let frames = out(&h, &format!("p{i:02}"));
+        let grants: Vec<SfuGrantPayload> = frames
+            .into_iter()
+            .filter(|f| f.kind == FrameKind::SfuGrant)
+            .map(|f| f.payload::<SfuGrantPayload>().unwrap())
+            .collect();
+        assert_eq!(grants.len(), 1, "one current grant per occupant");
+        let g = &grants[0];
+        assert_eq!(g.scope_id, "region:large1");
+        assert_eq!(g.room, "voffice-v1:region:large1");
+        assert!(g.can_subscribe);
+        assert!(g.identity.starts_with(&format!("p{i:02}#")));
+        assert!(!g.can_publish_sources.iter().any(|s| s == "camera"));
+        if g.can_publish {
+            publishers += 1;
+            assert_eq!(
+                g.can_publish_sources,
+                vec!["microphone", "screen_share", "screen_share_audio"]
+            );
+        } else {
+            listeners += 1;
+            assert!(g.can_publish_sources.is_empty());
+        }
+        let claims = voffice_server::sfu::decode_jwt_payload(&g.access_token).unwrap();
+        assert_eq!(claims["video"]["canPublish"], g.can_publish);
+        assert_eq!(claims["video"]["canSubscribe"], true);
+        assert_eq!(claims["video"]["canPublishData"], false);
+    }
+    assert_eq!(publishers, 3, "stage speakers may publish");
+    assert_eq!(listeners, 37, "the rest subscribe without publishing");
 }
 
 #[tokio::test]

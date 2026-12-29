@@ -65,6 +65,7 @@ function makeDeps() {
       setPeerMedia: () => {},
       setAvatarStyle: () => {},
       setAvatarHue: () => {},
+      mapBounds: () => ({ w: 3200, h: 1800 }),
     } as unknown as AppDeps["scene"],
     hud: {
       onChat: (n: unknown) => { calls.push("onChat"); notes.push(n); },
@@ -84,6 +85,7 @@ function makeDeps() {
       onError: (e: unknown) => { calls.push("onError"); errors.push(e); },
       renderPlaques: () => {},
       renderDots: () => {},
+      regionIdAt: () => null,
       syncSelfCard: () => calls.push("syncSelfCard"),
       regionSign: () => {},
       setPeerInCall: () => calls.push("setPeerInCall"),
@@ -1003,6 +1005,81 @@ describe("remote seated state frames", () => {
     }));
     expect(deps.state.participantById("p1")?.seat).toBeUndefined();
     expect(motionArgs.at(-1)?.[6]).toBeNull();
+  });
+
+  test("pose-batch applies walking poses and refreshes HUD only across a Region boundary", () => {
+    const { deps, calls, motionArgs } = makeDeps();
+    dispatchFrame(deps, frame("welcome", {
+      id: "me1", name: "Alex", hue: "h", isAdmin: false,
+      mapRef: "/maps/office.json", claims: [],
+    }));
+    const hud = deps.hud as unknown as {
+      regionIdAt: (x: number, y: number) => string | null;
+      renderDots: () => void;
+      renderPlaques: () => void;
+      regionSign: () => void;
+    };
+    hud.regionIdAt = (x) => (x >= 200 ? "large1" : null);
+    hud.renderDots = () => calls.push("renderDots");
+    hud.renderPlaques = () => calls.push("renderPlaques");
+    hud.regionSign = () => calls.push("regionSign");
+    dispatchFrame(deps, frame("presence", {
+      id: "p1", uid: 7, name: "Maya", hue: "h", x: 100, y: 400, dir: "right", run: false,
+      mic: false, share: false,
+    }));
+    calls.length = 0;
+    dispatchFrame(deps, frame("pose-batch", {
+      poses: [{ u: 7, x: 150.5, y: 400, d: -1 }],
+    }));
+    expect(deps.state.participantByUid(7)).toMatchObject({ x: 150.5, y: 400, dir: "left", run: false });
+    expect(motionArgs.at(-1)?.[0]).toBe("p1");
+    expect(calls).not.toContain("renderDots");
+    expect(calls).not.toContain("regionSign");
+    dispatchFrame(deps, frame("pose-batch", {
+      poses: [{ u: 7, x: 250, y: 400, d: 1, r: true }],
+    }));
+    expect(deps.state.participantByUid(7)).toMatchObject({ x: 250, dir: "right", run: true });
+    expect(calls).toContain("renderDots");
+    expect(calls).toContain("renderPlaques");
+    expect(calls).toContain("regionSign");
+  });
+
+  test("pose-batch tolerates corrupt, out-of-map, duplicate and unknown entries", () => {
+    const { deps, motionArgs } = makeDeps();
+    dispatchFrame(deps, frame("welcome", {
+      id: "me1", name: "Alex", hue: "h", isAdmin: false,
+      mapRef: "/maps/office.json", claims: [],
+    }));
+    dispatchFrame(deps, frame("presence", {
+      id: "p1", uid: 7, name: "Maya", hue: "h", x: 100, y: 400, dir: "right", run: false,
+      mic: false, share: false,
+    }));
+    const motionsBefore = motionArgs.length;
+    // No valid entries survive: unknown alias, wrong direction, negative map
+    // bounds and non-finite values all leave the last-known pose untouched.
+    dispatchFrame(deps, frame("pose-batch", {
+      poses: [
+        { u: 999, x: 300, y: 400, d: 1 },
+        { u: 7, x: 120, y: 400, d: 9 },
+        { u: 7, x: -20, y: 400, d: 1 },
+        { u: 7, x: Number.POSITIVE_INFINITY, y: 400, d: 1 },
+      ],
+    }));
+    expect(deps.state.participantByUid(7)).toMatchObject({ x: 100, y: 400, dir: "right" });
+    expect(motionArgs.length).toBe(motionsBefore);
+    // Duplicate uids collapse to the latest valid pose; one scene update runs.
+    dispatchFrame(deps, frame("pose-batch", {
+      poses: [
+        { u: 7, x: 150, y: 405, d: 1 },
+        { u: 7, x: 220, y: 410, d: -1, r: true },
+        { u: 7, x: 40000, y: 410, d: 1 },
+      ],
+    }));
+    // The last entry is finite but off-map for the 3200x1800 fixture, so the
+    // final sanitised/on-map pose stays at the last accepted valid entry.
+    expect(deps.state.participantByUid(7)).toMatchObject({
+      x: 220, y: 410, dir: "left", run: true,
+    });
   });
 
   test("self presence resync passes authoritative seat (or null) to the local scene", () => {

@@ -15,6 +15,8 @@ import { chime } from "./audio";
 import { hexToGlow, hslToHex, PALETTE } from "./colors";
 import { normalizeMessageId, messageTimestamp, parseAttachmentWire } from "./messages";
 import { isDoNotDisturb } from "./presence";
+import { presenceUiChanged, presenceUiSnapshot } from "./world/presenceUi";
+import { filterPoseEntries } from "./world/poseBatch";
 import { overlayBridge } from "./app/overlay-bridge";
 import { statusBridge } from "./app/status-bridge";
 
@@ -205,6 +207,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
           hud.setPeerInCall(p.id, false, false);
           hud.renderDots();
           hud.renderPlaques();
+          hud.regionSign();
           hud.syncSelfCard();
           if (wasWhisperTarget) hud.clearWhisperTo();
         }
@@ -217,6 +220,9 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         // positions from presence and would otherwise
         // under-count by one (my row kept the welcome position)
         const prev = state.participantById(p.id);
+        const prevUi = prev
+          ? presenceUiSnapshot(prev, hud.regionIdAt(state.meX, state.meY))
+          : null;
         state.meX = p.x;
         state.meY = p.y;
         state.applyPresence(p);
@@ -233,14 +239,19 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
           p.x,
           p.y,
           p.dir === "left" ? "left" : "right",
-          p.run,
+          !!p.run,
           p.run ? "walk" : "stand",
           state.participantById(state.meId)?.seat ?? null
         );
-        scene.setPeerMedia(state.meId, p.mic, p.share);
+        scene.setPeerMedia(state.meId, !!p.mic, !!p.share);
         if (prev && prev.hue !== p.hue) scene.setAvatarHue(state.meId, p.hue);
         if (p.style && prev && prev.style !== p.style) scene.setAvatarStyle(state.meId, p.style);
-        hud.regionSign();
+        const nextUi = me ? presenceUiSnapshot(me, hud.regionIdAt(p.x, p.y)) : null;
+        if (nextUi && presenceUiChanged(prevUi, nextUi)) {
+          hud.renderDots();
+          hud.renderPlaques();
+          hud.regionSign();
+        }
         return;
       }
       const known = state.participantById(p.id);
@@ -248,10 +259,21 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       const prevStyle = known?.style;
       const prevName = known?.name;
       const prevShare = known?.share ?? false;
+      // Movement-only presence frames are the hot path (20 Hz per moving
+      // peer): skip sorted roster/plaque/Region-sign rebuilds unless logical
+      // membership or HUD-visible metadata changed.
+      const prevUi = known
+        ? presenceUiSnapshot(known, hud.regionIdAt(known.x, known.y))
+        : null;
       state.applyPresence({
         ...p,
         dir: p.dir === "left" ? "left" : "right",
       });
+      const updated = state.participantById(p.id);
+      const nextUi = updated
+        ? presenceUiSnapshot(updated, hud.regionIdAt(p.x, p.y))
+        : null;
+      const uiChanged = !known || (nextUi !== null && presenceUiChanged(prevUi, nextUi));
       if (prevName !== undefined && prevName !== p.name) {
         scene.setAvatarName(p.id, p.name);
       }
@@ -274,20 +296,64 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         p.x,
         p.y,
         p.dir === "left" ? "left" : "right",
-        p.run,
+        !!p.run,
         p.run ? "walk" : popMotion(state, p.id, p.x, p.y),
         state.participantById(p.id)?.seat ?? null
       );
-      scene.setPeerMedia(p.id, p.mic, p.share);
+      scene.setPeerMedia(p.id, !!p.mic, !!p.share);
       if (p.style && prevStyle !== p.style) scene.setAvatarStyle(p.id, p.style);
       if (prevHue && prevHue !== p.hue) scene.setAvatarHue(p.id, p.hue);
-      hud.renderDots();
-      hud.renderPlaques();
-      // the occupancy chip derives from presence — a peer
-      // entering/leaving my region must move the count even when my scope
-      // doesn't change (e.g. a cap-excluded walker); the fingerprint
-      // inside regionSign makes the per-frame call cheap
-      hud.regionSign();
+      if (uiChanged) {
+        hud.renderDots();
+        hud.renderPlaques();
+        // the occupancy chip derives from presence — a peer entering/leaving
+        // my region (or a metadata change) refreshes it; movement inside the
+        // same Region does not.
+        hud.regionSign();
+      }
+      break;
+    }
+    case "pose-batch": {
+      // Compact per-tick walking poses keyed by participant uID; static
+      // metadata, media flags, seats and Region changes still travel as full
+      // presence frames. Single-pass bounds filtering + dedupe keeps invalid
+      // entries from masking valid poses or teleporting avatars outside the map.
+      let hudChanged = false;
+      const bounds = typeof scene.mapBounds === "function" ? scene.mapBounds() : null;
+      const mapW = bounds?.w ?? Number.POSITIVE_INFINITY;
+      const mapH = bounds?.h ?? Number.POSITIVE_INFINITY;
+      for (const pose of filterPoseEntries(f.poses, mapW, mapH)) {
+        const known = state.participantByUid(pose.u);
+        if (!known || known.id === state.meId) continue;
+        const nextDir = pose.d === -1 ? "left" : "right";
+        const nextRun = !!pose.r;
+        if (
+          known.x === pose.x &&
+          known.y === pose.y &&
+          known.dir === nextDir &&
+          known.run === nextRun
+        ) {
+          continue;
+        }
+        const prevRegion = hud.regionIdAt(known.x, known.y);
+        const updated = state.applyPose(pose);
+        if (!updated) continue;
+        scene.updateAvatarMotion(
+          updated.id,
+          updated.x,
+          updated.y,
+          updated.dir,
+          updated.run,
+          updated.run ? "walk" : popMotion(state, updated.id, updated.x, updated.y),
+          updated.seat ?? null
+        );
+        if (prevRegion !== hud.regionIdAt(updated.x, updated.y)) hudChanged = true;
+      }
+      if (hudChanged) {
+        hud.renderDots();
+        hud.renderPlaques();
+        hud.regionSign();
+      }
       break;
     }
     case "scope": {

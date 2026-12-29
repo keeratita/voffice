@@ -230,10 +230,63 @@ fn app(state: AppState) -> Router {
                 ws::ws_guard,
             )),
         )
+        .route_layer(axum::middleware::from_fn(api_gzip))
         .route_layer(axum::middleware::from_fn(referrer_policy))
         .layer(TraceLayer::new_for_http())
         .fallback(static_fallback)
         .with_state(state)
+}
+
+async fn api_gzip(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    // Only compress JSON/text API responses; skip WebSocket upgrades and
+    // already-encoded/static/image payloads.
+    if req.headers().contains_key(axum::http::header::UPGRADE) {
+        return next.run(req).await;
+    }
+    let wants_gzip = voffice_server::maps::accepts_gzip(req.headers());
+    let path = req.uri().path().to_string();
+    let is_api_only = path != "/" && !path.starts_with("/assets/") && !path.starts_with("/fonts/");
+    let resp = next.run(req).await;
+    if !is_api_only
+        || resp.status() != StatusCode::OK
+        || resp
+            .headers()
+            .contains_key(axum::http::header::CONTENT_ENCODING)
+    {
+        return resp;
+    }
+    let compressible = resp
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.starts_with("application/json") || ct.starts_with("text/"));
+    if !compressible {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    parts.headers.append(
+        axum::http::header::VARY,
+        HeaderValue::from_static("Accept-Encoding"),
+    );
+    if !wants_gzip {
+        return axum::response::Response::from_parts(parts, body);
+    }
+    let Ok(bytes) = axum::body::to_bytes(body, 8 * 1024 * 1024).await else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, MSG_HTTP_NOT_FOUND).into_response();
+    };
+    if let Some(compressed) = voffice_server::maps::gzip_bytes(&bytes) {
+        parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+        parts.headers.insert(
+            axum::http::header::CONTENT_ENCODING,
+            HeaderValue::from_static("gzip"),
+        );
+        axum::response::Response::from_parts(parts, axum::body::Body::from(compressed))
+    } else {
+        axum::response::Response::from_parts(parts, axum::body::Body::from(bytes))
+    }
 }
 
 async fn referrer_policy(

@@ -189,5 +189,8 @@ impl SpaceHandle {
             &self.ban_gate,
             false,
         );
+        let to_notify = g.take_pending_notifies();
+        drop(g);
+        notify_outboxes(to_notify);
     }
 }

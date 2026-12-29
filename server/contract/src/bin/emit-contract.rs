@@ -206,6 +206,7 @@ fn ts_optional(type_name: &str, field: &str) -> bool {
     matches!(
         (type_name, field),
         ("JoinPayload", "dir")
+            | ("WelcomePayload", "capabilities")
             | ("WelcomePayload", "mine")
             | ("WelcomePayload", "style")
             | ("WelcomePayload", "isModerator")
@@ -353,6 +354,30 @@ fn emit_wire_ts() -> String {
     out.push_str(&format!(
         "export const DEFAULT_STYLE = {};\n",
         ts_literal(&Value::String(DEFAULT_STYLE.into()))
+    ));
+    out.push_str(&format!(
+        "export const POSE_BATCH_CAPABILITY = {};\n",
+        ts_literal(&Value::String(POSE_BATCH_CAPABILITY.into()))
+    ));
+    out.push_str(&format!(
+        "export const POSE_BIN_CAPABILITY = {};\n",
+        ts_literal(&Value::String(POSE_BIN_CAPABILITY.into()))
+    ));
+    out.push_str(&format!(
+        "export const WS_DEFLATE_CAPABILITY = {};\n",
+        ts_literal(&Value::String(WS_DEFLATE_CAPABILITY.into()))
+    ));
+    out.push_str(&format!(
+        "export const BIN_OPCODE_POSE_BATCH = {};\n",
+        BIN_OPCODE_POSE_BATCH
+    ));
+    out.push_str(&format!(
+        "export const BIN_OPCODE_DEFLATE_JSON = {};\n",
+        BIN_OPCODE_DEFLATE_JSON
+    ));
+    out.push_str(&format!(
+        "export const WS_DEFLATE_MIN_BYTES = {};\n",
+        WS_DEFLATE_MIN_BYTES
     ));
     let stun = STUN_URLS
         .iter()
@@ -507,9 +532,8 @@ fn emit_wire_ts() -> String {
                 continue;
             }
             if let Some(schema) = by_name.get(*name) {
-                let text = serde_json::to_string_pretty(schema).unwrap();
-                let indented = text.replace('\n', "\n  ");
-                out.push_str(&format!("  {name}: {indented},\n"));
+                let text = serde_json::to_string(schema).unwrap();
+                out.push_str(&format!("  {name}: {text},\n"));
             }
         }
     }
@@ -625,6 +649,25 @@ export function validateFramePayload(kind: string, payload: unknown): boolean {
   });
 }
 
+function isValidPoseBatch(frame: Record<string, unknown>): boolean {
+  const poses = frame.poses;
+  if (!Array.isArray(poses)) return false;
+  for (const key of Object.keys(frame)) {
+    if (key !== "v" && key !== "t" && key !== "poses") return false;
+  }
+  for (let i = 0; i < poses.length; i++) {
+    const item = poses[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const p = item as Record<string, unknown>;
+    if (typeof p.u !== "number" || !Number.isInteger(p.u) || p.u < 0) return false;
+    if (typeof p.x !== "number" || !Number.isFinite(p.x)) return false;
+    if (typeof p.y !== "number" || !Number.isFinite(p.y)) return false;
+    if (typeof p.d !== "number" || !Number.isInteger(p.d) || p.d < -128 || p.d > 127) return false;
+    if (Object.prototype.hasOwnProperty.call(p, "r") && typeof p.r !== "boolean") return false;
+  }
+  return true;
+}
+
 export function parseFrame(text: string): Frame {
   let raw: unknown;
   try {
@@ -640,6 +683,10 @@ export function parseFrame(text: string): Frame {
     throw new Error("bad_frame: missing v or t");
   }
   if (frame.v !== VERSION) throw new Error(`unknown_version ${frame.v}`);
+  if (frame.t === "pose-batch") {
+    if (!isValidPoseBatch(frame)) throw new Error("bad_frame: pose-batch payload");
+    return frame as unknown as Frame;
+  }
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(frame)) {
     if (key !== "v" && key !== "t") payload[key] = value;

@@ -10,7 +10,7 @@ impl SpaceInner {
         now: u64,
     ) -> Result<(), ErrorPayload> {
         let m: MovePayload = frame
-            .payload()
+            .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOVE))?;
         // Validate an optional seat reference before rate/position work so
         // a seat-only change survives move-rate coalescing and invalid seat ids

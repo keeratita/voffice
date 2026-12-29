@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { inflateRawSync } from "node:zlib";
 import WebSocket from "ws";
 import { SOAK40_BUDGETS } from "./budgets.ts";
 import { cookiePair, INVITE, ROOT, startServer, summarize } from "./shared.ts";
@@ -393,7 +394,7 @@ async function connectBots(
                 x: lane.x,
                 y: lane.y,
                 dir: "right",
-                capabilities: ["pose-batch"],
+                capabilities: ["pose-batch", "pose-bin", "ws-deflate"],
               })
             );
           });
@@ -402,9 +403,19 @@ async function connectBots(
             const raw = typeof data === "string" ? data : (data as Buffer);
             const buffer = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
             stats.bytes += buffer.length;
-            // Only control frames need parsing; presence deltas are counted
-            // by the WebSocket reader so the driver itself stays cheap.
-            const text = buffer.toString("latin1");
+            // Opcode 0x01 is compact binary pose-bin (no parsing needed in the
+            // load driver); opcode 0x02 is raw-deflate JSON.
+            if (buffer[0] === 0x01) return;
+            let text: string;
+            if (buffer[0] === 0x02) {
+              try {
+                text = inflateRawSync(buffer.subarray(1)).toString("latin1");
+              } catch {
+                return;
+              }
+            } else {
+              text = buffer.toString("latin1");
+            }
             if (text.includes('"t":"welcome"')) {
               stats.welcome++;
               try {

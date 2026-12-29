@@ -214,7 +214,7 @@ impl SpaceInner {
         let out: std::sync::Arc<str> =
             std::sync::Arc::from(protocol::Frame::json(FrameKind::Roles, &payload));
         for p in self.participants.values_mut() {
-            p.enqueue_raw(out.clone(), false);
+            p.enqueue_event(OutEvent::Frame(out.clone()), false);
         }
     }
 

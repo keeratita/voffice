@@ -134,6 +134,7 @@ fn out(space: &SpaceHandle, id: &str) -> Vec<Frame> {
         .into_iter()
         .filter_map(|e| match e {
             OutEvent::Frame(t) => Frame::parse(t.as_bytes()).ok(),
+            OutEvent::Binary(_) => None,
         })
         .collect()
 }

@@ -16,7 +16,7 @@ import { hexToGlow, hslToHex, PALETTE } from "./colors";
 import { normalizeMessageId, messageTimestamp, parseAttachmentWire } from "./messages";
 import { isDoNotDisturb } from "./presence";
 import { presenceUiChanged, presenceUiSnapshot } from "./world/presenceUi";
-import { sanitizePoseEntries } from "./world/poseBatch";
+import { filterPoseEntries } from "./world/poseBatch";
 import { overlayBridge } from "./app/overlay-bridge";
 import { statusBridge } from "./app/status-bridge";
 
@@ -316,34 +316,25 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
     case "pose-batch": {
       // Compact per-tick walking poses keyed by participant uID; static
       // metadata, media flags, seats and Region changes still travel as full
-      // presence frames. Sanitise per entry so one damaged pose cannot drop
-      // the tick or teleport an avatar outside the map; keep the last valid
-      // pose on ignored entries.
+      // presence frames. Single-pass bounds filtering + dedupe keeps invalid
+      // entries from masking valid poses or teleporting avatars outside the map.
       let hudChanged = false;
       const bounds = typeof scene.mapBounds === "function" ? scene.mapBounds() : null;
       const mapW = bounds?.w ?? Number.POSITIVE_INFINITY;
       const mapH = bounds?.h ?? Number.POSITIVE_INFINITY;
-      const rawPoses: unknown = Array.isArray(f.poses) ? f.poses : [];
-      // Filter off-map/non-finite entries BEFORE dedupe so a corrupt later
-      // duplicate cannot mask an earlier valid pose.
-      const inBounds = (rawPoses as unknown[]).filter((pose) => {
-        if (!pose || typeof pose !== "object") return false;
-        const x = (pose as { x?: unknown }).x;
-        const y = (pose as { y?: unknown }).y;
-        return (
-          typeof x === "number" &&
-          typeof y === "number" &&
-          Number.isFinite(x) &&
-          Number.isFinite(y) &&
-          x >= 0 &&
-          y >= 0 &&
-          x <= mapW &&
-          y <= mapH
-        );
-      });
-      for (const pose of sanitizePoseEntries(inBounds)) {
+      for (const pose of filterPoseEntries(f.poses, mapW, mapH)) {
         const known = state.participantByUid(pose.u);
         if (!known || known.id === state.meId) continue;
+        const nextDir = pose.d === -1 ? "left" : "right";
+        const nextRun = !!pose.r;
+        if (
+          known.x === pose.x &&
+          known.y === pose.y &&
+          known.dir === nextDir &&
+          known.run === nextRun
+        ) {
+          continue;
+        }
         const prevRegion = hud.regionIdAt(known.x, known.y);
         const updated = state.applyPose(pose);
         if (!updated) continue;

@@ -77,6 +77,7 @@ fn drain(h: &SpaceHandle, id: &str) -> Vec<Frame> {
         .into_iter()
         .filter_map(|e| match e {
             voffice_server::space::OutEvent::Frame(t) => Frame::parse(t.as_bytes()).ok(),
+            voffice_server::space::OutEvent::Binary(_) => None,
         })
         .collect()
 }
@@ -185,6 +186,7 @@ async fn randomized_churn_replay_equals_fresh_snapshot_and_idle_ticks_are_empty(
                         voffice_server::space::OutEvent::Frame(t) => {
                             Frame::parse(t.as_bytes()).ok()
                         }
+                        voffice_server::space::OutEvent::Binary(_) => None,
                     })
                     .collect();
                 apply_scope(&frames, replay.get_mut(id).unwrap());

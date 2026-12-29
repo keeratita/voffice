@@ -758,7 +758,11 @@ impl SpaceInner {
             return;
         };
         self.snapshot_dirty = true;
-        p.outbox.close();
+        if reason == "replaced" {
+            p.outbox.close_with(protocol::WS_CLOSE_REPLACED, "replaced");
+        } else {
+            p.outbox.close();
+        }
         // Defensive position-restore guarantee: remember the participant's
         // last coordinates even if their freshest position was server-relocated
         // or they left without a final move frame settling.
@@ -1823,11 +1827,15 @@ impl SpaceHandle {
     }
 
     /// Drain a known `SessionOutbox` without re-reading the outboxes map lock
-    /// on the hot path; cleans up the registry entry once closed.
+    /// on the hot path; cleans up the registry entry once closed, without
+    /// clobbering a replacement socket that already took over the same id.
     pub fn drain_outbox(&self, outbox: &SessionOutbox, session_id: &str) -> Option<Vec<OutEvent>> {
         let drained = outbox.drain();
         if drained.is_none() {
-            self.outboxes.write().unwrap().remove(session_id);
+            let mut map = self.outboxes.write().unwrap();
+            if map.get(session_id).is_some_and(|cur| cur.same_as(outbox)) {
+                map.remove(session_id);
+            }
         }
         drained
     }

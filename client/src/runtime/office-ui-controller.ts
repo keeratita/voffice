@@ -293,6 +293,7 @@ export class OfficeUiController {
         this.conn.sendPodLock(region, false);
         this.toast(`Unlocked ${this.podController.podLabel(region)} (keeper override)`, this.state.meHue);
       },
+      reconnect: () => this.conn.connect(),
     });
 
     overlayBridge.register({

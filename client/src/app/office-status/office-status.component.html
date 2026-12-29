@@ -65,6 +65,15 @@
     [class.is-hidden]="!connectionVisible()"
     [class.show]="connectionVisible()"
   >{{ connectionLabel() }}</span>
+  @if (connectionVisible() && connectionReplaced()) {
+    <button
+      id="reconnectBtn"
+      class="chip-btn reconnect-btn"
+      type="button"
+      aria-label="Take over this session on this device"
+      (click)="onReconnect()"
+    >Use here</button>
+  }
 </header>
 <section
   id="knockPrompts"

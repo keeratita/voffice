@@ -379,6 +379,10 @@ fn emit_wire_ts() -> String {
         "export const WS_DEFLATE_MIN_BYTES = {};\n",
         WS_DEFLATE_MIN_BYTES
     ));
+    out.push_str(&format!(
+        "export const WS_CLOSE_REPLACED = {};\n",
+        WS_CLOSE_REPLACED
+    ));
     let stun = STUN_URLS
         .iter()
         .map(|u| ts_literal(&Value::String((*u).into())))

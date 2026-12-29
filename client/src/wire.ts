@@ -11,6 +11,7 @@ export const WS_DEFLATE_CAPABILITY = "ws-deflate";
 export const BIN_OPCODE_POSE_BATCH = 1;
 export const BIN_OPCODE_DEFLATE_JSON = 2;
 export const WS_DEFLATE_MIN_BYTES = 256;
+export const WS_CLOSE_REPLACED = 4001;
 export const STUN_URLS = ["stun:stun.l.google.com:19302", "stun:global.stun.twilio.com:3478"] as const;
 export const REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "👀"] as const;
 export const LIMITS = {

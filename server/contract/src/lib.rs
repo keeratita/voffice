@@ -267,6 +267,11 @@ pub const BIN_OPCODE_POSE_BATCH: u8 = 0x01;
 pub const BIN_OPCODE_DEFLATE_JSON: u8 = 0x02;
 /// Minimum serialized JSON frame size before `ws-deflate` is attempted.
 pub const WS_DEFLATE_MIN_BYTES: usize = 256;
+/// WebSocket close code sent when another tab or device replaces this session's
+/// active avatar (RFC 6455 application range `4000..=4999`). Clients treat
+/// this close as terminal and wait for explicit user takeover instead of
+/// auto-reconnecting.
+pub const WS_CLOSE_REPLACED: u16 = 4001;
 /// Maximum pose entries allowed in a single binary `pose-batch` frame.
 pub const MAX_POSE_BATCH_POSES: usize = 256;
 /// 20-bit unsigned centipixel range (0.00..=10,485.75 px).

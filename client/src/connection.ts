@@ -10,6 +10,7 @@ import {
   parseFrame,
   POSE_BATCH_CAPABILITY,
   POSE_BIN_CAPABILITY,
+  WS_CLOSE_REPLACED,
   WS_DEFLATE_CAPABILITY,
   WS_DEFLATE_MIN_BYTES,
 } from "./wire";
@@ -111,12 +112,13 @@ async function deflateRawFrame(text: string): Promise<ArrayBuffer | null> {
 
 /** Transport lifecycle surfaced to the HUD: connecting until the server's
  * `welcome` lands, then live; a dropped socket retries with an incrementing
- * attempt counter, or parks as offline while the browser reports no network. */
-export type ConnectionPhase = "connecting" | "live" | "reconnecting" | "offline";
+ * attempt counter, parks as offline while the browser reports no network, or
+ * parks as replaced when another tab/device takes over the account's avatar. */
+export type ConnectionPhase = "connecting" | "live" | "reconnecting" | "offline" | "replaced";
 
 export interface ConnectionStatus {
   phase: ConnectionPhase;
-  /** Reconnect attempt number (0 while connecting or live). */
+  /** Reconnect attempt number (0 while connecting, live, or replaced). */
   attempt: number;
 }
 
@@ -131,6 +133,8 @@ export function connectionStatusLabel(status: ConnectionStatus): string {
       return `Reconnecting (${Math.max(1, status.attempt)})…`;
     case "offline":
       return "Offline";
+    case "replaced":
+      return "Open elsewhere";
   }
 }
 
@@ -145,6 +149,8 @@ export function connectionPausedLabel(status: ConnectionStatus): string | null {
       return `Reconnecting (${Math.max(1, status.attempt)}) — chat paused`;
     case "offline":
       return "Offline — chat paused until you reconnect";
+    case "replaced":
+      return "Open in another tab or device — click Use here to reconnect";
   }
 }
 
@@ -224,7 +230,7 @@ export class Connection {
   }
 
   private readonly onBrowserOffline = (): void => {
-    if (this.closed) return;
+    if (this.closed || this.phase === "replaced") return;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -374,7 +380,7 @@ export class Connection {
       }
       this.dispatchText(text);
     };
-    ws.onclose = () => {
+    ws.onclose = (ev?: CloseEvent) => {
       // A stale socket from a previous session must never touch the new one.
       if (this.ws !== ws) return;
       this.ws = null;
@@ -382,6 +388,18 @@ export class Connection {
       this.serverSupportsDeflate = false;
       this.decodeQueue = null;
       this.sendChain = null;
+      if (!this.closed && ev?.code === WS_CLOSE_REPLACED) {
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
+        this.sendQueue = [];
+        this.updateStatus("replaced", 0);
+        // Treat takeover replacement like a normal close so media stops
+        // cleanly and does not silently re-arm on manual reconnect.
+        this.cb.onClose("normal");
+        return;
+      }
       if (!this.closed) this.scheduleReconnect();
       this.cb.onClose(this.closed ? "normal" : "error");
     };
@@ -448,7 +466,7 @@ export class Connection {
   }
 
   private sendRaw(text: string, kind: string): void {
-    if (this.closed) return;
+    if (this.closed || this.phase === "replaced") return;
     const ws = this.ws;
     if (ws && ws.readyState === WebSocket.OPEN && this.joined) {
       const shouldCompress =

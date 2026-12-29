@@ -112,6 +112,7 @@ export class MiniModeComponent {
     const phase = this.status.connectionPhase();
     if (phase === "live") return "";
     if (phase === "offline") return "Offline — voice controls paused";
+    if (phase === "replaced") return "Open elsewhere — voice controls paused";
     const label = connectionStatusLabel({ phase, attempt: this.status.connectionAttempt() });
     return label;
   });

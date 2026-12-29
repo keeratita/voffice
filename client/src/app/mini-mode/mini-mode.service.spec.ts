@@ -327,6 +327,14 @@ describe("MiniModeService (Document PiP lifecycle)", () => {
     pipWindow = makePipWindow();
     requestWindow.mockResolvedValue(pipWindow as unknown as Window);
     await openMini();
+    status.setConnection({ phase: "replaced", attempt: 0 });
+    await waitFor(() => !mini.open());
+    expect(toast.toasts().some((t) => t.text.includes("open elsewhere"))).toBe(true);
+    status.setConnection({ phase: "live", attempt: 0 });
+
+    pipWindow = makePipWindow();
+    requestWindow.mockResolvedValue(pipWindow as unknown as Window);
+    await openMini();
     presenter.setPipActive(true);
     await waitFor(() => !mini.open());
     expect(toast.toasts().some((t) => t.text.includes("Presenter PiP"))).toBe(true);

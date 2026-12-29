@@ -706,6 +706,20 @@ describe("OfficeStatusComponent (Angular status chrome)", () => {
     await settle();
     expect(chip.getAttribute("data-phase")).toBe("offline");
     expect(chip.textContent?.trim()).toBe("Offline");
+    expect(root().querySelector("#reconnectBtn")).toBeNull();
+
+    let reconnected = 0;
+    bridge.register({ reconnect: () => reconnected++ });
+    bridge.setConnection({ phase: "replaced", attempt: 0 });
+    await settle();
+    expect(chip.classList.contains("is-hidden")).toBe(false);
+    expect(chip.getAttribute("data-phase")).toBe("replaced");
+    expect(chip.textContent?.trim()).toBe("Open elsewhere");
+    const takeOver = root().querySelector("#reconnectBtn") as HTMLButtonElement | null;
+    expect(takeOver).not.toBeNull();
+    expect(takeOver?.textContent?.trim()).toBe("Use here");
+    takeOver?.click();
+    expect(reconnected).toBe(1);
 
     bridge.resetSession();
     await settle();

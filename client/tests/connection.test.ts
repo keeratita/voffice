@@ -13,7 +13,13 @@ import {
   QUEUE_TTL_MS,
 } from "../src/connection";
 import { ClientState } from "../src/state";
-import { BIN_OPCODE_DEFLATE_JSON, BIN_OPCODE_POSE_BATCH, LIMITS, type Frame } from "../src/wire";
+import {
+  BIN_OPCODE_DEFLATE_JSON,
+  BIN_OPCODE_POSE_BATCH,
+  LIMITS,
+  WS_CLOSE_REPLACED,
+  type Frame,
+} from "../src/wire";
 
 class FakeWS {
   static OPEN = 1;
@@ -23,7 +29,7 @@ class FakeWS {
   sent: Array<string | ArrayBuffer> = [];
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string | ArrayBuffer | Uint8Array }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((ev?: { code?: number; reason?: string }) => void) | null = null;
   onerror: (() => void) | null = null;
   constructor(public url: string) {
     FakeWS.instances.push(this);
@@ -334,6 +340,61 @@ describe("reconnect", () => {
     expect(FakeWS.instances).toHaveLength(1); // no reconnect
     expect(closed).toHaveBeenCalled();
   });
+
+  test("replaced close code stops auto-reconnect, ignores network events, and allows manual takeover", () => {
+    vi.useFakeTimers();
+    const listeners = new Map<string, Set<() => void>>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, fn: () => void) => {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        listeners.get(type)?.delete(fn);
+      },
+    });
+    const fire = (type: string) => {
+      for (const fn of listeners.get(type) ?? []) fn();
+    };
+
+    const statuses: ConnectionStatus[] = [];
+    const closeKinds: Array<"normal" | "error" | "auth"> = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: () => {},
+      onClose: (kind) => closeKinds.push(kind),
+      onStatus: (status) => statuses.push(status),
+    });
+
+    conn.connect();
+    const ws1 = openSocket();
+    deliver(ws1, WELCOME);
+    expect(conn.status).toEqual({ phase: "live", attempt: 0 });
+
+    ws1.onclose!({ code: WS_CLOSE_REPLACED, reason: "replaced" });
+    expect(conn.status).toEqual({ phase: "replaced", attempt: 0 });
+    expect(statuses.at(-1)).toEqual({ phase: "replaced", attempt: 0 });
+    expect(closeKinds).toEqual(["normal"]);
+
+    conn.sendChat("everyone", "must not queue while replaced");
+    fire("offline");
+    fire("online");
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWS.instances).toHaveLength(1); // no auto-reconnect loop
+    expect(conn.status).toEqual({ phase: "replaced", attempt: 0 });
+
+    // Explicit user takeover opens a fresh socket and drops stale frames.
+    conn.connect();
+    expect(FakeWS.instances).toHaveLength(2);
+    const ws2 = FakeWS.instances[1];
+    ws2.readyState = FakeWS.OPEN;
+    ws2.onopen!();
+    expect(ws2.sent).toHaveLength(1);
+    expect(ws2.sent[0]).toContain('"t":"join"');
+    deliver(ws2, WELCOME);
+    expect(conn.status).toEqual({ phase: "live", attempt: 0 });
+    conn.close();
+  });
 });
 
 describe("connection status (V4)", () => {
@@ -566,11 +627,13 @@ describe("connection status (V4)", () => {
     expect(connectionStatusLabel({ phase: "live", attempt: 0 })).toBe("Live");
     expect(connectionStatusLabel({ phase: "reconnecting", attempt: 3 })).toBe("Reconnecting (3)…");
     expect(connectionStatusLabel({ phase: "offline", attempt: 1 })).toBe("Offline");
+    expect(connectionStatusLabel({ phase: "replaced", attempt: 0 })).toBe("Open elsewhere");
     expect(connectionPausedLabel({ phase: "live", attempt: 0 })).toBeNull();
     expect(connectionPausedLabel({ phase: "reconnecting", attempt: 2 })).toContain(
       "Reconnecting (2)"
     );
     expect(connectionPausedLabel({ phase: "offline", attempt: 2 })).toContain("Offline");
+    expect(connectionPausedLabel({ phase: "replaced", attempt: 0 })).toContain("Use here");
   });
 });
 

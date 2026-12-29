@@ -69,6 +69,7 @@ struct OutboxQueue {
     queue: VecDeque<QueuedFrame>,
     bytes: usize,
     closed: bool,
+    close_info: Option<(u16, &'static str)>,
 }
 
 impl OutboxQueue {
@@ -183,6 +184,31 @@ impl SessionOutbox {
                 .closed = true;
         }
         self.inner.notify.notify_one();
+    }
+
+    pub(super) fn close_with(&self, code: u16, reason: &'static str) {
+        {
+            let mut q = self
+                .inner
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            q.closed = true;
+            q.close_info.get_or_insert((code, reason));
+        }
+        self.inner.notify.notify_one();
+    }
+
+    pub fn close_info(&self) -> Option<(u16, &'static str)> {
+        self.inner
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .close_info
+    }
+
+    pub(super) fn same_as(&self, other: &SessionOutbox) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
     }
 
     pub(super) fn needs_resync(&self) -> bool {

@@ -982,6 +982,11 @@ button, input, select, textarea { font-family: inherit; }
 }
 .zone-cue.show { opacity: 1; transform: translate(-50%, 0); }
 .character-cue { top: 118px; }
+/* The live voice group strip owns the lane just below the region sign; while
+ it is open, transient cues move below it so entering-region notices are not
+ covered by the group chips. */
+body.is-group-strip-open .zone-cue { top: 118px; }
+body.is-group-strip-open .character-cue { top: 152px; }
 
 /* ============ self card ============ */
 .self-card {
@@ -3680,6 +3685,8 @@ body:has(#chatLedger:not(.is-hidden)) .hint { display: none; }
   .region-sign .editor-btn-entry { display: none; }
   .zone-cue { top: calc(62px + env(safe-area-inset-top)); max-width: calc(100vw - 32px); }
   .character-cue { top: calc(100px + env(safe-area-inset-top)); }
+  body.is-group-strip-open .zone-cue { top: calc(110px + env(safe-area-inset-top)); }
+  body.is-group-strip-open .character-cue { top: calc(148px + env(safe-area-inset-top)); }
   .self-card .you-tag { flex: 0 0 auto; }
   .self-card .who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .self-actions .tool:nth-child(4) { margin-left: 0; }

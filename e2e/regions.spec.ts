@@ -98,6 +98,16 @@ test("coffee shop acts as open floor; red-box open regions act as Regions withou
         zoneCue: "Entering Espresso Bar",
       });
 
+    // The open lane for the region cue must clear the live voice group strip
+    // beneath the region sign when both are present on region entry.
+    const cueLanes = await page.evaluate(() => {
+      const strip = document.getElementById("groupStrip")?.getBoundingClientRect();
+      const cue = document.getElementById("zoneCue")?.getBoundingClientRect();
+      return strip && cue ? { stripBottom: strip.bottom, cueTop: cue.top } : null;
+    });
+    expect(cueLanes).not.toBeNull();
+    expect(cueLanes!.cueTop).toBeGreaterThanOrEqual(cueLanes!.stripBottom);
+
     // Crossing into an office lounge region triggers its own zone cue.
     await placeAndSign(page, 1040, 170);
     await expect

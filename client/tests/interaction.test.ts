@@ -355,6 +355,12 @@ describe("main-client interaction markup + target/accessibility checks", () => {
     expect(CSS).toMatch(/\.preview-modes \.mode-btn:focus-visible/);
     expect(CSS).toMatch(/\.customizer\.closing/);
     expect(CSS).toMatch(/\.zone-cue\.show/);
+    // Entering-region/character cues step below the live voice group strip
+    // lane instead of rendering underneath its chips.
+    expect(CSS).toMatch(/body\.is-group-strip-open \.zone-cue \{ top: 118px; \}/);
+    expect(CSS).toMatch(/body\.is-group-strip-open \.character-cue \{ top: 152px; \}/);
+    expect(CSS).toMatch(/body\.is-group-strip-open \.zone-cue \{ top: calc\(110px \+ env\(safe-area-inset-top\)\); \}/);
+    expect(CSS).toMatch(/body\.is-group-strip-open \.character-cue \{ top: calc\(148px \+ env\(safe-area-inset-top\)\); \}/);
     // Visual customizer layout: vertical tabs, 2×2 preview grid, pixel thumbnails/swatches.
     expect(CSS).toMatch(/\.char-tab-list \{[\s\S]*?flex-direction: column;/);
     expect(CSS).toMatch(/\.char-tab \{[\s\S]*?min-height: 34px;/);

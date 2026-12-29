@@ -497,6 +497,7 @@ impl SpaceInner {
             p.dir = "right".into();
             p.run = false;
             p.last_move_at = now;
+            p.move_budget = MOVE_BUDGET_MAX_PX;
             p.last_seen = now;
             p.mic = false;
             p.share = false;

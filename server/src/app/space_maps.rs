@@ -70,6 +70,7 @@ impl SpaceHandle {
                 p.x = nx;
                 p.y = ny;
                 p.last_move_at = now;
+                p.move_budget = MOVE_BUDGET_MAX_PX;
                 p.last_seen = now;
                 if !seat_valid {
                     p.seat.clear();

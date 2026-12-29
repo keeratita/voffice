@@ -296,7 +296,7 @@ pub fn client_ip(headers: &axum::http::HeaderMap) -> String {
 
 /// Direct test/legacy entry (account throttle only; no request headers).
 pub async fn login(State(state): State<AppState>, Json(body): Json<LoginBody>) -> Response {
-    login_core(state, body, None).await
+    login_core(state, body, None, None).await
 }
 
 /// HTTP route entry: per-IP + per-account sliding-window throttle.
@@ -305,14 +305,20 @@ pub async fn login_http(
     headers: axum::http::HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Response {
-    login_core(state, body, Some(client_ip(&headers))).await
+    login_core(state, body, Some(client_ip(&headers)), None).await
 }
 
-async fn login_core(state: AppState, body: LoginBody, ip: Option<String>) -> Response {
+async fn login_core(
+    state: AppState,
+    body: LoginBody,
+    ip: Option<String>,
+    at: Option<u64>,
+) -> Response {
+    let now = at.unwrap_or_else(crate::limits::now_ms);
     // 0. bounded login throttle: per source IP first (protects Argon2 workers
     // from credential-stuffing storms), then per account.
     if let Some(ip) = &ip {
-        if !state.login_limiter.allow_ip(ip) {
+        if !state.login_limiter.allow_ip_at(ip, now) {
             tracing::warn!(
                 ip = %mask_name(&state.cfg.session_secret, ip),
                 "login: IP throttled"
@@ -330,7 +336,7 @@ async fn login_core(state: AppState, body: LoginBody, ip: Option<String>) -> Res
     } else {
         username.clone()
     };
-    if !state.login_limiter.allow(&throttle_key) {
+    if !state.login_limiter.allow_at(&throttle_key, now) {
         tracing::warn!(
             user = %mask_name(&state.cfg.session_secret, &throttle_key),
             "login: throttled"
@@ -911,23 +917,30 @@ mod tests {
             }),
         )
         .await;
+        // Pin the limiter clock so slow Argon2 workers under parallel CI load
+        // cannot age the 10-attempt window out mid-test.
+        let now = 1_000;
         for _ in 0..10 {
-            let resp = login(
-                State(st.clone()),
-                Json(LoginBody {
+            let resp = login_core(
+                st.clone(),
+                LoginBody {
                     username: "maya".into(),
                     password: "wrong-password".into(),
-                }),
+                },
+                None,
+                Some(now),
             )
             .await;
             assert_eq!(resp.status(), axum::http::StatusCode::UNAUTHORIZED);
         }
-        let resp = login(
-            State(st),
-            Json(LoginBody {
+        let resp = login_core(
+            st,
+            LoginBody {
                 username: "maya".into(),
                 password: "pw-123456".into(),
-            }),
+            },
+            None,
+            Some(now),
         )
         .await;
         assert_eq!(resp.status(), axum::http::StatusCode::TOO_MANY_REQUESTS);

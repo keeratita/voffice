@@ -8,7 +8,7 @@
 FROM rust:1.97-bookworm AS build
 WORKDIR /app
 # Cache Cargo's dependency compilation against the real workspace manifests.
-COPY server/Cargo.toml server/Cargo.lock ./server/
+COPY server/Cargo.toml server/Cargo.lock server/build.rs ./server/
 COPY server/contract ./server/contract
 COPY server/tools ./server/tools
 COPY server/src ./server/src

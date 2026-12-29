@@ -12,7 +12,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 export function appVersion(root = ROOT): string {
   const override = process.env["VOFFICE_BUILD_VERSION"]?.trim();
   if (override) return override;
-  let base = "0.1.0";
+  let base = "0.1.1";
   try {
     const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as {
       version?: string;

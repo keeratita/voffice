@@ -31,10 +31,18 @@ pub const SFU_PUBLISH_SOURCES: [&str; 3] = ["microphone", "screen_share", "scree
 /// rotation (the server proactively re-mints near expiry and LiveKit must
 /// reconnect under the new identity, so 5-minute TTLs caused audible/
 /// visible interruptions every ~4.5 minutes). Operators may lower this for
-/// stricter token lifetimes; max remains one hour.
+/// stricter token lifetimes; max remains one hour. LiveKit JWTs stay valid
+/// until `exp` after Room Service removal, so shorter TTLs reduce the
+/// post-kick/ban direct-reconnect window at the cost of more rotations.
 pub const SFU_JWT_TTL_DEFAULT_SECS: i64 = 3600;
 pub const SFU_JWT_TTL_MIN_SECS: i64 = 30;
 pub const SFU_JWT_TTL_MAX_SECS: i64 = 3600;
+
+/// Renew grants before expiry without letting the refresh margin swallow
+/// short operator-configured TTLs (which would mint a fresh identity per tick).
+pub fn sfu_refresh_margin(ttl_seconds: i64) -> i64 {
+    (ttl_seconds / 3).clamp(1, 30)
+}
 
 #[derive(Debug, Clone)]
 pub struct SfuConfig {
@@ -329,5 +337,18 @@ mod tests {
             "http://127.0.0.1:7880"
         );
         assert!(room_name("voffice-v1", "region:large1").starts_with("voffice-v1:"));
+    }
+
+    #[test]
+    fn refresh_margin_scales_below_configured_ttl() {
+        assert_eq!(sfu_refresh_margin(SFU_JWT_TTL_MIN_SECS), 10);
+        assert_eq!(sfu_refresh_margin(300), 30);
+        assert_eq!(sfu_refresh_margin(SFU_JWT_TTL_DEFAULT_SECS), 30);
+        for ttl in [SFU_JWT_TTL_MIN_SECS, 60, 300, SFU_JWT_TTL_DEFAULT_SECS] {
+            assert!(
+                sfu_refresh_margin(ttl) < ttl,
+                "short TTL {ttl} must not rotate a fresh grant every tick"
+            );
+        }
     }
 }

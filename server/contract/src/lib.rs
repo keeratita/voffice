@@ -152,6 +152,14 @@ fn default_v() -> u8 {
     VERSION
 }
 
+#[derive(Serialize)]
+struct WireFrameRef<'a, T: Serialize> {
+    v: u8,
+    t: FrameKind,
+    #[serde(flatten)]
+    payload: &'a T,
+}
+
 impl Frame {
     pub fn new(kind: FrameKind, payload: serde_json::Value) -> Self {
         Frame {
@@ -179,32 +187,7 @@ impl Frame {
     /// Static `Frame` serializer that streams directly into JSON without an
     /// intermediate `serde_json::Value` DOM allocation.
     pub fn json(kind: FrameKind, payload: &impl Serialize) -> String {
-        #[derive(Serialize)]
-        struct WireFrameRef<'a, T: Serialize> {
-            v: u8,
-            t: FrameKind,
-            #[serde(flatten)]
-            payload: &'a T,
-        }
         serde_json::to_string(&WireFrameRef {
-            v: VERSION,
-            t: kind,
-            payload,
-        })
-        .expect("frame serializes")
-    }
-
-    /// Serialize directly into UTF-8 JSON bytes without an intermediate
-    /// `serde_json::Value` DOM allocation.
-    pub fn json_bytes(kind: FrameKind, payload: &impl Serialize) -> Vec<u8> {
-        #[derive(Serialize)]
-        struct WireFrameRef<'a, T: Serialize> {
-            v: u8,
-            t: FrameKind,
-            #[serde(flatten)]
-            payload: &'a T,
-        }
-        serde_json::to_vec(&WireFrameRef {
             v: VERSION,
             t: kind,
             payload,
@@ -292,7 +275,8 @@ pub fn write_uleb128(out: &mut Vec<u8>, mut value: u64) {
     }
 }
 
-/// Read an unsigned LEB128 varint; returns `None` on truncation or overflow.
+/// Read an unsigned LEB128 varint; returns `None` on truncation, overflow, or
+/// a non-minimal (overlong) encoding.
 pub fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u64> {
     let mut result = 0u64;
     let mut shift = 0u32;
@@ -304,6 +288,9 @@ pub fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u64> {
         }
         result |= u64::from(byte & 0x7f) << shift;
         if byte & 0x80 == 0 {
+            if shift > 0 && byte == 0 {
+                return None; // trailing zero makes the encoding non-minimal
+            }
             return Some(result);
         }
         shift += 7;
@@ -341,6 +328,12 @@ pub fn encode_pose_entry_bin(out: &mut Vec<u8>, pose: &PoseDeltaPayload) -> bool
     true
 }
 
+/// Write the `[opcode][uleb128 count]` pose-batch binary header.
+pub fn write_pose_batch_bin_header(out: &mut Vec<u8>, count: usize) {
+    out.push(BIN_OPCODE_POSE_BATCH);
+    write_uleb128(out, count as u64);
+}
+
 /// Encode a `pose-batch` binary frame (`[0x01][uleb128 count][entries...]`).
 /// Returns `None` if empty, over [`MAX_POSE_BATCH_POSES`], or any entry falls
 /// outside the 20-bit centipixel range.
@@ -349,8 +342,7 @@ pub fn encode_pose_batch_bin(poses: &[PoseDeltaPayload]) -> Option<Vec<u8>> {
         return None;
     }
     let mut out = Vec::with_capacity(2 + poses.len() * 7);
-    out.push(BIN_OPCODE_POSE_BATCH);
-    write_uleb128(&mut out, poses.len() as u64);
+    write_pose_batch_bin_header(&mut out, poses.len());
     for pose in poses {
         if !encode_pose_entry_bin(&mut out, pose) {
             return None;
@@ -359,29 +351,24 @@ pub fn encode_pose_batch_bin(poses: &[PoseDeltaPayload]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Decode a `pose-batch` binary frame strictly (rejects wrong opcode,
-/// non-zero reserved bits, invalid uid, trailing garbage, or over-cap count).
-pub fn decode_pose_batch_bin(buf: &[u8]) -> Option<Vec<PoseDeltaPayload>> {
-    if buf.first().copied() != Some(BIN_OPCODE_POSE_BATCH) {
-        return None;
-    }
-    let mut pos = 1usize;
-    let count = read_uleb128(buf, &mut pos)? as usize;
+/// Decode raw concatenated pose entries (the body after the binary header).
+pub fn decode_pose_batch_entries(body: &[u8], count: usize) -> Option<Vec<PoseDeltaPayload>> {
     if count == 0 || count > MAX_POSE_BATCH_POSES {
         return None;
     }
+    let mut pos = 0usize;
     let mut poses = Vec::with_capacity(count);
     for _ in 0..count {
-        let u = read_uleb128(buf, &mut pos)?;
-        if u == 0 || pos + 6 > buf.len() {
+        let u = read_uleb128(body, &mut pos)?;
+        if u == 0 || pos + 6 > body.len() {
             return None;
         }
-        let b0 = buf[pos] as u32;
-        let b1 = buf[pos + 1] as u32;
-        let b2 = buf[pos + 2] as u32;
-        let b3 = buf[pos + 3] as u32;
-        let b4 = buf[pos + 4] as u32;
-        let b5 = buf[pos + 5];
+        let b0 = body[pos] as u32;
+        let b1 = body[pos + 1] as u32;
+        let b2 = body[pos + 2] as u32;
+        let b3 = body[pos + 3] as u32;
+        let b4 = body[pos + 4] as u32;
+        let b5 = body[pos + 5];
         pos += 6;
         if b5 & 0xfc != 0 {
             return None;
@@ -398,19 +385,38 @@ pub fn decode_pose_batch_bin(buf: &[u8]) -> Option<Vec<PoseDeltaPayload>> {
             r,
         });
     }
-    if pos != buf.len() {
+    if pos != body.len() {
         return None;
     }
     Some(poses)
 }
 
+/// Decode a `pose-batch` binary frame strictly (rejects wrong opcode,
+/// non-zero reserved bits, invalid uid, trailing garbage, or over-cap count).
+pub fn decode_pose_batch_bin(buf: &[u8]) -> Option<Vec<PoseDeltaPayload>> {
+    if buf.first().copied() != Some(BIN_OPCODE_POSE_BATCH) {
+        return None;
+    }
+    let mut pos = 1usize;
+    let count = read_uleb128(buf, &mut pos)? as usize;
+    decode_pose_batch_entries(&buf[pos..], count)
+}
+
+#[derive(Serialize)]
+struct PoseBatchFrameRef<'a> {
+    v: u8,
+    t: FrameKind,
+    poses: &'a [PoseDeltaPayload],
+}
+
 /// Stream a JSON `pose-batch` frame directly into bytes without `serde(flatten)`.
 pub fn encode_pose_batch_json(poses: &[PoseDeltaPayload]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(32 + poses.len() * 48);
-    out.extend_from_slice(br#"{"v":1,"t":"pose-batch","poses":"#);
-    serde_json::to_writer(&mut out, poses).expect("pose batch serializes");
-    out.push(b'}');
-    out
+    serde_json::to_vec(&PoseBatchFrameRef {
+        v: VERSION,
+        t: FrameKind::PoseBatch,
+        poses,
+    })
+    .expect("pose batch serializes")
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

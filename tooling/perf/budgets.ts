@@ -41,6 +41,11 @@ export interface Soak40Budgets {
   maxMovesRejected: number;
   maxRateLimited: number;
   maxErrorFrames: number;
+  maxOutboxFramesDropped: number;
+  maxOutboxResyncs: number;
+  maxWsWriteErrors: number;
+  maxWsInflateErrorsIn: number;
+  maxWsReplaced: number;
 }
 
 export const SOAK40_BUDGETS: Soak40Budgets = {
@@ -54,6 +59,11 @@ export const SOAK40_BUDGETS: Soak40Budgets = {
   maxMovesRejected: 0,
   maxRateLimited: 0,
   maxErrorFrames: 0,
+  maxOutboxFramesDropped: 0,
+  maxOutboxResyncs: 0,
+  maxWsWriteErrors: 0,
+  maxWsInflateErrorsIn: 0,
+  maxWsReplaced: 0,
 };
 
 export interface BundleBudgets {

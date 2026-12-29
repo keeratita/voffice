@@ -11,11 +11,14 @@ import WebSocket from "ws";
 import {
   ADMIN_USER,
   cookiePair,
+  fetchMetrics,
   INVITE,
+  metricWindow,
   postJson,
   ROOT,
   startServer,
   summarize,
+  tickPercentile,
 } from "./shared.ts";
 
 const { values } = parseArgs({
@@ -62,21 +65,6 @@ if (seconds > 900 && !values["allow-long"]) {
   process.exit(2);
 }
 
-interface RawMetrics {
-  [key: string]: number;
-}
-
-async function fetchMetrics(baseUrl: string): Promise<RawMetrics> {
-  const res = await fetch(`${baseUrl}/metrics`);
-  const text = await res.text();
-  const out: RawMetrics = {};
-  for (const line of text.trim().split("\n")) {
-    const [key, value] = line.split(" ");
-    if (key && value !== undefined && Number.isFinite(Number(value))) out[key] = Number(value);
-  }
-  return out;
-}
-
 function processVitals(pid: number): { rssMb: number | null; fds: number | null } {
   let rssMb: number | null = null;
   let fds: number | null = null;
@@ -106,34 +94,6 @@ function processVitals(pid: number): { rssMb: number | null; fds: number | null 
     }
   }
   return { rssMb, fds };
-}
-
-function bucketUpperUs(index: number): number | null {
-  return [500, 1000, 2000, 5000, 10000, null][index] ?? null;
-}
-
-function tickPercentile(
-  m: RawMetrics,
-  percentile: 95 | 99
-): { upperBoundUs: number | null; bucket: string } {
-  const labels = [
-    "tick_us_le_500",
-    "tick_us_le_1000",
-    "tick_us_le_2000",
-    "tick_us_le_5000",
-    "tick_us_le_10000",
-    "tick_us_le_inf",
-  ];
-  const total = m["tick_us_count"] ?? 0;
-  if (!total) return { upperBoundUs: null, bucket: "none" };
-  const threshold = Math.ceil((percentile / 100) * total);
-  for (let i = 0; i < labels.length; i++) {
-    const label = labels[i]!;
-    if ((m[label] ?? 0) >= threshold) {
-      return { upperBoundUs: bucketUpperUs(i), bucket: label };
-    }
-  }
-  return { upperBoundUs: null, bucket: labels[labels.length - 1]! };
 }
 
 async function main(): Promise<void> {
@@ -266,14 +226,15 @@ async function main(): Promise<void> {
     if (vitalsAfter.rssMb !== null) rssSamples.push(vitalsAfter.rssMb);
     if (vitalsAfter.fds !== null) fdSamples.push(vitalsAfter.fds);
 
-    const delta = (key: string) => Math.max(0, (after[key] ?? 0) - (before[key] ?? 0));
+    const windowMetrics = metricWindow(before, after);
+    const delta = (key: string) => windowMetrics[key] ?? 0;
     const tickCount = delta("tick_us_count");
     const ticksPerSecond = tickCount / elapsedSec;
     const outBytes = delta("ws_bytes_out");
     const egressBps = outBytes / elapsedSec;
     const tickSumUs = delta("tick_us_sum");
-    const p95 = tickPercentile(after, 95);
-    const p99 = tickPercentile(after, 99);
+    const p95 = tickPercentile(windowMetrics, 95);
+    const p99 = tickPercentile(windowMetrics, 99);
     const maxRssMb = Math.max(0, ...rssSamples);
     const rssGrowthMb = maxRssMb - (rssSamples[0] ?? 0);
     const maxFds = Math.max(0, ...fdSamples);

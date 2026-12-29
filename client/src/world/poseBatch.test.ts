@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { BIN_OPCODE_POSE_BATCH } from "../wire";
+import { BIN_OPCODE_POSE_BATCH, MAX_POSE_BATCH_POSES } from "../contracts/pose-batch.generated";
 import {
   decodePoseBatchBinary,
   filterPoseEntries,
-  MAX_POSE_BATCH_POSES,
   salvagePoseBatchFrame,
   sanitizePoseEntries,
 } from "./poseBatch";
@@ -131,5 +132,66 @@ describe("pose-batch fault tolerance", () => {
     expect(
       decodePoseBatchBinary(new Uint8Array([BIN_OPCODE_POSE_BATCH, 0]), BIN_OPCODE_POSE_BATCH)
     ).toBeNull();
+    // Non-minimal terminated ULEB128 (uid 1 encoded with trailing zero byte)
+    // is rejected, not decoded as a valid alias.
+    const overlongUid = new Uint8Array([
+      BIN_OPCODE_POSE_BATCH,
+      1,
+      0x81,
+      0x80,
+      0x80,
+      0x80,
+      0x80,
+      0x80,
+      0x80,
+      0x00,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]);
+    expect(decodePoseBatchBinary(overlongUid, BIN_OPCODE_POSE_BATCH)).toBeNull();
+    // Eight continuation bytes with no terminator are rejected as truncated.
+    const unterminated = new Uint8Array([BIN_OPCODE_POSE_BATCH, ...Array(8).fill(0x80)]);
+    expect(decodePoseBatchBinary(unterminated, BIN_OPCODE_POSE_BATCH)).toBeNull();
+  });
+
+  test("decodes contract-emitted binary golden fixtures and rejects invalid ones", () => {
+    interface GoldenFixtures {
+      schema: string;
+      cases: Array<{
+        name: string;
+        hex: string;
+        poses: Array<{ u: number; x: number; y: number; d: number; r?: boolean }>;
+      }>;
+      invalid: Array<{ name: string; hex: string }>;
+    }
+    const fixtures = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, "../../../server/tests/pose-bin-fixtures.json"),
+        "utf8"
+      )
+    ) as GoldenFixtures;
+    expect(fixtures.schema).toBe("voffice-pose-bin-fixtures/1");
+    const hexToBytes = (hex: string): Uint8Array => {
+      const out = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < out.length; i++)
+        out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      return out;
+    };
+    for (const fixture of fixtures.cases) {
+      expect(
+        decodePoseBatchBinary(hexToBytes(fixture.hex), BIN_OPCODE_POSE_BATCH),
+        fixture.name
+      ).toEqual(fixture.poses);
+    }
+    for (const fixture of fixtures.invalid) {
+      expect(
+        decodePoseBatchBinary(hexToBytes(fixture.hex), BIN_OPCODE_POSE_BATCH),
+        fixture.name
+      ).toBeNull();
+    }
   });
 });

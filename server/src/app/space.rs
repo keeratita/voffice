@@ -50,6 +50,7 @@ mod maps;
 mod moderation;
 mod movement;
 mod outbox;
+mod persist;
 mod pods;
 mod scopes;
 mod sfu;
@@ -57,15 +58,34 @@ mod share;
 mod stage;
 mod whispers;
 
-use outbox::SpaceSnapshot;
-pub use outbox::{deflate_json_frame, inflate_json_frame, SessionOutbox};
+use outbox::{encode_frame, priority_for_kind, OutPriority, SpaceSnapshot};
+pub use outbox::{OutEvent, OutFrame, SessionOutbox, MAX_DELIVERABLE_PARTICIPANTS};
 
-/// Additive per-connection wire capabilities negotiated in `JoinPayload`.
+/// Failure from a join-claim attempt. `Superseded` is an internal ownership
+/// outcome; `Refused` carries the wire-facing refusal code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JoinClaimError {
+    Superseded,
+    Refused(String),
+}
+
+impl JoinClaimError {
+    fn into_refusal(self) -> String {
+        match self {
+            JoinClaimError::Refused(code) => code,
+            // Only the claimed join path can return Superseded; keep the
+            // unclaimed wrapper panic-free if that invariant ever breaks.
+            JoinClaimError::Superseded => ERR_UNAVAILABLE.to_string(),
+        }
+    }
+}
+
+/// Additive per-connection wire capabilities negotiated in `JoinPayload` that
+/// the Space actor acts on (transport-only negotiation stays in `infra::ws`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JoinCapabilities {
     pub pose_batch: bool,
     pub pose_bin: bool,
-    pub ws_deflate: bool,
 }
 
 // --- world constants ----------------------
@@ -170,23 +190,6 @@ const CANDIDATE_MAX: usize = 8 * 1024; // ice candidates
 pub const TICK_MS: u64 = 50; // 20Hz
 pub const PING_MS: u64 = if cfg!(test) { 100 } else { 20_000 };
 pub const IDLE_MS: u64 = 60_000;
-
-#[derive(Debug, Clone)]
-pub enum OutEvent {
-    /// Shared immutable UTF-8 JSON frame (refcounted zero-copy clone).
-    Frame(Arc<str>),
-    /// Shared immutable binary frame (`0x01` pose-bin or `0x02` deflate-json).
-    Binary(Arc<[u8]>),
-}
-
-impl OutEvent {
-    fn bytes(&self) -> usize {
-        match self {
-            OutEvent::Frame(text) => text.len(),
-            OutEvent::Binary(data) => data.len(),
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 struct Participant {
@@ -355,19 +358,32 @@ impl ModerationRow {
 }
 
 impl Participant {
-    fn enqueue_event(&self, ev: OutEvent, ephemeral: bool) {
-        self.outbox.enqueue(ev, ephemeral);
+    fn enqueue_event(&self, ev: OutEvent, priority: OutPriority) {
+        self.outbox.enqueue(ev, priority);
     }
     #[cfg_attr(not(test), allow(dead_code))]
-    fn enqueue_raw(&self, text: impl Into<Arc<str>>, ephemeral: bool) {
-        self.enqueue_event(OutEvent::Frame(text.into()), ephemeral);
+    fn enqueue_raw(&self, text: impl Into<String>, ephemeral: bool) {
+        self.enqueue_event(
+            OutEvent::frame(text),
+            if ephemeral {
+                OutPriority::Ephemeral
+            } else {
+                OutPriority::Reliable
+            },
+        );
     }
     fn frame(&self, kind: FrameKind, payload: &impl serde::Serialize) {
-        let text = Arc::from(protocol::Frame::json(kind, payload));
-        // Only presence deltas are droppable/rebroadcastable; scope, control,
-        // moderation and chat are reliable within the byte-bounded outbox.
-        // Deflate compression runs per-socket in `infra::ws` outside the actor lock.
-        self.enqueue_event(OutEvent::Frame(text), matches!(kind, FrameKind::Presence));
+        self.frame_with_priority(kind, payload, priority_for_kind(kind));
+    }
+    fn frame_with_priority(
+        &self,
+        kind: FrameKind,
+        payload: &impl serde::Serialize,
+        priority: OutPriority,
+    ) {
+        let text = protocol::Frame::json(kind, payload);
+        // Deflate compression runs lazily in `infra::ws` outside the actor lock.
+        self.enqueue_event(OutEvent::frame(text), priority);
     }
 }
 
@@ -619,12 +635,19 @@ impl SpaceInner {
         if self.bans.contains_key(&session.username) {
             return Err(ERR_BANNED);
         }
-        // Replace this account's previous avatar first so a reconnect at the
-        // participant cap frees its own seat instead of being refused.
-        if let Some(old_id) = self.by_username.get(&session.username).cloned() {
-            self.drop_participant(old_id, now, "replaced"); // one Avatar per account
-        }
-        if self.participants.len() >= self.max_participants {
+        // Validate every fallible join prerequisite before replacing this
+        // account's previous avatar: a refused reconnect must leave the old
+        // connection/avatar untouched.
+        let old_id = self.by_username.get(&session.username).cloned();
+        let replacing = old_id
+            .as_ref()
+            .is_some_and(|id| self.participants.contains_key(id));
+        if self
+            .participants
+            .len()
+            .saturating_sub(usize::from(replacing))
+            >= self.max_participants
+        {
             return Err(ERR_SPACE_FULL);
         }
         // Returning accounts resume from their RAM-cached last accepted
@@ -641,6 +664,11 @@ impl SpaceInner {
                 .guest_join_point(allowed, (x, y))
                 .ok_or("guest_region_full")?;
         }
+        // Replace the account's previous avatar after validation succeeded so
+        // a reconnect at the participant cap frees its own seat.
+        if let Some(old_id) = old_id {
+            self.drop_participant(old_id, now, "replaced"); // one Avatar per account
+        }
         let (x, y) = self.admit_position(x, y, &session.username);
         if !session.is_guest() {
             self.last_positions.insert(session.username.clone(), (x, y));
@@ -648,7 +676,7 @@ impl SpaceInner {
         let id = session.id.clone();
         let uid = self.next_uid;
         self.next_uid = self.next_uid.wrapping_add(1);
-        let outbox = SessionOutbox::new();
+        let outbox = SessionOutbox::new(self.metrics.clone());
         self.outboxes
             .write()
             .unwrap()
@@ -670,7 +698,11 @@ impl SpaceInner {
                 is_moderator: self.moderators.contains(&session.username) && !session.is_guest(),
                 is_guest: session.is_guest(),
                 supports_pose_batch: caps.pose_batch,
-                supports_pose_bin: caps.pose_bin,
+                // Binary compact poses need the JSON pose-batch capability
+                // too: rare overflow/out-of-range fallbacks emit pose-batch,
+                // so a pose-bin-only client keeps legacy presence instead of
+                // receiving an unnegotiated frame shape.
+                supports_pose_bin: caps.pose_bin && caps.pose_batch,
                 allowed_regions: guest_regions,
                 x,
                 y,
@@ -759,9 +791,16 @@ impl SpaceInner {
         };
         self.snapshot_dirty = true;
         if reason == "replaced" {
+            Metrics::bump(&self.metrics, &MetricsKey::WsReplaced);
             p.outbox.close_with(protocol::WS_CLOSE_REPLACED, "replaced");
         } else {
             p.outbox.close();
+        }
+        {
+            let mut map = self.outboxes.write().unwrap();
+            if map.get(&id).is_some_and(|cur| cur.same_as(&p.outbox)) {
+                map.remove(&id);
+            }
         }
         // Defensive position-restore guarantee: remember the participant's
         // last coordinates even if their freshest position was server-relocated
@@ -770,6 +809,7 @@ impl SpaceInner {
             self.last_positions.insert(p.username.clone(), (p.x, p.y));
         }
         tracing::info!(
+            sid = %mask_name(&self.pepper, &id),
             name = %mask_name(&self.pepper, &p.name),
             %reason,
             "participant left"
@@ -1157,6 +1197,9 @@ pub(super) fn pack_pose_coord(value: f64) -> f64 {
 /// avatar — the presence protocol is delta-only, so a removal needs its own
 /// frame.
 fn broadcast_gone(g: &mut SpaceInner, id: &str) {
+    // Removal frames are reliable: losing one to outbox pressure would leave
+    // the departed participant in client state indefinitely (a resync has no
+    // explicit roster-replacement signal).
     let gone = PresencePayload {
         id: id.into(),
         name: String::new(),
@@ -1168,9 +1211,9 @@ fn broadcast_gone(g: &mut SpaceInner, id: &str) {
         ..Default::default()
     };
     Metrics::bump(&g.metrics, &MetricsKey::PresenceGone);
-    let out: Arc<str> = Arc::from(protocol::Frame::json(FrameKind::Presence, &gone));
+    let out = OutFrame::new(protocol::Frame::json(FrameKind::Presence, &gone));
     for p in g.participants.values_mut() {
-        p.enqueue_event(OutEvent::Frame(out.clone()), true);
+        p.enqueue_event(OutEvent::Frame(out.clone()), OutPriority::Protected);
     }
 }
 
@@ -1186,8 +1229,13 @@ pub const MAX_WS_PER_SESSION: usize = 4;
 
 struct WsSessionSlot {
     count: usize,
-    generation: u64,
-    stop: Option<tokio::sync::watch::Sender<bool>>,
+    /// Generation currently owning the participant/outbox row.
+    active_generation: u64,
+    active_stop: Option<tokio::sync::watch::Sender<bool>>,
+    /// Latest claimed join generation awaiting actor join confirmation.
+    /// A newer claim replaces this without signalling the active owner yet,
+    /// so a refused replacement cannot terminate a healthy connection.
+    candidate: Option<(u64, tokio::sync::watch::Sender<bool>)>,
 }
 
 /// RAII lease decrementing the per-session socket count on disconnect.
@@ -1218,7 +1266,6 @@ pub struct SpaceHandle {
     snapshot: Arc<RwLock<Arc<SpaceSnapshot>>>,
     pub cfg: Arc<Config>,
     pub map: Arc<MapDoc>,
-    pub map_cache: Arc<crate::maps::MapResponseCache>,
     pub sessions: Store,
     pub metrics: Arc<Metrics>,
     base: std::time::Instant,
@@ -1227,6 +1274,10 @@ pub struct SpaceHandle {
     pending_writes: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
     claim_gate: SequenceGate,
     ban_gate: SequenceGate,
+    claims_write: Arc<persist::WriteGate>,
+    bans_write: Arc<persist::WriteGate>,
+    audit_write: Arc<persist::WriteGate>,
+    style_write: Arc<persist::WriteGate>,
     ws_sessions: Arc<Mutex<HashMap<String, WsSessionSlot>>>,
     ws_generation: Arc<std::sync::atomic::AtomicU64>,
     /// Injected Room Service revocation adapter (infra hook; None in bare tests).
@@ -1271,7 +1322,6 @@ impl SpaceHandle {
             snapshot: Arc::new(RwLock::new(initial_snapshot)),
             cfg,
             map,
-            map_cache: Arc::new(crate::maps::MapResponseCache::default()),
             sessions,
             metrics: shared,
             base: std::time::Instant::now(),
@@ -1280,6 +1330,10 @@ impl SpaceHandle {
             pending_writes: Arc::new(Mutex::new(Vec::new())),
             claim_gate: SequenceGate::default(),
             ban_gate: SequenceGate::default(),
+            claims_write: Arc::new(persist::WriteGate::default()),
+            bans_write: Arc::new(persist::WriteGate::default()),
+            audit_write: Arc::new(persist::WriteGate::default()),
+            style_write: Arc::new(persist::WriteGate::default()),
             ws_sessions: Arc::new(Mutex::new(HashMap::new())),
             ws_generation: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             sfu_revoker: Arc::new(Mutex::new(None)),
@@ -1291,8 +1345,9 @@ impl SpaceHandle {
         let mut map = self.ws_sessions.lock().unwrap();
         let slot = map.entry(session_id.to_string()).or_insert(WsSessionSlot {
             count: 0,
-            generation: 0,
-            stop: None,
+            active_generation: 0,
+            active_stop: None,
+            candidate: None,
         });
         if slot.count >= MAX_WS_PER_SESSION {
             return None;
@@ -1304,41 +1359,99 @@ impl SpaceHandle {
         })
     }
 
-    /// Claim ownership of the participant row for this socket generation and
-    /// signal any previous pump for the same session to stop. Returns
+    /// Claim candidate ownership of the participant row for this socket
+    /// generation. The previous active pump is not signalled until a join with
+    /// this generation succeeds (see `join_claimed_with_caps`). Returns
     /// `(generation, stop_receiver)`.
     pub fn begin_ws_join(&self, session_id: &str) -> (u64, tokio::sync::watch::Receiver<bool>) {
         let generation = self
             .ws_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             + 1;
+        let (tx, rx) = tokio::sync::watch::channel(false);
         let mut map = self.ws_sessions.lock().unwrap();
         let slot = map.entry(session_id.to_string()).or_insert(WsSessionSlot {
             count: 0,
-            generation: 0,
-            stop: None,
+            active_generation: 0,
+            active_stop: None,
+            candidate: None,
         });
-        if let Some(old) = slot.stop.take() {
-            let _ = old.send(true);
-        }
-        let (tx, rx) = tokio::sync::watch::channel(false);
-        slot.generation = generation;
-        slot.stop = Some(tx);
+        // Superseded pending candidates never joined; their receivers see a
+        // closed channel and the actor join check rejects them as stale.
+        slot.candidate = Some((generation, tx));
         (generation, rx)
     }
 
-    /// Release join ownership for this generation. Returns true when this
-    /// socket is still the current owner (so its exit may call `leave`);
-    /// false for a superseded duplicate that must not tear down the new row.
+    /// Release join ownership for this generation without actor teardown.
+    /// Intended for candidate cleanup/test seams; a live socket exit must use
+    /// [`Self::finish_ws_join`] so ownership check + participant drop are atomic.
     pub fn end_ws_join(&self, session_id: &str, generation: u64) -> bool {
         let mut map = self.ws_sessions.lock().unwrap();
-        match map.get_mut(session_id) {
-            Some(slot) if slot.generation == generation => {
-                slot.stop = None;
-                true
-            }
-            _ => false,
+        let Some(slot) = map.get_mut(session_id) else {
+            return false;
+        };
+        if slot.active_generation == generation {
+            slot.active_generation = 0;
+            slot.active_stop = None;
+            return true;
         }
+        if slot
+            .candidate
+            .as_ref()
+            .is_some_and(|(gen, _)| *gen == generation)
+        {
+            slot.candidate = None;
+        }
+        false
+    }
+
+    /// Atomically verify socket ownership and drop the exact participant row
+    /// that generation owns. A newer join that takes ownership first makes
+    /// this a no-op, so a closing old socket cannot tear down its replacement.
+    pub fn finish_ws_join(&self, session_id: &str, generation: u64) -> bool {
+        self.finish_ws_join_at(now_ms(&self.base), session_id, generation)
+    }
+
+    /// Deterministic ownership-fenced leave seam (tests).
+    #[doc(hidden)]
+    pub fn finish_ws_join_at(&self, now: u64, session_id: &str, generation: u64) -> bool {
+        let mut g = self.inner.lock().unwrap();
+        let owned = {
+            let mut map = self.ws_sessions.lock().unwrap();
+            match map.get_mut(session_id) {
+                Some(slot) if slot.active_generation == generation => {
+                    slot.active_generation = 0;
+                    slot.active_stop = None;
+                    true
+                }
+                Some(slot) => {
+                    if slot
+                        .candidate
+                        .as_ref()
+                        .is_some_and(|(gen, _)| *gen == generation)
+                    {
+                        slot.candidate = None;
+                    }
+                    false
+                }
+                None => false,
+            }
+        };
+        if !owned {
+            return false;
+        }
+        g.now = now;
+        g.drop_participant(session_id.to_string(), now, "leave");
+        g.push_scope_diffs(now);
+        let sfu_cfg = g.sfu.clone();
+        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
+        self.publish_snapshot(&mut g);
+        self.persist_if_dirty(&mut g, false);
+        let to_notify = g.take_pending_notifies();
+        drop(g);
+        notify_outboxes(to_notify);
+        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+        true
     }
 
     /// Snapshot both online and banned username sets in a single lock acquisition
@@ -1421,29 +1534,10 @@ impl SpaceHandle {
     /// Realtime join (ws pump): register the session's avatar; the welcome is
     /// queued in the participant's outbox.
     pub fn join(&self, session: &Session, x: f64, y: f64) -> Result<WelcomePayload, String> {
-        self.join_with_capabilities(session, x, y, false)
+        self.join_with_caps(session, x, y, JoinCapabilities::default())
     }
 
-    /// Realtime join with the client's advertised pose-batch capability.
-    pub fn join_with_capabilities(
-        &self,
-        session: &Session,
-        x: f64,
-        y: f64,
-        supports_pose_batch: bool,
-    ) -> Result<WelcomePayload, String> {
-        self.join_with_caps(
-            session,
-            x,
-            y,
-            JoinCapabilities {
-                pose_batch: supports_pose_batch,
-                ..Default::default()
-            },
-        )
-    }
-
-    /// Realtime join with the full negotiated wire capability set.
+    /// Realtime join with the full negotiated capability set.
     pub fn join_with_caps(
         &self,
         session: &Session,
@@ -1451,7 +1545,23 @@ impl SpaceHandle {
         y: f64,
         caps: JoinCapabilities,
     ) -> Result<WelcomePayload, String> {
-        self.join_at_with_caps(session, now_ms(&self.base), x, y, caps)
+        self.join_at_with_caps_inner(session, now_ms(&self.base), x, y, caps, None)
+            .map_err(JoinClaimError::into_refusal)
+    }
+
+    /// Realtime join fenced by a WS join-claim generation. The generation is
+    /// validated and committed atomically with the actor join; a stale
+    /// candidate returns [`JoinClaimError::Superseded`] without touching the
+    /// newer participant, and only a successful join signals the previous pump.
+    pub fn join_claimed_with_caps(
+        &self,
+        session: &Session,
+        x: f64,
+        y: f64,
+        caps: JoinCapabilities,
+        generation: u64,
+    ) -> Result<WelcomePayload, JoinClaimError> {
+        self.join_at_with_caps_inner(session, now_ms(&self.base), x, y, caps, Some(generation))
     }
 
     /// Deterministic join (tests). Marks every participant dirty so the
@@ -1467,29 +1577,7 @@ impl SpaceHandle {
         self.join_at_with_caps(session, now, x, y, JoinCapabilities::default())
     }
 
-    /// Deterministic join seam with an explicit pose-batch capability flag.
-    #[doc(hidden)]
-    pub fn join_at_with_capabilities(
-        &self,
-        session: &Session,
-        now: u64,
-        x: f64,
-        y: f64,
-        supports_pose_batch: bool,
-    ) -> Result<WelcomePayload, String> {
-        self.join_at_with_caps(
-            session,
-            now,
-            x,
-            y,
-            JoinCapabilities {
-                pose_batch: supports_pose_batch,
-                ..Default::default()
-            },
-        )
-    }
-
-    /// Deterministic join seam with the full negotiated wire capability set.
+    /// Deterministic join seam with the full negotiated capability set.
     #[doc(hidden)]
     pub fn join_at_with_caps(
         &self,
@@ -1499,6 +1587,19 @@ impl SpaceHandle {
         y: f64,
         caps: JoinCapabilities,
     ) -> Result<WelcomePayload, String> {
+        self.join_at_with_caps_inner(session, now, x, y, caps, None)
+            .map_err(JoinClaimError::into_refusal)
+    }
+
+    fn join_at_with_caps_inner(
+        &self,
+        session: &Session,
+        now: u64,
+        x: f64,
+        y: f64,
+        caps: JoinCapabilities,
+        claimed_generation: Option<u64>,
+    ) -> Result<WelcomePayload, JoinClaimError> {
         // Restore the persisted Character style for returning accounts (the
         // wire style token is opaque; unknown tokens fall back client-side).
         let saved_style = self
@@ -1516,7 +1617,7 @@ impl SpaceHandle {
         let guest_regions = if session.is_guest() {
             let Some(pass_id) = session.guest_pass_id() else {
                 Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
-                return Err(ERR_GUEST_PASS_INVALID.to_string());
+                return Err(JoinClaimError::Refused(ERR_GUEST_PASS_INVALID.to_string()));
             };
             match self.db.guest_pass_scope(pass_id) {
                 Ok(Some(allowed)) => {
@@ -1528,7 +1629,7 @@ impl SpaceHandle {
                 }
                 Ok(None) => {
                     Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
-                    return Err(ERR_GUEST_PASS_INVALID.to_string());
+                    return Err(JoinClaimError::Refused(ERR_GUEST_PASS_INVALID.to_string()));
                 }
                 Err(e) => {
                     // Count backend failures separately from credential
@@ -1537,7 +1638,7 @@ impl SpaceHandle {
                     tracing::debug!(err = %e, "guest pass scope load failed; refusing join");
                     Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
                     Metrics::bump(&self.metrics, &MetricsKey::JoinBackendErrors);
-                    return Err(ERR_UNAVAILABLE.to_string());
+                    return Err(JoinClaimError::Refused(ERR_UNAVAILABLE.to_string()));
                 }
             }
         } else {
@@ -1545,11 +1646,45 @@ impl SpaceHandle {
         };
         let mut g = self.inner.lock().unwrap();
         g.now = now;
-        g.join(session, now, x, y, &saved_style, guest_regions, caps)
-            .map_err(|e| {
-                Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
-                e.to_string()
-            })?;
+        let previous_stop = if let Some(generation) = claimed_generation {
+            let mut ws_map = self.ws_sessions.lock().unwrap();
+            let Some(slot) = ws_map.get_mut(&session.id) else {
+                return Err(JoinClaimError::Superseded);
+            };
+            if slot
+                .candidate
+                .as_ref()
+                .map(|(candidate_generation, _)| *candidate_generation)
+                != Some(generation)
+            {
+                return Err(JoinClaimError::Superseded);
+            }
+            match g.join(session, now, x, y, &saved_style, guest_regions, caps) {
+                Ok(()) => {
+                    let Some((_, new_stop)) = slot.candidate.take() else {
+                        return Err(JoinClaimError::Superseded);
+                    };
+                    let old_stop = slot.active_stop.replace(new_stop);
+                    slot.active_generation = generation;
+                    old_stop
+                }
+                Err(e) => {
+                    drop(ws_map);
+                    Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
+                    return Err(JoinClaimError::Refused(e.to_string()));
+                }
+            }
+        } else {
+            g.join(session, now, x, y, &saved_style, guest_regions, caps)
+                .map_err(|e| {
+                    Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
+                    JoinClaimError::Refused(e.to_string())
+                })?;
+            None
+        };
+        if let Some(old_stop) = previous_stop {
+            let _ = old_stop.send(true);
+        }
         Metrics::bump(&self.metrics, &MetricsKey::Joins);
         let mine = g
             .claims
@@ -1599,7 +1734,7 @@ impl SpaceHandle {
             // client snapped to its local spawn (page reload/sign-out login)
             // moves straight to the RAM-restored position (like resync).
             let self_snap = presence_payload(p, &session.id, self_muted, self_timed_out);
-            p.frame(FrameKind::Presence, &self_snap);
+            p.frame_with_priority(FrameKind::Presence, &self_snap, OutPriority::Protected);
             for other in &others {
                 p.frame(FrameKind::Presence, other);
             }
@@ -1613,16 +1748,7 @@ impl SpaceHandle {
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
         self.publish_snapshot(&mut g);
-        Self::persist_if_dirty(
-            &mut g,
-            &self.db,
-            &self.write_lock,
-            &self.pending_writes,
-            &self.inner,
-            &self.claim_gate,
-            &self.ban_gate,
-            false,
-        );
+        self.persist_if_dirty(&mut g, false);
         let to_notify = g.take_pending_notifies();
         drop(g);
         notify_outboxes(to_notify);
@@ -1695,16 +1821,7 @@ impl SpaceHandle {
         if g.snapshot_dirty {
             self.publish_snapshot(&mut g);
         }
-        Self::persist_if_dirty(
-            &mut g,
-            &self.db,
-            &self.write_lock,
-            &self.pending_writes,
-            &self.inner,
-            &self.claim_gate,
-            &self.ban_gate,
-            false,
-        );
+        self.persist_if_dirty(&mut g, false);
         let to_notify = g.take_pending_notifies();
         drop(g);
         notify_outboxes(to_notify);
@@ -1739,16 +1856,7 @@ impl SpaceHandle {
         if g.snapshot_dirty {
             self.publish_snapshot(&mut g);
         }
-        Self::persist_if_dirty(
-            &mut g,
-            &self.db,
-            &self.write_lock,
-            &self.pending_writes,
-            &self.inner,
-            &self.claim_gate,
-            &self.ban_gate,
-            true,
-        );
+        self.persist_if_dirty(&mut g, true);
         let to_notify = g.take_pending_notifies();
         drop(g);
         notify_outboxes(to_notify);
@@ -1793,16 +1901,7 @@ impl SpaceHandle {
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
         self.publish_snapshot(&mut g);
-        Self::persist_if_dirty(
-            &mut g,
-            &self.db,
-            &self.write_lock,
-            &self.pending_writes,
-            &self.inner,
-            &self.claim_gate,
-            &self.ban_gate,
-            false,
-        );
+        self.persist_if_dirty(&mut g, false);
         let to_notify = g.take_pending_notifies();
         drop(g);
         notify_outboxes(to_notify);
@@ -1973,125 +2072,12 @@ impl SpaceHandle {
         ids.sort();
         ids
     }
-
-    #[allow(clippy::too_many_arguments)]
-    fn persist_if_dirty(
-        g: &mut SpaceInner,
-        db: &Db,
-        lock: &Arc<persistence::WriteLock>,
-        pending_writes: &Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
-        inner: &Arc<Mutex<SpaceInner>>,
-        claim_gate: &SequenceGate,
-        ban_gate: &SequenceGate,
-        persist_styles: bool,
-    ) {
-        let claims = if g.dirty_claims {
-            g.dirty_claims = false;
-            Some(snapshot_claims(g))
-        } else {
-            None
-        };
-        let bans = if g.dirty_bans {
-            g.dirty_bans = false;
-            Some(snapshot_bans(g))
-        } else {
-            None
-        };
-        let audits = std::mem::take(&mut g.pending_audit);
-        let styles = if persist_styles {
-            std::mem::take(&mut g.pending_styles)
-        } else {
-            HashMap::new()
-        };
-        let db = db.clone();
-        if let Some(rows) = claims {
-            let seq = claim_gate.allocate();
-            let lock = lock.clone();
-            let db = db.clone();
-            let gate = claim_gate.clone();
-            let inner = inner.clone();
-            let handle = tokio::spawn(async move {
-                let _g = lock.0.lock().await;
-                if !gate.accepts(seq) {
-                    return; // a newer snapshot already landed
-                }
-                match db.replace_claims(rows) {
-                    Ok(()) => gate.mark_written(seq),
-                    Err(e) => {
-                        tracing::error!(err = %e, "claims write failed; dirty retained for retry");
-                        if let Ok(mut g) = inner.lock() {
-                            g.dirty_claims = true;
-                        }
-                    }
-                }
-            });
-            push_handle(pending_writes, handle);
-        }
-        if let Some(bans) = bans {
-            let seq = ban_gate.allocate();
-            let lock = lock.clone();
-            let db = db.clone();
-            let gate = ban_gate.clone();
-            let inner = inner.clone();
-            let handle = tokio::spawn(async move {
-                let _g = lock.0.lock().await;
-                if !gate.accepts(seq) {
-                    return; // a newer snapshot already landed
-                }
-                match db.replace_bans(bans) {
-                    Ok(()) => gate.mark_written(seq),
-                    Err(e) => {
-                        tracing::error!(err = %e, "bans write failed; dirty retained for retry");
-                        if let Ok(mut g) = inner.lock() {
-                            g.dirty_bans = true;
-                        }
-                    }
-                }
-            });
-            push_handle(pending_writes, handle);
-        }
-        if !audits.is_empty() {
-            let lock = lock.clone();
-            let db = db.clone();
-            let handle = tokio::spawn(async move {
-                let _g = lock.0.lock().await;
-                for (actor, action, target, detail) in audits {
-                    if let Err(e) = db.audit(&actor, &action, &target, &detail) {
-                        tracing::error!(err = %e, "audit write failed");
-                    }
-                }
-            });
-            push_handle(pending_writes, handle);
-        }
-        if !styles.is_empty() {
-            let lock = lock.clone();
-            let db = db.clone();
-            let handle = tokio::spawn(async move {
-                let _g = lock.0.lock().await;
-                for (username, style) in styles {
-                    if let Err(e) = db.update_account_style(&username, &style) {
-                        tracing::error!(err = %e, "look write failed");
-                    }
-                }
-            });
-            push_handle(pending_writes, handle);
-        }
-    }
 }
 
 fn notify_outboxes(outboxes: Vec<SessionOutbox>) {
     for outbox in outboxes {
         outbox.notify_one();
     }
-}
-
-fn push_handle(
-    pending: &Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
-    handle: tokio::task::JoinHandle<()>,
-) {
-    let mut q = pending.lock().unwrap();
-    q.retain(|h| !h.is_finished());
-    q.push(handle);
 }
 
 fn now_ms(base: &std::time::Instant) -> u64 {

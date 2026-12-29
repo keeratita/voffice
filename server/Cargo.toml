@@ -19,6 +19,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tower-http = { version = "0.6", features = ["trace"] }
 tower = "0.5"
+http-body = "1"
 cookie = "0.18"
 rand = "0.8"
 sha2 = "0.10"

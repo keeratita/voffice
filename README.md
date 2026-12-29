@@ -131,6 +131,7 @@ list.
 | `DATA_DIR` | Writable data directory for the database, attachments and backups; must stay outside any served static tree. |
 | `VOFFICE_DB_BACKEND` / `VOFFICE_DB_URL` | Persistence engine (`sqlite` default, `postgres`, `mysql`) and URL; the SQLite database lives under `DATA_DIR`. Run one server process per Space. |
 | `VOFFICE_DB_READ_POOL` | Bounded SQL read-pool size. |
+| `VOFFICE_MAX_PARTICIPANTS` | Admission cap (16–240, default 128; the upper bound leaves outbox headroom for a full-world resync snapshot plus protected frames). |
 | `VOFFICE_REDIS_URL` / `VOFFICE_REDIS_KEY_PREFIX` | Optional single-node plaintext Redis cache/rate-limit coordinator; requires an explicit strong `SESSION_SECRET`. |
 | `SESSION_SECRET` | Log-masking pepper and Redis session-cache signing key; required (32+ bytes) when Redis is enabled. |
 | `VOFFICE_INVITE` | Invitation code required to create an account; required at boot and never logged. |

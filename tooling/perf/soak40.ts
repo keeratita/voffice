@@ -13,14 +13,26 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { inflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import WebSocket from "ws";
+import {
+  BIN_OPCODE_DEFLATE_JSON,
+  BIN_OPCODE_POSE_BATCH,
+  POSE_BATCH_CAPABILITY,
+  POSE_BIN_CAPABILITY,
+  WS_DEFLATE_CAPABILITY,
+} from "../../client/src/wire.ts";
 import { SOAK40_BUDGETS } from "./budgets.ts";
-import { cookiePair, INVITE, ROOT, startServer, summarize } from "./shared.ts";
-
-interface RawMetrics {
-  [key: string]: number;
-}
+import {
+  cookiePair,
+  fetchMetrics,
+  INVITE,
+  metricWindow,
+  ROOT,
+  startServer,
+  summarize,
+  tickPercentile,
+} from "./shared.ts";
 
 interface WireFrame {
   t?: string;
@@ -60,10 +72,20 @@ const activeWalkers = Math.min(
   clients,
   Number.parseInt(values["active-walkers"] || String(clients), 10)
 );
-const rttMs = Math.max(0, Number.parseInt(values["rtt-ms"]!, 10));
+const parsedRttMs = Number(values["rtt-ms"] || "0");
+const parsedJitterMs = Number(values["rtt-jitter-ms"] || "0");
+if (
+  !Number.isSafeInteger(parsedRttMs) ||
+  parsedRttMs < 0 ||
+  !Number.isSafeInteger(parsedJitterMs) ||
+  parsedJitterMs < 0
+) {
+  fail("--rtt-ms and --rtt-jitter-ms must be non-negative integers");
+}
+const rttMs = parsedRttMs;
 // One-way delay = rtt/2 + uniform(0..jitter), so the observed RTT spans
 // [rtt, rtt + 2*jitter]. `--rtt-ms 600 --rtt-jitter-ms 150` models 600–900ms.
-const jitterMs = Math.max(0, Number.parseInt(values["rtt-jitter-ms"]!, 10));
+const jitterMs = parsedJitterMs;
 if (!Number.isFinite(clients) || clients < 1 || clients > 64) fail("--clients must be 1..64");
 if (!Number.isFinite(seconds) || seconds < 1) fail("--seconds must be positive");
 if (scenario !== "large" && scenario !== "meeting") fail("--scenario must be large | meeting");
@@ -94,38 +116,8 @@ function processCpuPct(pid: number): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-async function fetchMetrics(baseUrl: string): Promise<RawMetrics> {
-  const text = await (await fetch(`${baseUrl}/metrics`)).text();
-  const out: RawMetrics = {};
-  for (const line of text.trim().split("\n")) {
-    const [key, value] = line.split(" ");
-    if (key && value !== undefined && Number.isFinite(Number(value))) out[key] = Number(value);
-  }
-  return out;
-}
-
-type TickPercentile = { upperBoundUs: number | null; bucket: string };
-
-function tickPercentile(metrics: RawMetrics, percentile: 95 | 99): TickPercentile {
-  const labels = [
-    "tick_us_le_500",
-    "tick_us_le_1000",
-    "tick_us_le_2000",
-    "tick_us_le_5000",
-    "tick_us_le_10000",
-    "tick_us_le_inf",
-  ];
-  const bounds = [500, 1000, 2000, 5000, 10000, null];
-  const total = metrics["tick_us_count"] ?? 0;
-  if (!total) return { upperBoundUs: null, bucket: "none" };
-  const threshold = Math.ceil((percentile / 100) * total);
-  for (let i = 0; i < labels.length; i++) {
-    if ((metrics[labels[i]!] ?? 0) >= threshold) {
-      return { upperBoundUs: bounds[i] ?? null, bucket: labels[i]! };
-    }
-  }
-  return { upperBoundUs: null, bucket: labels[labels.length - 1]! };
-}
+// fetchMetrics/tickPercentile/metricWindow live in shared.ts so soak40 and
+// soak100 compute the same steady-window deltas.
 
 interface LatencyProxy {
   port: number;
@@ -394,20 +386,23 @@ async function connectBots(
                 x: lane.x,
                 y: lane.y,
                 dir: "right",
-                capabilities: ["pose-batch", "pose-bin", "ws-deflate"],
+                capabilities: [POSE_BATCH_CAPABILITY, POSE_BIN_CAPABILITY, WS_DEFLATE_CAPABILITY],
               })
             );
           });
           ws.on("message", (data) => {
             stats.frames++;
-            const raw = typeof data === "string" ? data : (data as Buffer);
-            const buffer = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+            const buffer = Buffer.isBuffer(data)
+              ? data
+              : Array.isArray(data)
+                ? Buffer.concat(data)
+                : Buffer.from(data as ArrayBuffer);
             stats.bytes += buffer.length;
-            // Opcode 0x01 is compact binary pose-bin (no parsing needed in the
-            // load driver); opcode 0x02 is raw-deflate JSON.
-            if (buffer[0] === 0x01) return;
+            // Compact pose-bin binary frames need no parsing in the load
+            // driver; deflated JSON envelopes prepend the deflate opcode.
+            if (buffer[0] === BIN_OPCODE_POSE_BATCH) return;
             let text: string;
-            if (buffer[0] === 0x02) {
+            if (buffer[0] === BIN_OPCODE_DEFLATE_JSON) {
               try {
                 text = inflateRawSync(buffer.subarray(1)).toString("latin1");
               } catch {
@@ -635,6 +630,28 @@ async function main(): Promise<void> {
       Math.max(1, Math.round(1000 / moveHz))
     );
 
+    // Periodically exercise the server's inbound raw-deflate path with a
+    // benign status frame padded over the compression threshold. Kept on one
+    // socket at 1 Hz so it does not distort normal movement/egress metrics.
+    const compressedStatus = Buffer.concat([
+      Buffer.from([BIN_OPCODE_DEFLATE_JSON]),
+      deflateRawSync(
+        Buffer.from(
+          JSON.stringify({
+            v: 1,
+            t: "status",
+            status: "online",
+            text: "",
+            padding: "x".repeat(260),
+          })
+        )
+      ),
+    ]);
+    const inflateTimer = setInterval(() => {
+      const ws = sockets[0];
+      if (ws?.readyState === WebSocket.OPEN) ws.send(compressedStatus);
+    }, 1000);
+
     // Screen share: one presenter per voice scope toggles media-state; the
     // server enforces one-presenter-per-scope and fans presence changes to
     // viewers. Meeting scenario keeps one presenter per room.
@@ -658,11 +675,14 @@ async function main(): Promise<void> {
     }, 2000);
 
     // 4 messages per 10s stays under the 5/10s chat window even when timers
-    // of the driving process drift around the sliding-window boundary.
+    // of the driving process drift around the sliding-window boundary. The
+    // padded payload pushes its server fan-out over WS_DEFLATE_MIN_BYTES so
+    // both soak scenarios exercise outbound compression.
+    const probeText = `capacity probe ${"x".repeat(260)}`;
     const chatTimer = setInterval(() => {
       const ws = sockets[0];
       if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ v: 1, t: "chat", kind: "region", text: "capacity probe" }));
+        ws.send(JSON.stringify({ v: 1, t: "chat", kind: "region", text: probeText }));
       }
     }, 2500);
 
@@ -670,6 +690,7 @@ async function main(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
     const elapsed = (Date.now() - started) / 1000;
     clearInterval(moveTimer);
+    clearInterval(inflateTimer);
     clearInterval(shareTimer);
     clearInterval(chatTimer);
     clearInterval(vitalsTimer);
@@ -678,7 +699,8 @@ async function main(): Promise<void> {
     sample();
 
     const after = await fetchMetrics(server.baseUrl);
-    const delta = (key: string): number => Math.max(0, (after[key] ?? 0) - (before[key] ?? 0));
+    const windowMetrics = metricWindow(before, after);
+    const delta = (key: string): number => windowMetrics[key] ?? 0;
     const ticks = delta("tick_us_count");
     const exportedBytes = delta("ws_bytes_out");
     const receivedFrames = stats.frames - framesBefore;
@@ -690,8 +712,10 @@ async function main(): Promise<void> {
         expectedMeetingRelays += ((roomCount * (roomCount - 1)) / 2) * 10;
       }
     }
-    const p95 = tickPercentile(after, 95);
-    const p99 = tickPercentile(after, 99);
+    // Percentiles describe the measured steady window, not the server's
+    // lifetime histogram (which includes startup and signalling warm-up).
+    const p95 = tickPercentile(windowMetrics, 95);
+    const p99 = tickPercentile(windowMetrics, 99);
     const rssStats = summarize(rssSamples);
     const rssGrowth = Math.max(0, rssStats.max - (rssSamples[0] ?? 0));
     const budgets = SOAK40_BUDGETS;
@@ -728,6 +752,31 @@ async function main(): Promise<void> {
     if (delta("rate_limited") > budgets.maxRateLimited) {
       failures.push(`rate_limited ${delta("rate_limited")} > ${budgets.maxRateLimited}`);
     }
+    if (delta("outbox_frames_dropped") > budgets.maxOutboxFramesDropped) {
+      failures.push(
+        `outbox_frames_dropped ${delta("outbox_frames_dropped")} > ${budgets.maxOutboxFramesDropped}`
+      );
+    }
+    if (delta("outbox_resyncs") > budgets.maxOutboxResyncs) {
+      failures.push(`outbox_resyncs ${delta("outbox_resyncs")} > ${budgets.maxOutboxResyncs}`);
+    }
+    if (delta("ws_write_errors") > budgets.maxWsWriteErrors) {
+      failures.push(`ws_write_errors ${delta("ws_write_errors")} > ${budgets.maxWsWriteErrors}`);
+    }
+    if (delta("ws_inflate_errors_in") > budgets.maxWsInflateErrorsIn) {
+      failures.push(
+        `ws_inflate_errors_in ${delta("ws_inflate_errors_in")} > ${budgets.maxWsInflateErrorsIn}`
+      );
+    }
+    if (delta("ws_inflate_frames_in") < 1) {
+      failures.push("ws_inflate_frames_in did not exercise inbound deflate handling");
+    }
+    if (delta("ws_deflate_frames_out") < 1) {
+      failures.push("ws_deflate_frames_out did not exercise outbound compression");
+    }
+    if (delta("ws_replaced") > budgets.maxWsReplaced) {
+      failures.push(`ws_replaced ${delta("ws_replaced")} > ${budgets.maxWsReplaced}`);
+    }
     const steadyErrors = stats.errors - errorsBefore;
     if (steadyErrors > budgets.maxErrorFrames) {
       failures.push(`steady error frames ${steadyErrors} > ${budgets.maxErrorFrames}`);
@@ -759,7 +808,7 @@ async function main(): Promise<void> {
     }
 
     const report = {
-      schema: "voffice-soak-40/1",
+      schema: "voffice-soak-40/2",
       generatedAt: new Date().toISOString(),
       scenario,
       clients,
@@ -781,6 +830,7 @@ async function main(): Promise<void> {
           : {}),
       },
       tick: {
+        basis: "steady-window-delta",
         count: ticks,
         perSecond: round2(ticks / elapsed),
         meanUs: ticks ? round2(delta("tick_us_sum") / ticks) : 0,
@@ -820,6 +870,13 @@ async function main(): Promise<void> {
         framesErrored: delta("frames_errored"),
         movesRejected: delta("moves_rejected"),
         relayFrames: delta("relay_frames"),
+        outboxFramesDropped: delta("outbox_frames_dropped"),
+        outboxResyncs: delta("outbox_resyncs"),
+        wsDeflateFramesOut: delta("ws_deflate_frames_out"),
+        wsInflateFramesIn: delta("ws_inflate_frames_in"),
+        wsInflateErrorsIn: delta("ws_inflate_errors_in"),
+        wsWriteErrors: delta("ws_write_errors"),
+        wsReplaced: delta("ws_replaced"),
         steadyErrorFrames: steadyErrors,
         totalErrorFrames: stats.errors,
         errorCodes: stats.errorCodes,

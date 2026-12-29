@@ -276,9 +276,10 @@ impl SpaceInner {
         if !audience.iter().any(|rid| rid == actor_id) {
             audience.push(actor_id.to_string());
         }
+        let text = encode_frame(frame_kind, payload);
         for rid in audience {
             if let Some(p) = self.participants.get_mut(&rid) {
-                p.frame(frame_kind, payload);
+                p.enqueue_event(OutEvent::Frame(text.clone()), OutPriority::Reliable);
             }
         }
     }
@@ -305,9 +306,10 @@ impl SpaceInner {
         if !audience.iter().any(|rid| rid == actor_id) {
             audience.push(actor_id.to_string());
         }
+        let text = encode_frame(frame_kind, payload);
         for rid in audience {
             if let Some(p) = self.participants.get_mut(&rid) {
-                p.frame(frame_kind, payload);
+                p.enqueue_event(OutEvent::Frame(text.clone()), OutPriority::Reliable);
             }
         }
     }
@@ -512,9 +514,10 @@ impl SpaceInner {
             reply_to: c.reply_to.clone(),
             thread_key: String::new(),
         };
+        let chat_text = encode_frame(FrameKind::Chat, &out);
         for rid in recipients {
             if let Some(p) = self.participants.get_mut(&rid) {
-                p.frame(FrameKind::Chat, &out);
+                p.enqueue_event(OutEvent::Frame(chat_text.clone()), OutPriority::Reliable);
             }
         }
         if !c.id.is_empty() {
@@ -926,9 +929,13 @@ impl SpaceInner {
         if !audience.iter().any(|rid| rid == &id) {
             audience.push(id.clone());
         }
+        let reaction_text = encode_frame(FrameKind::Reaction, &out);
         for rid in audience {
             if let Some(who) = self.participants.get_mut(&rid) {
-                who.frame(FrameKind::Reaction, &out);
+                who.enqueue_event(
+                    OutEvent::Frame(reaction_text.clone()),
+                    OutPriority::Reliable,
+                );
             }
         }
         Ok(())
@@ -1137,9 +1144,10 @@ impl SpaceInner {
             }
             _ => return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_TYPING_SCOPE)),
         };
+        let typing_text = encode_frame(FrameKind::Typing, &out);
         for rid in recipients {
             if let Some(p) = self.participants.get_mut(&rid) {
-                p.frame(FrameKind::Typing, &out);
+                p.enqueue_event(OutEvent::Frame(typing_text.clone()), OutPriority::Reliable);
             }
         }
         Ok(())

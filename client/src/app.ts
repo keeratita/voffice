@@ -55,6 +55,12 @@ function inAnyConversation(state: ClientState): boolean {
   return (state.scopeOf.get(state.meId ?? "")?.size ?? 0) > 0;
 }
 
+function refreshPresenceHud(hud: OfficeUiController): void {
+  hud.renderDots();
+  hud.renderPlaques();
+  hud.regionSign();
+}
+
 export function dispatchFrame(app: AppDeps, f: Frame): void {
   const { state, hud, scene, media, conn } = app;
   switch (f.t) {
@@ -77,6 +83,11 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       }
       state.scopeOf.clear();
       hud.resetTransientShareUi?.();
+      // A reconnect or a first connection with a queued customization keeps
+      // the locally desired look (mirroring status): the welcome carries the
+      // previously persisted row style, which may predate that edit.
+      const queuedAvatar = conn.hasQueuedFrame?.("avatar") ?? false;
+      const reconnectStyle = state.meId || queuedAvatar ? state.meStyle : null;
       state.meId = w.id;
       state.isAdmin = w.isAdmin;
       state.isModerator = !!w.isModerator;
@@ -85,7 +96,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       state.meRoomTimeouts = [];
       // `||` not `??`: the wire can carry an empty style (the server's
       // default) — empty must mean the default look, not "keep the old"
-      state.meStyle = w.style || DEFAULT_STYLE;
+      state.meStyle = reconnectStyle ?? (w.style || DEFAULT_STYLE);
       // reconnect: the fresh server row starts mic=false and nothing replays
       // our state (the local stream was torn down on drop) — re-assert it so
       // peers don't see us muted until the next toggle. closeAll(true)
@@ -146,6 +157,11 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       if (state.meStatus !== "online" || state.meStatusText) {
         conn.sendStatus?.(state.meStatus, state.meStatusText);
       }
+      // Re-assert a customized look that diverged from the persisted welcome
+      // row (the queued avatar frame may have expired during a long outage).
+      if (reconnectStyle !== null && reconnectStyle !== (w.style || DEFAULT_STYLE)) {
+        conn.sendAvatar?.(state.meStyle, state.meHue);
+      }
       hud.renderPlaques();
       hud.renderDots();
       // a returning participant's claim becomes the run-home target; the self
@@ -205,9 +221,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
           state.removeParticipant(p.id);
           scene.removeAvatar(p.id);
           hud.setPeerInCall(p.id, false, false);
-          hud.renderDots();
-          hud.renderPlaques();
-          hud.regionSign();
+          refreshPresenceHud(hud);
           hud.syncSelfCard();
           if (wasWhisperTarget) hud.clearWhisperTo();
         }
@@ -220,9 +234,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         // positions from presence and would otherwise
         // under-count by one (my row kept the welcome position)
         const prev = state.participantById(p.id);
-        const prevUi = prev
-          ? presenceUiSnapshot(prev, hud.regionIdAt(state.meX, state.meY))
-          : null;
+        const prevUi = prev ? presenceUiSnapshot(prev, hud.regionIdAt(state.meX, state.meY)) : null;
         state.meX = p.x;
         state.meY = p.y;
         state.applyPresence(p);
@@ -247,11 +259,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         if (prev && prev.hue !== p.hue) scene.setAvatarHue(state.meId, p.hue);
         if (p.style && prev && prev.style !== p.style) scene.setAvatarStyle(state.meId, p.style);
         const nextUi = me ? presenceUiSnapshot(me, hud.regionIdAt(p.x, p.y)) : null;
-        if (nextUi && presenceUiChanged(prevUi, nextUi)) {
-          hud.renderDots();
-          hud.renderPlaques();
-          hud.regionSign();
-        }
+        if (nextUi && presenceUiChanged(prevUi, nextUi)) refreshPresenceHud(hud);
         return;
       }
       const known = state.participantById(p.id);
@@ -262,17 +270,13 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       // Movement-only presence frames are the hot path (20 Hz per moving
       // peer): skip sorted roster/plaque/Region-sign rebuilds unless logical
       // membership or HUD-visible metadata changed.
-      const prevUi = known
-        ? presenceUiSnapshot(known, hud.regionIdAt(known.x, known.y))
-        : null;
+      const prevUi = known ? presenceUiSnapshot(known, hud.regionIdAt(known.x, known.y)) : null;
       state.applyPresence({
         ...p,
         dir: p.dir === "left" ? "left" : "right",
       });
       const updated = state.participantById(p.id);
-      const nextUi = updated
-        ? presenceUiSnapshot(updated, hud.regionIdAt(p.x, p.y))
-        : null;
+      const nextUi = updated ? presenceUiSnapshot(updated, hud.regionIdAt(p.x, p.y)) : null;
       const uiChanged = !known || (nextUi !== null && presenceUiChanged(prevUi, nextUi));
       if (prevName !== undefined && prevName !== p.name) {
         scene.setAvatarName(p.id, p.name);
@@ -287,7 +291,11 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         // no-oped — re-derive the in-call state AND the ring hue now that
         // the avatar is here
         if (state.scopeOf.get(state.meId ?? "")?.has(p.id)) {
-          hud.setPeerInCall(p.id, true, state.participantById(state.meId ?? "")?.scopeRegion != null);
+          hud.setPeerInCall(
+            p.id,
+            true,
+            state.participantById(state.meId ?? "")?.scopeRegion != null
+          );
           voiceRing(true, p.hue);
         }
       }
@@ -303,14 +311,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       scene.setPeerMedia(p.id, !!p.mic, !!p.share);
       if (p.style && prevStyle !== p.style) scene.setAvatarStyle(p.id, p.style);
       if (prevHue && prevHue !== p.hue) scene.setAvatarHue(p.id, p.hue);
-      if (uiChanged) {
-        hud.renderDots();
-        hud.renderPlaques();
-        // the occupancy chip derives from presence — a peer entering/leaving
-        // my region (or a metadata change) refreshes it; movement inside the
-        // same Region does not.
-        hud.regionSign();
-      }
+      if (uiChanged) refreshPresenceHud(hud);
       break;
     }
     case "pose-batch": {
@@ -319,7 +320,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       // presence frames. Single-pass bounds filtering + dedupe keeps invalid
       // entries from masking valid poses or teleporting avatars outside the map.
       let hudChanged = false;
-      const bounds = typeof scene.mapBounds === "function" ? scene.mapBounds() : null;
+      const bounds = scene.mapBounds();
       const mapW = bounds?.w ?? Number.POSITIVE_INFINITY;
       const mapH = bounds?.h ?? Number.POSITIVE_INFINITY;
       for (const pose of filterPoseEntries(f.poses, mapW, mapH)) {
@@ -349,11 +350,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         );
         if (prevRegion !== hud.regionIdAt(updated.x, updated.y)) hudChanged = true;
       }
-      if (hudChanged) {
-        hud.renderDots();
-        hud.renderPlaques();
-        hud.regionSign();
-      }
+      if (hudChanged) refreshPresenceHud(hud);
       break;
     }
     case "scope": {
@@ -443,11 +440,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       const c = f as typeof f & Record<string, unknown>;
       // Bidirectional validator accepts both directions at the wire boundary;
       // the inbound dispatcher only consumes the S→C Out shape (name/hue).
-      if (
-        typeof c.name !== "string" ||
-        typeof c.hue !== "string" ||
-        typeof c.text !== "string"
-      ) {
+      if (typeof c.name !== "string" || typeof c.hue !== "string" || typeof c.text !== "string") {
         break;
       }
       const attachment = parseAttachmentWire(c.attachment);
@@ -459,7 +452,8 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         id: normalizeMessageId(c.id, "chat"),
         ts: messageTimestamp(c.ts),
         status: "sent",
-        kind: (c.kind === "everyone" || c.kind === "nearby" || c.kind === "region" ? c.kind : "everyone"),
+        kind:
+          c.kind === "everyone" || c.kind === "nearby" || c.kind === "region" ? c.kind : "everyone",
         me: false,
         who: c.name,
         hue: c.hue,
@@ -547,11 +541,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
     }
     case "typing": {
       const t = f as typeof f & Record<string, unknown>;
-      if (
-        typeof t.from !== "string" ||
-        typeof t.name !== "string" ||
-        typeof t.scope !== "string"
-      ) {
+      if (typeof t.from !== "string" || typeof t.name !== "string" || typeof t.scope !== "string") {
         break;
       }
       hud.onTyping?.({
@@ -654,7 +644,8 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
         ) {
           continue;
         }
-        const name = typeof row.name === "string" && row.name.length <= 64 ? row.name : row.username;
+        const name =
+          typeof row.name === "string" && row.name.length <= 64 ? row.name : row.username;
         const hue = typeof row.hue === "string" && row.hue.length <= 64 ? row.hue : "";
         if (rows.some((x) => x.username === row.username)) continue;
         rows.push({ username: row.username, name, hue });
@@ -822,12 +813,16 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
     }
     case "offer": {
       const o = f;
-      void media.onOffer(o).catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
+      void media
+        .onOffer(o)
+        .catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
       break;
     }
     case "answer": {
       const a = f;
-      void media.onAnswer(a).catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
+      void media
+        .onAnswer(a)
+        .catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
       break;
     }
     case "ice": {
@@ -854,7 +849,7 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
 function popMotion(_state: ClientState, id: string, x: number, y: number): "walk" | "stand" {
   const prev = previousPos.get(id);
   previousPos.set(id, { x, y });
-  return prev ? Math.hypot(x - prev.x, y - prev.y) > 3 ? "walk" : "stand" : "stand";
+  return prev ? (Math.hypot(x - prev.x, y - prev.y) > 3 ? "walk" : "stand") : "stand";
 }
 const previousPos = new Map<string, { x: number; y: number }>();
 

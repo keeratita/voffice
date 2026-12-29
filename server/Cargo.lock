@@ -2743,6 +2743,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "hmac 0.12.1",
+ "http-body",
  "http-body-util",
  "mime",
  "proptest",

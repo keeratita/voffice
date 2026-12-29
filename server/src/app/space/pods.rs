@@ -519,7 +519,7 @@ impl SpaceInner {
         self.scopes_dirty = true;
         self.snapshot_dirty = true;
         if let Some(p) = self.participants.get_mut(id) {
-            p.frame(FrameKind::Presence, &snap);
+            p.frame_with_priority(FrameKind::Presence, &snap, OutPriority::Protected);
         }
     }
 

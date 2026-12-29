@@ -241,6 +241,9 @@ fn user_epoch_key(client: &RedisClient, username: &str) -> String {
 #[derive(Default)]
 struct MemoryCache {
     entries: HashMap<String, CachedSession>,
+    /// Bounded short-TTL tombstones for unknown/expired token hashes so
+    /// repeated bad-cookie requests do not reach SQL.
+    negative: HashMap<String, Instant>,
     generation: u64,
 }
 
@@ -388,12 +391,53 @@ impl SessionCache {
         }
     }
 
+    fn is_negative(&self, hash: &str) -> bool {
+        match self {
+            Self::Memory(cache) => {
+                let mut c = cache
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if let Some(at) = c.negative.get(hash) {
+                    if at.elapsed() < SESSION_CACHE_TTL {
+                        return true;
+                    }
+                    c.negative.remove(hash);
+                }
+                false
+            }
+            Self::Redis { .. } => false,
+        }
+    }
+
+    fn mark_negative(&self, hash: &str) {
+        if let Self::Memory(cache) = self {
+            let mut c = cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if c.negative.len() >= MAX_SESSION_CACHE && !c.negative.contains_key(hash) {
+                c.negative.retain(|_, at| at.elapsed() < SESSION_CACHE_TTL);
+                if c.negative.len() >= MAX_SESSION_CACHE {
+                    let oldest = c
+                        .negative
+                        .iter()
+                        .min_by_key(|(_, at)| **at)
+                        .map(|(k, _)| k.clone());
+                    if let Some(k) = oldest {
+                        c.negative.remove(&k);
+                    }
+                }
+            }
+            c.negative.insert(hash.to_string(), Instant::now());
+        }
+    }
+
     fn insert(&self, hash: &str, entry: &CachedSession, epochs: Option<&CacheEpochs>) {
         match self {
             Self::Memory(cache) => {
                 let mut c = cache
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
+                c.negative.remove(hash);
                 // Reject an insert whose captured generation was invalidated
                 // by a concurrent revoke/rename/revoke-all.
                 if epochs.is_some_and(|epochs| epochs.key != c.generation.to_string()) {
@@ -757,6 +801,9 @@ impl Store {
             }
             StoreInner::Db { db, cache } => {
                 let hash = hash_token(id);
+                if cache.is_negative(&hash) {
+                    return None;
+                }
                 if let Some(hit) = cache.get(&hash) {
                     let session = Session {
                         id: public_session_id(&hash),
@@ -777,15 +824,20 @@ impl Store {
                     }
                     cache.remove(&hash);
                     let _ = db.revoke_session(&hash);
+                    cache.mark_negative(&hash);
                     return None;
                 }
                 let first = match db.get_session(&hash) {
-                    Ok(row) => row,
+                    Ok(Some(row)) => row,
+                    Ok(None) => {
+                        cache.mark_negative(&hash);
+                        return None;
+                    }
                     Err(e) => {
                         tracing::error!(err = %e, "session read failed");
                         return None;
                     }
-                }?;
+                };
                 // Read epoch barriers after learning the username, then
                 // re-read SQL once: a revoke/rename completing before the
                 // epoch read is observed by the second read, while one after
@@ -794,7 +846,10 @@ impl Store {
                 let row = if epochs.is_some() {
                     match db.get_session(&hash) {
                         Ok(Some(row)) => row,
-                        Ok(None) => return None,
+                        Ok(None) => {
+                            cache.mark_negative(&hash);
+                            return None;
+                        }
                         Err(e) => {
                             tracing::error!(err = %e, "session revalidation read failed");
                             return None;
@@ -834,6 +889,7 @@ impl Store {
                     None
                 } else {
                     let _ = db.revoke_session(&hash);
+                    cache.mark_negative(&hash);
                     None
                 }
             }
@@ -1143,6 +1199,28 @@ mod tests {
         assert!(cache.get("hash").is_some());
         cache.invalidate_user("alice");
         assert!(cache.get("hash").is_none());
+    }
+
+    #[test]
+    fn memory_cache_negative_entries_short_circuit_and_clear_on_insert() {
+        let cache = SessionCache::memory();
+        assert!(!cache.is_negative("missing"));
+        cache.mark_negative("missing");
+        assert!(cache.is_negative("missing"));
+        let now = SystemTime::now();
+        let entry = CachedSession {
+            username: "alice".into(),
+            name: "Alice".into(),
+            hue: "h".into(),
+            is_admin: false,
+            created: now,
+            expires: now + SESSION_TTL,
+            cached_at: Instant::now(),
+        };
+        let epochs = cache.epochs_for("missing", "alice").unwrap();
+        cache.insert("missing", &entry, Some(&epochs));
+        assert!(!cache.is_negative("missing"));
+        assert!(cache.get("missing").is_some());
     }
 
     #[test]

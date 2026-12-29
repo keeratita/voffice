@@ -2,13 +2,24 @@
 // Source: server/contract/src/lib.rs; regenerate with `bun run contract:gen`.
 // Wire protocol client contract (types, constants, runtime validators).
 
-export const VERSION = 1;
+import {
+  BIN_OPCODE_POSE_BATCH,
+  MAX_POSE_BATCH_POSES,
+  POSE_BIN_MAX_COORD_CENTIPX,
+  VERSION,
+} from "./contracts/pose-batch.generated.ts";
+export {
+  BIN_OPCODE_POSE_BATCH,
+  MAX_POSE_BATCH_POSES,
+  POSE_BIN_MAX_COORD_CENTIPX,
+  VERSION,
+};
+
 export const MAP_REF = "/maps/office.json";
 export const DEFAULT_STYLE = "megaman-x";
 export const POSE_BATCH_CAPABILITY = "pose-batch";
 export const POSE_BIN_CAPABILITY = "pose-bin";
 export const WS_DEFLATE_CAPABILITY = "ws-deflate";
-export const BIN_OPCODE_POSE_BATCH = 1;
 export const BIN_OPCODE_DEFLATE_JSON = 2;
 export const WS_DEFLATE_MIN_BYTES = 256;
 export const WS_CLOSE_REPLACED = 4001;
@@ -768,35 +779,35 @@ function matchesSchema(
   schema: Record<string, unknown>,
   root: Record<string, unknown>
 ): boolean {
-  const ref = schema.$ref;
+  const ref = schema["$ref"];
   if (typeof ref === "string") {
-    const defs = root.$defs as Record<string, Record<string, unknown>> | undefined;
+    const defs = root["$defs"] as Record<string, Record<string, unknown>> | undefined;
     const name = ref.split("/").pop() ?? "";
     const target = defs?.[name];
     return target ? matchesSchema(value, target, root) : false;
   }
-  if (Array.isArray(schema.oneOf)) {
-    return (schema.oneOf as Array<Record<string, unknown>>).some((s) =>
+  if (Array.isArray(schema["oneOf"])) {
+    return (schema["oneOf"] as Array<Record<string, unknown>>).some((s) =>
       matchesSchema(value, s, root)
     );
   }
-  if (Array.isArray(schema.anyOf)) {
-    return (schema.anyOf as Array<Record<string, unknown>>).some((s) =>
+  if (Array.isArray(schema["anyOf"])) {
+    return (schema["anyOf"] as Array<Record<string, unknown>>).some((s) =>
       matchesSchema(value, s, root)
     );
   }
-  if (Array.isArray(schema.allOf)) {
-    return (schema.allOf as Array<Record<string, unknown>>).every((s) =>
+  if (Array.isArray(schema["allOf"])) {
+    return (schema["allOf"] as Array<Record<string, unknown>>).every((s) =>
       matchesSchema(value, s, root)
     );
   }
   if (Object.prototype.hasOwnProperty.call(schema, "const")) {
-    return value === schema.const;
+    return value === schema["const"];
   }
-  if (Array.isArray(schema.enum)) {
-    return schema.enum.some((item) => item === value);
+  if (Array.isArray(schema["enum"])) {
+    return (schema["enum"] as unknown[]).some((item) => item === value);
   }
-  const type = schema.type;
+  const type = schema["type"];
   if (Array.isArray(type)) {
     return type.some((t) => matchesSchema(value, { ...schema, type: t }, root));
   }
@@ -807,14 +818,14 @@ function matchesSchema(
   if (type === "boolean") return typeof value === "boolean";
   if (type === "array") {
     if (!Array.isArray(value)) return false;
-    const items = schema.items as Record<string, unknown> | undefined;
+    const items = schema["items"] as Record<string, unknown> | undefined;
     return items ? value.every((v) => matchesSchema(v, items, root)) : true;
   }
   if (type === "object") {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const obj = value as Record<string, unknown>;
-    const props = (schema.properties as Record<string, Record<string, unknown>> | undefined) ?? {};
-    const required = (schema.required as string[] | undefined) ?? [];
+    const props = (schema["properties"] as Record<string, Record<string, unknown>> | undefined) ?? {};
+    const required = (schema["required"] as string[] | undefined) ?? [];
     for (const key of required) {
       if (!Object.prototype.hasOwnProperty.call(obj, key)) return false;
     }
@@ -825,9 +836,9 @@ function matchesSchema(
     }
     for (const key of Object.keys(obj)) {
       if (!Object.prototype.hasOwnProperty.call(props, key)) {
-        if (schema.additionalProperties === false) return false;
-        if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
-          if (!matchesSchema(obj[key], schema.additionalProperties as Record<string, unknown>, root)) {
+        if (schema["additionalProperties"] === false) return false;
+        if (schema["additionalProperties"] && typeof schema["additionalProperties"] === "object") {
+          if (!matchesSchema(obj[key], schema["additionalProperties"] as Record<string, unknown>, root)) {
             return false;
           }
         }
@@ -847,25 +858,6 @@ export function validateFramePayload(kind: string, payload: unknown): boolean {
   });
 }
 
-function isValidPoseBatch(frame: Record<string, unknown>): boolean {
-  const poses = frame.poses;
-  if (!Array.isArray(poses)) return false;
-  for (const key of Object.keys(frame)) {
-    if (key !== "v" && key !== "t" && key !== "poses") return false;
-  }
-  for (let i = 0; i < poses.length; i++) {
-    const item = poses[i];
-    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-    const p = item as Record<string, unknown>;
-    if (typeof p.u !== "number" || !Number.isInteger(p.u) || p.u < 0) return false;
-    if (typeof p.x !== "number" || !Number.isFinite(p.x)) return false;
-    if (typeof p.y !== "number" || !Number.isFinite(p.y)) return false;
-    if (typeof p.d !== "number" || !Number.isInteger(p.d) || p.d < -128 || p.d > 127) return false;
-    if (Object.prototype.hasOwnProperty.call(p, "r") && typeof p.r !== "boolean") return false;
-  }
-  return true;
-}
-
 export function parseFrame(text: string): Frame {
   let raw: unknown;
   try {
@@ -877,20 +869,16 @@ export function parseFrame(text: string): Frame {
     throw new Error("bad_frame: not an object");
   }
   const frame = raw as Record<string, unknown>;
-  if (typeof frame.v !== "number" || typeof frame.t !== "string") {
+  if (typeof frame["v"] !== "number" || typeof frame["t"] !== "string") {
     throw new Error("bad_frame: missing v or t");
   }
-  if (frame.v !== VERSION) throw new Error(`unknown_version ${frame.v}`);
-  if (frame.t === "pose-batch") {
-    if (!isValidPoseBatch(frame)) throw new Error("bad_frame: pose-batch payload");
-    return frame as unknown as Frame;
-  }
+  if (frame["v"] !== VERSION) throw new Error(`unknown_version ${frame["v"]}`);
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(frame)) {
     if (key !== "v" && key !== "t") payload[key] = value;
   }
-  if (!validateFramePayload(frame.t, payload)) {
-    throw new Error(`bad_frame: ${frame.t} payload`);
+  if (!validateFramePayload(frame["t"] as string, payload)) {
+    throw new Error(`bad_frame: ${frame["t"]} payload`);
   }
   return frame as unknown as Frame;
 }

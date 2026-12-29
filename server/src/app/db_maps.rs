@@ -24,6 +24,24 @@ const MAP_SELECT: &str =
     "SELECT map_id, revision, name, profile, spec_json, map_doc_json, fixtures_json, is_active, updated_at, updated_by FROM maps";
 
 impl Db {
+    /// Cheap active-map identity lookup for HTTP cache revalidation: returns
+    /// `(map_id, revision)` without loading the large JSON payload columns.
+    pub fn load_active_map_meta(&self) -> Result<Option<(String, i64)>, StoreError> {
+        self.read(|session| async move {
+            let row = session
+                .fetch_optional(
+                    "SELECT map_id, revision FROM maps WHERE space_id = ? AND is_active = 1
+                     ORDER BY CASE map_id WHEN 'default' THEN 0 ELSE 1 END, map_id
+                     LIMIT 1",
+                    &[SPACE_ID.into()],
+                )
+                .await?;
+            row.as_ref()
+                .map(|row| Ok((row.text(0)?, row.i64(1)?)))
+                .transpose()
+        })
+    }
+
     pub fn load_active_map(&self) -> Result<Option<MapRow>, StoreError> {
         self.read(|session| async move {
             let sql = format!(

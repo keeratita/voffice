@@ -6,11 +6,12 @@
 // structurally unusable frames are ignored. The all-or-nothing contract
 // validator remains the first pass; this is the degraded-data fallback.
 
-// Pure wire-free binary opcode default (callers in the transport layer pass the
-// generated `BIN_OPCODE_POSE_BATCH` constant to keep this module standalone).
-export const DEFAULT_POSE_BIN_OPCODE = 0x01;
+import {
+  BIN_OPCODE_POSE_BATCH,
+  MAX_POSE_BATCH_POSES,
+  VERSION,
+} from "../contracts/pose-batch.generated";
 
-export const MAX_POSE_BATCH_POSES = 256;
 const MAX_POSE_COORD = 100_000;
 
 export interface SanitizedPose {
@@ -67,7 +68,10 @@ function readUleb128(bytes: Uint8Array, state: { pos: number }): number | null {
     const byte = bytes[state.pos++]!;
     result += (byte & 0x7f) * multiplier;
     if (!Number.isSafeInteger(result)) return null;
-    if ((byte & 0x80) === 0) return result;
+    if ((byte & 0x80) === 0) {
+      if (i > 0 && byte === 0) return null; // non-minimal encoding
+      return result;
+    }
     multiplier *= 128;
   }
   return null;
@@ -79,7 +83,7 @@ function readUleb128(bytes: Uint8Array, state: { pos: number }): number | null {
  * trailing bytes so corrupt binary payloads never poison avatar state. */
 export function decodePoseBatchBinary(
   input: ArrayBuffer | Uint8Array,
-  opcode: number = DEFAULT_POSE_BIN_OPCODE
+  opcode: number = BIN_OPCODE_POSE_BATCH
 ): SanitizedPose[] | null {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.length < 2 || bytes[0] !== opcode) return null;
@@ -123,7 +127,7 @@ export function salvagePoseBatchFrame(text: string): SanitizedPose[] | null {
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const frame = raw as Record<string, unknown>;
-  if (frame.v !== 1 || frame.t !== "pose-batch" || !Array.isArray(frame.poses)) return null;
+  if (frame.v !== VERSION || frame.t !== "pose-batch" || !Array.isArray(frame.poses)) return null;
   const poses = sanitizePoseEntries(frame.poses);
   return poses.length > 0 ? poses : null;
 }

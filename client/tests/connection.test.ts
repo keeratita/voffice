@@ -1,5 +1,5 @@
 // Connection transport (connection.ts): join-first handshake, pre-join send
-// queue (bounded), flush on open, reconnect with backoff, close semantics.
+// queue (bounded), flush on welcome, reconnect with backoff, close semantics.
 // The queue is the path that lobby-typing drift used to ride — held movement
 // keys before join queued moves that flushed as a burst on join.
 
@@ -59,8 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const makeConn = () =>
-  new Connection(new ClientState(), { onFrame: () => {}, onClose: () => {} });
+const makeConn = () => new Connection(new ClientState(), { onFrame: () => {}, onClose: () => {} });
 
 const WELCOME = {
   v: 1,
@@ -84,6 +83,12 @@ const openSocket = (): FakeWS => {
   return ws;
 };
 
+const welcomeSocket = (): FakeWS => {
+  const ws = openSocket();
+  deliver(ws, WELCOME);
+  return ws;
+};
+
 describe("pre-join send queue", () => {
   test("frames sent before join are queued, not dropped", () => {
     const conn = makeConn();
@@ -93,7 +98,9 @@ describe("pre-join send queue", () => {
     const ws = FakeWS.instances[0];
     expect(ws.sent).toEqual([]);
     openSocket();
-    expect(ws.sent).toHaveLength(2); // join + chat
+    // Socket open sends the join frame first, but queued frames wait for the
+    // server's welcome confirmation.
+    expect(ws.sent).toHaveLength(1);
     expect(ws.sent[0]).toContain('"t":"join"');
     const joinFrame = JSON.parse(String(ws.sent[0])) as { capabilities?: string[] };
     expect(joinFrame.capabilities).toContain("pose-batch");
@@ -102,20 +109,47 @@ describe("pre-join send queue", () => {
       expect(joinFrame.capabilities).toContain("ws-deflate");
     }
     expect(ws.binaryType).toBe("arraybuffer");
+    deliver(ws, WELCOME);
+    expect(ws.sent).toHaveLength(2);
     expect(ws.sent[1]).toContain('"t":"chat"');
   });
-  test("queue is bounded at 256 frames", () => {
+
+  test("does not advertise ws-deflate when the deflate-raw format is unsupported", () => {
+    class UnsupportedDecompression {
+      constructor() {
+        throw new TypeError("unsupported compression format");
+      }
+    }
+    vi.stubGlobal("DecompressionStream", UnsupportedDecompression);
+    const conn = makeConn();
+    conn.connect();
+    const ws = openSocket();
+    const joinFrame = JSON.parse(String(ws.sent[0])) as { capabilities?: string[] };
+    expect(joinFrame.capabilities).not.toContain("ws-deflate");
+    conn.close();
+  });
+
+  test("queue is bounded below the server burst budget and reserves desired state", () => {
     const conn = makeConn();
     conn.connect();
     for (let i = 0; i < 300; i++) conn.sendChat("everyone", `m${i}`);
+    conn.sendAvatar("c2def", "hsl(10,55%,45%)");
     const ws = openSocket();
-    expect(ws.sent).toHaveLength(257); // join + 256 queued
+    expect(ws.sent).toHaveLength(1); // join only until welcome
+    deliver(ws, WELCOME);
+    expect(ws.sent).toHaveLength(201); // join + 200 queued
+    const frames = ws.sent.map(
+      (raw) => JSON.parse(String(raw)) as { t: string; style?: string; text?: string }
+    );
+    expect(frames[1]).toMatchObject({ t: "avatar", style: "c2def" });
+    expect(frames[2]).toMatchObject({ t: "chat" });
+    conn.close();
   });
 
   test("frames after join go straight out", () => {
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(5, 5, "left", true);
     expect(ws.sent).toHaveLength(1);
@@ -178,7 +212,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(1, 1, "right", false);
     vi.advanceTimersByTime(10);
@@ -193,7 +227,7 @@ describe("move throttle (≤30/s)", () => {
   test("sendMediaState frames the mic/share toggles", () => {
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMediaState(true, false);
     expect(ws.sent[0]).toContain('"t":"media-state"');
@@ -205,7 +239,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(1, 1, "right", true);
     vi.advanceTimersByTime(10);
@@ -218,7 +252,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(100, 100, "right", false); // anchor
     vi.advanceTimersByTime(33);
@@ -234,7 +268,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(100, 100, "right", false);
     vi.advanceTimersByTime(33);
@@ -247,7 +281,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(100, 100, "right", false);
     vi.advanceTimersByTime(33);
@@ -260,7 +294,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(500, 500, "right", false); // any distance — no lastSent anchor
     const sent = JSON.parse(String(ws.sent[0])) as { x: number; y: number };
@@ -272,7 +306,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws = openSocket();
+    const ws = welcomeSocket();
     ws.sent.length = 0;
     conn.sendMove(100, 100, "right", false);
     vi.advanceTimersByTime(33);
@@ -289,7 +323,7 @@ describe("move throttle (≤30/s)", () => {
     vi.useFakeTimers();
     const conn = makeConn();
     conn.connect();
-    const ws1 = openSocket();
+    const ws1 = welcomeSocket();
     ws1.sent.length = 0;
     conn.sendMove(100, 100, "right", false);
     vi.advanceTimersByTime(33);
@@ -302,6 +336,7 @@ describe("move throttle (≤30/s)", () => {
     const ws2 = FakeWS.instances[1];
     ws2.readyState = FakeWS.OPEN;
     ws2.onopen!();
+    deliver(ws2, WELCOME);
     ws2.sent.length = 0;
     // after the reconnect the anchor is fresh — a large move passes
     conn.sendMove(500, 100, "right", false);
@@ -504,6 +539,26 @@ describe("connection status (V4)", () => {
     expect(listeners.get("online")?.size ?? 0).toBe(0);
   });
 
+  test("queued avatar/status keep their latest value across the TTL", () => {
+    vi.useFakeTimers();
+    const conn = makeConn();
+    conn.connect();
+    const ws = openSocket();
+    conn.sendAvatar("c1abc", "hsl(10,55%,45%)");
+    conn.sendAvatar("c2def", "hsl(10,55%,45%)");
+    conn.sendStatus("dnd", "Heads down");
+    conn.sendStatus("away", "Back soon");
+    vi.advanceTimersByTime(QUEUE_TTL_MS + 1);
+    deliver(ws, WELCOME);
+    const frames = ws.sent.map(
+      (raw) => JSON.parse(String(raw)) as { t: string; style?: string; status?: string }
+    );
+    expect(frames.map((f) => f.t)).toEqual(["join", "avatar", "status"]);
+    expect(frames[1]).toMatchObject({ style: "c2def", hue: "hsl(10,55%,45%)" });
+    expect(frames[2]).toMatchObject({ status: "away", text: "Back soon" });
+    conn.close();
+  });
+
   test("stale queued non-position frames expire on reconnect; fresh frames and join flush", () => {
     vi.useFakeTimers();
     const conn = makeConn();
@@ -523,6 +578,7 @@ describe("connection status (V4)", () => {
     const ws2 = FakeWS.instances[1];
     ws2.readyState = FakeWS.OPEN;
     ws2.onopen!();
+    deliver(ws2, WELCOME);
     const sent = ws2.sent.map((raw) => JSON.parse(String(raw)) as { t: string; text?: string });
     expect(sent.map((f) => f.t)).toEqual(["join", "chat"]);
     expect(sent[1]?.text).toBe("fresh on reconnect");
@@ -791,6 +847,245 @@ describe("seat move frames", () => {
   });
 });
 
+describe("welcome handshake and superseded-socket safety", () => {
+  test("pre-welcome closes escalate backoff and preserve the send queue", () => {
+    vi.useFakeTimers();
+    const conn = makeConn();
+    conn.connect();
+    const ws1 = openSocket();
+    conn.sendChat("everyone", "queued before welcome");
+    expect(ws1.sent).toHaveLength(1); // join only, not the queued frame
+    ws1.onclose!();
+    expect(conn.status).toEqual({ phase: "reconnecting", attempt: 1 });
+    vi.advanceTimersByTime(1500);
+    expect(FakeWS.instances).toHaveLength(2);
+    const ws2 = FakeWS.instances[1];
+    ws2.readyState = FakeWS.OPEN;
+    ws2.onopen!();
+    expect(conn.status).toEqual({ phase: "reconnecting", attempt: 1 });
+    expect(ws2.sent.map((raw) => JSON.parse(String(raw)).t)).toEqual(["join"]);
+    ws2.onclose!(); // refused/closed before welcome → escalates, still not reset
+    expect(conn.status).toEqual({ phase: "reconnecting", attempt: 2 });
+    vi.advanceTimersByTime(1500);
+    expect(FakeWS.instances).toHaveLength(2); // 2s±15% backoff has not elapsed
+    vi.advanceTimersByTime(1000);
+    expect(FakeWS.instances).toHaveLength(3);
+    const ws3 = FakeWS.instances[2];
+    ws3.readyState = FakeWS.OPEN;
+    ws3.onopen!();
+    deliver(ws3, WELCOME);
+    expect(conn.status).toEqual({ phase: "live", attempt: 0 });
+    const sent = ws3.sent.map((raw) => JSON.parse(String(raw)) as { t: string; text?: string });
+    expect(sent.map((f) => f.t)).toEqual(["join", "chat"]);
+    expect(sent[1]?.text).toBe("queued before welcome");
+    conn.close();
+  });
+
+  test("missing welcome times out, closes the socket, and schedules reconnect", () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const conn = makeConn();
+    try {
+      conn.connect();
+      openSocket();
+      expect(FakeWS.instances).toHaveLength(1);
+      expect(conn.status).toEqual({ phase: "connecting", attempt: 0 });
+      vi.advanceTimersByTime(9_999);
+      expect(conn.status).toEqual({ phase: "connecting", attempt: 0 });
+      expect(FakeWS.instances).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(conn.status).toEqual({ phase: "reconnecting", attempt: 1 });
+      expect(
+        warn.mock.calls.some((call) =>
+          String(call[0]).includes("timed out waiting for join welcome")
+        )
+      ).toBe(true);
+      vi.advanceTimersByTime(1_200);
+      expect(FakeWS.instances).toHaveLength(2);
+    } finally {
+      conn.close();
+      warn.mockRestore();
+    }
+  });
+
+  test("welcome clears the handshake deadline so a live socket stays open", () => {
+    vi.useFakeTimers();
+    const closes: string[] = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: () => {},
+      onClose: (kind) => closes.push(kind),
+    });
+    try {
+      conn.connect();
+      const ws = openSocket();
+      deliver(ws, WELCOME);
+      expect(conn.status).toEqual({ phase: "live", attempt: 0 });
+      vi.advanceTimersByTime(60_000);
+      expect(FakeWS.instances).toHaveLength(1);
+      expect(conn.status).toEqual({ phase: "live", attempt: 0 });
+      expect(closes).toEqual([]);
+    } finally {
+      conn.close();
+    }
+  });
+
+  test("superseded socket late frames and close are ignored", () => {
+    const frames: Frame[] = [];
+    const closeKinds: string[] = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: (f) => frames.push(f),
+      onClose: (kind) => closeKinds.push(kind),
+    });
+    conn.connect();
+    const ws1 = openSocket();
+    deliver(ws1, WELCOME);
+    expect(conn.status.phase).toBe("live");
+
+    conn.connect();
+    const ws2 = FakeWS.instances[1]!;
+    ws2.readyState = FakeWS.OPEN;
+    ws2.onopen!();
+    expect(conn.status).toEqual({ phase: "connecting", attempt: 0 });
+
+    ws1.onmessage?.({ data: JSON.stringify({ ...WELCOME, id: "stale-id" }) });
+    ws1.onclose!({ code: 1006 });
+    expect(conn.status).toEqual({ phase: "connecting", attempt: 0 });
+    expect(closeKinds).toEqual([]);
+
+    frames.length = 0;
+    deliver(ws2, WELCOME);
+    expect(conn.status).toEqual({ phase: "live", attempt: 0 });
+    expect(frames.filter((f) => f.t === "welcome")).toHaveLength(1);
+    expect((frames[0] as { id?: string }).id).toBe("me1");
+    conn.close();
+  });
+
+  test("superseded socket pending compression does not send on the new socket", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    class DeferredCompression {
+      readonly writable: WritableStream;
+      readonly readable: ReadableStream<Uint8Array>;
+      constructor() {
+        this.writable = new WritableStream({ write() {}, close() {} });
+        this.readable = new ReadableStream<Uint8Array>({
+          start(controller) {
+            void gate.then(() => {
+              controller.enqueue(new Uint8Array([0]));
+              controller.close();
+            });
+          },
+        });
+      }
+    }
+    vi.stubGlobal("CompressionStream", DeferredCompression);
+    const conn = makeConn();
+    conn.connect();
+    const ws1 = openSocket();
+    deliver(ws1, { ...WELCOME, capabilities: ["ws-deflate"] });
+    ws1.sent.length = 0;
+
+    const sdp = "a=rtpmap:96 opus/48000/2\r\n".repeat(40);
+    conn.sendRelay("offer", "peer-1", sdp, "");
+    // Let the send chain construct the deferred CompressionStream and pause.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    conn.connect();
+    const ws2 = FakeWS.instances[1]!;
+    ws2.readyState = FakeWS.OPEN;
+    ws2.onopen!();
+    deliver(ws2, { ...WELCOME, capabilities: ["ws-deflate"] });
+    ws2.sent.length = 0;
+
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ws2.sent).toEqual([]);
+    conn.close();
+  });
+
+  test("superseded socket late async decompression is dropped", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const staleFrame = JSON.stringify({
+      v: 1,
+      t: "chat",
+      kind: "region",
+      name: "Alice",
+      hue: "h",
+      text: "stale",
+    });
+    const encoded = new TextEncoder().encode(staleFrame);
+    class DeferredDecompression {
+      readonly writable: WritableStream;
+      readonly readable: ReadableStream<Uint8Array>;
+      constructor() {
+        this.writable = new WritableStream({ write() {}, close() {} });
+        this.readable = new ReadableStream<Uint8Array>({
+          start(controller) {
+            void gate.then(() => {
+              controller.enqueue(encoded);
+              controller.close();
+            });
+          },
+        });
+      }
+    }
+    vi.stubGlobal("DecompressionStream", DeferredDecompression);
+    const frames: Frame[] = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: (f) => frames.push(f),
+      onClose: () => {},
+    });
+    conn.connect();
+    const ws1 = openSocket();
+    deliver(ws1, WELCOME);
+    ws1.onmessage?.({ data: new Uint8Array([BIN_OPCODE_DEFLATE_JSON, 0]) });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    conn.connect();
+    const ws2 = FakeWS.instances[1]!;
+    ws2.readyState = FakeWS.OPEN;
+    ws2.onopen!();
+    deliver(ws2, WELCOME);
+    const observedBeforeRelease = frames.length;
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(frames).toHaveLength(observedBeforeRelease);
+    conn.close();
+  });
+
+  test("downstream frame handler errors are not mislabeled as wire parse errors", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const conn = new Connection(new ClientState(), {
+        onFrame: (f) => {
+          if (f.t !== "welcome") throw new Error("handler bug");
+        },
+        onClose: () => {},
+      });
+      conn.connect();
+      const ws = openSocket();
+      deliver(ws, WELCOME);
+      ws.onmessage?.({
+        data: JSON.stringify({ v: 1, t: "chat", kind: "region", text: "hi", name: "A", hue: "h" }),
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      const message = String(warn.mock.calls[0]?.[0]);
+      expect(message).toContain("frame handler failed (chat/Error)");
+      expect(message).not.toContain("frame-parse");
+      conn.close();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe("binary pose-bin and ws-deflate envelopes", () => {
   test("decodes binary pose-bin synchronously and preserves FIFO order across ws-deflate", async () => {
     if (typeof DecompressionStream !== "function") return;
@@ -893,5 +1188,101 @@ describe("binary pose-bin and ws-deflate envelopes", () => {
     const second = JSON.parse(String(ws.sent[1])) as { t: string; candidate: string };
     expect(second.t).toBe("ice");
     expect(second.candidate).toBe("cand-1");
+  });
+
+  test("falls back to plain text when deflate-raw compression is unsupported", async () => {
+    class UnsupportedCompression {
+      constructor() {
+        throw new TypeError("unsupported compression format");
+      }
+    }
+    vi.stubGlobal("CompressionStream", UnsupportedCompression);
+    const conn = makeConn();
+    conn.connect();
+    const ws = openSocket();
+    deliver(ws, { ...WELCOME, capabilities: ["ws-deflate"] });
+    ws.sent.length = 0;
+
+    const sdp = "a=rtpmap:96 opus/48000/2\r\n".repeat(40);
+    conn.sendRelay("offer", "peer-1", sdp, "");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ws.sent).toHaveLength(1);
+    expect(typeof ws.sent[0]).toBe("string");
+    expect(ws.sent[0]).toContain('"sdp"');
+  });
+
+  test("falls back to plain text when compression fails while sending", async () => {
+    let constructions = 0;
+    class FlakyCompression {
+      constructor() {
+        constructions++;
+        if (constructions > 1) throw new TypeError("deflate-raw unavailable");
+      }
+    }
+    vi.stubGlobal("CompressionStream", FlakyCompression);
+    const conn = makeConn(); // capability probe succeeds once
+    conn.connect();
+    const ws = openSocket();
+    deliver(ws, { ...WELCOME, capabilities: ["ws-deflate"] });
+    ws.sent.length = 0;
+
+    const sdp = "a=rtpmap:96 opus/48000/2\r\n".repeat(40);
+    conn.sendRelay("offer", "peer-1", sdp, "");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(constructions).toBe(2);
+    expect(ws.sent).toHaveLength(1);
+    expect(typeof ws.sent[0]).toBe("string");
+    expect(ws.sent[0]).toContain('"sdp"');
+  });
+
+  test("drops malformed binary frames once per throttle and accepts typed-array views", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const frames: Frame[] = [];
+      const conn = new Connection(new ClientState(), {
+        onFrame: (f) => frames.push(f),
+        onClose: () => {},
+      });
+      conn.connect();
+      const ws = openSocket();
+      deliver(ws, WELCOME);
+      frames.length = 0;
+
+      ws.onmessage?.({ data: new Uint8Array([BIN_OPCODE_POSE_BATCH]) });
+      ws.onmessage?.({ data: new Uint8Array([BIN_OPCODE_DEFLATE_JSON, 0xff, 0xff]) });
+      ws.onmessage?.({ data: new Uint8Array([0x7f]) });
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(frames).toEqual([]);
+      // Per-reason throttling reports both malformed classes once.
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(String(warn.mock.calls[0]?.[0])).toContain("pose-bin");
+      expect(String(warn.mock.calls[1]?.[0])).toContain("ws-deflate");
+
+      // Uint8Array view with a non-zero byteOffset decodes through the typed
+      // array branch.
+      const xi = 12345;
+      const yi = 6789;
+      const raw = new Uint8Array([
+        BIN_OPCODE_POSE_BATCH,
+        1,
+        9,
+        xi & 0xff,
+        (xi >>> 8) & 0xff,
+        ((xi >>> 16) & 0x0f) | ((yi & 0x0f) << 4),
+        (yi >>> 4) & 0xff,
+        (yi >>> 12) & 0xff,
+        0x03,
+      ]);
+      const padded = new Uint8Array(raw.length + 2);
+      padded.set(raw, 1);
+      const view = new Uint8Array(padded.buffer, 1, raw.length);
+      ws.onmessage?.({ data: view });
+      expect(frames).toEqual([
+        { v: 1, t: "pose-batch", poses: [{ u: 9, x: 123.45, y: 67.89, d: -1, r: true }] },
+      ]);
+      conn.close();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

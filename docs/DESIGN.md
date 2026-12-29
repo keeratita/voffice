@@ -62,7 +62,8 @@ Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
    Character; seats are clickable/auto-sit and sync seated state to peers.
 3. **Presence, voice, stage** — the self-card shows availability, status, voice roster and
    controls. Microphones are join-muted; push-to-talk and audio preferences are device-local.
-   Large fixed rooms use a listen-only stage with a raise-hand speaker queue.
+   SFU-enabled large fixed rooms use a listen-only stage with a raise-hand speaker queue;
+   mesh-only deployments keep large-room cohorts in bounded spatial huddles instead.
 4. **Chat** — a contextual ledger switches between **Here** (current Region or Nearby on
    open floor) and **Messages** (direct and group conversations), plus **Whispers** via a
    colleague directory. Reactions, edits, deletes, reply quotes, mentions, search and image

@@ -27,7 +27,12 @@ pub type SfuRevoker = Arc<dyn Fn(SfuConfig, Vec<(String, String)>) + Send + Sync
 /// excluded.
 pub const SFU_PUBLISH_SOURCES: [&str; 3] = ["microphone", "screen_share", "screen_share_audio"];
 
-pub const SFU_JWT_TTL_DEFAULT_SECS: i64 = 300;
+/// Long enough for a normal all-hands meeting without a mid-call grant
+/// rotation (the server proactively re-mints near expiry and LiveKit must
+/// reconnect under the new identity, so 5-minute TTLs caused audible/
+/// visible interruptions every ~4.5 minutes). Operators may lower this for
+/// stricter token lifetimes; max remains one hour.
+pub const SFU_JWT_TTL_DEFAULT_SECS: i64 = 3600;
 pub const SFU_JWT_TTL_MIN_SECS: i64 = 30;
 pub const SFU_JWT_TTL_MAX_SECS: i64 = 3600;
 

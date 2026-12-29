@@ -86,11 +86,29 @@ replays safe non-position frames after reconnect, and never infers authoritative
 locally.
 
 Voice and screen sharing use WebRTC mesh transport inside the current conversation scope
-(a Region or an open-floor proximity group), capped at ten peers. Large-room stages use a
-listen-only speaker queue. Screen sharing has one presenter per scope; a permission handshake
-supports takeover hand-over. When enabled, a hybrid LiveKit SFU backend can serve large
-cohorts while the Rust Space remains the policy authority and mints short-lived role-scoped
-grants. Camera video is not supported.
+(a Region or an open-floor proximity group), capped at ten peers. Screen sharing has one
+presenter per scope; a permission handshake supports takeover hand-over. When the optional
+LiveKit SFU backend is enabled, a large room with more than ten occupants becomes a
+listen-only stage: up to three speakers publish, the rest subscribe, and screen share is
+routed through the SFU while the Rust Space remains the policy authority and mints
+role-scoped grants (camera video is never granted). Without an SFU there is no media
+distributor, so a large-room cohort over ten partitions into bounded spatial huddles of at
+most ten instead of forming a silent stage; a 30–40 person all-hands meeting therefore
+requires the SFU profile (see `ops/README.md`).
+
+### Concurrency and capacity validation
+
+`tooling/perf/soak40.ts` (`bun run soak:40`) drives the release server with 40 real
+WebSocket clients: 20–30 Hz walking across one large-room cohort or four ten-person meeting
+meshes, full-mesh voice offer/answer/ICE bursts, one presenter per voice scope, and Here chat.
+Its optional in-process TCP latency proxy reproduces 600–900 ms RTT links without host
+network shaping, while budgets in `tooling/perf/budgets.ts` lock actor tick latency, RSS,
+egress, zero move rejections and zero rate-limit errors. The Space actor keeps movement at
+20 Hz via interest filtering, builds read snapshots only when membership/occupancy changes,
+recomputes voice scopes only on link/huddle changes, and skips SFU grant rescans for routine
+move/chat/relay frames. The default mesh-only 1-vCPU/512 MB host supports the office's
+distributed rooms and pods; an all-hands 30–40 person stage or screen-share audience needs
+the ≥2 vCPU parity SFU sidecar described in `ops/README.md`.
 
 ### Additional surfaces
 
@@ -167,6 +185,16 @@ message bodies, invitation codes and raw frame payloads.
   and pixel gates.
 - **Generated constants** — `maps/layout-rules.json` generates layout/voice constants for
   TypeScript and Rust via `bun run rules:gen`.
+- **Walking protocol** — clients advertise the additive `pose-batch` capability in
+  `JoinPayload.capabilities`. Capable recipients receive one compact `pose-batch` frame per
+  tick carrying quantised `x`/`y`, facing and run flags keyed by a numeric `uid` alias
+  (`PresencePayload.uid`), instead of a full `presence` frame per mover. Full presence
+  remains for joins, metadata/media/seat changes, Region crossings, resyncs and clients
+  without the capability; older servers simply ignore the join field. Client decoding is
+  fault-tolerant per entry: a damaged pose is skipped without dropping the rest of the
+  tick, out-of-map/non-finite positions and invalid aliases keep the last known pose,
+  duplicate aliases collapse to the latest valid entry, and stale aliases clear on
+  reconnect/removal.
 
 ## Build and delivery
 

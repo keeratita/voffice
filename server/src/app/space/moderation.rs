@@ -645,6 +645,7 @@ impl SpaceInner {
             }
             self.bans.remove(&username);
             self.dirty_bans = true;
+            self.snapshot_dirty = true;
             self.pending_audit.push((
                 actor_ref,
                 "unban".into(),
@@ -752,6 +753,7 @@ impl SpaceInner {
         }
         self.dirty_claims = true;
         self.dirty_bans = true;
+        self.snapshot_dirty = true;
         self.pending_session_revokes.push(username.clone());
         self.push_claims();
         if role_changed {

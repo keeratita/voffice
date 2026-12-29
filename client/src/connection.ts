@@ -5,6 +5,7 @@
 import { buildFrame, parseFrame } from "./wire";
 import type { Frame, PresenceStatus } from "./wire";
 import type { ClientState } from "./state";
+import { salvagePoseBatchFrame } from "./world/poseBatch";
 
 /** Transport lifecycle surfaced to the HUD: connecting until the server's
  * `welcome` lands, then live; a dropped socket retries with an incrementing
@@ -203,7 +204,16 @@ export class Connection {
       // join position, not the pre-drop last sent)
       this.lastSentX = null;
       this.lastSentY = null;
-      this.send({ v: 1, t: "join", x: this.state.meX, y: this.state.meY, dir: "right" });
+      // Capability-gated protocol features: older servers ignore the extra
+      // join field; older clients omit it and keep receiving legacy presence.
+      this.send({
+        v: 1,
+        t: "join",
+        x: this.state.meX,
+        y: this.state.meY,
+        dir: "right",
+        capabilities: ["pose-batch"],
+      });
       const now = Date.now();
       for (const queued of this.sendQueue.splice(0)) {
         // Stale queued non-position frames expire instead of replaying a
@@ -214,14 +224,19 @@ export class Connection {
     };
     ws.onmessage = (ev: MessageEvent) => {
       if (this.ws !== ws) return;
+      const text = String(ev.data);
       try {
-        const f = parseFrame(String(ev.data));
+        const f = parseFrame(text);
         // The join handshake completes only when the server welcomes us —
         // socket open alone does not mean the room is live.
         if (f.t === "welcome") this.updateStatus("live", 0);
         this.cb.onFrame(f);
       } catch {
-        // garbage/unknown-version frames never wedge the client either
+        // Ephemeral pose batches degrade per-entry instead of dropping a
+        // whole tick when one alias/coordinate is malformed.
+        const poses = salvagePoseBatchFrame(text);
+        if (poses) this.cb.onFrame({ v: 1, t: "pose-batch", poses } as Frame);
+        // Other garbage/unknown-version frames never wedge the client.
       }
     };
     ws.onclose = () => {

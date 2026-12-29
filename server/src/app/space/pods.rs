@@ -517,6 +517,7 @@ impl SpaceInner {
         }
         self.moved_ids.insert(id.to_string());
         self.scopes_dirty = true;
+        self.snapshot_dirty = true;
         if let Some(p) = self.participants.get_mut(id) {
             p.frame(FrameKind::Presence, &snap);
         }

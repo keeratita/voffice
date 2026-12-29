@@ -12,6 +12,7 @@ import {
   QUEUE_TTL_MS,
 } from "../src/connection";
 import { ClientState } from "../src/state";
+import type { Frame } from "../src/wire";
 
 class FakeWS {
   static OPEN = 1;
@@ -86,6 +87,7 @@ describe("pre-join send queue", () => {
     openSocket();
     expect(ws.sent).toHaveLength(2); // join + chat
     expect(ws.sent[0]).toContain('"t":"join"');
+    expect(ws.sent[0]).toContain('"capabilities":["pose-batch"]');
     expect(ws.sent[1]).toContain('"t":"chat"');
   });
   test("queue is bounded at 256 frames", () => {
@@ -104,6 +106,56 @@ describe("pre-join send queue", () => {
     conn.sendMove(5, 5, "left", true);
     expect(ws.sent).toHaveLength(1);
     expect(ws.sent[0]).toContain('"t":"move"');
+  });
+});
+
+describe("pose-batch degraded decoding", () => {
+  test("salvages valid poses when another entry violates the strict schema", () => {
+    const frames: Frame[] = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: (f) => frames.push(f),
+      onClose: () => {},
+    });
+    conn.connect();
+    const ws = openSocket();
+    ws.onmessage?.({
+      data: JSON.stringify({
+        v: 1,
+        t: "pose-batch",
+        poses: [
+          { u: 3, x: 10.5, y: 20, d: 1 },
+          { u: "corrupt", x: 1, y: 2, d: 1 },
+          { u: 1, x: 5, y: 6, d: -1, r: true },
+        ],
+      }),
+    });
+    expect(frames).toHaveLength(1);
+    expect(frames[0]!.t).toBe("pose-batch");
+    if (frames[0]!.t === "pose-batch") {
+      expect(frames[0]!.poses).toEqual([
+        { u: 3, x: 10.5, y: 20, d: 1 },
+        { u: 1, x: 5, y: 6, d: -1, r: true },
+      ]);
+    }
+  });
+
+  test("ignores unusable pose batches instead of wedging the transport", () => {
+    const frames: Frame[] = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: (f) => frames.push(f),
+      onClose: () => {},
+    });
+    conn.connect();
+    const ws = openSocket();
+    for (const payload of [
+      { v: 2, t: "pose-batch", poses: [{ u: 1, x: 1, y: 1, d: 1 }] },
+      { v: 1, t: "pose-batch", poses: [{ u: 1, x: "bad", y: 1, d: 1 }] },
+      { v: 1, t: "pose-batch", poses: "not-an-array" },
+      { v: 1, t: "pose-batch", other: true },
+    ]) {
+      ws.onmessage?.({ data: JSON.stringify(payload) });
+    }
+    expect(frames).toEqual([]);
   });
 });
 

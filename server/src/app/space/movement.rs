@@ -208,6 +208,7 @@ impl SpaceInner {
             let new = self.map.region_of(p.x, p.y).map(|r| r.id.clone());
             if old != new {
                 region_changed = true;
+                self.snapshot_dirty = true;
                 if let Some(r) = old {
                     if let Some(list) = self.region_arrival.get_mut(&r) {
                         list.retain(|(_, x)| x != &id);

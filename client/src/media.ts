@@ -491,6 +491,9 @@ export class MeshTransport implements MediaTransport {
         });
         this.installShareEnded(stream);
         await this.attachShareTracksToPeers(false);
+        // Enforce the selected preset's sender bitrate on the freshly
+        // attached share senders (capture constraints alone do not cap them).
+        this.applyShareQuality();
         // local muted preview of the outgoing share (video element muted:
         // captured audio is sent to peers, never looped back locally)
         this.presenter.showLocal(this.shareStream);
@@ -863,6 +866,8 @@ export class MeshTransport implements MediaTransport {
       await pc.setLocalDescription(offer);
       this.conn.sendRelay("offer", id, offer.sdp ?? "", "");
       this.renegRetries.delete(id);
+      // The renewal may have just added the screen-share video sender.
+      this.applyShareQuality();
     } catch (e) {
       // A dropped renewal must be retried, not lost: a NEW track kind
       // (screen share → video) has no m-line until a renewal lands.
@@ -1067,6 +1072,9 @@ export class MeshTransport implements MediaTransport {
     }
     const peerId = answer.from ?? answer.target;
     this.handshakeDone.add(peerId);
+    // The offerer's renewal answer lands the share video m-line; re-apply the
+    // preset bitrate now that the sender's parameters are negotiable.
+    this.applyShareQuality();
     this.drainRenegotiate(peerId);
   }
 

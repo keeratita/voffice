@@ -5,7 +5,12 @@
 // "never from scope membership").
 
 import type {
-  AttachmentWire, ChatReactionWire, ClaimWire, PresencePayload, ScopePayload,
+  AttachmentWire,
+  ChatReactionWire,
+  ClaimWire,
+  PoseDeltaPayload,
+  PresencePayload,
+  ScopePayload,
 } from "./wire";
 import { DEFAULT_STYLE } from "./wire";
 import {
@@ -16,6 +21,8 @@ import {
 
 export interface Participant {
   id: string;
+  /** Compact wire alias used by batched `pose-batch` movement frames. */
+  uid?: number;
   /** Durable account handle (`@handle` from presence / GET /members). */
   username?: string;
   /** Additive presence: availability + short status note. */
@@ -178,6 +185,7 @@ export class ClientState {
   activeThreadKey: string | null = null;
 
   private byName = new Map<string, string>(); // display name → participant id
+  private uidToId = new Map<number, string>(); // pose-batch alias → participant id
 
   get me(): Participant | null {
     return this.meId ? this.participants.get(this.meId) ?? null : null;
@@ -187,14 +195,28 @@ export class ClientState {
     return this.participants.get(id);
   }
 
+  participantByUid(uid: number): Participant | undefined {
+    const id = this.uidToId.get(uid);
+    return id ? this.participants.get(id) : undefined;
+  }
+
   participantByName(name: string): Participant | undefined {
     const id = this.byName.get(name);
     return id ? this.participants.get(id) : undefined;
   }
 
   addParticipant(p: Participant): void {
+    const previous = this.participants.get(p.id);
+    if (
+      previous?.uid !== undefined &&
+      previous.uid !== p.uid &&
+      this.uidToId.get(previous.uid) === p.id
+    ) {
+      this.uidToId.delete(previous.uid);
+    }
     this.participants.set(p.id, p);
     this.byName.set(p.name, p.id);
+    if (p.uid !== undefined) this.uidToId.set(p.uid, p.id);
     if (!this.scopeOf.has(p.id)) this.scopeOf.set(p.id, new Set());
   }
 
@@ -203,6 +225,7 @@ export class ClientState {
     // delete the byName entry only if it still points at the removed id —
     // a rejoin under the same name maps the name to a NEW id
     if (p && this.byName.get(p.name) === id) this.byName.delete(p.name);
+    if (p?.uid !== undefined && this.uidToId.get(p.uid) === id) this.uidToId.delete(p.uid);
     this.participants.delete(id);
     this.scopeOf.delete(id);
     // strip the departed from everyone's scope so the UI can prune them too
@@ -213,8 +236,17 @@ export class ClientState {
   }
 
   applyPresence(f: PresencePayload): void {
+    const uid =
+      typeof f.uid === "number" && Number.isSafeInteger(f.uid) && f.uid > 0 ? f.uid : undefined;
     const p = this.participants.get(f.id);
+    if (uid !== undefined) {
+      if (p?.uid !== undefined && p.uid !== uid && this.uidToId.get(p.uid) === p.id) {
+        this.uidToId.delete(p.uid);
+      }
+      this.uidToId.set(uid, f.id);
+    }
     if (p) {
+      if (uid !== undefined) p.uid = uid;
       if (p.name !== f.name) {
         if (this.byName.get(p.name) === p.id) this.byName.delete(p.name);
         this.byName.set(f.name, p.id);
@@ -222,9 +254,9 @@ export class ClientState {
       p.x = f.x;
       p.y = f.y;
       p.dir = f.dir === "left" ? "left" : "right";
-      p.run = f.run;
-      p.mic = f.mic;
-      p.share = f.share;
+      p.run = !!f.run;
+      p.mic = !!f.mic;
+      p.share = !!f.share;
       p.muted = !!f.muted;
       p.timedOut = !!f.timed_out;
       p.guest = !!f.guest;
@@ -244,6 +276,7 @@ export class ClientState {
     } else {
       this.addParticipant({
         id: f.id,
+        ...(uid !== undefined ? { uid } : {}),
         username: f.username || undefined,
         status: normalizePresenceStatus(f.status),
         statusText: sanitizeStatusText(f.status_text),
@@ -253,9 +286,9 @@ export class ClientState {
         x: f.x,
         y: f.y,
         dir: f.dir === "left" ? "left" : "right",
-        run: f.run,
-        mic: f.mic,
-        share: f.share,
+        run: !!f.run,
+        mic: !!f.mic,
+        share: !!f.share,
         muted: !!f.muted,
         timedOut: !!f.timed_out,
         guest: !!f.guest,
@@ -267,6 +300,20 @@ export class ClientState {
         scopeVersion: 0,
       });
     }
+  }
+
+  /** Apply one batched walking pose (position/facing/run only). Invalid
+   * finite/type values are ignored and keep the participant's last pose. */
+  applyPose(pose: PoseDeltaPayload): Participant | undefined {
+    if (!Number.isFinite(pose.x) || !Number.isFinite(pose.y)) return undefined;
+    const id = this.uidToId.get(pose.u);
+    const p = id ? this.participants.get(id) : undefined;
+    if (!p) return undefined;
+    p.x = pose.x;
+    p.y = pose.y;
+    p.dir = pose.d === -1 ? "left" : "right";
+    p.run = !!pose.r;
+    return p;
   }
 
   applyScope(id: string, s: ScopePayload): void {

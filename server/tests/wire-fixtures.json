@@ -1,6 +1,9 @@
 {
   "samples": [
     {
+      "capabilities": [
+        "pose-batch"
+      ],
       "dir": "right",
       "t": "join",
       "v": 1,
@@ -52,43 +55,48 @@
     },
     {
       "dir": "left",
-      "gone": false,
-      "guest": false,
       "hue": "hsl(30,55%,45%)",
       "id": "p_1",
       "mic": true,
-      "muted": false,
       "name": "Maya",
-      "run": false,
-      "seat": "",
-      "share": false,
       "status": "busy",
       "status_text": "Deep work",
       "style": "megaman-x",
       "t": "presence",
-      "timed_out": false,
+      "uid": 1,
       "username": "maya",
       "v": 1,
       "x": 705.0,
       "y": 867.0
     },
     {
+      "poses": [
+        {
+          "d": -1,
+          "u": 1,
+          "x": 705.25,
+          "y": 867.0
+        },
+        {
+          "d": 1,
+          "r": true,
+          "u": 2,
+          "x": 540.5,
+          "y": 218.75
+        }
+      ],
+      "t": "pose-batch",
+      "v": 1
+    },
+    {
       "dir": "right",
-      "gone": false,
-      "guest": false,
       "hue": "hsl(140,55%,45%)",
       "id": "p_2",
-      "mic": false,
-      "muted": false,
       "name": "Lee",
-      "run": false,
       "seat": "large1_chair_n1-seat",
-      "share": false,
-      "status": "online",
-      "status_text": "",
       "style": "megaman-x",
       "t": "presence",
-      "timed_out": false,
+      "uid": 2,
       "username": "lee",
       "v": 1,
       "x": 540.0,
@@ -97,21 +105,10 @@
     {
       "dir": "",
       "gone": true,
-      "guest": false,
       "hue": "",
       "id": "",
-      "mic": false,
-      "muted": false,
       "name": "",
-      "run": false,
-      "seat": "",
-      "share": false,
-      "status": "online",
-      "status_text": "",
-      "style": "",
       "t": "presence",
-      "timed_out": false,
-      "username": "",
       "v": 1,
       "x": 0.0,
       "y": 0.0

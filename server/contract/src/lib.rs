@@ -37,6 +37,11 @@ pub enum FrameKind {
     MapUpdate,
     Move,
     Presence,
+    /// S→C batched compact walk poses for capable clients (capability
+    /// `pose-batch`); full `presence` remains for static state, joins,
+    /// resyncs and clients without the capability.
+    #[serde(rename = "pose-batch")]
+    PoseBatch,
     Scope,
     #[serde(rename = "convo-teardown")]
     ConvoTeardown,
@@ -200,7 +205,16 @@ pub struct JoinPayload {
     pub y: f64,
     #[serde(default)]
     pub dir: String,
+    /// Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]).
+    /// Older servers ignore unknown fields; older clients omit the list and
+    /// keep receiving per-mover `presence` movement frames.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<String>,
 }
+
+/// Capability advertised in `JoinPayload.capabilities` for batched compact
+/// walking poses (`pose-batch`).
+pub const POSE_BATCH_CAPABILITY: &str = "pose-batch";
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct WelcomePayload {
@@ -348,43 +362,76 @@ pub struct PresencePayload {
     pub x: f64,
     pub y: f64,
     pub dir: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub run: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub mic: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub share: bool,
     pub hue: String,
     /// The participant's avatar model style (customizer); absent = default.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub style: String,
     /// Durable account handle (matches GET /members); additive, empty on
     /// legacy frames and removal frames.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub username: String,
     /// Availability state; additive, absent on legacy frames (= online).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_online_status")]
     pub status: PresenceStatus,
     /// Short free-form status line; trimmed/validated server-side (≤64 glyphs).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub status_text: String,
     /// True on the removal frame: the participant left / was kicked / banned —
     /// clients must drop the avatar and its participant record. Additive since
     /// v1 (present absent = normal broadcast).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub gone: bool,
     /// Server-muted mic/share sanction (additive, legacy=false).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub muted: bool,
     /// Active timed communications timeout (additive, legacy=false).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub timed_out: bool,
     /// Additive seat id while this Character is seated (empty = standing).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub seat: String,
     /// Guest-pass visitor badge (lowest rank; additive, legacy=false).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub guest: bool,
+    /// Compact numeric participant alias used by `pose-batch` entries.
+    /// Absent/0 on removal frames and legacy peers.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub uid: u64,
+}
+
+/// One walking pose in a batched `pose-batch` frame. Field names are short
+/// because this is the per-tick crowd hot path: a numerical participant alias
+/// replaces the 64-hex session id, and only movement state is repeated.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PoseDeltaPayload {
+    /// Numeric participant alias from `PresencePayload.uid`.
+    pub u: u64,
+    pub x: f64,
+    pub y: f64,
+    /// Facing: -1 = left, 1 = right.
+    pub d: i8,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub r: bool,
+}
+
+/// Batched movement frame: one array per recipient per server tick.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PoseBatchPayload {
+    pub poses: Vec<PoseDeltaPayload>,
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+fn is_online_status(status: &PresenceStatus) -> bool {
+    *status == PresenceStatus::Online
 }
 
 impl Default for PresencePayload {
@@ -408,6 +455,7 @@ impl Default for PresencePayload {
             timed_out: false,
             seat: String::new(),
             guest: false,
+            uid: 0,
         }
     }
 }
@@ -1472,6 +1520,12 @@ pub const FRAME_SPECS: &[FrameSpec] = &[
         valid_shapes: &["PresencePayload"],
     },
     FrameSpec {
+        kind: FrameKind::PoseBatch,
+        direction: Direction::ServerToClient,
+        ts_payload: "PoseBatchPayload",
+        valid_shapes: &["PoseBatchPayload"],
+    },
+    FrameSpec {
         kind: FrameKind::Scope,
         direction: Direction::ServerToClient,
         ts_payload: "ScopePayload",
@@ -1744,6 +1798,7 @@ impl FrameKind {
         Self::MapUpdate,
         Self::Move,
         Self::Presence,
+        Self::PoseBatch,
         Self::Scope,
         Self::ConvoTeardown,
         Self::Chat,
@@ -1797,6 +1852,7 @@ impl FrameKind {
             Self::MapUpdate => "map-update",
             Self::Move => "move",
             Self::Presence => "presence",
+            Self::PoseBatch => "pose-batch",
             Self::Scope => "scope",
             Self::ConvoTeardown => "convo-teardown",
             Self::Chat => "chat",
@@ -1858,6 +1914,7 @@ pub fn golden_fixtures() -> WireFixture {
                 x: 1200.0,
                 y: 466.0,
                 dir: "right".into(),
+                capabilities: vec![POSE_BATCH_CAPABILITY.into()],
             },
         ),
         sample(
@@ -1928,6 +1985,28 @@ pub fn golden_fixtures() -> WireFixture {
                 timed_out: false,
                 seat: String::new(),
                 guest: false,
+                uid: 1,
+            },
+        ),
+        sample(
+            FrameKind::PoseBatch,
+            &PoseBatchPayload {
+                poses: vec![
+                    PoseDeltaPayload {
+                        u: 1,
+                        x: 705.25,
+                        y: 867.0,
+                        d: -1,
+                        r: false,
+                    },
+                    PoseDeltaPayload {
+                        u: 2,
+                        x: 540.5,
+                        y: 218.75,
+                        d: 1,
+                        r: true,
+                    },
+                ],
             },
         ),
         sample(
@@ -1951,6 +2030,7 @@ pub fn golden_fixtures() -> WireFixture {
                 timed_out: false,
                 seat: "large1_chair_n1-seat".into(),
                 guest: false,
+                uid: 2,
             },
         ),
         sample(

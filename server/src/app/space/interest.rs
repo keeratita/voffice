@@ -2,13 +2,17 @@
 //! Same-Region peers and peers within `INTEREST_RADIUS` receive 20 Hz movement
 //! deltas immediately; distant/closed-room peers receive throttled summaries
 //! every `DISTANT_PRESENCE_MS`, while non-movement state changes and Region
-//! crossings always broadcast immediately to everyone.
+//! crossings always broadcast immediately to everyone. Capable recipients get
+//! movement-only updates coalesced into one compact `pose-batch` per tick;
+//! legacy recipients keep per-mover `presence` deltas.
 
 use std::hash::{Hash, Hasher};
 
 use super::outbox::SessionOutbox;
-use super::{OutEvent, SpaceInner};
-use crate::protocol::{self, FrameKind, PresencePayload, ScopePayload};
+use super::{pack_pose_coord, OutEvent, SpaceInner};
+use crate::protocol::{
+    self, FrameKind, PoseBatchPayload, PoseDeltaPayload, PresencePayload, ScopePayload,
+};
 
 /// Covers a generous 1× desktop viewport (~1280×720 half-diagonal ≈ 735 px).
 pub(super) const INTEREST_RADIUS: f64 = 720.0;
@@ -52,6 +56,16 @@ pub(super) fn state_signature(region_id: Option<&str>, p: &PresencePayload) -> u
     h.finish()
 }
 
+struct PresenceRecipient {
+    id: String,
+    region: Option<String>,
+    x: f64,
+    y: f64,
+    outbox: SessionOutbox,
+    compact: bool,
+    poses: Vec<PoseDeltaPayload>,
+}
+
 impl SpaceInner {
     pub(super) fn push_presence_deltas(&mut self) {
         let now = self.now;
@@ -68,17 +82,17 @@ impl SpaceInner {
         if ids.is_empty() {
             return;
         }
-        let recipients: Vec<(String, Option<String>, f64, f64, SessionOutbox)> = self
+        let mut recipients: Vec<PresenceRecipient> = self
             .participants
             .values()
-            .map(|p| {
-                (
-                    p.id.clone(),
-                    self.map.region_of(p.x, p.y).map(|r| r.id.clone()),
-                    p.x,
-                    p.y,
-                    p.outbox.clone(),
-                )
+            .map(|p| PresenceRecipient {
+                id: p.id.clone(),
+                region: self.map.region_of(p.x, p.y).map(|r| r.id.clone()),
+                x: p.x,
+                y: p.y,
+                outbox: p.outbox.clone(),
+                compact: p.supports_pose_batch,
+                poses: Vec::new(),
             })
             .collect();
         for id in ids {
@@ -112,12 +126,14 @@ impl SpaceInner {
             };
             let sig = state_signature(region_id.as_deref(), &payload);
             let state_changed = !has_once || state_dirty || sig != prev_hash;
-            let out: std::sync::Arc<str> =
-                std::sync::Arc::from(protocol::Frame::json(FrameKind::Presence, &payload));
             if state_changed {
-                for (rid, _, _, _, box_handle) in &recipients {
-                    if rid != &id {
-                        box_handle.enqueue(OutEvent::Frame(out.clone()), true);
+                // Full presence fan-out keeps joins, metadata, seats, media
+                // flags, moderation and resyncs exact for every client.
+                let out: std::sync::Arc<str> =
+                    std::sync::Arc::from(protocol::Frame::json(FrameKind::Presence, &payload));
+                for recipient in &recipients {
+                    if recipient.id != id {
+                        recipient.outbox.enqueue(OutEvent::Frame(out.clone()), true);
                     }
                 }
                 if let Some(p) = self.participants.get_mut(&id) {
@@ -129,14 +145,42 @@ impl SpaceInner {
                     p.last_distant_push = now;
                 }
             } else {
-                for (rid, r_reg, rx, ry, box_handle) in &recipients {
-                    if rid == &id {
+                // Movement-only delta: capable recipients collect compact poses
+                // into one batch per tick; legacy recipients keep the full
+                // presence frame so mixed-version clients stay in lockstep.
+                let mut legacy_out: Option<std::sync::Arc<str>> = None;
+                let pose_dir = if payload.dir == "left" { -1 } else { 1 };
+                for recipient in &mut recipients {
+                    if recipient.id == id {
                         continue;
                     }
-                    let near =
-                        is_interested(region_id.as_deref(), sx, sy, r_reg.as_deref(), *rx, *ry);
-                    if (was_dirty && near) || (distant_due && !near) {
-                        box_handle.enqueue(OutEvent::Frame(out.clone()), true);
+                    let near = is_interested(
+                        region_id.as_deref(),
+                        sx,
+                        sy,
+                        recipient.region.as_deref(),
+                        recipient.x,
+                        recipient.y,
+                    );
+                    if !((was_dirty && near) || (distant_due && !near)) {
+                        continue;
+                    }
+                    if recipient.compact {
+                        recipient.poses.push(PoseDeltaPayload {
+                            u: payload.uid,
+                            x: pack_pose_coord(sx),
+                            y: pack_pose_coord(sy),
+                            d: pose_dir,
+                            r: payload.run,
+                        });
+                    } else {
+                        let out = legacy_out.get_or_insert_with(|| {
+                            std::sync::Arc::from(protocol::Frame::json(
+                                FrameKind::Presence,
+                                &payload,
+                            ))
+                        });
+                        recipient.outbox.enqueue(OutEvent::Frame(out.clone()), true);
                     }
                 }
                 if let Some(p) = self.participants.get_mut(&id) {
@@ -149,6 +193,17 @@ impl SpaceInner {
                     }
                 }
             }
+        }
+        for mut recipient in recipients {
+            if recipient.poses.is_empty() {
+                continue;
+            }
+            let poses = std::mem::take(&mut recipient.poses);
+            let out: std::sync::Arc<str> = std::sync::Arc::from(protocol::Frame::json(
+                FrameKind::PoseBatch,
+                &PoseBatchPayload { poses },
+            ));
+            recipient.outbox.enqueue(OutEvent::Frame(out), true);
         }
     }
 

@@ -34,7 +34,7 @@ export const LIMITS = {
 export type WireErrorCode = "invite_invalid" | "bad_username" | "bad_password" | "bad_name" | "username_taken" | "signup_failed" | "bad_credentials" | "banned" | "auth_required" | "no_account" | "too_many_attempts" | "unavailable" | "space_full" | "invalid_move" | "rate_limited" | "forbidden" | "outbox_overflow" | "unknown_version" | "world_chat_disabled" | "already_allowed" | "already_presenting" | "attachment_invalid" | "attachment_not_found" | "attachment_storage_full" | "attachment_too_large" | "attachment_unavailable" | "bad_allowed_regions" | "bad_duration" | "bad_expiry" | "bad_frame" | "bad_json" | "bad_kind" | "bad_label" | "bad_max_uses" | "bad_spec" | "bad_target" | "bad_target_kind" | "beyond_horizon" | "booking_conflict" | "booking_in_past" | "claim_limit" | "claim_not_inside" | "claim_owned" | "forgot_password_disabled" | "group_too_large" | "guest_pass_invalid" | "invalid_seat" | "map_not_found" | "map_revision_not_found" | "muted" | "no_offer" | "no_one_nearby" | "no_presenter" | "not_found" | "not_in_region" | "not_in_scope" | "not_in_stage" | "not_near_pod" | "not_on_open_floor" | "owner_offline" | "pod_evicted" | "pod_guest_limit" | "pod_locked" | "pod_not_owned" | "pod_unlocked" | "presenter_limit" | "presenter_taken" | "reaction_limit" | "reset_token_invalid" | "revision_overflow" | "room_timeout" | "share_request_full" | "spec_too_large" | "stage_queue_full" | "timed_out" | "too_long" | "undeliverable" | "unknown_session" | "unknown_target" | "join_required";
 export const WIRE_ERROR_CODES: readonly WireErrorCode[] = ["invite_invalid", "bad_username", "bad_password", "bad_name", "username_taken", "signup_failed", "bad_credentials", "banned", "auth_required", "no_account", "too_many_attempts", "unavailable", "space_full", "invalid_move", "rate_limited", "forbidden", "outbox_overflow", "unknown_version", "world_chat_disabled", "already_allowed", "already_presenting", "attachment_invalid", "attachment_not_found", "attachment_storage_full", "attachment_too_large", "attachment_unavailable", "bad_allowed_regions", "bad_duration", "bad_expiry", "bad_frame", "bad_json", "bad_kind", "bad_label", "bad_max_uses", "bad_spec", "bad_target", "bad_target_kind", "beyond_horizon", "booking_conflict", "booking_in_past", "claim_limit", "claim_not_inside", "claim_owned", "forgot_password_disabled", "group_too_large", "guest_pass_invalid", "invalid_seat", "map_not_found", "map_revision_not_found", "muted", "no_offer", "no_one_nearby", "no_presenter", "not_found", "not_in_region", "not_in_scope", "not_in_stage", "not_near_pod", "not_on_open_floor", "owner_offline", "pod_evicted", "pod_guest_limit", "pod_locked", "pod_not_owned", "pod_unlocked", "presenter_limit", "presenter_taken", "reaction_limit", "reset_token_invalid", "revision_overflow", "room_timeout", "share_request_full", "spec_too_large", "stage_queue_full", "timed_out", "too_long", "undeliverable", "unknown_session", "unknown_target", "join_required"];
 
-export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "error";
+export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "error";
 
 export interface AttachmentWire {
   height: number;
@@ -238,6 +238,8 @@ export interface HistoryRequestPayload {
 }
 
 export interface JoinPayload {
+  /** Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]). Older servers ignore unknown fields; older clients omit the list and keep receiving per-mover `presence` movement frames. */
+  capabilities?: string[];
   dir?: string;
   x: number;
   y: number;
@@ -337,22 +339,36 @@ export interface PokePayload {
   target: string;
 }
 
+export interface PoseBatchPayload {
+  poses: PoseDeltaPayload[];
+}
+
+export interface PoseDeltaPayload {
+  /** Facing: -1 = left, 1 = right. */
+  d: number;
+  r?: boolean;
+  /** Numeric participant alias from `PresencePayload.uid`. */
+  u: number;
+  x: number;
+  y: number;
+}
+
 export interface PresencePayload {
   dir: string;
   /** True on the removal frame: the participant left / was kicked / banned — clients must drop the avatar and its participant record. Additive since v1 (present absent = normal broadcast). */
   gone?: boolean;
   /** Guest-pass visitor badge (lowest rank; additive, legacy=false). */
-  guest: boolean;
+  guest?: boolean;
   hue: string;
   id: string;
-  mic: boolean;
+  mic?: boolean;
   /** Server-muted mic/share sanction (additive, legacy=false). */
   muted?: boolean;
   name: string;
-  run: boolean;
+  run?: boolean;
   /** Additive seat id while this Character is seated (empty = standing). */
   seat?: string;
-  share: boolean;
+  share?: boolean;
   /** Availability state; additive, absent on legacy frames (= online). */
   status?: PresenceStatus;
   /** Short free-form status line; trimmed/validated server-side (≤64 glyphs). */
@@ -361,6 +377,8 @@ export interface PresencePayload {
   style?: string;
   /** Active timed communications timeout (additive, legacy=false). */
   timed_out?: boolean;
+  /** Compact numeric participant alias used by `pose-batch` entries. Absent/0 on removal frames and legacy peers. */
+  uid?: number;
   /** Durable account handle (matches GET /members); additive, empty on legacy frames and removal frames. */
   username?: string;
   x: number;
@@ -580,6 +598,7 @@ export type Frame =
   | { v: number; t: "map-update" } & MapUpdatePayload
   | { v: number; t: "move" } & MovePayload
   | { v: number; t: "presence" } & PresencePayload
+  | { v: number; t: "pose-batch" } & PoseBatchPayload
   | { v: number; t: "scope" } & ScopePayload
   | { v: number; t: "convo-teardown" } & TeardownPayload
   | { v: number; t: "chat" } & ChatOutPayload
@@ -629,6 +648,13 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
   JoinPayload: {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "capabilities": {
+        "description": "Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]).\nOlder servers ignore unknown fields; older clients omit the list and\nkeep receiving per-mover `presence` movement frames.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "dir": {
         "default": "",
         "type": "string"
@@ -857,12 +883,10 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
         "type": "string"
       },
       "gone": {
-        "default": false,
         "description": "True on the removal frame: the participant left / was kicked / banned —\nclients must drop the avatar and its participant record. Additive since\nv1 (present absent = normal broadcast).",
         "type": "boolean"
       },
       "guest": {
-        "default": false,
         "description": "Guest-pass visitor badge (lowest rank; additive, legacy=false).",
         "type": "boolean"
       },
@@ -873,11 +897,9 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
         "type": "string"
       },
       "mic": {
-        "default": false,
         "type": "boolean"
       },
       "muted": {
-        "default": false,
         "description": "Server-muted mic/share sanction (additive, legacy=false).",
         "type": "boolean"
       },
@@ -885,40 +907,38 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
         "type": "string"
       },
       "run": {
-        "default": false,
         "type": "boolean"
       },
       "seat": {
-        "default": "",
         "description": "Additive seat id while this Character is seated (empty = standing).",
         "type": "string"
       },
       "share": {
-        "default": false,
         "type": "boolean"
       },
       "status": {
         "$ref": "#/$defs/PresenceStatus",
-        "default": "online",
         "description": "Availability state; additive, absent on legacy frames (= online)."
       },
       "status_text": {
-        "default": "",
         "description": "Short free-form status line; trimmed/validated server-side (≤64 glyphs).",
         "type": "string"
       },
       "style": {
-        "default": "",
         "description": "The participant's avatar model style (customizer); absent = default.",
         "type": "string"
       },
       "timed_out": {
-        "default": false,
         "description": "Active timed communications timeout (additive, legacy=false).",
         "type": "boolean"
       },
+      "uid": {
+        "description": "Compact numeric participant alias used by `pose-batch` entries.\nAbsent/0 on removal frames and legacy peers.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
       "username": {
-        "default": "",
         "description": "Durable account handle (matches GET /members); additive, empty on\nlegacy frames and removal frames.",
         "type": "string"
       },
@@ -940,6 +960,61 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
       "hue"
     ],
     "title": "PresencePayload",
+    "type": "object"
+  },
+  PoseBatchPayload: {
+    "$defs": {
+      "PoseDeltaPayload": {
+        "description": "One walking pose in a batched `pose-batch` frame. Field names are short\nbecause this is the per-tick crowd hot path: a numerical participant alias\nreplaces the 64-hex session id, and only movement state is repeated.",
+        "properties": {
+          "d": {
+            "description": "Facing: -1 = left, 1 = right.",
+            "format": "int8",
+            "maximum": 127,
+            "minimum": -128,
+            "type": "integer"
+          },
+          "r": {
+            "type": "boolean"
+          },
+          "u": {
+            "description": "Numeric participant alias from `PresencePayload.uid`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "x": {
+            "format": "double",
+            "type": "number"
+          },
+          "y": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "u",
+          "x",
+          "y",
+          "d"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Batched movement frame: one array per recipient per server tick.",
+    "properties": {
+      "poses": {
+        "items": {
+          "$ref": "#/$defs/PoseDeltaPayload"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "poses"
+    ],
+    "title": "PoseBatchPayload",
     "type": "object"
   },
   ScopePayload: {
@@ -3128,6 +3203,7 @@ const FRAME_SHAPES: Record<FrameKind, readonly string[]> = {
   "map-update": ["MapUpdatePayload"],
   "move": ["MovePayload"],
   "presence": ["PresencePayload"],
+  "pose-batch": ["PoseBatchPayload"],
   "scope": ["ScopePayload"],
   "convo-teardown": ["TeardownPayload"],
   "chat": ["ChatOutPayload", "ChatPayload"],

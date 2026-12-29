@@ -170,6 +170,7 @@ export class OfficeScene {
   private controller: CharacterController | null = null;
   private mapW = 3200;
   private mapH = 1800;
+  mapBounds(): { w: number; h: number } { return { w: this.mapW, h: this.mapH }; }
   private mapFrame: PixelBuffer | null = null;
   private mapCanvas!: HTMLCanvasElement;
   private overviewCanvas: HTMLCanvasElement | null = null;

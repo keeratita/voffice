@@ -178,7 +178,7 @@ impl SpaceHandle {
         g.push_scope_diffs(now);
         g.push_resyncs();
         g.push_presence_deltas();
-        self.publish_snapshot(&g);
+        self.publish_snapshot(&mut g);
         Self::persist_if_dirty(
             &mut g,
             &self.db,

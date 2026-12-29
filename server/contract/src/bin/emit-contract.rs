@@ -20,6 +20,8 @@ fn schemas() -> Vec<(&'static str, Value)> {
         ("MapUpdatePayload", s!(MapUpdatePayload)),
         ("MovePayload", s!(MovePayload)),
         ("PresencePayload", s!(PresencePayload)),
+        ("PoseBatchPayload", s!(PoseBatchPayload)),
+        ("PoseDeltaPayload", s!(PoseDeltaPayload)),
         ("ScopePayload", s!(ScopePayload)),
         ("TeardownPayload", s!(TeardownPayload)),
         ("AttachmentWire", s!(AttachmentWire)),
@@ -292,10 +294,9 @@ fn emit_type(name: &str, schema: &Value) -> String {
         })
         .unwrap_or_default();
     let mut out = format!("export interface {name} {{\n");
-    // Rust `#[serde(default)]` fields are filled by both sides on the wire
-    // (the server always serializes them, outbound frames always pass them),
-    // so TypeScript treats them as present even though the validator accepts
-    // their omission from legacy peers.
+    // Rust `#[serde(default)]` fields are filled on the wire with the listed
+    // default. Fields that serialize conditionally (e.g. skipped defaults)
+    // are optional in the generated shape; the validator accepts omission.
     for (k, pv) in props {
         let optional = ts_optional(name, &k)
             || (!required.iter().any(|r| r == &k) && pv.get("default").is_none());

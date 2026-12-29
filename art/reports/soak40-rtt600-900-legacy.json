@@ -1,0 +1,98 @@
+{
+  "schema": "voffice-soak-40/1",
+  "generatedAt": "2026-12-29T05:22:44.368Z",
+  "scenario": "large",
+  "clients": 40,
+  "activeWalkers": 40,
+  "moveHz": 20,
+  "sfuPolicy": false,
+  "voiceRoles": {
+    "active": 40,
+    "active:listen_only": 0
+  },
+  "durationSeconds": 15,
+  "rtt": {
+    "configuredMs": 600,
+    "jitterMs": 150,
+    "samples": 17,
+    "p50": 796,
+    "p95": 897,
+    "max": 897
+  },
+  "tick": {
+    "count": 307,
+    "perSecond": 20.47,
+    "meanUs": 623.17,
+    "p95": {
+      "upperBoundUs": 2000,
+      "bucket": "tick_us_le_2000"
+    },
+    "p99": {
+      "upperBoundUs": 2000,
+      "bucket": "tick_us_le_2000"
+    },
+    "histogram": {
+      "le500": 149,
+      "le1000": 238,
+      "le2000": 307,
+      "le5000": 307,
+      "le10000": 307,
+      "inf": 307
+    }
+  },
+  "egress": {
+    "bytes": 63455841,
+    "bytesPerSecond": 4230389,
+    "mbps": 33.84
+  },
+  "clientsObserved": {
+    "frames": 287303,
+    "framesPerClientPerSecond": 478.84,
+    "bytes": 61789476
+  },
+  "voiceSignalling": {
+    "relayFramesAccepted": 0,
+    "expectedMeetingRelays": 0
+  },
+  "server": {
+    "rssMb": {
+      "count": 31,
+      "p50": 64,
+      "p95": 65,
+      "max": 65
+    },
+    "rssGrowthMb": 1,
+    "cpuPercent": {
+      "count": 31,
+      "p50": 17,
+      "p95": 19,
+      "max": 20
+    }
+  },
+  "metrics": {
+    "presencePushes": 299,
+    "rateLimited": 0,
+    "framesErrored": 0,
+    "movesRejected": 0,
+    "relayFrames": 0,
+    "steadyErrorFrames": 0,
+    "totalErrorFrames": 0,
+    "errorCodes": {}
+  },
+  "budgets": {
+    "clients": 40,
+    "maxTickP95Us": 2000,
+    "maxTickP99Us": 5000,
+    "minTicksPerSecond": 10,
+    "maxRssMb": 180,
+    "maxRssGrowthMb": 20,
+    "maxEgressBytesPerSecond": 8000000,
+    "maxMovesRejected": 0,
+    "maxRateLimited": 0,
+    "maxErrorFrames": 0
+  },
+  "failures": [],
+  "passed": true,
+  "profile": "release",
+  "note": "Walks at 230 px/s, drives the real server's presence, movement, voice-signalling and share-policy paths, and applies optional SFU policy/grants; media RTP is carried by the browser mesh or LiveKit sidecar and is not synthesised here."
+}

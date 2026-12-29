@@ -60,7 +60,9 @@ bun run test:bundle        # production bundle and baked asset budgets
 ```
 
 Additional probes: `bun run bench:rust`, `bun run fuzz`, `bun run ops:test`,
-`bun run mutation`, `bun run baseline`.
+`bun run mutation`, `bun run baseline`, and `bun run soak:40` (a 40-client
+walk/talk/screen-share signalling probe with optional 600–900 ms RTT simulation and
+`--sfu` stage-policy validation).
 
 Most commands can be scoped; for example `bun run verify --stage client` or
 `bun run e2e -- e2e/core.spec.ts`. Screenshots and browser traces land under

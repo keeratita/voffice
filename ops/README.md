@@ -12,10 +12,14 @@ locally only to build the Linux release artifact.
 > only the embedded SQLite store plus `DATA_DIR/attachments/`.
 
 > **Optional hybrid SFU profile (≥2 vCPU / ≥2 GiB host):** the default 1-vCPU / 512 MB
-> profile is mesh-only. Larger deployments may enable the SFU path
-> (`VOFFICE_SFU_ENABLED=true`) with a self-hosted **LiveKit Server** sidecar (sample under
-> `ops/config/livekit/livekit.yaml.example`). The Rust Space remains the sole room/policy
-> authority and revokes peers via Room Service. See `.env.example` for all SFU variables.
+> profile is mesh-only and partitions large-room cohorts over ten into bounded spatial
+> huddles. An all-hands 30–40 person listen-only stage or single screen-share audience
+> requires the SFU path (`VOFFICE_SFU_ENABLED=true`) with a self-hosted **LiveKit Server**
+> sidecar (sample under `ops/config/livekit/livekit.yaml.example`). The Rust Space remains the
+> sole room/policy authority and revokes peers via Room Service. Grants default to a 3,600 s
+> TTL so meetings do not trigger a mid-call LiveKit reconnect; lower
+> `VOFFICE_SFU_TTL_SECS` if a shorter credential window is required. See `.env.example` for
+> all SFU variables.
 
 ## Host bootstrap (Ubuntu/Debian)
 

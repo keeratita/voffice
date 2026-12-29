@@ -204,7 +204,11 @@ async fn handle_socket(
                             // for the same session cookie is shut down before
                             // its pump can touch the replacement outbox.
                             let (generation, stop_rx) = space.begin_ws_join(&sid);
-                            match space.join(&session, j.x, j.y) {
+                            let pose_batch = j
+                                .capabilities
+                                .iter()
+                                .any(|cap| cap == protocol::POSE_BATCH_CAPABILITY);
+                            match space.join_with_capabilities(&session, j.x, j.y, pose_batch) {
                                 Ok(_) => {
                                     join_owner = Some((generation, stop_rx));
                                     true
@@ -320,9 +324,9 @@ async fn handle_socket(
                             continue;
                         }
                         frame_times.push_back(now);
-                        space.touch(&sid);
                         if text.len() > protocol::MAX_FRAME_BYTES {
                             // reject before parsing (transport bound)
+                            space.touch(&sid);
                             let _ = ws
                                 .send(Message::Text(err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_FRAME_TOO_LARGE).into()))
                                 .await;
@@ -330,8 +334,11 @@ async fn handle_socket(
                             continue;
                         }
                         match protocol::Frame::parse(text.as_bytes()) {
+                            // Valid frames refresh liveness inside `handle`;
+                            // avoid a second actor lock per inbound frame.
                             Ok(frame) => space.handle(&sid, frame),
                             Err(protocol::FrameError::UnknownVersion(_)) => {
+                                space.touch(&sid);
                                 let _ = ws
                                     .send(Message::Text(
                                         err_frame(ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION).into(),
@@ -340,6 +347,7 @@ async fn handle_socket(
                                 Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
                             }
                             Err(_) => {
+                                space.touch(&sid);
                                 let _ = ws
                                     .send(Message::Text(err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME).into()))
                                     .await;
@@ -627,6 +635,7 @@ mod tests {
                         x: 1200.0,
                         y: 466.0,
                         dir: "right".into(),
+                        capabilities: vec![],
                     },
                 )
                 .into(),

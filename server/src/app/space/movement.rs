@@ -244,7 +244,7 @@ impl SpaceInner {
         };
         if let Some(p) = self.participants.get_mut(id) {
             p.frame(FrameKind::Error, &err(ERR_INVALID_SEAT, MSG_INVALID_SEAT));
-            p.frame(FrameKind::Presence, &snap);
+            p.frame_with_priority(FrameKind::Presence, &snap, OutPriority::Protected);
         }
     }
 
@@ -257,7 +257,7 @@ impl SpaceInner {
         };
         if let Some(p) = self.participants.get_mut(id) {
             p.frame(FrameKind::Error, &err(ERR_INVALID_MOVE, MSG_INVALID_MOVE));
-            p.frame(FrameKind::Presence, &snap);
+            p.frame_with_priority(FrameKind::Presence, &snap, OutPriority::Protected);
         }
     }
 
@@ -275,7 +275,7 @@ impl SpaceInner {
                 FrameKind::Error,
                 &err(ERR_ROOM_TIMEOUT, MSG_ROOM_TIMEOUT_BLOCKED),
             );
-            p.frame(FrameKind::Presence, &snap);
+            p.frame_with_priority(FrameKind::Presence, &snap, OutPriority::Protected);
         }
     }
 
@@ -291,7 +291,7 @@ impl SpaceInner {
         };
         if let Some(p) = self.participants.get_mut(id) {
             p.frame(FrameKind::Error, &err(ERR_POD_LOCKED, MSG_POD_LOCKED));
-            p.frame(FrameKind::Presence, &snap);
+            p.frame_with_priority(FrameKind::Presence, &snap, OutPriority::Protected);
         }
     }
 }

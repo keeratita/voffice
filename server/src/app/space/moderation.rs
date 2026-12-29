@@ -211,10 +211,9 @@ impl SpaceInner {
 
     pub(super) fn push_roles(&mut self) {
         let payload = self.roles_payload();
-        let out: std::sync::Arc<str> =
-            std::sync::Arc::from(protocol::Frame::json(FrameKind::Roles, &payload));
+        let out = OutFrame::new(protocol::Frame::json(FrameKind::Roles, &payload));
         for p in self.participants.values_mut() {
-            p.enqueue_event(OutEvent::Frame(out.clone()), false);
+            p.enqueue_event(OutEvent::Frame(out.clone()), OutPriority::Protected);
         }
     }
 

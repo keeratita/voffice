@@ -179,16 +179,7 @@ impl SpaceHandle {
         g.push_resyncs();
         g.push_presence_deltas();
         self.publish_snapshot(&mut g);
-        Self::persist_if_dirty(
-            &mut g,
-            &self.db,
-            &self.write_lock,
-            &self.pending_writes,
-            &self.inner,
-            &self.claim_gate,
-            &self.ban_gate,
-            false,
-        );
+        self.persist_if_dirty(&mut g, false);
         let to_notify = g.take_pending_notifies();
         drop(g);
         notify_outboxes(to_notify);

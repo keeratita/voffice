@@ -346,7 +346,12 @@ fn emit_wire_ts() -> String {
         "// Source: server/contract/src/lib.rs; regenerate with `bun run contract:gen`.\n",
     );
     out.push_str("// Wire protocol client contract (types, constants, runtime validators).\n\n");
-    out.push_str(&format!("export const VERSION = {};\n", VERSION));
+    out.push_str(
+        "import {\n  BIN_OPCODE_POSE_BATCH,\n  MAX_POSE_BATCH_POSES,\n  POSE_BIN_MAX_COORD_CENTIPX,\n  VERSION,\n} from \"./contracts/pose-batch.generated.ts\";\n",
+    );
+    out.push_str(
+        "export {\n  BIN_OPCODE_POSE_BATCH,\n  MAX_POSE_BATCH_POSES,\n  POSE_BIN_MAX_COORD_CENTIPX,\n  VERSION,\n};\n\n",
+    );
     out.push_str(&format!(
         "export const MAP_REF = {};\n",
         ts_literal(&Value::String(MAP_REF.into()))
@@ -366,10 +371,6 @@ fn emit_wire_ts() -> String {
     out.push_str(&format!(
         "export const WS_DEFLATE_CAPABILITY = {};\n",
         ts_literal(&Value::String(WS_DEFLATE_CAPABILITY.into()))
-    ));
-    out.push_str(&format!(
-        "export const BIN_OPCODE_POSE_BATCH = {};\n",
-        BIN_OPCODE_POSE_BATCH
     ));
     out.push_str(&format!(
         "export const BIN_OPCODE_DEFLATE_JSON = {};\n",
@@ -574,35 +575,35 @@ const VALIDATOR_ENGINE: &str = r#"function matchesSchema(
   schema: Record<string, unknown>,
   root: Record<string, unknown>
 ): boolean {
-  const ref = schema.$ref;
+  const ref = schema["$ref"];
   if (typeof ref === "string") {
-    const defs = root.$defs as Record<string, Record<string, unknown>> | undefined;
+    const defs = root["$defs"] as Record<string, Record<string, unknown>> | undefined;
     const name = ref.split("/").pop() ?? "";
     const target = defs?.[name];
     return target ? matchesSchema(value, target, root) : false;
   }
-  if (Array.isArray(schema.oneOf)) {
-    return (schema.oneOf as Array<Record<string, unknown>>).some((s) =>
+  if (Array.isArray(schema["oneOf"])) {
+    return (schema["oneOf"] as Array<Record<string, unknown>>).some((s) =>
       matchesSchema(value, s, root)
     );
   }
-  if (Array.isArray(schema.anyOf)) {
-    return (schema.anyOf as Array<Record<string, unknown>>).some((s) =>
+  if (Array.isArray(schema["anyOf"])) {
+    return (schema["anyOf"] as Array<Record<string, unknown>>).some((s) =>
       matchesSchema(value, s, root)
     );
   }
-  if (Array.isArray(schema.allOf)) {
-    return (schema.allOf as Array<Record<string, unknown>>).every((s) =>
+  if (Array.isArray(schema["allOf"])) {
+    return (schema["allOf"] as Array<Record<string, unknown>>).every((s) =>
       matchesSchema(value, s, root)
     );
   }
   if (Object.prototype.hasOwnProperty.call(schema, "const")) {
-    return value === schema.const;
+    return value === schema["const"];
   }
-  if (Array.isArray(schema.enum)) {
-    return schema.enum.some((item) => item === value);
+  if (Array.isArray(schema["enum"])) {
+    return (schema["enum"] as unknown[]).some((item) => item === value);
   }
-  const type = schema.type;
+  const type = schema["type"];
   if (Array.isArray(type)) {
     return type.some((t) => matchesSchema(value, { ...schema, type: t }, root));
   }
@@ -613,14 +614,14 @@ const VALIDATOR_ENGINE: &str = r#"function matchesSchema(
   if (type === "boolean") return typeof value === "boolean";
   if (type === "array") {
     if (!Array.isArray(value)) return false;
-    const items = schema.items as Record<string, unknown> | undefined;
+    const items = schema["items"] as Record<string, unknown> | undefined;
     return items ? value.every((v) => matchesSchema(v, items, root)) : true;
   }
   if (type === "object") {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const obj = value as Record<string, unknown>;
-    const props = (schema.properties as Record<string, Record<string, unknown>> | undefined) ?? {};
-    const required = (schema.required as string[] | undefined) ?? [];
+    const props = (schema["properties"] as Record<string, Record<string, unknown>> | undefined) ?? {};
+    const required = (schema["required"] as string[] | undefined) ?? [];
     for (const key of required) {
       if (!Object.prototype.hasOwnProperty.call(obj, key)) return false;
     }
@@ -631,9 +632,9 @@ const VALIDATOR_ENGINE: &str = r#"function matchesSchema(
     }
     for (const key of Object.keys(obj)) {
       if (!Object.prototype.hasOwnProperty.call(props, key)) {
-        if (schema.additionalProperties === false) return false;
-        if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
-          if (!matchesSchema(obj[key], schema.additionalProperties as Record<string, unknown>, root)) {
+        if (schema["additionalProperties"] === false) return false;
+        if (schema["additionalProperties"] && typeof schema["additionalProperties"] === "object") {
+          if (!matchesSchema(obj[key], schema["additionalProperties"] as Record<string, unknown>, root)) {
             return false;
           }
         }
@@ -653,25 +654,6 @@ export function validateFramePayload(kind: string, payload: unknown): boolean {
   });
 }
 
-function isValidPoseBatch(frame: Record<string, unknown>): boolean {
-  const poses = frame.poses;
-  if (!Array.isArray(poses)) return false;
-  for (const key of Object.keys(frame)) {
-    if (key !== "v" && key !== "t" && key !== "poses") return false;
-  }
-  for (let i = 0; i < poses.length; i++) {
-    const item = poses[i];
-    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-    const p = item as Record<string, unknown>;
-    if (typeof p.u !== "number" || !Number.isInteger(p.u) || p.u < 0) return false;
-    if (typeof p.x !== "number" || !Number.isFinite(p.x)) return false;
-    if (typeof p.y !== "number" || !Number.isFinite(p.y)) return false;
-    if (typeof p.d !== "number" || !Number.isInteger(p.d) || p.d < -128 || p.d > 127) return false;
-    if (Object.prototype.hasOwnProperty.call(p, "r") && typeof p.r !== "boolean") return false;
-  }
-  return true;
-}
-
 export function parseFrame(text: string): Frame {
   let raw: unknown;
   try {
@@ -683,20 +665,16 @@ export function parseFrame(text: string): Frame {
     throw new Error("bad_frame: not an object");
   }
   const frame = raw as Record<string, unknown>;
-  if (typeof frame.v !== "number" || typeof frame.t !== "string") {
+  if (typeof frame["v"] !== "number" || typeof frame["t"] !== "string") {
     throw new Error("bad_frame: missing v or t");
   }
-  if (frame.v !== VERSION) throw new Error(`unknown_version ${frame.v}`);
-  if (frame.t === "pose-batch") {
-    if (!isValidPoseBatch(frame)) throw new Error("bad_frame: pose-batch payload");
-    return frame as unknown as Frame;
-  }
+  if (frame["v"] !== VERSION) throw new Error(`unknown_version ${frame["v"]}`);
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(frame)) {
     if (key !== "v" && key !== "t") payload[key] = value;
   }
-  if (!validateFramePayload(frame.t, payload)) {
-    throw new Error(`bad_frame: ${frame.t} payload`);
+  if (!validateFramePayload(frame["t"] as string, payload)) {
+    throw new Error(`bad_frame: ${frame["t"]} payload`);
   }
   return frame as unknown as Frame;
 }
@@ -747,6 +725,110 @@ fn emit_fixtures() -> String {
     serde_json::to_string_pretty(&fixture).unwrap() + "\n"
 }
 
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+fn emit_pose_batch_constants() -> String {
+    format!(
+        "// GENERATED FILE — do not edit by hand.\n\
+// Source: server/contract/src/lib.rs; regenerate with `bun run contract:gen`.\n\n\
+export const VERSION = {VERSION};\n\
+export const BIN_OPCODE_POSE_BATCH = {BIN_OPCODE_POSE_BATCH};\n\
+export const MAX_POSE_BATCH_POSES = {MAX_POSE_BATCH_POSES};\n\
+export const POSE_BIN_MAX_COORD_CENTIPX = {POSE_BIN_MAX_COORD_CENTIPX};\n"
+    )
+}
+
+fn emit_pose_bin_fixtures() -> String {
+    let max_coord = f64::from(POSE_BIN_MAX_COORD_CENTIPX) / 100.0;
+    let valid_cases: Vec<(&str, Vec<PoseDeltaPayload>)> = vec![
+        (
+            "single-default-flags",
+            vec![PoseDeltaPayload {
+                u: 1,
+                x: 0.0,
+                y: 0.0,
+                d: 1,
+                r: false,
+            }],
+        ),
+        (
+            "multi-byte-uid-and-flags",
+            vec![PoseDeltaPayload {
+                u: 300,
+                x: 1234.56,
+                y: 567.89,
+                d: -1,
+                r: true,
+            }],
+        ),
+        (
+            "boundary-centipixels",
+            vec![
+                PoseDeltaPayload {
+                    u: 42,
+                    x: max_coord,
+                    y: 1800.0,
+                    d: 1,
+                    r: false,
+                },
+                PoseDeltaPayload {
+                    u: 65535,
+                    x: 0.01,
+                    y: 0.0,
+                    d: -1,
+                    r: true,
+                },
+            ],
+        ),
+    ];
+    let mut cases = Vec::new();
+    let mut encoded_samples = Vec::new();
+    for (name, poses) in valid_cases {
+        let bytes = encode_pose_batch_bin(&poses).expect("golden poses encode");
+        encoded_samples.push(bytes.clone());
+        cases.push(json!({
+            "name": name,
+            "hex": hex(&bytes),
+            "poses": poses,
+        }));
+    }
+    let multi = encoded_samples[1].clone();
+    let mut truncated = multi.clone();
+    truncated.pop();
+    let mut trailing = multi.clone();
+    trailing.push(0);
+    let mut bad_opcode = multi.clone();
+    bad_opcode[0] = 0x7f;
+    let invalid = json!([
+        { "name": "wrong-opcode", "hex": hex(&bad_opcode) },
+        { "name": "zero-count", "hex": hex(&[BIN_OPCODE_POSE_BATCH, 0x00]) },
+        { "name": "truncated-entry", "hex": hex(&truncated) },
+        { "name": "trailing-byte", "hex": hex(&trailing) },
+        {
+            "name": "reserved-flag-bit",
+            "hex": hex(&[BIN_OPCODE_POSE_BATCH, 0x01, 0x01, 0, 0, 0, 0, 0, 0x04])
+        },
+        {
+            "name": "overlong-uid",
+            "hex": hex(&[BIN_OPCODE_POSE_BATCH, 0x01, 0x81, 0x00, 0, 0, 0, 0, 0, 0])
+        },
+        { "name": "count-over-cap", "hex": hex(&[BIN_OPCODE_POSE_BATCH, 0x81, 0x02]) }
+    ]);
+    let fixture = json!({
+        "schema": "voffice-pose-bin-fixtures/1",
+        "cases": cases,
+        "invalid": invalid,
+    });
+    serde_json::to_string_pretty(&fixture).unwrap() + "\n"
+}
+
 fn main() {
     let check = std::env::args().any(|a| a == "--check");
     let root: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -755,6 +837,14 @@ fn main() {
         (
             root.join("server/tests/wire-fixtures.json"),
             emit_fixtures(),
+        ),
+        (
+            root.join("server/tests/pose-bin-fixtures.json"),
+            emit_pose_bin_fixtures(),
+        ),
+        (
+            root.join("client/src/contracts/pose-batch.generated.ts"),
+            emit_pose_batch_constants(),
         ),
         (
             root.join("client/src/contracts/prop-catalog.generated.ts"),

@@ -2,30 +2,44 @@
 //! versioned URLs, and Keeper-only validation/publish endpoints.
 
 use std::collections::HashMap;
-use std::io::Write;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use flate2::write::GzEncoder;
-use flate2::Compression;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::auth::{session_from_headers, AppState};
-use crate::db::{now_secs, MapRow};
+use crate::db::{now_secs, Db, MapRow};
+use crate::http_gzip::{accepts_gzip, gzip_bytes};
 use crate::infra::map_compiler::{compile_spec_json, Diagnostic};
 use crate::messages::*;
 
 pub const MAX_SPEC_BYTES: usize = 2 * 1024 * 1024;
-/// Minimum body size before HTTP gzip compression is attempted.
-pub const HTTP_GZIP_MIN_BYTES: usize = 512;
+/// Process-local active-alias cache freshness bound. Local publish clears the
+/// cache immediately; the short TTL bounds staleness when another process
+/// sharing the database publishes or the DB is restored externally.
+const ACTIVE_ALIAS_TTL: Duration = Duration::from_secs(2);
+/// Short negative cache for unknown immutable revisions so repeated scans of
+/// `/maps/{id}/{rev}/...` do not each spend a blocking SQL lookup and fill lock.
+const MISSING_REVISION_TTL: Duration = Duration::from_secs(5);
+const MAX_MISSING_REVISIONS: usize = 256;
+const MAX_MAP_ID_LEN: usize = 64;
 
-/// Pre-encoded HTTP body with raw JSON, optional gzip bytes, strong ETag,
-/// and revision header value so repeated `/maps/*` reads avoid SQLite, JSON
+fn valid_map_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MAX_MAP_ID_LEN
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Pre-encoded HTTP body with raw JSON, optional gzip bytes, weak ETag, and
+/// revision header value so repeated `/maps/*` reads avoid SQLite, JSON
 /// re-serialization, and repeated compression.
 #[derive(Debug, Clone)]
 struct CachedMapBody {
@@ -33,13 +47,48 @@ struct CachedMapBody {
     gzip: Option<Bytes>,
     etag: String,
     rev_header: Option<String>,
+    map_id: Option<String>,
+    revision: Option<i64>,
+    created_at: Instant,
 }
 
 impl CachedMapBody {
     fn from_json(raw_string: String, rev_header: Option<String>) -> Self {
+        Self::build(raw_string, rev_header, None, None)
+    }
+
+    fn from_active_json(
+        raw_string: String,
+        rev_header: Option<String>,
+        map_id: String,
+        revision: i64,
+    ) -> Self {
+        Self::build(raw_string, rev_header, Some(map_id), Some(revision))
+    }
+
+    fn refreshed_at(&self, at: Instant) -> Self {
+        Self {
+            raw: self.raw.clone(),
+            gzip: self.gzip.clone(),
+            etag: self.etag.clone(),
+            rev_header: self.rev_header.clone(),
+            map_id: self.map_id.clone(),
+            revision: self.revision,
+            created_at: at,
+        }
+    }
+
+    fn build(
+        raw_string: String,
+        rev_header: Option<String>,
+        map_id: Option<String>,
+        revision: Option<i64>,
+    ) -> Self {
         let digest = Sha256::digest(raw_string.as_bytes());
-        let mut hex = String::with_capacity(18);
-        hex.push('"');
+        let mut hex = String::with_capacity(21);
+        // Weak validator: the same JSON is served in identity and gzip
+        // content codings, which strong ETags must distinguish.
+        hex.push_str("W/\"");
         for byte in &digest[..8] {
             use std::fmt::Write as _;
             let _ = write!(hex, "{byte:02x}");
@@ -52,7 +101,14 @@ impl CachedMapBody {
             gzip,
             etag: hex,
             rev_header,
+            map_id,
+            revision,
+            created_at: Instant::now(),
         }
+    }
+
+    fn active_is_fresh(&self) -> bool {
+        self.created_at.elapsed() <= ACTIVE_ALIAS_TTL
     }
 
     fn response(&self, req_headers: &HeaderMap, cache_control: &'static str) -> Response {
@@ -124,15 +180,22 @@ impl CachedMapBody {
 
 #[derive(Debug, Default)]
 struct MapCacheState {
+    /// Bumped on every publish clear so a cache-miss load that started before
+    /// the publish cannot repopulate the active alias with the old map.
+    generation: u64,
     active_office: Option<Arc<CachedMapBody>>,
     active_fixtures: Option<Arc<CachedMapBody>>,
     revisions: HashMap<(String, i64, &'static str), Arc<CachedMapBody>>,
+    missing_revisions: std::collections::VecDeque<(String, i64, &'static str, Instant)>,
 }
 
 /// Per-Space in-memory HTTP cache for compiled map JSON responses.
 #[derive(Debug, Default)]
 pub struct MapResponseCache {
     inner: RwLock<MapCacheState>,
+    /// Serializes cache-miss assembly so a burst of clients after publish or
+    /// boot performs one DB read/compress instead of N duplicates.
+    fill_lock: Mutex<()>,
 }
 
 impl MapResponseCache {
@@ -141,12 +204,49 @@ impl MapResponseCache {
             .inner
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.generation = state.generation.wrapping_add(1);
         state.active_office = None;
         state.active_fixtures = None;
         state.revisions.clear();
+        state.missing_revisions.clear();
     }
 
-    fn get_active(&self, kind: &str) -> Option<Arc<CachedMapBody>> {
+    fn is_missing(&self, map_id: &str, rev: i64, kind: &'static str) -> bool {
+        let state = self
+            .inner
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.missing_revisions.iter().any(|(id, r, k, at)| {
+            id == map_id && *r == rev && *k == kind && at.elapsed() < MISSING_REVISION_TTL
+        })
+    }
+
+    fn mark_missing(&self, map_id: &str, rev: i64, kind: &'static str) {
+        let mut state = self
+            .inner
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.missing_revisions.len() >= MAX_MISSING_REVISIONS {
+            state
+                .missing_revisions
+                .retain(|(_, _, _, at)| at.elapsed() < MISSING_REVISION_TTL);
+            if state.missing_revisions.len() >= MAX_MISSING_REVISIONS {
+                state.missing_revisions.pop_front();
+            }
+        }
+        state
+            .missing_revisions
+            .push_back((map_id.to_string(), rev, kind, Instant::now()));
+    }
+
+    fn generation(&self) -> u64 {
+        self.inner
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .generation
+    }
+
+    fn active_body(&self, kind: &str) -> Option<Arc<CachedMapBody>> {
         let state = self
             .inner
             .read()
@@ -158,15 +258,35 @@ impl MapResponseCache {
         }
     }
 
-    fn set_active(&self, kind: &str, body: Arc<CachedMapBody>) {
+    fn get_active(&self, kind: &str) -> Option<Arc<CachedMapBody>> {
+        let body = self.active_body(kind)?;
+        body.active_is_fresh().then_some(body)
+    }
+
+    fn set_active(&self, generation: u64, kind: &str, body: Arc<CachedMapBody>) {
         let mut state = self
             .inner
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.generation != generation {
+            return; // invalidated while this miss was being assembled
+        }
+        let previous = match kind {
+            "office" => state.active_office.as_ref(),
+            "fixtures" => state.active_fixtures.as_ref(),
+            _ => None,
+        };
+        let revision_changed = previous
+            .is_some_and(|prev| prev.map_id != body.map_id || prev.revision != body.revision);
         match kind {
             "office" => state.active_office = Some(body),
             "fixtures" => state.active_fixtures = Some(body),
             _ => {}
+        }
+        if revision_changed {
+            // A cross-process publish made a new immutable revision available;
+            // drop stale negative lookups for it.
+            state.missing_revisions.clear();
         }
     }
 
@@ -200,52 +320,121 @@ impl MapResponseCache {
     }
 }
 
-/// True when `Accept-Encoding` permits `gzip` (respecting `q=0` rejections).
-pub fn accepts_gzip(headers: &HeaderMap) -> bool {
-    let Some(raw) = headers
-        .get(header::ACCEPT_ENCODING)
-        .and_then(|v| v.to_str().ok())
-    else {
-        return false;
-    };
-    let mut wildcard: Option<f32> = None;
-    for part in raw.split(',') {
-        let mut pieces = part.split(';').map(str::trim);
-        let Some(token) = pieces.next() else {
-            continue;
-        };
-        let mut q = 1.0f32;
-        for param in pieces {
-            if let Some(val) = param.strip_prefix("q=") {
-                q = val.trim().parse::<f32>().unwrap_or(0.0);
+fn cached_active_alias(
+    cache: &MapResponseCache,
+    db: &Db,
+    kind: &str,
+) -> Result<Option<Arc<CachedMapBody>>, ()> {
+    let _fill = cache
+        .fill_lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(cached) = cache.get_active(kind) {
+        return Ok(Some(cached));
+    }
+    let generation = cache.generation();
+    // Stale alias refresh: when the lightweight DB identity still matches the
+    // cached revision, reuse the already-compacted JSON and gzip bytes and
+    // only renew the freshness timestamp. Cross-process publishes still become
+    // visible within the TTL because a changed revision triggers a full load.
+    let stale = cache.active_body(kind);
+    if let Some(stale) = stale.as_ref() {
+        match db.load_active_map_meta() {
+            Ok(Some((map_id, revision))) => {
+                if stale.map_id.as_deref() == Some(map_id.as_str())
+                    && stale.revision == Some(revision)
+                {
+                    let refreshed = Arc::new(stale.refreshed_at(Instant::now()));
+                    cache.set_active(generation, kind, refreshed.clone());
+                    // A concurrent clear may reject set_active; this one in-flight
+                    // response can still carry the pre-publish body (not cached).
+                    return Ok(cache.get_active(kind).or(Some(refreshed)));
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tracing::error!(err = %e, "active map metadata load failed");
+                return Err(());
             }
         }
-        if token.eq_ignore_ascii_case("gzip") {
-            return q > 0.0;
-        }
-        if token == "*" {
-            wildcard = Some(q);
-        }
     }
-    wildcard.is_some_and(|q| q > 0.0)
+    let row = match db.load_active_map() {
+        Ok(Some(row)) => row,
+        Ok(None) => return Ok(None),
+        Err(e) => {
+            tracing::error!(err = %e, "active map load failed");
+            return Err(());
+        }
+    };
+    let raw = if kind == "office" {
+        inject_revision(&row.map_doc_json, &row.map_id, row.revision)
+    } else {
+        compact_json(&row.fixtures_json)
+    };
+    let cached = Arc::new(CachedMapBody::from_active_json(
+        raw,
+        Some(row.revision.to_string()),
+        row.map_id,
+        row.revision,
+    ));
+    cache.set_active(generation, kind, cached.clone());
+    Ok(cache.get_active(kind).or(Some(cached)))
 }
 
-/// Compress bytes with gzip (fast level) if they meet the minimum size and
-/// strictly shrink.
-pub fn gzip_bytes(raw: &[u8]) -> Option<Vec<u8>> {
-    if raw.len() < HTTP_GZIP_MIN_BYTES {
-        return None;
+/// Warm both active alias bodies at boot so first-page clients share one
+/// cache entry instead of racing cold map builds.
+pub fn prime_active_cache(cache: &MapResponseCache, db: &Db) {
+    let _ = cached_active_alias(cache, db, "office");
+    let _ = cached_active_alias(cache, db, "fixtures");
+}
+
+fn cached_revision_body(
+    cache: &MapResponseCache,
+    db: &Db,
+    map_id: &str,
+    rev: i64,
+    kind: &'static str,
+) -> Result<Option<Arc<CachedMapBody>>, ()> {
+    let _fill = cache
+        .fill_lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(cached) = cache.get_revision(map_id, rev, kind) {
+        return Ok(Some(cached));
     }
-    let mut encoder = GzEncoder::new(Vec::with_capacity(raw.len() / 4), Compression::fast());
-    if encoder.write_all(raw).is_err() {
-        return None;
+    if cache.is_missing(map_id, rev, kind) {
+        return Ok(None);
     }
-    let compressed = encoder.finish().ok()?;
-    if compressed.len() < raw.len() {
-        Some(compressed)
+    let row = match db.load_map_revision(map_id, rev) {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            cache.mark_missing(map_id, rev, kind);
+            return Ok(None);
+        }
+        Err(e) => {
+            tracing::error!(err = %e, "map revision load failed");
+            return Err(());
+        }
+    };
+    let raw = if kind == "office" {
+        compact_json(&row.map_doc_json)
     } else {
-        None
-    }
+        compact_json(&row.fixtures_json)
+    };
+    let cached = Arc::new(CachedMapBody::from_json(raw, None));
+    cache.set_revision(map_id, rev, kind, cached.clone());
+    Ok(Some(cached))
+}
+
+fn map_unavailable_response() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "error": ERR_UNAVAILABLE,
+            "message": MSG_HTTP_SERVER_BUSY,
+        })),
+    )
+        .into_response()
 }
 
 fn if_none_match_hits(headers: &HeaderMap, etag: &str) -> bool {
@@ -363,8 +552,8 @@ pub async fn map_file_route(
     if clean.is_empty() {
         return (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response();
     }
-    let db = state.accounts.db();
-    let cache = &state.space.map_cache;
+    let db = state.accounts.db().clone();
+    let cache = state.map_cache.clone();
     let parts: Vec<&str> = clean.split('/').collect();
     if parts.len() == 1 {
         let kind = match parts[0] {
@@ -376,18 +565,17 @@ pub async fn map_file_route(
             if let Some(cached) = cache.get_active(kind) {
                 return cached.response(&headers, "no-cache");
             }
-            if let Some(row) = db.load_active_map().ok().flatten() {
-                let raw = if kind == "office" {
-                    inject_revision(&row.map_doc_json, &row.map_id, row.revision)
-                } else {
-                    compact_json(&row.fixtures_json)
-                };
-                let cached = Arc::new(CachedMapBody::from_json(
-                    raw,
-                    Some(row.revision.to_string()),
-                ));
-                cache.set_active(kind, cached.clone());
-                return cached.response(&headers, "no-cache");
+            let cache_clone = cache.clone();
+            let db_clone = db.clone();
+            let kind_owned = kind.to_string();
+            match tokio::task::spawn_blocking(move || {
+                cached_active_alias(&cache_clone, &db_clone, &kind_owned)
+            })
+            .await
+            {
+                Ok(Ok(Some(cached))) => return cached.response(&headers, "no-cache"),
+                Ok(Ok(None)) => {}
+                Ok(Err(())) | Err(_) => return map_unavailable_response(),
             }
         }
     } else if parts.len() == 3 {
@@ -398,26 +586,40 @@ pub async fn map_file_route(
             _ => None,
         };
         if let (Ok(rev), Some(kind)) = (parts[1].parse::<i64>(), kind) {
-            let immutable = "private, max-age=31536000, immutable";
-            if let Some(cached) = cache.get_revision(map_id, rev, kind) {
-                return cached.response(&headers, immutable);
-            }
-            if let Some(row) = db.load_map_revision(map_id, rev).ok().flatten() {
-                let raw = if kind == "office" {
-                    compact_json(&row.map_doc_json)
-                } else {
-                    compact_json(&row.fixtures_json)
-                };
-                let cached = Arc::new(CachedMapBody::from_json(raw, None));
-                cache.set_revision(map_id, rev, kind, cached.clone());
-                return cached.response(&headers, immutable);
-            } else {
+            if !valid_map_id(map_id) {
                 return (
                     StatusCode::NOT_FOUND,
                     Json(json!({ "error": ERR_MAP_REVISION_NOT_FOUND })),
                 )
                     .into_response();
             }
+            let immutable = "private, max-age=31536000, immutable";
+            if let Some(cached) = cache.get_revision(map_id, rev, kind) {
+                return cached.response(&headers, immutable);
+            }
+            if cache.is_missing(map_id, rev, kind) {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "error": ERR_MAP_REVISION_NOT_FOUND })),
+                )
+                    .into_response();
+            }
+            let cache_clone = cache.clone();
+            let db_clone = db.clone();
+            let map_id_owned = map_id.to_string();
+            return match tokio::task::spawn_blocking(move || {
+                cached_revision_body(&cache_clone, &db_clone, &map_id_owned, rev, kind)
+            })
+            .await
+            {
+                Ok(Ok(Some(cached))) => cached.response(&headers, immutable),
+                Ok(Ok(None)) => (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "error": ERR_MAP_REVISION_NOT_FOUND })),
+                )
+                    .into_response(),
+                Ok(Err(())) | Err(_) => map_unavailable_response(),
+            };
         }
     }
     // Dev/static fallback (e.g. layout-v2.json source for local workflows).
@@ -593,7 +795,7 @@ pub async fn publish_map(
         revision = next_rev,
         "map published"
     );
-    state.space.map_cache.clear();
+    state.map_cache.clear();
     state.space.reload_map(
         std::sync::Arc::new(compiled.map_doc),
         &map_id,
@@ -704,19 +906,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn http_gzip_negotiation_and_map_compression() {
-        let mut headers = HeaderMap::new();
-        assert!(!accepts_gzip(&headers));
-        headers.insert(header::ACCEPT_ENCODING, "br, gzip;q=0.5".parse().unwrap());
-        assert!(accepts_gzip(&headers));
-        headers.insert(header::ACCEPT_ENCODING, "gzip;q=0, br".parse().unwrap());
-        assert!(!accepts_gzip(&headers));
-        headers.insert(header::ACCEPT_ENCODING, "*;q=0".parse().unwrap());
-        assert!(!accepts_gzip(&headers));
+    fn map_cache_clear_blocks_stale_inflight_active_fill() {
+        let cache = MapResponseCache::default();
+        let generation = cache.generation();
+        let old = Arc::new(CachedMapBody::from_json(
+            r#"{"mapId":"default","mapRev":1}"#.into(),
+            Some("1".into()),
+        ));
+        cache.set_active(generation, "office", old);
+        assert!(cache.get_active("office").is_some());
+        let stale_generation = cache.generation();
+        let stale = Arc::new(CachedMapBody::from_json(
+            r#"{"mapId":"default","mapRev":3}"#.into(),
+            Some("3".into()),
+        ));
+        cache.clear();
+        cache.set_active(stale_generation, "office", stale);
+        assert!(
+            cache.get_active("office").is_none(),
+            "a fill started before clear must not resurrect the old active map"
+        );
 
-        let raw = r#"{"ok":true,"data":""#.to_string() + &"hello world ".repeat(100) + r#""}"#;
-        let gz = gzip_bytes(raw.as_bytes()).expect("compresses");
-        assert!(gz.len() * 4 < raw.len());
-        assert!(gzip_bytes(b"tiny").is_none());
+        let current = cache.generation();
+        let fresh = Arc::new(CachedMapBody::from_json(
+            r#"{"mapId":"default","mapRev":2}"#.into(),
+            Some("2".into()),
+        ));
+        cache.set_active(current, "office", fresh);
+        assert!(cache.get_active("office").is_some());
+
+        // Active aliases expire so a publish from another process sharing the
+        // DB is observed without relying on local cache invalidation.
+        let mut expired =
+            CachedMapBody::from_json(r#"{"mapId":"default","mapRev":1}"#.into(), Some("1".into()));
+        expired.created_at = Instant::now() - ACTIVE_ALIAS_TTL - Duration::from_millis(1);
+        cache.set_active(cache.generation(), "fixtures", Arc::new(expired));
+        assert!(cache.get_active("fixtures").is_none());
+        assert!(
+            cache.active_body("fixtures").is_some(),
+            "stale body remains available for metadata-matched refresh"
+        );
+
+        cache.mark_missing("default", 9, "office");
+        assert!(cache.is_missing("default", 9, "office"));
+        assert!(!cache.is_missing("default", 10, "office"));
+        cache.clear();
+        assert!(!cache.is_missing("default", 9, "office"));
+    }
+
+    #[test]
+    fn map_id_validation_rejects_oversized_and_path_like_ids() {
+        assert!(valid_map_id("default"));
+        assert!(valid_map_id("team_1-a"));
+        assert!(!valid_map_id(""));
+        assert!(!valid_map_id("a/b"));
+        assert!(!valid_map_id("Ünicode"));
+        assert!(!valid_map_id(&"x".repeat(MAX_MAP_ID_LEN + 1)));
     }
 }

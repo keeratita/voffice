@@ -21,7 +21,15 @@ import {
 let server: TestServer;
 
 test.beforeAll(async () => {
-  server = await startTestServer();
+  // The listen-only stage path requires SFU policy enabled; the fake sidecar
+  // URL only supplies policy/grants for this browser/WS protocol test.
+  server = await startTestServer({
+    VOFFICE_SFU_ENABLED: "true",
+    VOFFICE_SFU_URL: "ws://127.0.0.1:7880",
+    VOFFICE_SFU_API_URL: "http://127.0.0.1:7880",
+    VOFFICE_SFU_API_KEY: "e2e-key",
+    VOFFICE_SFU_API_SECRET: "e2e-secret",
+  });
 });
 
 test.afterAll(async () => {

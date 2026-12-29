@@ -1,0 +1,79 @@
+{
+  "cases": [
+    {
+      "hex": "010101000000000000",
+      "name": "single-default-flags",
+      "poses": [
+        {
+          "d": 1,
+          "u": 1,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "hex": "0101ac0240e251dd0d03",
+      "name": "multi-byte-uid-and-flags",
+      "poses": [
+        {
+          "d": -1,
+          "r": true,
+          "u": 300,
+          "x": 1234.56,
+          "y": 567.89
+        }
+      ]
+    },
+    {
+      "hex": "01022affff0ff22b00ffff03010000000003",
+      "name": "boundary-centipixels",
+      "poses": [
+        {
+          "d": 1,
+          "u": 42,
+          "x": 10485.75,
+          "y": 1800.0
+        },
+        {
+          "d": -1,
+          "r": true,
+          "u": 65535,
+          "x": 0.01,
+          "y": 0.0
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "hex": "7f01ac0240e251dd0d03",
+      "name": "wrong-opcode"
+    },
+    {
+      "hex": "0100",
+      "name": "zero-count"
+    },
+    {
+      "hex": "0101ac0240e251dd0d",
+      "name": "truncated-entry"
+    },
+    {
+      "hex": "0101ac0240e251dd0d0300",
+      "name": "trailing-byte"
+    },
+    {
+      "hex": "010101000000000004",
+      "name": "reserved-flag-bit"
+    },
+    {
+      "hex": "01018100000000000000",
+      "name": "overlong-uid"
+    },
+    {
+      "hex": "018102",
+      "name": "count-over-cap"
+    }
+  ],
+  "schema": "voffice-pose-bin-fixtures/1"
+}

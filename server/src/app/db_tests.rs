@@ -861,6 +861,10 @@ fn maps_table_roundtrips_active_map_and_rejects_duplicates_by_id() {
     db.save_active_map(&row).unwrap();
     let loaded = db.load_active_map().unwrap().unwrap();
     assert_eq!(loaded, row);
+    assert_eq!(
+        db.load_active_map_meta().unwrap(),
+        Some(("default".to_string(), 1))
+    );
     assert_eq!(db.load_map_revision("default", 1).unwrap().unwrap(), row);
     assert_eq!(db.list_maps().unwrap(), vec![row.clone()]);
 
@@ -872,6 +876,10 @@ fn maps_table_roundtrips_active_map_and_rejects_duplicates_by_id() {
     db.save_active_map(&row).unwrap();
     let loaded = db.load_active_map().unwrap().unwrap();
     assert_eq!(loaded.revision, 2);
+    assert_eq!(
+        db.load_active_map_meta().unwrap(),
+        Some(("default".to_string(), 2))
+    );
     assert_eq!(loaded.name, "Studio Annex");
     assert_eq!(db.list_maps().unwrap().len(), 1);
 

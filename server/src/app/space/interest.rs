@@ -10,12 +10,13 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use super::outbox::OutPriority;
 use super::outbox::SessionOutbox;
-use super::{pack_pose_coord, OutEvent, SpaceInner};
+use super::{encode_frame, pack_pose_coord, presence_payload, OutEvent, OutFrame, SpaceInner};
+use crate::metrics::{Metrics, MetricsKey};
 use crate::protocol::{
-    self, decode_pose_batch_bin, encode_pose_batch_json, encode_pose_entry_bin, write_uleb128,
-    FrameKind, PoseDeltaPayload, PresencePayload, ScopePayload, BIN_OPCODE_POSE_BATCH,
-    MAX_POSE_BATCH_POSES,
+    self, decode_pose_batch_entries, encode_pose_batch_json, encode_pose_entry_bin,
+    write_pose_batch_bin_header, FrameKind, PoseDeltaPayload, ScopePayload, MAX_POSE_BATCH_POSES,
 };
 
 /// Covers a generous 1× desktop viewport (~1280×720 half-diagonal ≈ 735 px).
@@ -42,7 +43,12 @@ pub(super) fn is_interested(
 /// Hash of all non-movement fields whose change must always broadcast
 /// immediately to every participant (keeping rosters, pins, badges, and
 /// occupancy counts exact).
-pub(super) fn state_signature(region_id: Option<&str>, p: &PresencePayload) -> u64 {
+pub(super) fn state_signature(
+    region_id: Option<&str>,
+    p: &super::Participant,
+    muted: bool,
+    timed_out: bool,
+) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     region_id.hash(&mut h);
     p.name.hash(&mut h);
@@ -53,10 +59,10 @@ pub(super) fn state_signature(region_id: Option<&str>, p: &PresencePayload) -> u
     p.seat.hash(&mut h);
     std::mem::discriminant(&p.status).hash(&mut h);
     p.status_text.hash(&mut h);
-    p.muted.hash(&mut h);
-    p.timed_out.hash(&mut h);
-    p.guest.hash(&mut h);
-    p.gone.hash(&mut h);
+    muted.hash(&mut h);
+    timed_out.hash(&mut h);
+    p.is_guest.hash(&mut h);
+    false.hash(&mut h); // removal frames never ride the live presence stream
     h.finish()
 }
 
@@ -117,34 +123,37 @@ impl SpaceInner {
             };
             let due =
                 p.distant_dirty && now.saturating_sub(p.last_distant_push) >= DISTANT_PRESENCE_MS;
-            let payload = self.presence_for(p, &p.id);
             let region_id = self.map.region_of(p.x, p.y).map(|r| r.id.as_str());
-            let sig = state_signature(region_id, &payload);
+            let (muted, timed_out) = self.presence_flags(&p.username, now);
+            let sig = state_signature(region_id, p, muted, timed_out);
             let state_changed = !p.has_broadcast_once || p.state_dirty || sig != p.last_state_hash;
             if state_changed {
                 // Full presence fan-out keeps joins, metadata, seats, media
                 // flags, moderation and resyncs exact for every client.
-                let out: Arc<str> = Arc::from(protocol::Frame::json(FrameKind::Presence, &payload));
+                let payload = presence_payload(p, &p.id, muted, timed_out);
+                let out = OutFrame::new(protocol::Frame::json(FrameKind::Presence, &payload));
                 for recipient in &recipients {
                     if recipient.id != id.as_str() {
-                        recipient.outbox.enqueue(OutEvent::Frame(out.clone()), true);
+                        recipient
+                            .outbox
+                            .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
                     }
                 }
                 dirty_updates.push((id.clone(), Some(sig), false));
             } else {
                 // Movement-only delta: encode each mover's pose once and fan
-                // slices into interested recipients' batches.
-                let pose_dir = if payload.dir == "left" { -1 } else { 1 };
+                // slices into interested recipients' batches. Avoid building a
+                // full PresencePayload (many String clones) per mover per tick.
                 let pose = PoseDeltaPayload {
-                    u: payload.uid,
+                    u: p.uid,
                     x: pack_pose_coord(p.x),
                     y: pack_pose_coord(p.y),
-                    d: pose_dir,
-                    r: payload.run,
+                    d: if p.dir == "left" { -1 } else { 1 },
+                    r: p.run,
                 };
                 bin_scratch.clear();
                 let entry_bin_ok = encode_pose_entry_bin(&mut bin_scratch, &pose);
-                let mut legacy_out: Option<Arc<str>> = None;
+                let mut legacy_out: Option<OutFrame> = None;
                 for recipient in &mut recipients {
                     if recipient.id == id.as_str() {
                         continue;
@@ -168,11 +177,10 @@ impl SpaceInner {
                             // Rare overflow past 20-bit centipixels or batch cap:
                             // recover buffered entries into JSON poses and continue.
                             if recipient.bin_count > 0 {
-                                let mut tmp = Vec::with_capacity(2 + recipient.bin_body.len());
-                                tmp.push(BIN_OPCODE_POSE_BATCH);
-                                write_uleb128(&mut tmp, recipient.bin_count as u64);
-                                tmp.extend_from_slice(&recipient.bin_body);
-                                if let Some(decoded) = decode_pose_batch_bin(&tmp) {
+                                if let Some(decoded) = decode_pose_batch_entries(
+                                    &recipient.bin_body,
+                                    recipient.bin_count,
+                                ) {
                                     recipient.poses.extend(decoded);
                                 }
                                 recipient.bin_body.clear();
@@ -185,9 +193,12 @@ impl SpaceInner {
                         recipient.poses.push(pose.clone());
                     } else {
                         let out = legacy_out.get_or_insert_with(|| {
-                            Arc::from(protocol::Frame::json(FrameKind::Presence, &payload))
+                            let payload = presence_payload(p, &p.id, muted, timed_out);
+                            OutFrame::new(protocol::Frame::json(FrameKind::Presence, &payload))
                         });
-                        recipient.outbox.enqueue(OutEvent::Frame(out.clone()), true);
+                        recipient
+                            .outbox
+                            .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
                     }
                 }
                 dirty_updates.push((id.clone(), None, due));
@@ -196,23 +207,21 @@ impl SpaceInner {
         for recipient in recipients {
             if recipient.compact_bin && recipient.bin_ok && recipient.bin_count > 0 {
                 let mut frame = Vec::with_capacity(2 + recipient.bin_body.len());
-                frame.push(BIN_OPCODE_POSE_BATCH);
-                write_uleb128(&mut frame, recipient.bin_count as u64);
+                write_pose_batch_bin_header(&mut frame, recipient.bin_count);
                 frame.extend_from_slice(&recipient.bin_body);
                 recipient
                     .outbox
-                    .enqueue(OutEvent::Binary(Arc::from(frame)), true);
+                    .enqueue(OutEvent::Binary(Arc::from(frame)), OutPriority::Ephemeral);
                 continue;
             }
             if recipient.poses.is_empty() {
                 continue;
             }
             let raw = encode_pose_batch_json(&recipient.poses);
-            let text: Arc<str> = match String::from_utf8(raw) {
-                Ok(s) => Arc::from(s),
-                Err(e) => Arc::from(String::from_utf8_lossy(e.as_bytes()).into_owned()),
-            };
-            recipient.outbox.enqueue(OutEvent::Frame(text), true);
+            let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
+            recipient
+                .outbox
+                .enqueue(OutEvent::frame(text), OutPriority::Ephemeral);
         }
         // Phase 2: apply dirty flags now that immutable borrows are released.
         for (id, state_sig, distant_due) in dirty_updates {
@@ -235,40 +244,60 @@ impl SpaceInner {
     }
 
     /// Full-world snapshot for participants whose outbox overflowed:
-    /// everyone's current presence + their scope as a full frame.
+    /// everyone's current presence + their scope as a full frame. The snapshot
+    /// atomically replaces stale ephemerals and is deferred while reliable
+    /// backlog cannot accommodate it, avoiding a per-tick resync storm.
     pub(super) fn push_resyncs(&mut self) {
         let need: Vec<String> = self
             .participants
             .iter()
-            .filter(|(_, p)| p.outbox.needs_resync())
+            .filter(|(_, p)| p.outbox.needs_resync() && !p.outbox.resync_deferred())
             .map(|(id, _)| id.clone())
             .collect();
+        if need.is_empty() {
+            return;
+        }
+        // Serialize each participant's presence once and share the immutable
+        // frame across every resyncing recipient instead of rebuilding O(N)
+        // JSON payloads per recipient on the 20 Hz path.
+        let peer_frames: Vec<(String, OutEvent)> = self
+            .participants
+            .iter()
+            .map(|(oid, op)| {
+                let payload = self.presence_for(op, oid);
+                (
+                    oid.clone(),
+                    OutEvent::Frame(encode_frame(FrameKind::Presence, &payload)),
+                )
+            })
+            .collect();
         for id in need {
-            let others: Vec<PresencePayload> = self
-                .participants
-                .iter()
-                .filter(|(oid, _)| *oid != &id)
-                .map(|(oid, op)| self.presence_for(op, oid))
-                .collect();
+            let Some(p) = self.participants.get(&id) else {
+                continue;
+            };
+            let scope = ScopePayload {
+                region: p.scope_region.clone(),
+                joined: p.scope.iter().cloned().collect(),
+                left: vec![],
+                version: p.scope_version,
+                full: true,
+                listen_only: p.listen_only,
+                role: p.voice_role.as_str().to_string(),
+            };
+            let mut frames = Vec::with_capacity(peer_frames.len());
+            for (oid, frame) in &peer_frames {
+                if oid != &id {
+                    frames.push(frame.clone());
+                }
+            }
+            frames.push(OutEvent::Frame(encode_frame(FrameKind::Scope, &scope)));
             let Some(p) = self.participants.get_mut(&id) else {
                 continue;
             };
-            p.outbox.set_needs_resync(false);
-            for o in others {
-                p.frame(FrameKind::Presence, &o);
+            if p.outbox.try_enqueue_resync(frames) {
+                p.outbox.set_needs_resync(false);
+                Metrics::bump(&self.metrics, &MetricsKey::OutboxResyncs);
             }
-            p.frame(
-                FrameKind::Scope,
-                &ScopePayload {
-                    region: p.scope_region.clone(),
-                    joined: p.scope.iter().cloned().collect(),
-                    left: vec![],
-                    version: p.scope_version,
-                    full: true,
-                    listen_only: p.listen_only,
-                    role: p.voice_role.as_str().to_string(),
-                },
-            );
         }
     }
 }

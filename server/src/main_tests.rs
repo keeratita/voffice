@@ -47,6 +47,7 @@ fn router(tag: &str) -> Router {
         },
         ready: ReadyFlag::new(true),
         space: space(&cfg),
+        map_cache: Arc::new(voffice_server::maps::MapResponseCache::default()),
         uptime: std::time::Instant::now(),
         auth_workers: voffice_server::limits::AuthWorkers::with_permits(cfg.limits.auth_workers),
         login_limiter: voffice_server::limits::LoginLimiter::new(),
@@ -97,6 +98,7 @@ fn persistent_state(tag: &str) -> AppState {
         accounts,
         ready: ReadyFlag::new(true),
         space,
+        map_cache: Arc::new(voffice_server::maps::MapResponseCache::default()),
         uptime: std::time::Instant::now(),
         auth_workers: voffice_server::limits::AuthWorkers::with_permits(cfg.limits.auth_workers),
         login_limiter: voffice_server::limits::LoginLimiter::new(),
@@ -1573,6 +1575,24 @@ async fn map_publish_persists_serves_versioned_and_restarts() {
     assert!(body.contains("\"ok\":true"));
     assert!(body.contains("\"actors\":2"));
 
+    // Warm both active-alias cache entries before publishing.
+    let warm_office = axum::http::Request::builder()
+        .uri("/maps/office.json")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let (s, old_office_headers, old_office_body) = send_to(&router, warm_office).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(old_office_headers["x-map-rev"], "1");
+    let old_office_etag = old_office_headers["etag"].to_str().unwrap().to_string();
+    assert!(old_office_body.contains("\"mapRev\":1"));
+    let warm_fixtures = axum::http::Request::builder()
+        .uri("/maps/layout-fixtures.json")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let (s, old_fixtures_headers, _) = send_to(&router, warm_fixtures).await;
+    assert_eq!(s, StatusCode::OK);
+    let old_fixtures_etag = old_fixtures_headers["etag"].to_str().unwrap().to_string();
+
     let req = json_post(
         "/admin/maps/default/publish",
         &cookie,
@@ -1628,11 +1648,27 @@ async fn map_publish_persists_serves_versioned_and_restarts() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(headers["cache-control"], "no-cache");
     assert_eq!(headers["x-map-rev"], "2");
+    let new_office_etag = headers["etag"].to_str().unwrap().to_string();
+    assert_ne!(
+        new_office_etag, old_office_etag,
+        "publish must invalidate the warmed active map cache"
+    );
     let active_doc: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(active_doc["mapId"], "default");
     assert_eq!(active_doc["mapRev"], 2);
     assert_eq!(active_doc["size"]["w"], 560.0);
     assert_eq!(active_doc["rooms"].as_array().unwrap().len(), 2);
+
+    // Revalidating with the pre-publish ETag must return the new 200 body.
+    let req = axum::http::Request::builder()
+        .uri("/maps/office.json")
+        .header(axum::http::header::IF_NONE_MATCH, &old_office_etag)
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let (s, headers, body) = send_to(&router, req).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(headers["etag"], new_office_etag);
+    assert!(body.contains("\"mapRev\":2"));
 
     let req = axum::http::Request::builder()
         .uri("/maps/office.json")
@@ -1669,6 +1705,11 @@ async fn map_publish_persists_serves_versioned_and_restarts() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(headers["cache-control"], "no-cache");
     assert_eq!(headers["x-map-rev"], "2");
+    assert_ne!(
+        headers["etag"].to_str().unwrap(),
+        old_fixtures_etag,
+        "publish must invalidate the warmed active fixtures cache"
+    );
     let active_fixtures: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(active_fixtures["schema"], "voffice-layout-fixtures/3");
     assert_eq!(active_fixtures["actors"][0]["id"], "lounge_barista");

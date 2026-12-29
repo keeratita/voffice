@@ -50,9 +50,14 @@ function makeDeps() {
   const deps = {
     state,
     conn: {
-      sendMove: () => {}, sendChat: () => {}, sendWhisper: () => {}, sendPoke: () => {},
+      sendMove: () => {},
+      sendChat: () => {},
+      sendWhisper: () => {},
+      sendPoke: () => {},
       sendStatus: (status: string, text: string) => sent.push(`status:${status}:${text}`),
       sendMediaState: (mic: boolean, share: boolean) => sent.push(`media:${mic}:${share}`),
+      sendAvatar: (style: string, hue: string) => sent.push(`avatar:${style}:${hue}`),
+      hasQueuedFrame: () => false,
     } as unknown as AppDeps["conn"],
     scene: {
       addAvatar: () => calls.push("addAvatar"),
@@ -68,21 +73,54 @@ function makeDeps() {
       mapBounds: () => ({ w: 3200, h: 1800 }),
     } as unknown as AppDeps["scene"],
     hud: {
-      onChat: (n: unknown) => { calls.push("onChat"); notes.push(n); },
-      onChatAck: (ack: unknown) => { calls.push("onChatAck"); acks.push(ack); },
-      onChatHistory: (page: unknown) => { calls.push("onChatHistory"); histories.push(page); },
-      onChatEdit: (e: unknown) => { calls.push("onChatEdit"); edits.push(e); },
-      onChatDelete: (id: unknown) => { calls.push("onChatDelete"); deletes.push(id); },
-      onReaction: (r: unknown) => { calls.push("onReaction"); reactions.push(r); },
-      onChatSearchResults: (r: unknown) => { calls.push("onChatSearchResults"); searchResults.push(r); },
-      onShareEvent: (e: unknown) => { calls.push("onShareEvent"); shareEvents.push(e); },
-      onRoles: (rows: unknown) => { calls.push("onRoles"); roleRows.push(rows); },
-      onModerationState: (s: unknown) => { calls.push("onModerationState"); moderationStates.push(s); },
+      onChat: (n: unknown) => {
+        calls.push("onChat");
+        notes.push(n);
+      },
+      onChatAck: (ack: unknown) => {
+        calls.push("onChatAck");
+        acks.push(ack);
+      },
+      onChatHistory: (page: unknown) => {
+        calls.push("onChatHistory");
+        histories.push(page);
+      },
+      onChatEdit: (e: unknown) => {
+        calls.push("onChatEdit");
+        edits.push(e);
+      },
+      onChatDelete: (id: unknown) => {
+        calls.push("onChatDelete");
+        deletes.push(id);
+      },
+      onReaction: (r: unknown) => {
+        calls.push("onReaction");
+        reactions.push(r);
+      },
+      onChatSearchResults: (r: unknown) => {
+        calls.push("onChatSearchResults");
+        searchResults.push(r);
+      },
+      onShareEvent: (e: unknown) => {
+        calls.push("onShareEvent");
+        shareEvents.push(e);
+      },
+      onRoles: (rows: unknown) => {
+        calls.push("onRoles");
+        roleRows.push(rows);
+      },
+      onModerationState: (s: unknown) => {
+        calls.push("onModerationState");
+        moderationStates.push(s);
+      },
       onClaims: () => calls.push("onClaims"),
       onPodKnock: (k: unknown) => podKnocks.push(k),
       onKnockResult: (r: unknown) => knockResults.push(r),
       onBans: () => calls.push("onBans"),
-      onError: (e: unknown) => { calls.push("onError"); errors.push(e); },
+      onError: (e: unknown) => {
+        calls.push("onError");
+        errors.push(e);
+      },
       renderPlaques: () => {},
       renderDots: () => {},
       regionIdAt: () => null,
@@ -108,7 +146,10 @@ function makeDeps() {
       remotePeerGone: (id: string) => calls.push(`remotePeerGone:${id}`),
       remoteShareStopped: (id: string) => calls.push(`remoteShareStopped:${id}`),
       forceMute: () => {},
-      setMic: () => { calls.push("setMic"); return Promise.resolve(true); },
+      setMic: () => {
+        calls.push("setMic");
+        return Promise.resolve(true);
+      },
     } as unknown as AppDeps["media"],
     rooms: [],
   };
@@ -138,10 +179,17 @@ function makeDeps() {
 describe("dispatchFrame", () => {
   test("welcome enrolls me and shows the gear for admins", () => {
     const { deps, calls } = makeDeps();
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "hsl(30,55%,45%)", isAdmin: true,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "hsl(30,55%,45%)",
+        isAdmin: true,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     expect(deps.state.meId).toBe("me1");
     expect(deps.state.isAdmin).toBe(true);
     expect(deps.state.participants.has("me1")).toBe(true);
@@ -150,23 +198,97 @@ describe("dispatchFrame", () => {
     expect(statusBridge.gearVisible()).toBe(true);
   });
 
+  test("initial welcome preserves a pre-welcome queued custom look", () => {
+    const { deps, sent } = makeDeps();
+    deps.state.meHue = "hsl(30,55%,45%)";
+    deps.state.meStyle = "c2def";
+    (deps.conn as unknown as { hasQueuedFrame(kind: string): boolean }).hasQueuedFrame = (kind) =>
+      kind === "avatar";
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "hsl(30,55%,45%)",
+        style: "c1abc",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
+    expect(deps.state.meStyle).toBe("c2def");
+    expect(deps.state.participantById("me1")?.style).toBe("c2def");
+    expect(sent).toContain("avatar:c2def:hsl(30,55%,45%)");
+  });
+
+  test("reconnect welcome preserves and reasserts a locally customized look", () => {
+    const { deps, sent } = makeDeps();
+    deps.state.meId = "me1";
+    deps.state.meHue = "hsl(30,55%,45%)";
+    deps.state.meStyle = "c2def";
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "hsl(30,55%,45%)",
+        style: "c1abc",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
+    expect(deps.state.meStyle).toBe("c2def");
+    expect(deps.state.participantById("me1")?.style).toBe("c2def");
+    expect(sent).toContain("avatar:c2def:hsl(30,55%,45%)");
+  });
+
   test("welcome purges the previous session's world (reconnect ghosts)", () => {
     const { deps, calls } = makeDeps();
     deps.state.meId = "old1";
     deps.state.addParticipant({
-      id: "old1", name: "Alex", hue: "h", x: 0, y: 0, dir: "right", run: false,
-      mic: false, share: false, style: "megaman-x", scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "old1",
+      name: "Alex",
+      hue: "h",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      style: "megaman-x",
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     // a departed participant whose gone frame was lost during the outage
     deps.state.addParticipant({
-      id: "ghost", name: "Maya", hue: "h", x: 0, y: 0, dir: "right", run: false,
-      mic: false, share: false, style: "megaman-x", scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "ghost",
+      name: "Maya",
+      hue: "h",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      style: "megaman-x",
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     deps.state.scopeOf.set("old1", new Set(["ghost"]));
-    dispatchFrame(deps, frame("welcome", {
-      id: "new1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "new1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     expect(deps.state.meId).toBe("new1");
     expect(deps.state.participants.has("old1")).toBe(false);
     expect(deps.state.participants.has("ghost")).toBe(false);
@@ -178,8 +300,19 @@ describe("dispatchFrame", () => {
   test("gone presence removes the participant and clears a stale whisper target", () => {
     const { deps, calls } = makeDeps();
     deps.state.addParticipant({
-      id: "p1", name: "Maya", hue: "h", x: 0, y: 0, dir: "right", run: false,
-      mic: false, share: false, style: "megaman-x", scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "p1",
+      name: "Maya",
+      hue: "h",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      style: "megaman-x",
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     deps.state.whisperTo = "p1";
     dispatchFrame(deps, frame("presence", { id: "p1", gone: true }));
@@ -193,10 +326,20 @@ describe("dispatchFrame", () => {
     deps.state.meId = "me1";
     deps.state.meX = 100;
     deps.state.meY = 100;
-    dispatchFrame(deps, frame("presence", {
-      id: "me1", name: "Alex", x: 500, y: 600, dir: "right", run: false,
-      mic: false, share: false, hue: "h",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "me1",
+        name: "Alex",
+        x: 500,
+        y: 600,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        hue: "h",
+      })
+    );
     expect(deps.state.meX).toBe(500);
     expect(deps.state.meY).toBe(600);
     // the participant row must follow too — the occupancy chip counts
@@ -244,7 +387,14 @@ describe("dispatchFrame", () => {
         channel: "everyone",
         room: "",
         items: [
-          { kind: "everyone", text: "recent", name: "Maya", hue: "h", id: "m-1", ts: 1_700_000_000_100 },
+          {
+            kind: "everyone",
+            text: "recent",
+            name: "Maya",
+            hue: "h",
+            id: "m-1",
+            ts: 1_700_000_000_100,
+          },
         ],
         has_more: true,
         next_before_ts: 1_700_000_000_000,
@@ -402,10 +552,7 @@ describe("dispatchFrame", () => {
         hue: "hsl(200,55%,45%)",
       })
     );
-    dispatchFrame(
-      deps,
-      frame("knock-result", { region: "pod1", accepted: true, by: "Maya" })
-    );
+    dispatchFrame(deps, frame("knock-result", { region: "pod1", accepted: true, by: "Maya" }));
     expect(podKnocks).toEqual([
       { region: "pod1", from: "p2", username: "bob", name: "Bob", hue: "hsl(200,55%,45%)" },
     ]);
@@ -420,13 +567,35 @@ describe("dispatchFrame", () => {
     const { deps, calls } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "p1", name: "Maya", hue: "h", style: "zero", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "p1",
+      name: "Maya",
+      hue: "h",
+      style: "zero",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", x: 0, y: 0, dir: "right", run: false,
-      mic: true, share: false, hue: "h", style: "zero",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        x: 0,
+        y: 0,
+        dir: "right",
+        run: false,
+        mic: true,
+        share: false,
+        hue: "h",
+        style: "zero",
+      })
+    );
     expect(deps.state.participantById("p1")?.style).toBe("zero");
     expect(deps.state.participantById("p1")?.mic).toBe(true);
     dispatchFrame(deps, frame("scope", { region: null, joined: ["p1"], left: [], version: 1 }));
@@ -438,8 +607,19 @@ describe("dispatchFrame", () => {
     const { deps, calls } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: true, share: false, scope: new Set(["p1"]), scopeRegion: null, scopeVersion: 0,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: true,
+      share: false,
+      scope: new Set(["p1"]),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     deps.state.micLive = true;
     dispatchFrame(deps, frame("scope", { region: null, joined: [], left: ["p1"], version: 2 }));
@@ -450,8 +630,19 @@ describe("dispatchFrame", () => {
     const { deps } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "p1", name: "Maya", hue: "hsl(45,55%,45%)", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "p1",
+      name: "Maya",
+      hue: "hsl(45,55%,45%)",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     dispatchFrame(deps, frame("scope", { region: null, joined: ["p1"], left: [], version: 1 }));
     // the participant hue is hsl — the ring must convert before glowing
@@ -465,18 +656,39 @@ describe("dispatchFrame", () => {
     const { deps, calls } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     // scope frame first (server pushes scope before the joiner's presence)
     dispatchFrame(deps, frame("scope", { region: null, joined: ["p1"], left: [], version: 1 }));
     // then the joiner's first presence — the avatar is created here, and
     // the in-call state must be re-applied (the scope handler ran before
     // the avatar existed and no-oped)
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", x: 0, y: 0, dir: "right", run: false,
-      mic: false, share: false, hue: "h",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        x: 0,
+        y: 0,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        hue: "h",
+      })
+    );
     expect(calls.filter((c) => c === "setPeerInCall").length).toBe(2);
   });
 
@@ -484,8 +696,19 @@ describe("dispatchFrame", () => {
     const { deps, sent } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: true, share: false, scope: new Set(["p1"]), scopeRegion: null, scopeVersion: 0,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: true,
+      share: false,
+      scope: new Set(["p1"]),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     deps.state.micLive = true;
     dispatchFrame(deps, frame("scope", { region: null, joined: [], left: ["p1"], version: 2 }));
@@ -496,8 +719,19 @@ describe("dispatchFrame", () => {
     const { deps, mediaPreferences } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(), scopeRegion: null, scopeVersion: 0,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(),
+      scopeRegion: null,
+      scopeVersion: 0,
     });
     const mocked = vi.mocked(chime);
     mocked.mockClear();
@@ -521,10 +755,17 @@ describe("dispatchFrame", () => {
     mediaPreferences.chimeEnabled = true;
     const mocked = vi.mocked(chime);
     mocked.mockClear();
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     expect(deps.state.participantById("me1")).toMatchObject({
       status: "dnd",
       statusText: "Heads down",
@@ -532,10 +773,22 @@ describe("dispatchFrame", () => {
     expect(sent).toContain("status:dnd:Heads down");
 
     // Self presence resync must not reset the local status row.
-    dispatchFrame(deps, frame("presence", {
-      id: "me1", name: "Alex", hue: "h", x: 5, y: 6, dir: "right", run: false,
-      mic: false, share: false, status: "online", status_text: "",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        x: 5,
+        y: 6,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        status: "online",
+        status_text: "",
+      })
+    );
     expect(deps.state.participantById("me1")).toMatchObject({
       status: "dnd",
       statusText: "Heads down",
@@ -558,13 +811,27 @@ describe("dispatchFrame", () => {
     const { deps, calls } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(["p1"]), scopeRegion: "pod1", scopeVersion: 3,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(["p1"]),
+      scopeRegion: "pod1",
+      scopeVersion: 3,
     });
     deps.state.scopeOf.set("me1", new Set(["p1"]));
     // the resync snapshot lists the same members the client already has —
     // no chime, no mesh re-join, no in-call churn
-    dispatchFrame(deps, frame("scope", { region: "pod1", joined: ["p1"], left: [], version: 4, full: true }));
+    dispatchFrame(
+      deps,
+      frame("scope", { region: "pod1", joined: ["p1"], left: [], version: 4, full: true })
+    );
     expect(calls.filter((c) => c === "onScopeJoined")).toHaveLength(0);
     expect(calls.filter((c) => c === "setPeerInCall")).toHaveLength(0);
     expect(deps.state.scopeOf.get("me1")?.has("p1")).toBe(true);
@@ -574,13 +841,27 @@ describe("dispatchFrame", () => {
     const { deps, calls } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(["p1"]), scopeRegion: "pod1", scopeVersion: 3,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(["p1"]),
+      scopeRegion: "pod1",
+      scopeVersion: 3,
     });
     deps.state.scopeOf.set("me1", new Set(["p1"]));
     // the resync snapshot: p1 left while stalled, p2 joined — the side
     // effects must fire for p2 (joined) and p1 (left), not the whole list
-    dispatchFrame(deps, frame("scope", { region: "pod1", joined: ["p2"], left: [], version: 4, full: true }));
+    dispatchFrame(
+      deps,
+      frame("scope", { region: "pod1", joined: ["p2"], left: [], version: 4, full: true })
+    );
     expect(calls.filter((c) => c === "onScopeJoined")).toHaveLength(1);
     expect(calls.filter((c) => c === "onScopeLeft")).toHaveLength(1);
     expect(deps.state.scopeOf.get("me1")?.has("p1")).toBe(false);
@@ -590,20 +871,34 @@ describe("dispatchFrame", () => {
   test("welcome replays mic after a reconnect (fresh server row starts muted)", () => {
     const { deps, calls } = makeDeps();
     deps.state.micLive = true;
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     expect(calls).toContain("setMic");
   });
 
   test("welcome drops a stale share with a toast and a media-state frame", () => {
     const { deps, sent, calls } = makeDeps();
     deps.state.shareLive = true;
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     expect(deps.state.shareLive).toBe(false);
     expect(sent).toContain("media:false:false");
     expect(calls).toContain("toast");
@@ -614,10 +909,17 @@ describe("dispatchFrame", () => {
     deps.state.micLive = true;
     (deps.media as unknown as { setMic: () => Promise<boolean> }).setMic = () =>
       Promise.resolve(false);
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     await Promise.resolve();
     await Promise.resolve();
     expect(deps.state.micLive).toBe(false);
@@ -629,10 +931,17 @@ describe("dispatchFrame", () => {
     const { deps, sent, toasts } = makeDeps();
     deps.state.micLive = true;
     deps.state.shareLive = true;
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     await Promise.resolve();
     await Promise.resolve();
     expect(deps.state.micLive).toBe(true);
@@ -645,8 +954,19 @@ describe("dispatchFrame", () => {
     const { deps } = makeDeps();
     deps.state.meId = "me1";
     deps.state.addParticipant({
-      id: "me1", name: "Alex", hue: "h", style: "megaman-x", x: 0, y: 0, dir: "right",
-      run: false, mic: false, share: false, scope: new Set(), scopeRegion: "r1", scopeVersion: 0,
+      id: "me1",
+      name: "Alex",
+      hue: "h",
+      style: "megaman-x",
+      x: 0,
+      y: 0,
+      dir: "right",
+      run: false,
+      mic: false,
+      share: false,
+      scope: new Set(),
+      scopeRegion: "r1",
+      scopeVersion: 0,
     });
     dispatchFrame(deps, frame("convo-teardown", { drop: ["p1"] }));
     expect(overlayBridge.voiceRingOn()).toBe(false);
@@ -710,7 +1030,15 @@ describe("chat polish frames", () => {
     dispatchFrame(deps, frame("chat-delete", { id: "m-1" }));
     dispatchFrame(
       deps,
-      frame("reaction", { target: "m-1", emoji: "👍", add: true, from: "p_2", name: "Maya", hue: "h", count: 2 })
+      frame("reaction", {
+        target: "m-1",
+        emoji: "👍",
+        add: true,
+        from: "p_2",
+        name: "Maya",
+        hue: "h",
+        count: 2,
+      })
     );
     dispatchFrame(
       deps,
@@ -719,9 +1047,7 @@ describe("chat polish frames", () => {
         room: "pod1",
         query: "hello",
         truncated: true,
-        items: [
-          { id: "m-old", ts: 100, name: "Maya", hue: "h", text: "hello", username: "maya" },
-        ],
+        items: [{ id: "m-old", ts: 100, name: "Maya", hue: "h", text: "hello", username: "maya" }],
       })
     );
     expect(edits).toEqual([{ id: "m-1", text: "fixed", edited_ts: 200 }]);
@@ -742,7 +1068,10 @@ describe("chat polish frames", () => {
     dispatchFrame(deps, frame("chat-edit", { id: "", text: "x" }));
     dispatchFrame(deps, frame("chat-delete", { id: "x".repeat(65) }));
     dispatchFrame(deps, frame("reaction", { target: "m-1", emoji: "👍", from: "p_2" }));
-    dispatchFrame(deps, frame("chat-search-results", { channel: "nearby", query: "hello", items: [] }));
+    dispatchFrame(
+      deps,
+      frame("chat-search-results", { channel: "nearby", query: "hello", items: [] })
+    );
     expect(edits).toHaveLength(1);
     expect(deletes).toHaveLength(1);
     expect(reactions).toHaveLength(1);
@@ -851,10 +1180,7 @@ describe("stage + listen-only scope frames", () => {
         max_speakers: 3,
       })
     );
-    dispatchFrame(
-      deps,
-      frame("scope", { region: "pod2", joined: [], left: [], version: 4 })
-    );
+    dispatchFrame(deps, frame("scope", { region: "pod2", joined: [], left: [], version: 4 }));
     expect(deps.state.stage).toBeNull();
 
     // Missing optional arrays fall back to empty defaults + default cap 3.
@@ -900,10 +1226,18 @@ describe("moderation frames", () => {
   test("welcome carries the moderator role for gear visibility", () => {
     const { deps, calls } = makeDeps();
     statusBridge.resetSession();
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false, isModerator: true,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        isModerator: true,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     expect(deps.state.isModerator).toBe(true);
     expect(deps.state.isAdmin).toBe(false);
     expect(statusBridge.gearVisible()).toBe(true);
@@ -912,16 +1246,19 @@ describe("moderation frames", () => {
 
   test("roles decodes bounded rows and ignores malformed snapshots", () => {
     const { deps, roleRows } = makeDeps();
-    dispatchFrame(deps, frame("roles", {
-      rows: [
-        { username: "maya", name: "Maya", hue: "hsl(30,55%,45%)" },
-        { username: "bob", name: "Bob" },
-        { username: "", name: "Bad" },
-        { username: "maya", name: "Duplicate" },
-        { username: "x".repeat(65) },
-        "not-an-object",
-      ],
-    }));
+    dispatchFrame(
+      deps,
+      frame("roles", {
+        rows: [
+          { username: "maya", name: "Maya", hue: "hsl(30,55%,45%)" },
+          { username: "bob", name: "Bob" },
+          { username: "", name: "Bad" },
+          { username: "maya", name: "Duplicate" },
+          { username: "x".repeat(65) },
+          "not-an-object",
+        ],
+      })
+    );
     expect(roleRows).toHaveLength(1);
     expect(roleRows[0]).toEqual([
       { username: "maya", name: "Maya", hue: "hsl(30,55%,45%)" },
@@ -933,27 +1270,33 @@ describe("moderation frames", () => {
 
   test("moderation decodes own restrictions and preserves zero/non-positive defaults", () => {
     const { deps, moderationStates } = makeDeps();
-    dispatchFrame(deps, frame("moderation", {
-      muted: true,
-      timeoutMs: 120_045.8,
-      roomTimeouts: [
-        { region: "pod1", timeoutMs: 300_000 },
-        { region: "pod1", timeoutMs: 99 },
-        { region: "", timeoutMs: 100 },
-        { region: "pod2", timeoutMs: 0 },
-        { region: "pod3", timeoutMs: "nope" },
-      ],
-    }));
+    dispatchFrame(
+      deps,
+      frame("moderation", {
+        muted: true,
+        timeoutMs: 120_045.8,
+        roomTimeouts: [
+          { region: "pod1", timeoutMs: 300_000 },
+          { region: "pod1", timeoutMs: 99 },
+          { region: "", timeoutMs: 100 },
+          { region: "pod2", timeoutMs: 0 },
+          { region: "pod3", timeoutMs: "nope" },
+        ],
+      })
+    );
     expect(moderationStates[0]).toEqual({
       muted: true,
       timeoutMs: 120_045,
       roomTimeouts: [{ region: "pod1", timeoutMs: 300_000 }],
     });
-    dispatchFrame(deps, frame("moderation", {
-      muted: false,
-      timeoutMs: -5,
-      roomTimeouts: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("moderation", {
+        muted: false,
+        timeoutMs: -5,
+        roomTimeouts: [],
+      })
+    );
     expect(moderationStates[1]).toEqual({ muted: false, timeoutMs: 0, roomTimeouts: [] });
     dispatchFrame(deps, frame("moderation", { muted: "yes" }));
     expect(moderationStates[2]).toEqual({ muted: false, timeoutMs: 0, roomTimeouts: [] });
@@ -962,19 +1305,43 @@ describe("moderation frames", () => {
   test("presence carries muted/timed_out onto peer rows (legacy omitted = false)", () => {
     const { deps } = makeDeps();
     deps.state.meId = "me1";
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", hue: "h", x: 10, y: 10, dir: "right", run: false,
-      mic: false, share: false, username: "maya", muted: true, timed_out: true,
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        hue: "h",
+        x: 10,
+        y: 10,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        username: "maya",
+        muted: true,
+        timed_out: true,
+      })
+    );
     expect(deps.state.participantById("p1")).toMatchObject({
       username: "maya",
       muted: true,
       timedOut: true,
     });
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", hue: "h", x: 10, y: 10, dir: "right", run: false,
-      mic: false, share: false, username: "maya",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        hue: "h",
+        x: 10,
+        y: 10,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        username: "maya",
+      })
+    );
     expect(deps.state.participantById("p1")).toMatchObject({ muted: false, timedOut: false });
   });
 });
@@ -983,36 +1350,76 @@ describe("remote seated state frames", () => {
   test("remote presence carries seat to the participant row and scene motion call", () => {
     const { deps, motionArgs } = makeDeps();
     deps.state.meId = "me1";
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", hue: "h", x: 540, y: 218, dir: "right", run: false,
-      mic: false, share: false, seat: "large1_chair_n1-seat",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        hue: "h",
+        x: 540,
+        y: 218,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        seat: "large1_chair_n1-seat",
+      })
+    );
     expect(deps.state.participantById("p1")?.seat).toBe("large1_chair_n1-seat");
     expect(motionArgs.at(-1)?.[6]).toBe("large1_chair_n1-seat");
 
     // Standing clears the participant seat and tells the scene to stand.
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", hue: "h", x: 540, y: 218, dir: "right", run: false,
-      mic: false, share: false, seat: "",
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        hue: "h",
+        x: 540,
+        y: 218,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        seat: "",
+      })
+    );
     expect(deps.state.participantById("p1")?.seat).toBeUndefined();
     expect(motionArgs.at(-1)?.[6]).toBeNull();
 
     // Oversized seat ids are sanitized away defensively.
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", name: "Maya", hue: "h", x: 540, y: 218, dir: "right", run: false,
-      mic: false, share: false, seat: "s".repeat(65),
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        name: "Maya",
+        hue: "h",
+        x: 540,
+        y: 218,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        seat: "s".repeat(65),
+      })
+    );
     expect(deps.state.participantById("p1")?.seat).toBeUndefined();
     expect(motionArgs.at(-1)?.[6]).toBeNull();
   });
 
   test("pose-batch applies walking poses and refreshes HUD only across a Region boundary", () => {
     const { deps, calls, motionArgs } = makeDeps();
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
     const hud = deps.hud as unknown as {
       regionIdAt: (x: number, y: number) => string | null;
       renderDots: () => void;
@@ -1023,82 +1430,170 @@ describe("remote seated state frames", () => {
     hud.renderDots = () => calls.push("renderDots");
     hud.renderPlaques = () => calls.push("renderPlaques");
     hud.regionSign = () => calls.push("regionSign");
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", uid: 7, name: "Maya", hue: "h", x: 100, y: 400, dir: "right", run: false,
-      mic: false, share: false,
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        uid: 7,
+        name: "Maya",
+        hue: "h",
+        x: 100,
+        y: 400,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+      })
+    );
     calls.length = 0;
-    dispatchFrame(deps, frame("pose-batch", {
-      poses: [{ u: 7, x: 150.5, y: 400, d: -1 }],
-    }));
-    expect(deps.state.participantByUid(7)).toMatchObject({ x: 150.5, y: 400, dir: "left", run: false });
+    dispatchFrame(
+      deps,
+      frame("pose-batch", {
+        poses: [{ u: 7, x: 150.5, y: 400, d: -1 }],
+      })
+    );
+    expect(deps.state.participantByUid(7)).toMatchObject({
+      x: 150.5,
+      y: 400,
+      dir: "left",
+      run: false,
+    });
     expect(motionArgs.at(-1)?.[0]).toBe("p1");
     expect(calls).not.toContain("renderDots");
     expect(calls).not.toContain("regionSign");
-    dispatchFrame(deps, frame("pose-batch", {
-      poses: [{ u: 7, x: 250, y: 400, d: 1, r: true }],
-    }));
+    dispatchFrame(
+      deps,
+      frame("pose-batch", {
+        poses: [{ u: 7, x: 250, y: 400, d: 1, r: true }],
+      })
+    );
     expect(deps.state.participantByUid(7)).toMatchObject({ x: 250, dir: "right", run: true });
     expect(calls).toContain("renderDots");
     expect(calls).toContain("renderPlaques");
     expect(calls).toContain("regionSign");
+    // Identical pose values are a no-op: no scene motion or HUD rebuild.
+    calls.length = 0;
+    const motions = motionArgs.length;
+    dispatchFrame(
+      deps,
+      frame("pose-batch", {
+        poses: [{ u: 7, x: 250, y: 400, d: 1, r: true }],
+      })
+    );
+    expect(motionArgs.length).toBe(motions);
+    expect(calls).toEqual([]);
   });
 
   test("pose-batch tolerates corrupt, out-of-map, duplicate and unknown entries", () => {
     const { deps, motionArgs } = makeDeps();
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
-    dispatchFrame(deps, frame("presence", {
-      id: "p1", uid: 7, name: "Maya", hue: "h", x: 100, y: 400, dir: "right", run: false,
-      mic: false, share: false,
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "p1",
+        uid: 7,
+        name: "Maya",
+        hue: "h",
+        x: 100,
+        y: 400,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+      })
+    );
     const motionsBefore = motionArgs.length;
     // No valid entries survive: unknown alias, wrong direction, negative map
     // bounds and non-finite values all leave the last-known pose untouched.
-    dispatchFrame(deps, frame("pose-batch", {
-      poses: [
-        { u: 999, x: 300, y: 400, d: 1 },
-        { u: 7, x: 120, y: 400, d: 9 },
-        { u: 7, x: -20, y: 400, d: 1 },
-        { u: 7, x: Number.POSITIVE_INFINITY, y: 400, d: 1 },
-      ],
-    }));
+    dispatchFrame(
+      deps,
+      frame("pose-batch", {
+        poses: [
+          { u: 999, x: 300, y: 400, d: 1 },
+          { u: 7, x: 120, y: 400, d: 9 },
+          { u: 7, x: -20, y: 400, d: 1 },
+          { u: 7, x: Number.POSITIVE_INFINITY, y: 400, d: 1 },
+        ],
+      })
+    );
     expect(deps.state.participantByUid(7)).toMatchObject({ x: 100, y: 400, dir: "right" });
     expect(motionArgs.length).toBe(motionsBefore);
     // Duplicate uids collapse to the latest valid pose; one scene update runs.
-    dispatchFrame(deps, frame("pose-batch", {
-      poses: [
-        { u: 7, x: 150, y: 405, d: 1 },
-        { u: 7, x: 220, y: 410, d: -1, r: true },
-        { u: 7, x: 40000, y: 410, d: 1 },
-      ],
-    }));
+    dispatchFrame(
+      deps,
+      frame("pose-batch", {
+        poses: [
+          { u: 7, x: 150, y: 405, d: 1 },
+          { u: 7, x: 220, y: 410, d: -1, r: true },
+          { u: 7, x: 40000, y: 410, d: 1 },
+        ],
+      })
+    );
     // The last entry is finite but off-map for the 3200x1800 fixture, so the
     // final sanitised/on-map pose stays at the last accepted valid entry.
     expect(deps.state.participantByUid(7)).toMatchObject({
-      x: 220, y: 410, dir: "left", run: true,
+      x: 220,
+      y: 410,
+      dir: "left",
+      run: true,
     });
   });
 
   test("self presence resync passes authoritative seat (or null) to the local scene", () => {
     const { deps, motionArgs } = makeDeps();
-    dispatchFrame(deps, frame("welcome", {
-      id: "me1", name: "Alex", hue: "h", isAdmin: false,
-      mapRef: "/maps/office.json", claims: [],
-    }));
-    dispatchFrame(deps, frame("presence", {
-      id: "me1", name: "Alex", hue: "h", x: 184, y: 352, dir: "right", run: false,
-      mic: false, share: false, seat: "pod1_chair-seat",
-    }));
+    dispatchFrame(
+      deps,
+      frame("welcome", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        isAdmin: false,
+        mapRef: "/maps/office.json",
+        claims: [],
+      })
+    );
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        x: 184,
+        y: 352,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+        seat: "pod1_chair-seat",
+      })
+    );
     expect(deps.state.participantById("me1")?.seat).toBe("pod1_chair-seat");
     expect(motionArgs.at(-1)?.[0]).toBe("me1");
     expect(motionArgs.at(-1)?.[6]).toBe("pod1_chair-seat");
-    dispatchFrame(deps, frame("presence", {
-      id: "me1", name: "Alex", hue: "h", x: 184, y: 352, dir: "right", run: false,
-      mic: false, share: false,
-    }));
+    dispatchFrame(
+      deps,
+      frame("presence", {
+        id: "me1",
+        name: "Alex",
+        hue: "h",
+        x: 184,
+        y: 352,
+        dir: "right",
+        run: false,
+        mic: false,
+        share: false,
+      })
+    );
     expect(motionArgs.at(-1)?.[6]).toBeNull();
   });
 });

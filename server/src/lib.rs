@@ -18,6 +18,6 @@ pub mod protocol;
 
 pub use app::{accounts, db, limits, persistence, redis, session, sfu, space};
 pub use infra::{
-    attachments, auth, bookings, config, guest, invites, map, map_compiler, maps, members, metrics,
-    reset, rtc, ws,
+    attachments, auth, bookings, config, guest, http_gzip, invites, map, map_compiler, maps,
+    members, metrics, reset, rtc, wire_codec, ws,
 };

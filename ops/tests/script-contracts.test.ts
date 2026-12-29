@@ -99,7 +99,7 @@ describe("ops toolbox static contracts", () => {
     expect(caddy).toContain('X-Content-Type-Options "nosniff"');
     expect(caddy).toMatch(/@api path [^\n]+\/ws/);
     expect(caddy).toContain(
-      "@api path /signup /signout /login /me /me/* /members /bookings /bookings/* /guest/* /reset-password /forgot-password /rtc/config /attachments /attachments/* /admin/* /readyz /healthz /metrics /ws"
+      "@api path /signup /signout /login /me /me/* /members /bookings /bookings/* /guest/* /reset-password /forgot-password /rtc/config /attachments /attachments/* /admin/* /maps/* /readyz /healthz /metrics /ws"
     );
     expect(caddy).toMatch(/handle @api \{[^}]*reverse_proxy __VOFFICE_UPSTREAM__/s);
     expect(caddy).toContain("root * /opt/voffice/current/client/dist");

@@ -201,8 +201,9 @@ message bodies, invitation codes and raw frame payloads.
 `bun run build` produces the hashed production Angular client under `client/dist` without
 source maps. Locally the Rust server embeds that directory with `rust-embed` and serves it
 alongside the API on loopback. The optional release scripts package a Linux binary, production
-static tree, fonts, maps and a `VERSION` file; Caddy serves static files directly and proxies
-API/WebSocket routes to the single server process. One server process owns one Space; live
+static tree, fonts, maps and a `VERSION` file; Caddy serves static client/font files directly
+and proxies API/WebSocket/map routes to the single server process, so live map revisions and
+conditional caching headers stay server-authoritative. One server process owns one Space; live
 WebSocket state is process-local.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commands and the change workflow, and

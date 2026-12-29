@@ -31,6 +31,54 @@ export function summarize(values: number[]): {
   };
 }
 
+export interface RawMetrics {
+  [key: string]: number;
+}
+
+export async function fetchMetrics(baseUrl: string): Promise<RawMetrics> {
+  const text = await (await fetch(`${baseUrl}/metrics`)).text();
+  const out: RawMetrics = {};
+  for (const line of text.trim().split("\n")) {
+    const [key, value] = line.split(" ");
+    if (key && value !== undefined && Number.isFinite(Number(value))) out[key] = Number(value);
+  }
+  return out;
+}
+
+/** Non-negative deltas for keys present in `after`/`before`. */
+export function metricWindow(before: RawMetrics, after: RawMetrics): RawMetrics {
+  const out: RawMetrics = {};
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) out[key] = Math.max(0, (after[key] ?? 0) - (before[key] ?? 0));
+  return out;
+}
+
+export interface TickPercentile {
+  upperBoundUs: number | null;
+  bucket: string;
+}
+
+export function tickPercentile(metrics: RawMetrics, percentile: 95 | 99): TickPercentile {
+  const labels = [
+    "tick_us_le_500",
+    "tick_us_le_1000",
+    "tick_us_le_2000",
+    "tick_us_le_5000",
+    "tick_us_le_10000",
+    "tick_us_le_inf",
+  ];
+  const bounds = [500, 1000, 2000, 5000, 10000, null];
+  const total = metrics["tick_us_count"] ?? 0;
+  if (!total) return { upperBoundUs: null, bucket: "none" };
+  const threshold = Math.ceil((percentile / 100) * total);
+  for (let i = 0; i < labels.length; i++) {
+    if ((metrics[labels[i]!] ?? 0) >= threshold) {
+      return { upperBoundUs: bounds[i] ?? null, bucket: labels[i]! };
+    }
+  }
+  return { upperBoundUs: null, bucket: labels[labels.length - 1]! };
+}
+
 export function ensureServerBinary(
   log: (message: string) => void = console.log,
   profile: "debug" | "release" = "debug"

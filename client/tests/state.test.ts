@@ -68,6 +68,36 @@ describe("participants", () => {
     expect(st.participantByUid(91)).toBeUndefined();
   });
 
+  test("applyPresence remaps a changed pose alias and updates the name index", () => {
+    const st = new ClientState();
+    st.applyPresence({
+      id: "p1", uid: 55, name: "Maya", hue: "h", x: 1, y: 2, dir: "right",
+      mic: false, share: false, guest: false,
+    });
+    st.applyPresence({
+      id: "p1", uid: 66, name: "Maya Renamed", hue: "h", x: 3, y: 4, dir: "left",
+      mic: false, share: false, guest: false,
+    });
+    expect(st.participantByUid(55)).toBeUndefined();
+    expect(st.participantByUid(66)?.id).toBe("p1");
+    expect(st.participantByName("Maya")).toBeUndefined();
+    expect(st.participantByName("Maya Renamed")?.id).toBe("p1");
+  });
+
+  test("resetSession drops pose aliases from the previous login", () => {
+    const st = new ClientState();
+    st.applyPresence({
+      id: "a", uid: 77, name: "Alex", hue: "h", x: 1, y: 2, dir: "right",
+      mic: false, share: false, guest: false,
+    });
+    expect(st.participantByUid(77)?.id).toBe("a");
+    st.resetSession();
+    // A fresh row reusing the old participant id without a uid must not
+    // inherit the prior session's uid alias.
+    st.addParticipant(p("a", "Alex"));
+    expect(st.participantByUid(77)).toBeUndefined();
+  });
+
   test("applyPresence carries status/text with legacy online defaults", () => {
     const st = new ClientState();
     st.applyPresence({

@@ -18,8 +18,10 @@ locally only to build the Linux release artifact.
 > sidecar (sample under `ops/config/livekit/livekit.yaml.example`). The Rust Space remains the
 > sole room/policy authority and revokes peers via Room Service. Grants default to a 3,600 s
 > TTL so meetings do not trigger a mid-call LiveKit reconnect; lower
-> `VOFFICE_SFU_TTL_SECS` if a shorter credential window is required. See `.env.example` for
-> all SFU variables.
+> `VOFFICE_SFU_TTL_SECS` if a shorter credential window is required. LiveKit JWTs are
+> self-contained, so a kicked/banned/muted participant holding a cached token can reconnect
+> directly to LiveKit until it expires even after best-effort Room Service revocation. See
+> `.env.example` for all SFU variables.
 
 ## Host bootstrap (Ubuntu/Debian)
 
@@ -56,6 +58,12 @@ ops/deploy.sh --release dist/release.tar.gz --checksum dist/release.sha256
 ops/rollback.sh                 # previous release
 ops/rollback.sh --to <version>  # explicit version
 ```
+
+`ops/deploy.sh` swaps only the application release tree and service; it does not install
+host configuration. Whenever `ops/config/caddy/Caddyfile` changes (for example the `/maps/*`
+API proxy added for versioned map revisions), rerun `ops/bootstrap.sh` on the host before or
+alongside the deploy, then verify a published `/maps/default/<rev>/office.json` response is
+proxied with the expected cache/ETag headers.
 
 `ops/build-release.sh` runs the multi-stage `server/Dockerfile` (`rust:1.97-bookworm` build
 with `strip=true`, Debian bookworm slim runtime, non-root user). Before packaging it rejects

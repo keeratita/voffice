@@ -122,12 +122,13 @@ impl SpaceInner {
         // 2) Mint/refresh desired grants. Any material change (scope/room,
         //    canPublish, or near expiry) immediately revokes the old identity
         //    and sends a fresh `SfuGrant` (new identity avoids duplicate races).
+        let refresh_margin = sfu::sfu_refresh_margin(cfg.ttl_seconds);
         for (id, (scope_id, room, can_publish)) in desired {
             let needs_new = match self.sfu_grants.get(&id) {
                 Some(state) => {
                     state.scope_id != scope_id
                         || state.can_publish != can_publish
-                        || state.expires_at.saturating_sub(wall_now) <= 30
+                        || state.expires_at.saturating_sub(wall_now) <= refresh_margin
                 }
                 None => true,
             };

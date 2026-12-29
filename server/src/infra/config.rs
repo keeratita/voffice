@@ -178,7 +178,7 @@ impl ScaleLimits {
                 "VOFFICE_MAX_PARTICIPANTS",
                 d.max_participants,
                 16,
-                4_096,
+                crate::app::space::MAX_DELIVERABLE_PARTICIPANTS,
             ),
             max_ws_connections: parse_u64(
                 "VOFFICE_MAX_WS_CONNECTIONS",
@@ -606,14 +606,17 @@ mod tests {
     fn scale_limits_parse_and_clamp_from_env() {
         let _g = lock_env();
         clear();
-        std::env::set_var("VOFFICE_MAX_PARTICIPANTS", "500");
+        std::env::set_var("VOFFICE_MAX_PARTICIPANTS", "500"); // clamped to outbox resync cap
         std::env::set_var("VOFFICE_MAX_WS_CONNECTIONS", "1024");
         std::env::set_var("VOFFICE_AUTH_WORKERS", "99"); // clamped to 16
         std::env::set_var("VOFFICE_DB_READ_POOL", "0"); // clamped to 1
         std::env::set_var("VOFFICE_ATTACHMENT_MAX_TOTAL_BYTES", "67108864");
         std::env::set_var("VOFFICE_CHAT_HISTORY_MAX_TOTAL", "50000");
         let limits = ScaleLimits::from_env();
-        assert_eq!(limits.max_participants, 500);
+        assert_eq!(
+            limits.max_participants,
+            crate::app::space::MAX_DELIVERABLE_PARTICIPANTS
+        );
         assert_eq!(limits.max_ws_connections, 1024);
         assert_eq!(limits.auth_workers, 16);
         assert_eq!(limits.db_read_pool, 1);

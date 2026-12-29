@@ -9,6 +9,7 @@ import {
   ADMIN_PASSWORD,
   ADMIN_USER,
   cookiePair,
+  fetchMetrics,
   INVITE,
   postJson,
   ROOT,
@@ -430,13 +431,7 @@ export async function probeLoad100(baseUrl: string, clients = 100): Promise<Load
   );
   const joinSetupMs = Date.now() - joinStart;
   await new Promise((resolve) => setTimeout(resolve, 600));
-  const metricsRes = await fetch(`${baseUrl}/metrics`);
-  const metricsText = await metricsRes.text();
-  const metrics: Record<string, number> = {};
-  for (const line of metricsText.trim().split("\n")) {
-    const [key, value] = line.split(" ");
-    if (key && value && Number.isFinite(Number(value))) metrics[key] = Number(value);
-  }
+  const metrics = await fetchMetrics(baseUrl);
   for (const ws of sockets) ws.terminate();
   return {
     clients,

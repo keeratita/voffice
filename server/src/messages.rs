@@ -353,6 +353,7 @@ pub const MSG_RATE_LIMITED_ROLE: &str = "role";
 pub const MSG_RATE_LIMITED_SEARCH: &str = "search";
 pub const MSG_RATE_LIMITED_SHARE: &str = "share";
 pub const MSG_RATE_LIMITED_STAGE: &str = "stage";
+pub const MSG_RATE_LIMITED_TRANSPORT: &str = "transport";
 pub const MSG_REACTION_LIMIT: &str = "that message's reaction limit is full";
 pub const MSG_RESET_TOKEN_INVALID: &str =
     "This reset link is invalid or has expired. Ask a keeper for a new one.";

@@ -205,18 +205,22 @@ export class ClientState {
     return id ? this.participants.get(id) : undefined;
   }
 
+  private trackUid(id: string, previousUid: number | undefined, nextUid: number | undefined): void {
+    if (
+      previousUid !== undefined &&
+      previousUid !== nextUid &&
+      this.uidToId.get(previousUid) === id
+    ) {
+      this.uidToId.delete(previousUid);
+    }
+    if (nextUid !== undefined) this.uidToId.set(nextUid, id);
+  }
+
   addParticipant(p: Participant): void {
     const previous = this.participants.get(p.id);
-    if (
-      previous?.uid !== undefined &&
-      previous.uid !== p.uid &&
-      this.uidToId.get(previous.uid) === p.id
-    ) {
-      this.uidToId.delete(previous.uid);
-    }
+    this.trackUid(p.id, previous?.uid, p.uid);
     this.participants.set(p.id, p);
     this.byName.set(p.name, p.id);
-    if (p.uid !== undefined) this.uidToId.set(p.uid, p.id);
     if (!this.scopeOf.has(p.id)) this.scopeOf.set(p.id, new Set());
   }
 
@@ -239,14 +243,11 @@ export class ClientState {
     const uid =
       typeof f.uid === "number" && Number.isSafeInteger(f.uid) && f.uid > 0 ? f.uid : undefined;
     const p = this.participants.get(f.id);
-    if (uid !== undefined) {
-      if (p?.uid !== undefined && p.uid !== uid && this.uidToId.get(p.uid) === p.id) {
-        this.uidToId.delete(p.uid);
-      }
-      this.uidToId.set(uid, f.id);
-    }
     if (p) {
-      if (uid !== undefined) p.uid = uid;
+      if (uid !== undefined) {
+        this.trackUid(f.id, p.uid, uid);
+        p.uid = uid;
+      }
       if (p.name !== f.name) {
         if (this.byName.get(p.name) === p.id) this.byName.delete(p.name);
         this.byName.set(f.name, p.id);
@@ -533,6 +534,7 @@ export class ClientState {
     this.whisperGroupId = null;
     this.activeThreadKey = null;
     this.byName = new Map();
+    this.uidToId = new Map();
     // Never let the next login inherit the previous user's last position.
     this.meX = this.spawnX;
     this.meY = this.spawnY;

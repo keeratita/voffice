@@ -87,6 +87,39 @@ fn participant_with_empty_outbox(h: &SpaceHandle) {
 }
 
 #[test]
+fn shared_out_frame_caches_compression_once_per_broadcast() {
+    let frame = OutFrame::new(
+        r#"{"v":1,"t":"presence","padding":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}"#,
+    );
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let compress = |raw: &[u8]| -> Option<Arc<[u8]>> {
+        calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(Arc::from(vec![0x02u8; raw.len() / 8]))
+    };
+    let shared_copy = frame.clone();
+    let first = frame.deflated_with(compress).expect("compressed");
+    let second = shared_copy
+        .deflated_with(compress)
+        .expect("cached compressed payload");
+    assert!(Arc::ptr_eq(&first, &second), "recipients share one buffer");
+    assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 1);
+
+    let incompressible = OutFrame::new("tiny-frame");
+    let none_calls = std::sync::atomic::AtomicUsize::new(0);
+    let no_compression = |_: &[u8]| -> Option<Arc<[u8]>> {
+        none_calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        None
+    };
+    assert!(incompressible.deflated_with(no_compression).is_none());
+    assert!(incompressible.deflated_with(no_compression).is_none());
+    assert_eq!(
+        none_calls.load(std::sync::atomic::Ordering::Relaxed),
+        1,
+        "negative compression result is cached too"
+    );
+}
+
+#[test]
 fn prioritized_outbox_drops_presence_before_reliable_frames() {
     let h = test_handle();
     h.join_at(&session(), 100, 1250.0, 520.0).unwrap();
@@ -119,6 +152,348 @@ fn prioritized_outbox_drops_presence_before_reliable_frames() {
         assert_eq!(reliable.last().unwrap(), "ctrl-n199");
         assert!(items.iter().all(|(eph, _)| !*eph));
     }
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        200,
+        "outbox evictions are counted exactly"
+    );
+}
+
+#[test]
+fn incoming_ephemeral_drops_itself_instead_of_evicting_reliable_frames() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        for i in 0..OUTBOX_CAP {
+            p.enqueue_raw(format!("reliable{i}"), false);
+        }
+        assert_eq!(p.outbox.len(), OUTBOX_CAP);
+        p.enqueue_raw("incoming-presence", true);
+        assert_eq!(p.outbox.len(), OUTBOX_CAP);
+        assert_eq!(p.outbox.ephemeral_count(), 0);
+        assert!(p.outbox.needs_resync());
+        let items = p.outbox.snapshot_items();
+        assert!(items.iter().all(|(eph, _)| !*eph));
+        assert!(items.iter().all(|(_, text)| text != "incoming-presence"));
+    }
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        1
+    );
+}
+
+#[test]
+fn closing_outbox_discards_frames_without_counting_backpressure_drops() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        p.enqueue_raw("queued-one", false);
+        p.enqueue_raw("queued-two", true);
+        assert_eq!(p.outbox.len(), 2);
+        p.outbox.close();
+        assert_eq!(p.outbox.len(), 0);
+        assert_eq!(p.outbox.bytes(), 0);
+    }
+    assert!(h.drain("p1").is_none());
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "routine close-time discard must not inflate backpressure drops"
+    );
+}
+
+#[test]
+fn byte_budget_evicts_oldest_reliable_and_rejects_oversized_reliable() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        let a = "a".repeat(140 * 1024);
+        let b = "b".repeat(100 * 1024);
+        let c = "c".repeat(40 * 1024);
+        p.enqueue_raw(a, false);
+        p.enqueue_raw(b, false);
+        assert_eq!(p.outbox.len(), 2);
+        p.enqueue_raw(c, false);
+        assert!(p.outbox.bytes() <= OUTBOX_BYTE_CAP);
+        let items = p.outbox.snapshot_items();
+        assert_eq!(items.len(), 2);
+        assert!(items[0].1.starts_with('b'));
+        assert!(items[1].1.starts_with('c'));
+        assert!(p.outbox.needs_resync());
+
+        let huge = "z".repeat(OUTBOX_BYTE_CAP + 1);
+        p.enqueue_raw(huge, false);
+        assert_eq!(p.outbox.len(), 2);
+        assert!(p.outbox.bytes() <= OUTBOX_BYTE_CAP);
+        assert!(p
+            .outbox
+            .snapshot_items()
+            .iter()
+            .all(|(_, text)| !text.starts_with('z')));
+    }
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        2
+    );
+}
+
+#[test]
+fn resync_snapshot_replaces_ephemerals_and_defers_behind_reliable_backlog() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        p.enqueue_raw("reliable", false);
+        p.enqueue_raw("stale-presence", true);
+        assert_eq!(p.outbox.ephemeral_count(), 1);
+        let frames = vec![
+            OutEvent::frame("snap-presence"),
+            OutEvent::frame("snap-scope"),
+        ];
+        assert!(p.outbox.try_enqueue_resync(frames));
+        let items = p.outbox.snapshot_items();
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0].1, "reliable");
+        assert_eq!(items[1].1, "snap-presence");
+        assert_eq!(items[2].1, "snap-scope");
+        assert!(items.iter().all(|(eph, _)| !*eph));
+        assert_eq!(p.outbox.ephemeral_count(), 0);
+    }
+    let drained = h.drain("p1").unwrap();
+    assert_eq!(drained.len(), 3);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        for i in 0..OUTBOX_CAP {
+            p.enqueue_raw(format!("r{i}"), false);
+        }
+        p.outbox.set_needs_resync(true);
+        let frames = vec![
+            OutEvent::frame("snap-presence"),
+            OutEvent::frame("snap-scope"),
+            OutEvent::frame("snap-claims"),
+        ];
+        assert!(
+            !p.outbox.try_enqueue_resync(frames),
+            "snapshot exceeding remaining capacity is deferred, not self-evicted"
+        );
+        assert!(p.outbox.resync_deferred());
+        assert!(p.outbox.needs_resync());
+        assert_eq!(p.outbox.len(), OUTBOX_CAP);
+    }
+    let _ = h.drain("p1").unwrap();
+    assert!(!h.outbox("p1").unwrap().resync_deferred());
+}
+
+#[test]
+fn gone_frames_survive_reliable_outbox_pressure() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    let mut bob = session();
+    bob.id = "p2".into();
+    bob.username = "bob".into();
+    bob.name = "Bob".into();
+    bob.hue = hue_of("Bob");
+    h.join_at(&bob, 100, 1250.0, 520.0).unwrap();
+    let _ = (h.drain("p1"), h.drain("p2"));
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        let filler = "r".repeat(1021);
+        for i in 0..OUTBOX_CAP {
+            // 3-digit prefix + 1021 bytes = 1024 bytes, hitting the byte cap.
+            p.enqueue_raw(format!("{i:03}{filler}"), false);
+        }
+        assert_eq!(p.outbox.bytes(), OUTBOX_BYTE_CAP);
+    }
+    h.leave_at(200, "p2");
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        for i in 0..4 {
+            p.outbox.enqueue(
+                OutEvent::frame(format!("{i:03}{}", "q".repeat(1021))),
+                OutPriority::Reliable,
+            );
+        }
+    }
+    let events = h.drain("p1").expect("observer outbox still open");
+    let gone = events.iter().any(|event| match event {
+        OutEvent::Frame(frame) => crate::protocol::Frame::parse(frame.as_bytes())
+            .ok()
+            .and_then(|parsed| parsed.payload::<crate::protocol::PresencePayload>().ok())
+            .is_some_and(|presence| presence.gone && presence.id == "p2"),
+        OutEvent::Binary(_) => false,
+    });
+    assert!(
+        gone,
+        "protected removal frame survives byte-cap overflow and later disposables"
+    );
+}
+
+#[test]
+fn protected_frame_evicts_snapshot_before_closing_outbox() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        let snapshots = (0..OUTBOX_CAP)
+            .map(|i| OutEvent::frame(format!("s{i}")))
+            .collect();
+        assert!(p.outbox.try_enqueue_resync(snapshots));
+        assert_eq!(p.outbox.len(), OUTBOX_CAP);
+        p.enqueue_event(OutEvent::frame("scope"), OutPriority::Protected);
+        assert_eq!(p.outbox.len(), OUTBOX_CAP);
+    }
+    assert!(
+        h.drain("p1").is_some(),
+        "authority frame displaces rebuildable snapshot instead of closing"
+    );
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        1
+    );
+}
+
+#[test]
+fn protected_outbox_overflow_closes_instead_of_evicting_state() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        p.enqueue_event(OutEvent::frame("a".repeat(150_000)), OutPriority::Protected);
+        p.enqueue_event(OutEvent::frame("b".repeat(150_000)), OutPriority::Protected);
+        assert_eq!(p.outbox.len(), 0, "protected overflow clears for reconnect");
+    }
+    assert!(
+        h.drain("p1").is_none(),
+        "closed overflow outbox signals the pump to reconnect"
+    );
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        2,
+        "both undeliverable protected frames are accounted"
+    );
+}
+
+#[test]
+fn rejected_move_self_resync_survives_outbox_pressure() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        for i in 0..OUTBOX_CAP {
+            p.enqueue_raw(format!("r{i}"), false);
+        }
+    }
+    h.handle_at(
+        200,
+        "p1",
+        crate::protocol::Frame::new(
+            FrameKind::Move,
+            serde_json::json!({ "x": -10.0, "y": -10.0, "dir": "right", "run": false }),
+        ),
+    );
+    let frames = out_frames(&h, "p1");
+    assert!(frames.iter().any(|f| f.kind == FrameKind::Error));
+    let self_sync = frames
+        .iter()
+        .find(|f| f.kind == FrameKind::Presence)
+        .expect("authoritative self presence must not be shed as ephemeral")
+        .payload::<PresencePayload>()
+        .unwrap();
+    assert_eq!(self_sync.id, "p1");
+    assert!(!self_sync.gone);
+    assert_eq!((self_sync.x, self_sync.y), (400.0, 740.0));
+}
+
+#[test]
+fn newer_resync_snapshot_replaces_older_snapshot_frames() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        assert!(p
+            .outbox
+            .try_enqueue_resync(vec![OutEvent::frame("old-a"), OutEvent::frame("old-b")]));
+        assert!(p
+            .outbox
+            .try_enqueue_resync(vec![OutEvent::frame("new-snapshot")]));
+        let items = p.outbox.snapshot_items();
+        assert_eq!(items.len(), 1, "new snapshot supersedes old snapshot");
+        assert_eq!(items[0].1, "new-snapshot");
+    }
+    assert_eq!(
+        h.metrics
+            .outbox_frames_dropped
+            .load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "superseding a queued snapshot is not backpressure loss"
+    );
+}
+
+#[test]
+fn deferred_resync_leaves_queued_frames_untouched() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        p.enqueue_raw("reliable", false);
+        p.enqueue_raw("presence", true);
+        let before = p.outbox.bytes();
+        let frames = vec![OutEvent::frame("x".repeat(OUTBOX_BYTE_CAP + 1))];
+        assert!(!p.outbox.try_enqueue_resync(frames));
+        assert!(p.outbox.resync_deferred());
+        assert_eq!(p.outbox.len(), 2);
+        assert_eq!(p.outbox.bytes(), before);
+        assert_eq!(p.outbox.ephemeral_count(), 1);
+    }
+}
+
+#[test]
+fn leaving_removes_the_closed_outbox_from_the_registry() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 400.0, 740.0).unwrap();
+    assert!(h.outbox("p1").is_some());
+    h.leave_at(200, "p1");
+    assert!(
+        h.outbox("p1").is_none(),
+        "closed outbox registry entry is cleaned up on leave"
+    );
+    assert!(h.drain("p1").is_none());
 }
 
 #[test]
@@ -430,32 +805,32 @@ fn pose_bin_codec_round_trips_and_rejects_invalid_or_out_of_range() {
     trailing.push(0x00);
     assert!(decode_pose_batch_bin(&trailing).is_none());
     assert!(decode_pose_batch_bin(&[BIN_OPCODE_POSE_BATCH, 0x00]).is_none());
-}
-
-#[test]
-fn ws_deflate_compresses_large_json_and_caps_inflation() {
-    let small = br#"{"v":1,"t":"chat","text":"hi"}"#;
-    assert!(deflate_json_frame(small).is_none());
-
-    let large = format!(
-        r#"{{"v":1,"t":"offer","from":"{}","target":"{}","sdp":"{}","candidate":""}}"#,
-        "a".repeat(64),
-        "b".repeat(64),
-        "a=rtpmap:96 opus/48000/2\r\n".repeat(40)
-    );
-    let compressed = deflate_json_frame(large.as_bytes()).expect("large SDP compresses");
-    assert_eq!(compressed[0], crate::protocol::BIN_OPCODE_DEFLATE_JSON);
-    assert!(compressed.len() * 3 < large.len());
-    let inflated = inflate_json_frame(&compressed[1..], crate::protocol::MAX_FRAME_BYTES)
-        .expect("inflates cleanly");
-    assert_eq!(inflated, large.as_bytes());
-    // Hard output cap rejects payloads exceeding max_bytes (zip-bomb defense).
-    assert!(inflate_json_frame(&compressed[1..], 64).is_none());
+    // Non-minimal (overlong) ULEB128 uid is rejected in both languages.
+    let overlong = [
+        BIN_OPCODE_POSE_BATCH,
+        0x01,
+        0x81,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x80,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+    ];
+    assert!(decode_pose_batch_bin(&overlong).is_none());
 }
 
 #[test]
 fn space_sends_pose_bin_and_deflated_frames_only_to_capable_peers() {
     use crate::protocol::{decode_pose_batch_bin, BIN_OPCODE_DEFLATE_JSON, BIN_OPCODE_POSE_BATCH};
+    use crate::wire_codec::inflate_json_frame;
 
     let h = test_handle();
     let now = std::time::SystemTime::now();
@@ -474,7 +849,6 @@ fn space_sends_pose_bin_and_deflated_frames_only_to_capable_peers() {
     let caps = JoinCapabilities {
         pose_batch: true,
         pose_bin: true,
-        ws_deflate: true,
     };
     h.join_at_with_caps(&a, 100, 300.0, 300.0, caps).unwrap();
     h.join_at_with_caps(&b, 100, 320.0, 300.0, caps).unwrap();

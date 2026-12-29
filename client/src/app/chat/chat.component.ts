@@ -163,6 +163,7 @@ export class ChatComponent {
     const phase = this.bridge.connectionPhase();
     if (phase === "connecting") return "Connecting — chat starts shortly";
     if (phase === "offline") return "Offline — chat paused";
+    if (phase === "replaced") return "Open elsewhere — chat paused";
     if (phase !== "live") return "Reconnecting — chat paused";
     const name = this.bridge.whisperName();
     if (this.bridge.activeTab() === "whisper" && this.bridge.whisperGroupMembers().length > 0) {

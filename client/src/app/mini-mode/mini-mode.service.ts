@@ -123,10 +123,16 @@ export class MiniModeService {
         this.closeWindow();
       }
     });
-    // WebSocket permanently offline / parked: close rather than leave stale UI.
+    // WebSocket permanently offline / replaced: close rather than leave stale UI.
     effect(() => {
-      if (this.status.connectionPhase() === "offline" && (this.pipWindow || this.opening)) {
-        this.closeWindow({ notice: "Mini mode closed — connection lost" });
+      const phase = this.status.connectionPhase();
+      if ((phase === "offline" || phase === "replaced") && (this.pipWindow || this.opening)) {
+        this.closeWindow({
+          notice:
+            phase === "replaced"
+              ? "Mini mode closed — open elsewhere"
+              : "Mini mode closed — connection lost",
+        });
       }
     });
     // Presenter PiP and Mini mode are mutually exclusive.
@@ -144,7 +150,13 @@ export class MiniModeService {
       this.bridge.setSupported(false);
       return;
     }
-    if (!this.status.officeVisible() || this.status.connectionPhase() === "offline") return;
+    if (
+      !this.status.officeVisible() ||
+      this.status.connectionPhase() === "offline" ||
+      this.status.connectionPhase() === "replaced"
+    ) {
+      return;
+    }
     this.opening = true;
     const epoch = ++this.openEpoch;
     try {
@@ -175,6 +187,7 @@ export class MiniModeService {
         this.pipWindow ||
         !this.status.officeVisible() ||
         this.status.connectionPhase() === "offline" ||
+        this.status.connectionPhase() === "replaced" ||
         this.presenter.pipActive()
       ) {
         try {
@@ -217,6 +230,7 @@ export class MiniModeService {
         epoch !== this.openEpoch ||
         !this.status.officeVisible() ||
         this.status.connectionPhase() === "offline" ||
+        this.status.connectionPhase() === "replaced" ||
         this.presenter.pipActive()
       ) {
         if (this.pipWindow === win) this.closeWindow();

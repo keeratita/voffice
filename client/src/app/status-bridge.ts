@@ -28,6 +28,8 @@ export interface StatusHandlers {
   keeperUnlock?(region: string): void;
   /** Owner/staff room-times-out an occupant of a claimed pod (5 min). */
   roomTimeout?(region: string, username: string): void;
+  /** Reconnect this tab/device after another session took over the avatar. */
+  reconnect?(): void;
 }
 
 export interface PodKnockRequest {
@@ -283,6 +285,10 @@ export class StatusBridge {
 
   requestRoomTimeout(region: string, username: string): void {
     this.handlers.roomTimeout?.(region, username);
+  }
+
+  requestReconnect(): void {
+    this.handlers.reconnect?.();
   }
 
   resetSession(): void {

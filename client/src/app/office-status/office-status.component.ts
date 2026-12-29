@@ -82,6 +82,7 @@ export class OfficeStatusComponent {
   readonly connectionVisible = computed(
     () => this.bridge.officeVisible() && this.bridge.connectionPhase() !== "live"
   );
+  readonly connectionReplaced = computed(() => this.bridge.connectionPhase() === "replaced");
   readonly knockLabel = computed(() => {
     const target = this.bridge.knockTarget();
     if (!target) return "Knock";
@@ -390,5 +391,9 @@ export class OfficeStatusComponent {
   onProfilePoke(user: OnlineUser): void {
     if (user.isMe || !user.present) return;
     this.bridge.requestPoke(user.id);
+  }
+
+  onReconnect(): void {
+    this.bridge.requestReconnect();
   }
 }

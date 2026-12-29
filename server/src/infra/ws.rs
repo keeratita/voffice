@@ -172,6 +172,18 @@ fn err_frame(code: &str, message: &str) -> String {
     protocol::Frame::json(FrameKind::Error, &crate::messages::err(code, message))
 }
 
+async fn close_socket(ws: &mut WebSocket, close_info: Option<(u16, &'static str)>) {
+    if let Some((code, reason)) = close_info {
+        let _ = ws
+            .send(Message::Close(Some(axum::extract::ws::CloseFrame {
+                code,
+                reason: reason.into(),
+            })))
+            .await;
+    }
+    let _ = ws.close().await;
+}
+
 async fn handle_socket(
     state: AppState,
     session: Session,
@@ -316,19 +328,25 @@ async fn handle_socket(
     let mut ping = tokio::time::interval(Duration::from_millis(PING_MS));
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut frame_times: VecDeque<Instant> = VecDeque::new();
+    let mut close_info: Option<(u16, &'static str)> = None;
     loop {
-        // A newer socket for the same session took ownership: stop quietly
-        // without leaving/tearing down the replacement participant.
+        // A newer socket for the same session took ownership: notify it with
+        // the replacement close code and stop without tearing down the new row.
         if *stop_rx.borrow() {
+            close_info = Some((protocol::WS_CLOSE_REPLACED, "replaced"));
             break;
         }
         // 1. flush whatever the actor queued (batched feed + single flush;
         // ws-deflate runs here per-socket outside the Space actor lock)
         if !flush(&mut ws, &space, &outbox, &sid, supports_ws_deflate).await {
+            close_info = outbox.close_info();
             break;
         }
         tokio::select! {
-            _ = stop_rx.changed() => break,
+            _ = stop_rx.changed() => {
+                close_info = Some((protocol::WS_CLOSE_REPLACED, "replaced"));
+                break;
+            }
             _ = outbox.notified() => {
                 // Next loop iteration drains and flushes immediately.
             }
@@ -398,7 +416,7 @@ async fn handle_socket(
         space.leave(&sid);
     }
     Metrics::bump(&space.metrics, &MetricsKey::WsCloses);
-    let _ = ws.close().await;
+    close_socket(&mut ws, close_info).await;
 }
 
 fn allow_inbound_frame(frame_times: &mut VecDeque<Instant>, metrics: &Arc<Metrics>) -> bool {
@@ -884,6 +902,150 @@ mod tests {
         .await
         .unwrap_or(false);
         assert!(got_bad_frame, "oversized deflated frame rejected cleanly");
+        server.abort();
+    }
+
+    async fn connect_and_join(
+        addr: std::net::SocketAddr,
+        cookie: &str,
+    ) -> tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>
+    {
+        use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+        use tokio_tungstenite::tungstenite::Message as WireMessage;
+
+        let mut request = format!("ws://{addr}/ws").into_client_request().unwrap();
+        request.headers_mut().insert(
+            "origin",
+            axum::http::HeaderValue::from_static("http://localhost:8080"),
+        );
+        request.headers_mut().insert(
+            "cookie",
+            axum::http::HeaderValue::from_str(&format!("vo_session={cookie}")).unwrap(),
+        );
+        let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+        socket
+            .send(WireMessage::Text(
+                protocol::Frame::json(
+                    FrameKind::Join,
+                    &JoinPayload {
+                        x: 1200.0,
+                        y: 466.0,
+                        dir: "right".into(),
+                        capabilities: vec![],
+                    },
+                )
+                .into(),
+            ))
+            .await
+            .unwrap();
+        let got_welcome = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                match socket.next().await {
+                    Some(Ok(WireMessage::Text(t))) if t.contains("\"t\":\"welcome\"") => {
+                        break true
+                    }
+                    Some(Ok(_)) => continue,
+                    _ => break false,
+                }
+            }
+        })
+        .await
+        .unwrap_or(false);
+        assert!(got_welcome, "socket received welcome");
+        socket
+    }
+
+    async fn wait_for_close_code(
+        socket: &mut tokio_tungstenite::WebSocketStream<
+            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+        >,
+    ) -> Option<(u16, String)> {
+        use tokio_tungstenite::tungstenite::Message as WireMessage;
+
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                match socket.next().await {
+                    Some(Ok(WireMessage::Close(Some(frame)))) => {
+                        break Some((u16::from(frame.code), frame.reason.to_string()));
+                    }
+                    Some(Ok(_)) => continue,
+                    _ => break None,
+                }
+            }
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
+    #[tokio::test]
+    async fn ws_replaced_across_sessions_sends_replaced_close_code() {
+        let state = ws_test_state("replace-cross-session");
+        let cookie1 = state.sessions.create("alice", "Alice", "h", false).unwrap();
+        let cookie2 = state.sessions.create("alice", "Alice", "h", false).unwrap();
+        assert_ne!(cookie1, cookie2);
+        let app = axum::Router::new()
+            .route(
+                "/ws",
+                axum::routing::get(ws_handler).layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    ws_guard,
+                )),
+            )
+            .with_state(state.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let mut ws1 = connect_and_join(addr, &cookie1).await;
+        let mut ws2 = connect_and_join(addr, &cookie2).await;
+
+        assert_eq!(
+            wait_for_close_code(&mut ws1).await,
+            Some((protocol::WS_CLOSE_REPLACED, "replaced".into()))
+        );
+        // Second device stays live as the sole participant.
+        assert_eq!(state.space.participant_count(), 1);
+        let _ = ws2.close(None).await;
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn ws_replaced_same_cookie_sends_close_code_and_preserves_outbox() {
+        let state = ws_test_state("replace-same-cookie");
+        let cookie = state.sessions.create("alice", "Alice", "h", false).unwrap();
+        let session = state.sessions.get(&cookie).expect("session created");
+        let app = axum::Router::new()
+            .route(
+                "/ws",
+                axum::routing::get(ws_handler).layer(axum::middleware::from_fn_with_state(
+                    state.clone(),
+                    ws_guard,
+                )),
+            )
+            .with_state(state.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let mut ws1 = connect_and_join(addr, &cookie).await;
+        let mut ws2 = connect_and_join(addr, &cookie).await;
+
+        assert_eq!(
+            wait_for_close_code(&mut ws1).await,
+            Some((protocol::WS_CLOSE_REPLACED, "replaced".into()))
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert!(
+            state.space.outbox(&session.id).is_some(),
+            "superseded socket drain must not remove the replacement outbox"
+        );
+        assert_eq!(state.space.participant_count(), 1);
+        let _ = ws2.close(None).await;
         server.abort();
     }
 }

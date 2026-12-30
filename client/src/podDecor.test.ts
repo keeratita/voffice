@@ -13,7 +13,16 @@ import {
   podEditableBounds,
   validatePodDecor,
 } from "./podDecor";
-import { VARIANT_FAMILY_OBJECTS, variantPoolForObject } from "./map/stack/decorCatalog";
+import {
+  POT_GLAZES,
+  VARIANT_FAMILY_OBJECTS,
+  variantPoolForObject,
+} from "./map/stack/decorCatalog";
+import {
+  POD_EXTRA_PLANT_SPECIES,
+  resolvePodExtraGroundVolume,
+  resolvePodExtraTabletopVolume,
+} from "./map/stack/podDecorModels";
 import { WALL_ART_CELLS } from "./map/stack/worldAssets";
 import { kitByObject } from "./map/stack/kit";
 
@@ -36,9 +45,24 @@ describe("podDecor contract & geometry parity", () => {
       } else {
         const hasKit = !!kitByObject(id);
         const hasFamily = VARIANT_FAMILY_OBJECTS.includes(id);
-        expect(hasKit || hasFamily, `kit/family for ${id}`).toBe(true);
+        const extraVol =
+          entry.surface === "tabletop"
+            ? resolvePodExtraTabletopVolume(id)
+            : resolvePodExtraGroundVolume(id, entry.defaultVariant, entry.defaultAccent);
+        expect(hasKit || hasFamily || !!extraVol, `kit/family/podDecor model for ${id}`).toBe(
+          true
+        );
         if (entry.variants && hasFamily) {
-          expect(variantPoolForObject(id)).toEqual(entry.variants);
+          const basePool = variantPoolForObject(id);
+          expect(basePool, `variant pool for ${id}`).not.toBeNull();
+          const expected =
+            id === "plant_small" || id === "plant_large"
+              ? [
+                  ...basePool!,
+                  ...POD_EXTRA_PLANT_SPECIES.flatMap((sp) => POT_GLAZES.map((gl) => `${sp}:${gl}`)),
+                ]
+              : basePool!;
+          expect(entry.variants).toEqual(expected);
         }
       }
     }

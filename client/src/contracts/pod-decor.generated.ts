@@ -30,7 +30,17 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
     "blue",
     "mint",
     "sage",
-    "amber"
+    "amber",
+    "cream",
+    "rose",
+    "slate",
+    "espresso",
+    "brass",
+    "walnut",
+    "glass",
+    "crimson",
+    "olive",
+    "ochre"
   ],
   "floorThemes": [
     "mint",
@@ -41,6 +51,18 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
     "sand"
   ],
   "objects": {
+    "air_purifier": {
+      "category": "furniture",
+      "label": "Air purifier",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "alarm_clock": {
+      "category": "desk",
+      "label": "Alarm clock",
+      "phase": 1,
+      "surface": "tabletop"
+    },
     "all_in_one": {
       "category": "desk",
       "label": "All-in-one",
@@ -53,12 +75,72 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "blue",
         "mint",
         "sage",
-        "amber"
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
       ],
       "allowsFacing": true,
       "category": "furniture",
       "defaultAccent": "coral",
       "label": "Armchair",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "beanbag": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "coral",
+      "label": "Beanbag",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "bench_wood": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "walnut",
+      "label": "Wood bench",
       "phase": 2,
       "surface": "ground"
     },
@@ -108,13 +190,41 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "service"
       ]
     },
+    "calendar": {
+      "category": "desk",
+      "label": "Desk calendar",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "candle": {
+      "category": "desk",
+      "label": "Candle",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "cat_tree": {
+      "category": "furniture",
+      "label": "Cat tree",
+      "phase": 2,
+      "surface": "ground"
+    },
     "chair": {
       "accents": [
         "coral",
         "blue",
         "mint",
         "sage",
-        "amber"
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
       ],
       "allowsFacing": true,
       "category": "furniture",
@@ -123,11 +233,105 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "club_chair": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "espresso",
+      "label": "Club chair",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "coat_rack": {
+      "category": "furniture",
+      "label": "Coat rack",
+      "phase": 2,
+      "surface": "ground"
+    },
     "desk_bell": {
       "category": "desk",
       "label": "Desk bell",
       "phase": 1,
       "surface": "tabletop"
+    },
+    "desk_lamp": {
+      "category": "desk",
+      "label": "Desk lamp",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "director_chair": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "ochre",
+      "label": "Director chair",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "drafting_desk": {
+      "category": "furniture",
+      "label": "Drafting desk",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "floor_cushion": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "rose",
+      "label": "Floor cushion",
+      "phase": 2,
+      "surface": "ground"
     },
     "floor_lamp": {
       "category": "furniture",
@@ -140,6 +344,12 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "sage",
         "slate"
       ]
+    },
+    "floor_mirror": {
+      "category": "furniture",
+      "label": "Floor mirror",
+      "phase": 2,
+      "surface": "ground"
     },
     "flower_vase": {
       "category": "desk",
@@ -172,6 +382,24 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "globe": {
+      "category": "desk",
+      "label": "Desk globe",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "guitar_stand": {
+      "category": "furniture",
+      "label": "Guitar stand",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "headphones": {
+      "category": "desk",
+      "label": "Headphones",
+      "phase": 1,
+      "surface": "tabletop"
+    },
     "jar_set": {
       "category": "desk",
       "label": "Jar set",
@@ -201,6 +429,43 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "label": "Slim laptop",
       "phase": 1,
       "surface": "tabletop"
+    },
+    "lounge_chair": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "olive",
+      "label": "Lounge chair",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "mic_arm": {
+      "category": "desk",
+      "label": "Studio mic",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "mini_fridge": {
+      "category": "furniture",
+      "label": "Mini fridge",
+      "phase": 2,
+      "surface": "ground"
     },
     "monitor": {
       "category": "desk",
@@ -326,7 +591,47 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "herb:clay",
         "herb:blush",
         "herb:denim",
-        "herb:celadon"
+        "herb:celadon",
+        "monstera:clay",
+        "monstera:blush",
+        "monstera:denim",
+        "monstera:celadon",
+        "bonsai:clay",
+        "bonsai:blush",
+        "bonsai:denim",
+        "bonsai:celadon",
+        "palm:clay",
+        "palm:blush",
+        "palm:denim",
+        "palm:celadon",
+        "bamboo:clay",
+        "bamboo:blush",
+        "bamboo:denim",
+        "bamboo:celadon",
+        "cactus_ball:clay",
+        "cactus_ball:blush",
+        "cactus_ball:denim",
+        "cactus_ball:celadon",
+        "aloe:clay",
+        "aloe:blush",
+        "aloe:denim",
+        "aloe:celadon",
+        "orchid:clay",
+        "orchid:blush",
+        "orchid:denim",
+        "orchid:celadon",
+        "olive:clay",
+        "olive:blush",
+        "olive:denim",
+        "olive:celadon",
+        "calathea:clay",
+        "calathea:blush",
+        "calathea:denim",
+        "calathea:celadon",
+        "topiary:clay",
+        "topiary:blush",
+        "topiary:denim",
+        "topiary:celadon"
       ]
     },
     "plant_small": {
@@ -367,8 +672,111 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "herb:clay",
         "herb:blush",
         "herb:denim",
-        "herb:celadon"
+        "herb:celadon",
+        "monstera:clay",
+        "monstera:blush",
+        "monstera:denim",
+        "monstera:celadon",
+        "bonsai:clay",
+        "bonsai:blush",
+        "bonsai:denim",
+        "bonsai:celadon",
+        "palm:clay",
+        "palm:blush",
+        "palm:denim",
+        "palm:celadon",
+        "bamboo:clay",
+        "bamboo:blush",
+        "bamboo:denim",
+        "bamboo:celadon",
+        "cactus_ball:clay",
+        "cactus_ball:blush",
+        "cactus_ball:denim",
+        "cactus_ball:celadon",
+        "aloe:clay",
+        "aloe:blush",
+        "aloe:denim",
+        "aloe:celadon",
+        "orchid:clay",
+        "orchid:blush",
+        "orchid:denim",
+        "orchid:celadon",
+        "olive:clay",
+        "olive:blush",
+        "olive:denim",
+        "olive:celadon",
+        "calathea:clay",
+        "calathea:blush",
+        "calathea:denim",
+        "calathea:celadon",
+        "topiary:clay",
+        "topiary:blush",
+        "topiary:denim",
+        "topiary:celadon"
       ]
+    },
+    "pouf": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "amber",
+      "label": "Pouf ottoman",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "record_player": {
+      "category": "furniture",
+      "label": "Record player",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "rocking_chair": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "cream",
+      "label": "Rocking chair",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "round_table": {
+      "category": "furniture",
+      "label": "Round table",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
     },
     "serving_tray": {
       "category": "desk",
@@ -389,13 +797,29 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "blue",
         "mint",
         "sage",
-        "amber"
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
       ],
       "category": "furniture",
       "defaultAccent": "blue",
       "label": "Sofa",
       "phase": 2,
       "surface": "ground"
+    },
+    "speaker": {
+      "category": "desk",
+      "label": "Speaker",
+      "phase": 1,
+      "surface": "tabletop"
     },
     "stool": {
       "allowsFacing": true,
@@ -404,9 +828,53 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "storage_cube": {
+      "category": "furniture",
+      "label": "Storage cube",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "succulent_mini": {
+      "category": "desk",
+      "label": "Mini succulent",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "swivel_chair": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "slate",
+      "label": "Swivel chair",
+      "phase": 2,
+      "surface": "ground"
+    },
     "tablet": {
       "category": "desk",
       "label": "Tablet",
+      "phase": 1,
+      "surface": "tabletop"
+    },
+    "tea_pot": {
+      "category": "desk",
+      "label": "Teapot",
       "phase": 1,
       "surface": "tabletop"
     },
@@ -456,6 +924,31 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "flow",
         "notes"
       ]
+    },
+    "wingback_chair": {
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "allowsFacing": true,
+      "category": "furniture",
+      "defaultAccent": "crimson",
+      "label": "Wingback chair",
+      "phase": 2,
+      "surface": "ground"
     }
   },
   "plantVariants": [
@@ -490,7 +983,47 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
     "herb:clay",
     "herb:blush",
     "herb:denim",
-    "herb:celadon"
+    "herb:celadon",
+    "monstera:clay",
+    "monstera:blush",
+    "monstera:denim",
+    "monstera:celadon",
+    "bonsai:clay",
+    "bonsai:blush",
+    "bonsai:denim",
+    "bonsai:celadon",
+    "palm:clay",
+    "palm:blush",
+    "palm:denim",
+    "palm:celadon",
+    "bamboo:clay",
+    "bamboo:blush",
+    "bamboo:denim",
+    "bamboo:celadon",
+    "cactus_ball:clay",
+    "cactus_ball:blush",
+    "cactus_ball:denim",
+    "cactus_ball:celadon",
+    "aloe:clay",
+    "aloe:blush",
+    "aloe:denim",
+    "aloe:celadon",
+    "orchid:clay",
+    "orchid:blush",
+    "orchid:denim",
+    "orchid:celadon",
+    "olive:clay",
+    "olive:blush",
+    "olive:denim",
+    "olive:celadon",
+    "calathea:clay",
+    "calathea:blush",
+    "calathea:denim",
+    "calathea:celadon",
+    "topiary:clay",
+    "topiary:blush",
+    "topiary:denim",
+    "topiary:celadon"
   ],
   "rugMinSize": {
     "h": 24,

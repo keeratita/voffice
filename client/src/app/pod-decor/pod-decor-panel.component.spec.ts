@@ -38,9 +38,15 @@ describe("PodDecorPanelComponent", () => {
       providers: [{ provide: POD_DECOR_BRIDGE, useValue: bridge }],
     }).compileComponents();
     const fixture = TestBed.createComponent(PodDecorPanelComponent);
-    fixture.detectChanges();
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      await Promise.resolve();
+      await fixture.whenStable();
+    };
+    await settle();
     return {
       fixture,
+      settle,
       bridge,
       selectTool,
       rotateActiveTool,
@@ -56,7 +62,7 @@ describe("PodDecorPanelComponent", () => {
   }
 
   it("renders Undo, Redo, Reset, and Done header actions with disabled states", async () => {
-    const { fixture, bridge, undo, redo, resetPod, close } = await setup();
+    const { fixture, settle, bridge, undo, redo, resetPod, close } = await setup();
     const el: HTMLElement = fixture.nativeElement;
     const undoBtn = el.querySelector(
       'button[aria-label="Undo decoration change"]'
@@ -77,7 +83,7 @@ describe("PodDecorPanelComponent", () => {
 
     bridge.canUndo.set(true);
     bridge.canRedo.set(true);
-    fixture.detectChanges();
+    await settle();
     expect(undoBtn.disabled).toBe(false);
     expect(redoBtn.disabled).toBe(false);
 
@@ -92,9 +98,9 @@ describe("PodDecorPanelComponent", () => {
   });
 
   it("shows all four framed print variants on the Wall tab and selects the exact variant", async () => {
-    const { fixture, bridge, selectTool } = await setup();
+    const { fixture, settle, bridge, selectTool } = await setup();
     bridge.setTab("wall");
-    fixture.detectChanges();
+    await settle();
 
     const el: HTMLElement = fixture.nativeElement;
     const framedButtons = Array.from(
@@ -109,7 +115,7 @@ describe("PodDecorPanelComponent", () => {
 
     const botanical = framedButtons[1];
     botanical.click();
-    fixture.detectChanges();
+    await settle();
     expect(selectTool).toHaveBeenCalledWith({
       kind: "wall",
       object: "framed_print",
@@ -123,16 +129,16 @@ describe("PodDecorPanelComponent", () => {
     expect(framedButtons[2].classList.contains("active")).toBe(false);
 
     bridge.hasNorthDoor.set(true);
-    fixture.detectChanges();
+    await settle();
     expect(el.querySelector('button[data-object="whiteboard"]')).toBeNull();
   });
 
   it("expands variant/accent cards and compact plant composers across Desk, Style, and Furniture tabs", async () => {
-    const { fixture, bridge, selectTool } = await setup();
+    const { fixture, settle, bridge, selectTool } = await setup();
     const el: HTMLElement = fixture.nativeElement;
 
     bridge.setTab("desk");
-    fixture.detectChanges();
+    await settle();
     expect(el.querySelectorAll('button[data-object="mug"]').length).toBe(5);
     expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(3);
 
@@ -142,25 +148,41 @@ describe("PodDecorPanelComponent", () => {
     ) as HTMLInputElement;
     search.value = "mug";
     search.dispatchEvent(new Event("input"));
-    fixture.detectChanges();
+    await settle();
     expect(el.querySelectorAll('button[data-object="mug"]').length).toBe(5);
     expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(0);
     (el.querySelector('button[aria-label="Clear filter"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    await settle();
     expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(3);
 
     bridge.setTab("style");
-    fixture.detectChanges();
-    expect(el.querySelectorAll('button[aria-label^="Pod chair accent — "]').length).toBe(5);
-    expect(el.querySelectorAll('button[aria-label^="Base plant style — "]').length).toBe(8);
+    await settle();
+    expect(el.querySelectorAll('button[aria-label^="Pod chair accent — "]').length).toBe(15);
+    expect(el.querySelectorAll('button[aria-label^="Base plant style — "]').length).toBe(18);
     expect(el.querySelectorAll('button[aria-label^="Base plant pot — "]').length).toBe(4);
 
     bridge.setTab("furniture");
-    fixture.detectChanges();
-    expect(el.querySelectorAll('button[data-object="armchair"]').length).toBe(5);
+    await settle();
+    expect(el.querySelectorAll('button[aria-label^="Seating style — "]').length).toBe(15);
+    expect(el.querySelectorAll('button[data-object="armchair"]').length).toBe(1);
+    expect(el.querySelectorAll('button[data-object="beanbag"]').length).toBe(1);
+    expect(el.querySelectorAll('button[data-object="round_table"]').length).toBe(1);
     expect(el.querySelectorAll('button[data-object="bookshelf"]').length).toBe(4);
-    expect(el.querySelectorAll('button[aria-label^="Small plant style — "]').length).toBe(8);
+    expect(el.querySelectorAll('button[aria-label^="Small plant style — "]').length).toBe(18);
     expect(el.querySelectorAll('button[aria-label^="Small plant pot — "]').length).toBe(4);
+
+    (el.querySelector('button[aria-label="Seating style — Crimson"]') as HTMLButtonElement).click();
+    await settle();
+    (el.querySelector('button[data-object="beanbag"]') as HTMLButtonElement).click();
+    expect(selectTool).toHaveBeenLastCalledWith({
+      kind: "ground",
+      object: "beanbag",
+      variant: undefined,
+      accent: "crimson",
+      facing: "south",
+      support: undefined,
+    });
+
     (
       el.querySelector('button[aria-label="Small plant style — Fern"]') as HTMLButtonElement
     ).click();
@@ -172,14 +194,14 @@ describe("PodDecorPanelComponent", () => {
   });
 
   it("shows the placement banner with pre-rotate and cancel actions", async () => {
-    const { fixture, bridge, rotateActiveTool, selectTool } = await setup();
+    const { fixture, settle, bridge, rotateActiveTool, selectTool } = await setup();
     bridge.selectTool({
       kind: "ground",
       object: "armchair",
       accent: "coral",
       facing: "south",
     });
-    fixture.detectChanges();
+    await settle();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector(".pod-decor-placing-title")?.textContent).toContain("Armchair · Coral");
     const rotateBtn = el.querySelector(
@@ -193,7 +215,7 @@ describe("PodDecorPanelComponent", () => {
   });
 
   it("drags the panel by its header, ignores header buttons, and recenters on double-click", async () => {
-    const { fixture } = await setup();
+    const { fixture, settle } = await setup();
     const el: HTMLElement = fixture.nativeElement;
     const panel = el.querySelector("#podDecorPanel") as HTMLElement;
     const head = el.querySelector(".pod-decor-head") as HTMLElement;
@@ -226,7 +248,7 @@ describe("PodDecorPanelComponent", () => {
     head.dispatchEvent(
       new PointerEvent("pointermove", { pointerId: 1, clientX: 100, clientY: 100, bubbles: true })
     );
-    fixture.detectChanges();
+    await settle();
     expect(panel.classList.contains("is-dragged")).toBe(false);
 
     // Dragging the header moves the panel and clamps within viewport.
@@ -242,7 +264,7 @@ describe("PodDecorPanelComponent", () => {
     head.dispatchEvent(
       new PointerEvent("pointermove", { pointerId: 2, clientX: 120, clientY: 80, bubbles: true })
     );
-    fixture.detectChanges();
+    await settle();
     expect(panel.classList.contains("is-dragged")).toBe(true);
     expect(panel.classList.contains("is-dragging")).toBe(true);
     expect(panel.style.left).toBe("80px");
@@ -251,12 +273,12 @@ describe("PodDecorPanelComponent", () => {
     head.dispatchEvent(
       new PointerEvent("pointerup", { pointerId: 2, clientX: 120, clientY: 80, bubbles: true })
     );
-    fixture.detectChanges();
+    await settle();
     expect(panel.classList.contains("is-dragging")).toBe(false);
 
     // Double-clicking the header snaps back to default position.
     head.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    fixture.detectChanges();
+    await settle();
     expect(panel.classList.contains("is-dragged")).toBe(false);
     expect(panel.style.left).toBe("");
     expect(panel.style.top).toBe("");
@@ -269,13 +291,14 @@ describe("PodDecorPanelComponent", () => {
   });
 
   it("edits a selected placed armchair (color, rotate, remove)", async () => {
-    const { fixture, bridge, updateSelected, rotateSelected, deleteSelected } = await setup();
+    const { fixture, settle, bridge, updateSelected, rotateSelected, deleteSelected } =
+      await setup();
     bridge.doc.set({
       ...emptyPodDecorDoc(),
       ground: [{ id: "g1", object: "armchair", accent: "coral", facing: "east", x: 32, y: 100 }],
     });
     bridge.selection.set({ kind: "ground", id: "g1" });
-    fixture.detectChanges();
+    await settle();
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector(".pod-decor-inspector-title")?.textContent?.trim()).toBe("Armchair");
@@ -301,7 +324,7 @@ describe("PodDecorPanelComponent", () => {
   });
 
   it("edits pre-existing base chair, base plant, base wall art, and base desk prop", async () => {
-    const { fixture, bridge, updateSelected } = await setup();
+    const { fixture, settle, bridge, updateSelected } = await setup();
     bridge.baseProps.set({
       chair: { id: "pod6_chair", object: "chair", label: "Pod chair", facing: "north" },
       plant: { id: "pod6_plant", object: "plant_small", label: "Pod plant", variant: "fern:clay" },
@@ -315,16 +338,16 @@ describe("PodDecorPanelComponent", () => {
 
     // Pre-existing chair: color editable, fixed position (no rotate/move/remove).
     bridge.selection.set({ kind: "baseChair", id: "pod6_chair" });
-    fixture.detectChanges();
+    await settle();
     expect(el.querySelector('button[aria-label="Rotate selected item"]')).toBeNull();
     expect(el.querySelector('button[aria-label="Nudge left"]')).toBeNull();
     (el.querySelector('button[aria-label="Chair color — Coral"]') as HTMLButtonElement).click();
     expect(updateSelected).toHaveBeenLastCalledWith({ accent: "coral" });
 
-    // Pre-existing plant: 8 plant species + 4 pot glazes + Hide.
+    // Pre-existing plant: 18 plant species + 4 pot glazes + Hide.
     bridge.selection.set({ kind: "basePlant", id: "pod6_plant" });
-    fixture.detectChanges();
-    expect(el.querySelectorAll('button[aria-label^="Plant style — "]').length).toBe(8);
+    await settle();
+    expect(el.querySelectorAll('button[aria-label^="Plant style — "]').length).toBe(18);
     expect(el.querySelectorAll('button[aria-label^="Pot color — "]').length).toBe(4);
     expect(el.querySelector('button[aria-label="Hide selected item"]')).not.toBeNull();
     (el.querySelector('button[aria-label="Pot color — Denim"]') as HTMLButtonElement).click();
@@ -332,7 +355,7 @@ describe("PodDecorPanelComponent", () => {
 
     // Pre-existing wall art: style variants + Hide; clicking active chip is a no-op.
     bridge.selection.set({ kind: "baseWallArt", id: "pod6_wall_pinboard" });
-    fixture.detectChanges();
+    await settle();
     updateSelected.mockClear();
     (el.querySelector('button[aria-label="Pinboard — Mood"]') as HTMLButtonElement).click();
     expect(updateSelected).not.toHaveBeenCalled();
@@ -341,7 +364,7 @@ describe("PodDecorPanelComponent", () => {
 
     // Pre-existing desk mug: 5 mug styles + Hide.
     bridge.selection.set({ kind: "baseTabletop", id: "pod6_desk_mug" });
-    fixture.detectChanges();
+    await settle();
     expect(el.querySelectorAll('button[aria-label^="Mug — "]').length).toBe(5);
     (el.querySelector('button[aria-label="Mug — Amber"]') as HTMLButtonElement).click();
     expect(updateSelected).toHaveBeenLastCalledWith({ variant: "amber" });

@@ -896,5 +896,462 @@
     "solid": false,
     "actorKind": "husky",
     "label": "Siberian Husky"
+  },
+  "beanbag": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 28,
+      "h": 26
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the beanbag",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 16,
+        "standDistance": 28,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 9,
+          "backrest": false
+        }
+      }
+    ]
+  },
+  "pouf": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 22,
+      "h": 22
+    },
+    "footprintRotates": false,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the pouf ottoman",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 16,
+        "standDistance": 24,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 10,
+          "backrest": false
+        }
+      }
+    ]
+  },
+  "swivel_chair": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 28,
+      "h": 26
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the swivel chair",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 16,
+        "standDistance": 28,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 13,
+          "backrest": true
+        }
+      }
+    ]
+  },
+  "lounge_chair": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 34,
+      "h": 28
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the lounge chair",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 19,
+        "standDistance": 30,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 12,
+          "backrest": true
+        }
+      }
+    ]
+  },
+  "rocking_chair": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 30,
+      "h": 30
+    },
+    "footprintRotates": false,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the rocking chair",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 17,
+        "standDistance": 30,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 12,
+          "backrest": false
+        }
+      }
+    ]
+  },
+  "wingback_chair": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 34,
+      "h": 28
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the wingback chair",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 19,
+        "standDistance": 30,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 13,
+          "backrest": true
+        }
+      }
+    ]
+  },
+  "bench_wood": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 48,
+      "h": 20
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "left",
+        "label": "the wood bench",
+        "category": "bench",
+        "dx": -11,
+        "dy": 0,
+        "sitDX": -11,
+        "sitR": 16,
+        "hitR": 18,
+        "standDistance": 24,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 13,
+          "backrest": false
+        }
+      },
+      {
+        "suffix": "right",
+        "label": "the wood bench",
+        "category": "bench",
+        "dx": 11,
+        "dy": 0,
+        "sitDX": 11,
+        "sitR": 16,
+        "hitR": 18,
+        "standDistance": 24,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 13,
+          "backrest": false
+        }
+      }
+    ]
+  },
+  "floor_cushion": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 24,
+      "h": 24
+    },
+    "footprintRotates": false,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the floor cushion",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 16,
+        "standDistance": 24,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 5,
+          "backrest": false
+        }
+      }
+    ]
+  },
+  "director_chair": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 28,
+      "h": 24
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the director chair",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 16,
+        "standDistance": 26,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 13,
+          "backrest": true
+        }
+      }
+    ]
+  },
+  "club_chair": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 36,
+      "h": 30
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "suffix": "seat",
+        "label": "the club chair",
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "sitDX": 0,
+        "sitR": 16,
+        "hitR": 20,
+        "standDistance": 30,
+        "standMode": "front",
+        "seatSurface": {
+          "dy": 2,
+          "z": 12,
+          "backrest": true
+        }
+      }
+    ]
+  },
+  "desk_lamp": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 14,
+      "h": 12
+    }
+  },
+  "headphones": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 10
+    }
+  },
+  "speaker": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "mic_arm": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 10
+    }
+  },
+  "succulent_mini": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "tea_pot": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 10
+    }
+  },
+  "candle": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "globe": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 12
+    }
+  },
+  "alarm_clock": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "calendar": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 8
+    }
+  },
+  "mini_fridge": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 20
+    }
+  },
+  "coat_rack": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 16,
+      "h": 16
+    }
+  },
+  "floor_mirror": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 22,
+      "h": 14
+    }
+  },
+  "record_player": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 30,
+      "h": 18
+    }
+  },
+  "air_purifier": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 16,
+      "h": 16
+    }
+  },
+  "guitar_stand": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 14
+    }
+  },
+  "cat_tree": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 26,
+      "h": 22
+    }
+  },
+  "round_table": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 36,
+      "h": 36
+    }
+  },
+  "storage_cube": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 32,
+      "h": 16
+    }
+  },
+  "drafting_desk": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 44,
+      "h": 24
+    }
   }
 }

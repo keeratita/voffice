@@ -21,21 +21,26 @@ describe("PodDecorLauncherComponent", () => {
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(PodDecorLauncherComponent);
-    fixture.detectChanges();
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      await Promise.resolve();
+      await fixture.whenStable();
+    };
+    await settle();
     expect(document.getElementById("podDecorPanel")).toBeNull();
 
     decor.podLabel.set("Pod 1");
     decor.doc.set(emptyPodDecorDoc());
     decor.open.set(true);
-    fixture.detectChanges();
+    await settle();
     await import("./pod-decor-panel.component");
-    await fixture.whenStable();
+    await settle();
     await new Promise((r) => setTimeout(r, 0));
-    fixture.detectChanges();
+    await settle();
     expect(document.getElementById("podDecorPanel")).not.toBeNull();
 
     decor.open.set(false);
-    fixture.detectChanges();
+    await settle();
     expect(document.getElementById("podDecorPanel")).toBeNull();
   });
 });

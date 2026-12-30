@@ -2,7 +2,7 @@
 // so the host scene stays under the 2,200-line ratchet. Mirrors Phaser's
 // preRender origin rounding for integer zoomed pixels.
 
-import { clampOverviewScroll } from "../zoom";
+import { clampOverviewScroll, overviewScrollLimits } from "../zoom";
 
 export interface CameraProjection {
   zoom: number;
@@ -98,4 +98,55 @@ export function clampCameraToMap(
   if (!cam.useBounds) return;
   cam.scrollX = cam.clampX(cam.scrollX);
   cam.scrollY = cam.clampY(cam.scrollY);
+}
+
+/** Exponentially damp camera scroll toward `panTarget` and clamp to bounds. */
+export function stepCameraPan(
+  cam: SceneCamera,
+  panTarget: ScreenPoint,
+  dt: number,
+  overview: boolean,
+  mapW: number,
+  mapH: number
+): boolean {
+  let tx = panTarget.x;
+  let ty = panTarget.y;
+  if (overview) {
+    const limits = overviewScrollLimits(cam.width, cam.height, mapW, mapH);
+    tx = Math.max(limits.minX, Math.min(limits.maxX, tx));
+    ty = Math.max(limits.minY, Math.min(limits.maxY, ty));
+  } else {
+    const dw = cam.width / cam.zoom;
+    const dh = cam.height / cam.zoom;
+    const bx = (dw - cam.width) / 2;
+    const by = (dh - cam.height) / 2;
+    tx = Math.max(bx, Math.min(Math.max(bx, bx + mapW - dw), tx));
+    ty = Math.max(by, Math.min(Math.max(by, by + mapH - dh), ty));
+  }
+  const f = 1 - Math.exp(-dt * 18);
+  cam.scrollX += (tx - cam.scrollX) * f;
+  cam.scrollY += (ty - cam.scrollY) * f;
+  clampCameraToMap(cam, overview, mapW, mapH);
+  if (Math.abs(tx - cam.scrollX) < 0.5 && Math.abs(ty - cam.scrollY) < 0.5) {
+    cam.scrollX = tx;
+    cam.scrollY = ty;
+    return true;
+  }
+  return false;
+}
+
+/** Snap camera zoom/center to `(wx, wy)` when `zoom` is an integer or fit scale. */
+export function snapCameraFocus(
+  cam: SceneCamera & { centerOn(x: number, y: number): void },
+  wx: number,
+  wy: number,
+  zoom: number,
+  fitScale: number,
+  maxZoom: number
+): boolean {
+  const z = Math.max(fitScale, Math.min(maxZoom, zoom));
+  if (Math.abs(z - Math.round(z)) > 0.001 && Math.abs(z - fitScale) > 0.001) return false;
+  cam.zoom = z;
+  cam.centerOn(wx, wy);
+  return true;
 }

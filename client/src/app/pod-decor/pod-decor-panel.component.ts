@@ -129,6 +129,7 @@ export class PodDecorPanelComponent {
   private readonly panelEl = viewChild<ElementRef<HTMLElement>>("panelEl");
   readonly selectedSupport = signal<string>("");
   readonly catalogQuery = signal<string>("");
+  readonly seatingAccent = signal<string | null>(null);
   readonly panelPos = signal<{ x: number; y: number } | null>(null);
   readonly dragging = signal(false);
   private dragState: {
@@ -792,6 +793,17 @@ export class PodDecorPanelComponent {
     }));
   });
 
+  readonly seatingAccentCards = computed<readonly SwatchOption[]>(() => {
+    if (this.bridge.tab() !== "furniture") return [];
+    const fixtures = this.bridge.fixtures();
+    return this.catalog.accentKeys.map((accent) => ({
+      id: accent,
+      label: formatVariantLabel(accent),
+      ariaLabel: `Seating style — ${formatVariantLabel(accent)}`,
+      thumb: voxelThumb("ground", "chair", undefined, accent, fixtures, "south"),
+    }));
+  });
+
   readonly basePlantState = computed(() => {
     if (this.bridge.tab() !== "style") return null;
     const fixtures = this.bridge.fixtures();
@@ -891,8 +903,9 @@ export class PodDecorPanelComponent {
     if (this.bridge.tab() !== "furniture") return [];
     const q = this.catalogQuery().trim().toLowerCase();
     const fixtures = this.bridge.fixtures();
+    const chosenAccent = this.seatingAccent();
+    const seating: DecorCard[] = [];
     const singles: DecorCard[] = [];
-    const accentGroups: DecorGroup[] = [];
     const variantGroups: DecorGroup[] = [];
     const entries = Object.entries(this.catalog.objects)
       .filter(([, entry]) => entry.category === "furniture")
@@ -901,31 +914,28 @@ export class PodDecorPanelComponent {
     for (const [id, entry] of entries) {
       if (id === "plant_large" || id === "plant_small") continue;
       if (entry.accents?.length) {
-        const items = entry.accents
-          .map((accent) => {
-            const accentLabel = formatVariantLabel(accent);
-            return {
-              key: `${id}:accent:${accent}`,
-              object: id,
-              label: accentLabel,
-              ariaLabel: `${entry.label} — ${accentLabel}`,
-              accent,
-              allowsFacing: entry.allowsFacing,
-              thumb: voxelThumb("ground", id, undefined, accent, fixtures, "south"),
-            };
-          })
-          .filter(
-            (card) =>
-              !q || entry.label.toLowerCase().includes(q) || card.label.toLowerCase().includes(q)
-          );
-        if (items.length) {
-          accentGroups.push({
-            id,
-            title: entry.label,
-            kind: "ground",
-            items,
-          });
+        const accent =
+          chosenAccent && entry.accents.includes(chosenAccent)
+            ? chosenAccent
+            : (entry.defaultAccent ?? entry.accents[0]);
+        const accentLabel = formatVariantLabel(accent);
+        if (
+          q &&
+          !entry.label.toLowerCase().includes(q) &&
+          !id.toLowerCase().includes(q) &&
+          !accentLabel.toLowerCase().includes(q)
+        ) {
+          continue;
         }
+        seating.push({
+          key: `${id}:accent:${accent}`,
+          object: id,
+          label: entry.label,
+          ariaLabel: `${entry.label} — ${accentLabel}`,
+          accent,
+          allowsFacing: entry.allowsFacing,
+          thumb: voxelThumb("ground", id, undefined, accent, fixtures, "south"),
+        });
       } else if (entry.variants?.length) {
         const items = entry.variants
           .map((variant) => {
@@ -977,10 +987,13 @@ export class PodDecorPanelComponent {
     }
 
     const groups: DecorGroup[] = [];
-    if (singles.length) {
-      groups.push({ id: "essentials", title: "Essentials", kind: "ground", items: singles });
+    if (seating.length) {
+      groups.push({ id: "seating", title: "Chairs & seating", kind: "ground", items: seating });
     }
-    return groups.concat(accentGroups, variantGroups);
+    if (singles.length) {
+      groups.push({ id: "furniture", title: "Furniture", kind: "ground", items: singles });
+    }
+    return groups.concat(variantGroups);
   });
 
   readonly plantComposers = computed<readonly PlantComposer[]>(() => {

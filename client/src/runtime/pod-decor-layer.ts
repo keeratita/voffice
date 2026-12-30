@@ -18,6 +18,10 @@ import {
 import { accentForProp } from "../map/stack/compose";
 import { resolveDecorVariant } from "../map/stack/decorCatalog";
 import {
+  resolvePodExtraGroundVolume,
+  resolvePodExtraTabletopVolume,
+} from "../map/stack/podDecorModels";
+import {
   accentArmchairVolume,
   accentChairVolume,
   accentSofaVolume,
@@ -79,6 +83,8 @@ export function resolveGroundVolume(
   propId: string,
   zone: string
 ): BuiltVolume | null {
+  const extra = resolvePodExtraGroundVolume(object, variant, accent);
+  if (extra) return extra;
   if (accent) {
     const key = accent as AccentKey;
     if (object === "chair") return accentChairVolume(key);
@@ -113,6 +119,8 @@ export function resolveTabletopVolume(
   propId: string,
   zone: string
 ): BuiltVolume | null {
+  const extra = resolvePodExtraTabletopVolume(object);
+  if (extra) return extra;
   const fakeProp: PropFixture = {
     id: propId,
     object,

@@ -478,6 +478,31 @@
     }
 
     @if (bridge.tab() === "furniture") {
+      <div class="pod-decor-group">
+        <span class="pod-decor-group-title">Seating style</span>
+        <div class="pod-decor-chips">
+          <button
+            type="button"
+            class="decor-swatch"
+            [class.active]="seatingAccent() === null"
+            (click)="seatingAccent.set(null)"
+          >Default</button>
+          @for (swatch of seatingAccentCards(); track swatch.id) {
+            <button
+              type="button"
+              class="decor-swatch"
+              [class.active]="seatingAccent() === swatch.id"
+              [attr.aria-label]="swatch.ariaLabel"
+              (click)="seatingAccent.set(swatch.id)"
+            >
+              @if (swatch.thumb) {
+                <img class="decor-swatch-thumb" [src]="swatch.thumb" alt="" aria-hidden="true" />
+              }
+              <span>{{ swatch.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
       @for (group of furnitureGroups(); track group.id) {
         <div class="pod-decor-group">
           <span class="pod-decor-group-title">{{ group.title }}</span>

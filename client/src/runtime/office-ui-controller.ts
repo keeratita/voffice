@@ -202,6 +202,7 @@ export class OfficeUiController {
       },
       rooms: () => controller.scene.currentRooms(),
       fixtures: () => controller.scene.currentFixtures(),
+      worldImages: () => controller.scene.currentWorldImages(),
       regionNameOf: (id) => controller.regionNameOf(id),
       toast: (text, hue) => controller.toast(text, hue),
       applyPodDecorVisual: (region, decor) => controller.scene.applyPodDecorVisual(region, decor),

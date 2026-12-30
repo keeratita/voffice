@@ -5,12 +5,22 @@
 
 import { POD_DECOR_CATALOG } from "../contracts/pod-decor.generated";
 import { PROP_CATALOG } from "../contracts/prop-catalog.generated";
-import { podDecorBridge, type PodDecorPlacementTool, type PodDecorSelection } from "../app/pod-decor/pod-decor-bridge";
+import {
+  podDecorBridge,
+  type PodDecorBaseItemMeta,
+  type PodDecorPlacementTool,
+  type PodDecorSelectedPatch,
+  type PodDecorSelection,
+} from "../app/pod-decor/pod-decor-bridge";
 import { PALETTE } from "../colors";
 import type { Connection } from "../connection";
 import { isTyping } from "../dom";
 import type { Room, Wall } from "../map/types";
-import type { LayoutFixtures } from "../map/stack/layoutFixtures";
+import { decorVariantAssignments } from "../map/stack/decorCatalog";
+import type { LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
+import { STACK_LIFT, STACK_SQUASH } from "../map/stack/volumes";
+import type { WorldBakedImages } from "../map/stack/worldAssets";
+import { resolveGroundVolume, resolveTabletopVolume } from "./pod-decor-layer";
 import {
   clonePodDecorDoc,
   emptyPodDecorDoc,
@@ -42,6 +52,7 @@ export interface PodDecorHost {
   conn: Connection;
   rooms(): Room[];
   fixtures(): LayoutFixtures;
+  worldImages?(): WorldBakedImages;
   regionNameOf(regionId: string): string;
   toast(text: string, hue: string): void;
   applyPodDecorVisual(region: string, decor: PodDecorDoc | null): void;
@@ -128,6 +139,8 @@ export class PodDecorController {
         const next = updater(clonePodDecorDoc(this.draftDoc));
         this.commitDoc(next);
       },
+      updateSelected: (patch) => this.updateSelected(patch),
+      clearSelection: () => this.setSelection(null),
       rotateSelected: () => this.rotateSelected(),
       nudgeSelected: (dx, dy) => this.nudgeSelected(dx, dy),
       deleteSelected: () => this.deleteSelected(),
@@ -172,6 +185,8 @@ export class PodDecorController {
     this.syncBridgeMeta(room);
     podDecorBridge.activeTool.set(null);
     podDecorBridge.selection.set(null);
+    podDecorBridge.fixtures.set(this.host.fixtures());
+    podDecorBridge.worldImages.set(this.host.worldImages?.() ?? null);
     podDecorBridge.statusMessage.set("Click an item to place or drag existing decor");
     podDecorBridge.open.set(true);
     this.host.focusPodCamera(room);
@@ -191,6 +206,9 @@ export class PodDecorController {
     podDecorBridge.selection.set(null);
     podDecorBridge.open.set(false);
     podDecorBridge.region.set(null);
+    podDecorBridge.baseProps.set(null);
+    podDecorBridge.worldImages.set(null);
+    podDecorBridge.fixtures.set(null);
     if (typeof window !== "undefined") window.removeEventListener("keydown", this.onKeyDown);
   }
 
@@ -210,6 +228,117 @@ export class PodDecorController {
     this.refreshGhost();
   }
 
+  private selectionExists(
+    room: Room,
+    base: ReturnType<typeof extractPodBaseProps>,
+    doc: PodDecorDoc,
+    sel: PodDecorSelection
+  ): boolean {
+    if (sel.kind === "wall") return !!doc.wall?.some((w) => w.id === sel.id);
+    if (sel.kind === "tabletop") return !!doc.tabletop?.some((t) => t.id === sel.id);
+    if (sel.kind === "ground") return !!doc.ground?.some((g) => g.id === sel.id);
+    if (sel.kind === "rug") return !!doc.rug;
+    if (sel.kind === "baseChair") return !!base.chair;
+    if (sel.kind === "basePlant") return !!base.plant && !doc.hideBasePlant;
+    if (sel.kind === "baseWallArt") return !!base.wallArt && !doc.hideBaseWallArt;
+    if (sel.kind === "baseTabletop") {
+      return (
+        base.tabletop.some((p) => p.id === sel.id) &&
+        !(doc.hiddenBaseProps ?? []).includes(sel.id)
+      );
+    }
+    return !!room && false;
+  }
+
+  private reconcileSelection(): void {
+    const room = this.currentRoom();
+    if (!room || !this.draftDoc || !this.selection) return;
+    const base = extractPodBaseProps(room, this.host.fixtures());
+    if (!this.selectionExists(room, base, this.draftDoc, this.selection)) {
+      this.selection = null;
+      podDecorBridge.selection.set(null);
+    }
+  }
+
+  private supportHeight(room: Room, base: ReturnType<typeof extractPodBaseProps>, supportId: string): number {
+    const fixtures = this.host.fixtures();
+    if (base.desk && base.desk.id === supportId) {
+      return (
+        resolveGroundVolume(
+          base.desk.object,
+          base.desk.variant,
+          base.desk.accent,
+          fixtures,
+          base.desk.id,
+          room.id
+        )?.h ?? 0
+      );
+    }
+    const g = this.draftDoc?.ground?.find((item) => item.id === supportId);
+    if (!g) return 0;
+    return (
+      resolveGroundVolume(
+        g.object,
+        g.variant ?? undefined,
+        g.accent ?? undefined,
+        fixtures,
+        `pd_${room.id}_${g.id}`,
+        room.id
+      )?.h ?? 0
+    );
+  }
+
+  private visualRectGround(
+    room: Room,
+    object: string,
+    variant: string | undefined,
+    accent: string | undefined,
+    propId: string,
+    facing: string | null | undefined,
+    lx: number,
+    ly: number
+  ): Wall {
+    const fp = orientedFootprint(object, facing);
+    const volH =
+      resolveGroundVolume(object, variant, accent, this.host.fixtures(), propId, room.id)?.h ?? 0;
+    const halfVisH = (fp.h * STACK_SQUASH) / 2;
+    const top = ly - halfVisH - volH * STACK_LIFT;
+    const bottom = ly + halfVisH;
+    return { x: room.x + lx - fp.w / 2, y: room.y + top, w: fp.w, h: bottom - top };
+  }
+
+  private visualRectTabletop(
+    room: Room,
+    object: string,
+    variant: string | undefined,
+    propId: string,
+    sx: number,
+    sy: number,
+    supportH: number
+  ): Wall {
+    const fp = PROP_CATALOG[object]?.footprint ?? { w: 10, h: 10 };
+    const volH =
+      resolveTabletopVolume(object, variant, this.host.fixtures(), propId, room.id)?.h ?? 0;
+    const baseScreenY = sy - supportH * STACK_LIFT;
+    const halfVisH = (fp.h * STACK_SQUASH) / 2;
+    const top = baseScreenY - halfVisH - volH * STACK_LIFT;
+    const bottom = baseScreenY + halfVisH;
+    return { x: room.x + sx - fp.w / 2, y: room.y + top, w: fp.w, h: bottom - top };
+  }
+
+  private baseItemMeta(prop: PropFixture, fallbackLabel?: string): PodDecorBaseItemMeta {
+    const assignments = decorVariantAssignments(this.host.fixtures());
+    const catalogEntry = POD_DECOR_CATALOG.objects[prop.object];
+    return {
+      id: prop.id,
+      object: prop.object,
+      label: fallbackLabel ?? catalogEntry?.label ?? prop.object.replace(/_/g, " "),
+      variant: prop.variant ?? assignments.get(prop.id) ?? catalogEntry?.defaultVariant,
+      accent: prop.accent ?? catalogEntry?.defaultAccent,
+      facing: prop.facing,
+    };
+  }
+
   private syncBridgeMeta(room: Room): void {
     const base = extractPodBaseProps(room, this.host.fixtures());
     const bounds = podEditableBounds(room);
@@ -217,6 +346,12 @@ export class PodDecorController {
     podDecorBridge.podLabel.set(this.host.regionNameOf(room.id));
     podDecorBridge.baseDeskId.set(base.desk?.id ?? null);
     podDecorBridge.hasNorthDoor.set(bounds.northDoorGaps.length > 0);
+    podDecorBridge.baseProps.set({
+      chair: base.chair ? this.baseItemMeta(base.chair, "Pod chair") : null,
+      plant: base.plant ? this.baseItemMeta(base.plant, "Pod plant") : null,
+      wallArt: base.wallArt ? this.baseItemMeta(base.wallArt) : null,
+      tabletop: base.tabletop.map((tp) => this.baseItemMeta(tp)),
+    });
     const supports: Array<{ id: string; label: string }> = [];
     if (base.desk) supports.push({ id: base.desk.id, label: "Pod desk" });
     for (const g of this.draftDoc?.ground ?? []) {
@@ -303,6 +438,7 @@ export class PodDecorController {
       this.confirmedDoc = current ? clonePodDecorDoc(current.decor) : emptyPodDecorDoc();
       if (!this.inFlight) {
         this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
+        this.reconcileSelection();
         const room = this.currentRoom();
         if (room) this.syncBridgeMeta(room);
       }
@@ -329,6 +465,7 @@ export class PodDecorController {
     }
     this.inFlight = false;
     this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
+    this.reconcileSelection();
     const room = this.currentRoom();
     if (room) this.syncBridgeMeta(room);
     podDecorBridge.saving.set(false);
@@ -348,6 +485,7 @@ export class PodDecorController {
     this.confirmedDoc = entry ? clonePodDecorDoc(entry.decor) : emptyPodDecorDoc();
     this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
     this.host.applyPodDecorVisual(this.activeRegion, entry?.decor ?? null);
+    this.reconcileSelection();
     const room = this.currentRoom();
     if (room) this.syncBridgeMeta(room);
     podDecorBridge.saving.set(false);
@@ -360,14 +498,14 @@ export class PodDecorController {
     if (!this.draftDoc || this.undoStack.length === 0) return;
     const prev = this.undoStack.pop()!;
     this.redoStack.push(clonePodDecorDoc(this.draftDoc));
-    this.commitDoc(prev, false);
+    if (this.commitDoc(prev, false)) this.reconcileSelection();
   }
 
   redo(): void {
     if (!this.draftDoc || this.redoStack.length === 0) return;
     const next = this.redoStack.pop()!;
     this.undoStack.push(clonePodDecorDoc(this.draftDoc));
-    this.commitDoc(next, false);
+    if (this.commitDoc(next, false)) this.reconcileSelection();
   }
 
   resetPod(): void {
@@ -383,6 +521,90 @@ export class PodDecorController {
     this.host.conn.sendPodDecorReset(region, this.baseRev);
   }
 
+  updateSelected(patch: PodDecorSelectedPatch): void {
+    const room = this.currentRoom();
+    if (!room || !this.draftDoc || !this.selection) return;
+    const sel = this.selection;
+    const next = clonePodDecorDoc(this.draftDoc);
+    const base = extractPodBaseProps(room, this.host.fixtures());
+    const assignments = decorVariantAssignments(this.host.fixtures());
+
+    if (sel.kind === "wall") {
+      const item = next.wall?.find((w) => w.id === sel.id);
+      if (!item) return;
+      if (patch.variant !== undefined) item.variant = patch.variant ?? undefined;
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "tabletop") {
+      const item = next.tabletop?.find((t) => t.id === sel.id);
+      if (!item) return;
+      if (patch.variant !== undefined) item.variant = patch.variant ?? undefined;
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "ground") {
+      const item = next.ground?.find((g) => g.id === sel.id);
+      if (!item) return;
+      if (patch.variant !== undefined) item.variant = patch.variant ?? undefined;
+      if (patch.accent !== undefined) item.accent = patch.accent ?? undefined;
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "baseChair") {
+      if (patch.accent !== undefined) next.baseChairAccent = patch.accent ?? null;
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "basePlant") {
+      if (patch.variant !== undefined) next.basePlantVariant = patch.variant ?? null;
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "baseWallArt" && base.wallArt) {
+      const id = makeDecorItemId("w");
+      const variant =
+        patch.variant !== undefined
+          ? (patch.variant ?? undefined)
+          : (base.wallArt.variant ?? POD_DECOR_CATALOG.objects[base.wallArt.object]?.defaultVariant);
+      next.hideBaseWallArt = true;
+      next.wall = [
+        ...(next.wall ?? []),
+        {
+          id,
+          object: base.wallArt.object,
+          variant,
+          x: Math.round(base.wallArt.rect.x - room.x),
+          y: Math.round(base.wallArt.rect.y - room.y),
+        },
+      ];
+      if (this.commitDoc(next)) this.setSelection({ kind: "wall", id });
+      return;
+    }
+    if (sel.kind === "baseTabletop" && base.desk) {
+      const tp = base.tabletop.find((p) => p.id === sel.id);
+      if (!tp) return;
+      const id = makeDecorItemId("t");
+      const variant =
+        patch.variant !== undefined
+          ? (patch.variant ?? undefined)
+          : (tp.variant ?? assignments.get(tp.id) ?? POD_DECOR_CATALOG.objects[tp.object]?.defaultVariant);
+      next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), tp.id])];
+      next.tabletop = [
+        ...(next.tabletop ?? []),
+        {
+          id,
+          object: tp.object,
+          variant,
+          support: base.desk.id,
+          dx: Math.round(tp.x - base.desk.x),
+          dy: Math.round(tp.y - base.desk.y),
+        },
+      ];
+      if (this.commitDoc(next)) this.setSelection({ kind: "tabletop", id });
+    }
+  }
+
   rotateSelected(): void {
     if (!this.draftDoc || !this.selection || this.selection.kind !== "ground") return;
     const next = clonePodDecorDoc(this.draftDoc);
@@ -396,29 +618,98 @@ export class PodDecorController {
   }
 
   nudgeSelected(dx: number, dy: number): void {
-    if (!this.draftDoc || !this.selection) return;
+    const room = this.currentRoom();
+    if (!room || !this.draftDoc || !this.selection) return;
     const next = clonePodDecorDoc(this.draftDoc);
     const sel = this.selection;
+    const base = extractPodBaseProps(room, this.host.fixtures());
+    const assignments = decorVariantAssignments(this.host.fixtures());
     if (sel.kind === "wall") {
       const item = next.wall?.find((w) => w.id === sel.id);
       if (!item) return;
       item.x += dx;
       item.y += dy;
-    } else if (sel.kind === "ground") {
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "ground") {
       const item = next.ground?.find((g) => g.id === sel.id);
       if (!item) return;
       item.x += dx;
       item.y += dy;
-    } else if (sel.kind === "tabletop") {
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "tabletop") {
       const item = next.tabletop?.find((t) => t.id === sel.id);
       if (!item) return;
       item.dx += Math.round(dx / 2);
       item.dy += Math.round(dy / 2);
-    } else if (sel.kind === "rug" && next.rug) {
+      this.commitDoc(next);
+      return;
+    }
+    if (sel.kind === "rug" && next.rug) {
       next.rug.x += dx;
       next.rug.y += dy;
+      this.commitDoc(next);
+      return;
     }
-    this.commitDoc(next);
+    if (sel.kind === "baseWallArt" && base.wallArt) {
+      const id = makeDecorItemId("w");
+      next.hideBaseWallArt = true;
+      next.wall = [
+        ...(next.wall ?? []),
+        {
+          id,
+          object: base.wallArt.object,
+          variant: base.wallArt.variant ?? POD_DECOR_CATALOG.objects[base.wallArt.object]?.defaultVariant,
+          x: Math.round(base.wallArt.rect.x - room.x) + dx,
+          y: Math.round(base.wallArt.rect.y - room.y) + dy,
+        },
+      ];
+      if (this.commitDoc(next)) this.setSelection({ kind: "wall", id });
+      return;
+    }
+    if (sel.kind === "basePlant" && base.plant) {
+      const id = makeDecorItemId("g");
+      const variant =
+        next.basePlantVariant ??
+        base.plant.variant ??
+        assignments.get(base.plant.id) ??
+        POD_DECOR_CATALOG.objects.plant_small?.defaultVariant;
+      next.hideBasePlant = true;
+      next.basePlantVariant = null;
+      next.ground = [
+        ...(next.ground ?? []),
+        {
+          id,
+          object: "plant_small",
+          variant,
+          x: Math.round(base.plant.x - room.x) + dx,
+          y: Math.round(base.plant.y - room.y) + dy,
+        },
+      ];
+      if (this.commitDoc(next)) this.setSelection({ kind: "ground", id });
+      return;
+    }
+    if (sel.kind === "baseTabletop" && base.desk) {
+      const tp = base.tabletop.find((p) => p.id === sel.id);
+      if (!tp) return;
+      const id = makeDecorItemId("t");
+      next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), tp.id])];
+      next.tabletop = [
+        ...(next.tabletop ?? []),
+        {
+          id,
+          object: tp.object,
+          variant: tp.variant ?? assignments.get(tp.id) ?? POD_DECOR_CATALOG.objects[tp.object]?.defaultVariant,
+          support: base.desk.id,
+          dx: Math.round(tp.x - base.desk.x) + Math.round(dx / 2),
+          dy: Math.round(tp.y - base.desk.y) + Math.round(dy / 2),
+        },
+      ];
+      if (this.commitDoc(next)) this.setSelection({ kind: "tabletop", id });
+    }
   }
 
   deleteSelected(): void {
@@ -431,6 +722,11 @@ export class PodDecorController {
       next.tabletop = (next.tabletop ?? []).filter((t) => t.support !== sel.id);
     } else if (sel.kind === "tabletop") next.tabletop = (next.tabletop ?? []).filter((t) => t.id !== sel.id);
     else if (sel.kind === "rug") next.rug = null;
+    else if (sel.kind === "baseWallArt") next.hideBaseWallArt = true;
+    else if (sel.kind === "basePlant") next.hideBasePlant = true;
+    else if (sel.kind === "baseTabletop") {
+      next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), sel.id])];
+    } else if (sel.kind === "baseChair") return;
     if (this.commitDoc(next)) this.setSelection(null);
   }
 
@@ -467,8 +763,19 @@ export class PodDecorController {
       }
       return true;
     }
-    // Clicking elsewhere inside the pod moves the selected item directly (great for touch too).
-    if (this.selection && wx >= room.x && wx <= room.x + room.w && wy >= room.y && wy <= room.y + room.h) {
+    // Clicking elsewhere inside the pod moves custom selected items directly (touch-friendly);
+    // pre-existing base items simply deselect so accidental floor taps never teleport map props.
+    if (
+      this.selection &&
+      (this.selection.kind === "wall" ||
+        this.selection.kind === "ground" ||
+        this.selection.kind === "tabletop" ||
+        this.selection.kind === "rug") &&
+      wx >= room.x &&
+      wx <= room.x + room.w &&
+      wy >= room.y &&
+      wy <= room.y + room.h
+    ) {
       const moved = this.moveSelectedTo(room, wx - room.x, wy - room.y);
       if (moved) this.commitDoc(moved);
       return true;
@@ -481,23 +788,112 @@ export class PodDecorController {
     const doc = this.draftDoc;
     if (!doc) return null;
     const base = extractPodBaseProps(room, this.host.fixtures());
+    const hiddenBase = new Set(doc.hiddenBaseProps ?? []);
+    const wx = room.x + lx;
+    const wy = room.y + ly;
+    const hitRect = (r: Wall, pad = 2) =>
+      wx >= r.x - pad && wx <= r.x + r.w + pad && wy >= r.y - pad && wy <= r.y + r.h + pad;
+
+    const exactHit = (r: Wall) =>
+      wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h;
+
+    const tabletopCandidates: Array<{ sel: PodDecorSelection; r: Wall; dist: number; y: number }> = [];
     for (let i = (doc.tabletop?.length ?? 0) - 1; i >= 0; i--) {
       const item = doc.tabletop![i]!;
       const sup = this.supportCenter(room, base, item.support);
-      const fp = PROP_CATALOG[item.object]?.footprint;
-      if (!sup || !fp) continue;
-      const sx = sup.x + item.dx;
-      const sy = sup.y + item.dy;
-      if (Math.abs(lx - sx) <= fp.w / 2 + 4 && Math.abs(ly - sy) <= fp.h / 2 + 4) {
-        return { kind: "tabletop", id: item.id };
+      if (!sup) continue;
+      const supH = this.supportHeight(room, base, item.support);
+      const r = this.visualRectTabletop(
+        room,
+        item.object,
+        item.variant ?? undefined,
+        item.id,
+        sup.x + item.dx,
+        sup.y + item.dy,
+        supH
+      );
+      if (hitRect(r, 3)) {
+        tabletopCandidates.push({
+          sel: { kind: "tabletop", id: item.id },
+          r,
+          dist: Math.hypot(wx - (r.x + r.w / 2), wy - (r.y + r.h / 2)),
+          y: sup.y + item.dy,
+        });
       }
+    }
+    if (base.desk) {
+      const deskH = this.supportHeight(room, base, base.desk.id);
+      for (let i = base.tabletop.length - 1; i >= 0; i--) {
+        const tp = base.tabletop[i]!;
+        if (hiddenBase.has(tp.id)) continue;
+        const r = this.visualRectTabletop(
+          room,
+          tp.object,
+          tp.variant,
+          tp.id,
+          tp.x - room.x,
+          tp.y - room.y,
+          deskH
+        );
+        if (hitRect(r, 3)) {
+          tabletopCandidates.push({
+            sel: { kind: "baseTabletop", id: tp.id },
+            r,
+            dist: Math.hypot(wx - (r.x + r.w / 2), wy - (r.y + r.h / 2)),
+            y: tp.y - room.y,
+          });
+        }
+      }
+    }
+    if (tabletopCandidates.length > 0) {
+      tabletopCandidates.sort((a, b) => {
+        const ae = exactHit(a.r) ? 0 : 1;
+        const be = exactHit(b.r) ? 0 : 1;
+        if (ae !== be) return ae - be;
+        if (Math.abs(a.dist - b.dist) > 0.5) return a.dist - b.dist;
+        return b.y - a.y;
+      });
+      return tabletopCandidates[0]!.sel;
     }
     for (let i = (doc.ground?.length ?? 0) - 1; i >= 0; i--) {
       const item = doc.ground![i]!;
-      const fp = orientedFootprint(item.object, item.facing);
-      if (Math.abs(lx - item.x) <= fp.w / 2 + 2 && Math.abs(ly - item.y) <= fp.h / 2 + 2) {
-        return { kind: "ground", id: item.id };
-      }
+      const r = this.visualRectGround(
+        room,
+        item.object,
+        item.variant ?? undefined,
+        item.accent ?? undefined,
+        `pd_${room.id}_${item.id}`,
+        item.facing,
+        item.x,
+        item.y
+      );
+      if (hitRect(r, 2)) return { kind: "ground", id: item.id };
+    }
+    if (base.chair) {
+      const r = this.visualRectGround(
+        room,
+        base.chair.object,
+        base.chair.variant,
+        doc.baseChairAccent ?? base.chair.accent,
+        base.chair.id,
+        base.chair.facing,
+        base.chair.x - room.x,
+        base.chair.y - room.y
+      );
+      if (hitRect(r, 2)) return { kind: "baseChair", id: base.chair.id };
+    }
+    if (base.plant && !doc.hideBasePlant) {
+      const r = this.visualRectGround(
+        room,
+        base.plant.object,
+        doc.basePlantVariant ?? base.plant.variant,
+        base.plant.accent,
+        base.plant.id,
+        base.plant.facing,
+        base.plant.x - room.x,
+        base.plant.y - room.y
+      );
+      if (hitRect(r, 2)) return { kind: "basePlant", id: base.plant.id };
     }
     for (let i = (doc.wall?.length ?? 0) - 1; i >= 0; i--) {
       const item = doc.wall![i]!;
@@ -505,6 +901,18 @@ export class PodDecorController {
       if (!fp) continue;
       if (lx >= item.x && lx <= item.x + fp.w && ly >= item.y && ly <= item.y + fp.h) {
         return { kind: "wall", id: item.id };
+      }
+    }
+    if (base.wallArt && !doc.hideBaseWallArt) {
+      const rx = base.wallArt.rect.x - room.x;
+      const ry = base.wallArt.rect.y - room.y;
+      if (
+        lx >= rx &&
+        lx <= rx + base.wallArt.rect.w &&
+        ly >= ry &&
+        ly <= ry + base.wallArt.rect.h
+      ) {
+        return { kind: "baseWallArt", id: base.wallArt.id };
       }
     }
     if (doc.rug) {
@@ -550,7 +958,8 @@ export class PodDecorController {
       const base = extractPodBaseProps(room, this.host.fixtures());
       const sup = item ? this.supportCenter(room, base, item.support) : null;
       if (!item || !sup) return null;
-      const snapped = gridSnap(lx - sup.x, ly - sup.y, 2);
+      const supH = this.supportHeight(room, base, item.support);
+      const snapped = gridSnap(lx - sup.x, ly - (sup.y - supH * STACK_LIFT), 2);
       item.dx = snapped.x;
       item.dy = snapped.y;
     } else if (sel.kind === "rug" && next.rug) {
@@ -609,7 +1018,8 @@ export class PodDecorController {
     const sup = supportId ? this.supportCenter(room, base, supportId) : null;
     const fp = PROP_CATALOG[tool.object]?.footprint;
     if (!supportId || !sup || !fp) return null;
-    const snapped = gridSnap(lx - sup.x, ly - sup.y, 2);
+    const supH = this.supportHeight(room, base, supportId);
+    const snapped = gridSnap(lx - sup.x, ly - (sup.y - supH * STACK_LIFT), 2);
     next.tabletop = [
       ...(next.tabletop ?? []),
       { id, object: tool.object, variant: tool.variant, support: supportId, dx: snapped.x, dy: snapped.y },
@@ -617,12 +1027,15 @@ export class PodDecorController {
     return {
       doc: next,
       selection: { kind: "tabletop", id },
-      rect: {
-        x: room.x + sup.x + snapped.x - fp.w / 2,
-        y: room.y + sup.y + snapped.y - fp.h / 2,
-        w: fp.w,
-        h: fp.h,
-      },
+      rect: this.visualRectTabletop(
+        room,
+        tool.object,
+        tool.variant,
+        id,
+        sup.x + snapped.x,
+        sup.y + snapped.y,
+        supH
+      ),
     };
   }
 
@@ -638,25 +1051,77 @@ export class PodDecorController {
     if (sel.kind === "ground") {
       const item = this.draftDoc.ground?.find((g) => g.id === sel.id);
       if (!item) return null;
-      const fp = orientedFootprint(item.object, item.facing);
-      return { x: room.x + item.x - fp.w / 2, y: room.y + item.y - fp.h / 2, w: fp.w, h: fp.h };
+      return this.visualRectGround(
+        room,
+        item.object,
+        item.variant ?? undefined,
+        item.accent ?? undefined,
+        `pd_${room.id}_${item.id}`,
+        item.facing,
+        item.x,
+        item.y
+      );
     }
     if (sel.kind === "tabletop") {
       const item = this.draftDoc.tabletop?.find((t) => t.id === sel.id);
       const sup = item ? this.supportCenter(room, base, item.support) : null;
-      const fp = item ? PROP_CATALOG[item.object]?.footprint : null;
-      return item && sup && fp
-        ? {
-            x: room.x + sup.x + item.dx - fp.w / 2,
-            y: room.y + sup.y + item.dy - fp.h / 2,
-            w: fp.w,
-            h: fp.h,
-          }
-        : null;
+      if (!item || !sup) return null;
+      const supH = this.supportHeight(room, base, item.support);
+      return this.visualRectTabletop(
+        room,
+        item.object,
+        item.variant ?? undefined,
+        item.id,
+        sup.x + item.dx,
+        sup.y + item.dy,
+        supH
+      );
     }
     if (sel.kind === "rug" && this.draftDoc.rug) {
       const r = this.draftDoc.rug;
       return { x: room.x + r.x, y: room.y + r.y, w: r.w, h: r.h };
+    }
+    if (sel.kind === "baseChair" && base.chair) {
+      return this.visualRectGround(
+        room,
+        base.chair.object,
+        base.chair.variant,
+        this.draftDoc.baseChairAccent ?? base.chair.accent,
+        base.chair.id,
+        base.chair.facing,
+        base.chair.x - room.x,
+        base.chair.y - room.y
+      );
+    }
+    if (sel.kind === "basePlant" && base.plant && !this.draftDoc.hideBasePlant) {
+      return this.visualRectGround(
+        room,
+        base.plant.object,
+        this.draftDoc.basePlantVariant ?? base.plant.variant,
+        base.plant.accent,
+        base.plant.id,
+        base.plant.facing,
+        base.plant.x - room.x,
+        base.plant.y - room.y
+      );
+    }
+    if (sel.kind === "baseWallArt" && base.wallArt && !this.draftDoc.hideBaseWallArt) {
+      return { ...base.wallArt.rect };
+    }
+    if (sel.kind === "baseTabletop" && base.desk) {
+      const tp = base.tabletop.find((p) => p.id === sel.id);
+      if (tp && !(this.draftDoc.hiddenBaseProps ?? []).includes(tp.id)) {
+        const deskH = this.supportHeight(room, base, base.desk.id);
+        return this.visualRectTabletop(
+          room,
+          tp.object,
+          tp.variant,
+          tp.id,
+          tp.x - room.x,
+          tp.y - room.y,
+          deskH
+        );
+      }
     }
     return null;
   }

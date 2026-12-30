@@ -1,11 +1,44 @@
 import { InjectionToken, signal } from "@angular/core";
+import type { LayoutFixtures } from "../../map/stack/layoutFixtures";
+import type { WorldBakedImages } from "../../map/stack/worldAssets";
 import type { PodDecorDoc } from "../../wire";
 
 export type PodDecorTab = "floor" | "wall" | "style" | "desk" | "furniture";
 
+export type PodDecorSelectionKind =
+  | "wall"
+  | "tabletop"
+  | "ground"
+  | "rug"
+  | "baseChair"
+  | "basePlant"
+  | "baseWallArt"
+  | "baseTabletop";
+
 export interface PodDecorSelection {
-  kind: "wall" | "tabletop" | "ground" | "rug";
+  kind: PodDecorSelectionKind;
   id: string;
+}
+
+export interface PodDecorBaseItemMeta {
+  readonly id: string;
+  readonly object: string;
+  readonly label: string;
+  readonly variant?: string;
+  readonly accent?: string;
+  readonly facing?: "north" | "south" | "east" | "west";
+}
+
+export interface PodDecorBasePropsMeta {
+  readonly chair: PodDecorBaseItemMeta | null;
+  readonly plant: PodDecorBaseItemMeta | null;
+  readonly wallArt: PodDecorBaseItemMeta | null;
+  readonly tabletop: readonly PodDecorBaseItemMeta[];
+}
+
+export interface PodDecorSelectedPatch {
+  variant?: string | null;
+  accent?: string | null;
 }
 
 export interface PodDecorPlacementTool {
@@ -23,6 +56,8 @@ export interface PodDecorHandlers {
   setTab(tab: PodDecorTab): void;
   selectTool(tool: PodDecorPlacementTool | null): void;
   updateDoc(updater: (doc: PodDecorDoc) => PodDecorDoc): void;
+  updateSelected(patch: PodDecorSelectedPatch): void;
+  clearSelection(): void;
   rotateSelected(): void;
   nudgeSelected(dx: number, dy: number): void;
   deleteSelected(): void;
@@ -50,6 +85,9 @@ export class PodDecorBridge {
   readonly statusMessage = signal("");
   readonly selection = signal<PodDecorSelection | null>(null);
   readonly activeTool = signal<PodDecorPlacementTool | null>(null);
+  readonly baseProps = signal<PodDecorBasePropsMeta | null>(null);
+  readonly worldImages = signal<WorldBakedImages | null>(null);
+  readonly fixtures = signal<LayoutFixtures | null>(null);
 
   private handlers: Partial<PodDecorHandlers> = {};
 
@@ -77,6 +115,14 @@ export class PodDecorBridge {
 
   updateDoc(updater: (doc: PodDecorDoc) => PodDecorDoc): void {
     this.handlers.updateDoc?.(updater);
+  }
+
+  updateSelected(patch: PodDecorSelectedPatch): void {
+    this.handlers.updateSelected?.(patch);
+  }
+
+  clearSelection(): void {
+    this.handlers.clearSelection?.();
   }
 
   rotateSelected(): void {

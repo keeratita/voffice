@@ -1213,3 +1213,33 @@ fn pod8_north_door_rejects_wide_whiteboard_but_allows_flanking_clock() {
     let clock_doc: crate::protocol::PodDecorDoc = serde_json::from_value(clock).unwrap();
     assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &clock_doc).is_ok());
 }
+
+#[test]
+fn pod_decor_validates_hidden_base_props() {
+    let h = test_handle();
+    let g = h.inner.lock().unwrap();
+    let room = g.map.rooms.iter().find(|r| r.id == "pod1").unwrap().clone();
+    let base = g.pod_base_info.get("pod1").cloned().unwrap_or_default();
+    drop(g);
+
+    let ok_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hiddenBaseProps": ["pod1_desk_mug"]
+    }))
+    .unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &ok_doc).is_ok());
+
+    let foreign_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hiddenBaseProps": ["pod2_desk_mug"]
+    }))
+    .unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &foreign_doc).is_err());
+
+    let dup_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hiddenBaseProps": ["pod1_desk_mug", "pod1_desk_mug"]
+    }))
+    .unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &dup_doc).is_err());
+}

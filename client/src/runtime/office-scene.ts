@@ -28,6 +28,7 @@ import { planRunHome, stepRunHome, homeSpot } from "../runhome";
 import { settleDue } from "../app";
 import { isTyping } from "../dom";
 import { overlayBridge } from "../app/overlay-bridge";
+import { podDecorBridge } from "../app/pod-decor/pod-decor-bridge";
 import { hexToGlow, hslToHex } from "../colors";
 import {
   CharacterShadowSampler,
@@ -404,6 +405,10 @@ export class OfficeScene {
 
   currentFixtures(): LayoutFixtures {
     return this.fixtures;
+  }
+
+  currentWorldImages(): WorldBakedImages {
+    return this.images;
   }
 
   setPodDecorInput(
@@ -924,6 +929,7 @@ export class OfficeScene {
   applyWorldImages(incoming: WorldBakedImages): { repaintMs: number; pending: boolean } {
     const t0 = performance.now();
     this.images = mergeWorldImages(this.images, incoming);
+    if (podDecorBridge.open()) podDecorBridge.worldImages.set(this.images);
     this.rebuildStackMap();
     this.lastRepaintMs = performance.now() - t0;
     this.paintLobbyPreview();

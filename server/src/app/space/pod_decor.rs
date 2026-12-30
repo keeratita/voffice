@@ -171,6 +171,7 @@ pub(super) struct PodBaseInfo {
     pub(super) plant_rect_global: Option<Wall>,
     pub(super) plant_rect_local: Option<Wall>,
     pub(super) wall_art_rect_local: Option<Wall>,
+    pub(super) tabletop_ids: HashSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -522,6 +523,8 @@ pub(super) fn parse_pod_base_info(
                 info.plant_rect_local = Some(local);
             } else if surface == "wall" && info.wall_art_rect_local.is_none() {
                 info.wall_art_rect_local = Some(local);
+            } else if surface == "tabletop" && !id.is_empty() {
+                info.tabletop_ids.insert(id.to_string());
             }
         }
         out.insert(room.id.clone(), info);
@@ -580,6 +583,18 @@ fn validate_pod_decor(
     }
     if let Some(variant) = decor.base_plant_variant.as_deref() {
         if !cat.plant_variants.contains(variant) {
+            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+        }
+    }
+    if decor.hidden_base_props.len() > POD_DECOR_MAX_TABLETOP {
+        return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+    }
+    let mut seen_hidden: HashSet<&str> = HashSet::new();
+    for id in &decor.hidden_base_props {
+        if !valid_id(id)
+            || !seen_hidden.insert(id.as_str())
+            || !base.tabletop_ids.contains(id.as_str())
+        {
             return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
         }
     }

@@ -40,6 +40,7 @@ export interface PodBaseProps {
   chairSeat: SeatFixture | null;
   plant: PropFixture | null;
   wallArt: PropFixture | null;
+  tabletop: PropFixture[];
 }
 
 export interface PodDecorValidation {
@@ -57,6 +58,7 @@ export function emptyPodDecorDoc(): PodDecorDoc {
     basePlantVariant: null,
     hideBaseWallArt: false,
     hideBasePlant: false,
+    hiddenBaseProps: [],
     wall: [],
     tabletop: [],
     ground: [],
@@ -72,6 +74,7 @@ export function clonePodDecorDoc(doc: PodDecorDoc): PodDecorDoc {
     basePlantVariant: doc.basePlantVariant ?? null,
     hideBaseWallArt: !!doc.hideBaseWallArt,
     hideBasePlant: !!doc.hideBasePlant,
+    hiddenBaseProps: [...(doc.hiddenBaseProps ?? [])],
     wall: (doc.wall ?? []).map((w) => ({ ...w })),
     tabletop: (doc.tabletop ?? []).map((t) => ({ ...t })),
     ground: (doc.ground ?? []).map((g) => ({ ...g })),
@@ -143,17 +146,19 @@ export function extractPodBaseProps(room: Room, fixtures: LayoutFixtures): PodBa
   let chair: PropFixture | null = null;
   let plant: PropFixture | null = null;
   let wallArt: PropFixture | null = null;
+  const tabletop: PropFixture[] = [];
   for (const p of fixtures.props) {
     if (p.zone !== room.id) continue;
     if (p.object === "desk" && !desk) desk = p;
     else if (p.object === "chair" && !chair) chair = p;
     else if (p.object === "plant_small" && !plant) plant = p;
     else if (p.surface === "wall" && !wallArt) wallArt = p;
+    else if (p.surface === "tabletop") tabletop.push(p);
   }
   const chairSeat = chair
     ? (fixtures.seats.find((s) => s.objectId === chair!.id) ?? null)
     : null;
-  return { desk, chair, chairSeat, plant, wallArt };
+  return { desk, chair, chairSeat, plant, wallArt, tabletop };
 }
 
 export function gridSnap(x: number, y: number, step: number): { x: number; y: number } {
@@ -363,6 +368,18 @@ export function validatePodDecor(
   }
   if (doc.basePlantVariant && !POD_DECOR_CATALOG.plantVariants.includes(doc.basePlantVariant)) {
     return { ok: false, code: "pod_decor_invalid", reason: "Unknown plant style" };
+  }
+  const hiddenList = doc.hiddenBaseProps ?? [];
+  if (hiddenList.length > LIMITS.podDecorMaxTabletop) {
+    return { ok: false, code: "pod_decor_invalid", reason: "Too many hidden items" };
+  }
+  const allowedBaseIds = new Set(base.tabletop.map((p) => p.id));
+  const seenHidden = new Set<string>();
+  for (const id of hiddenList) {
+    if (!id || seenHidden.has(id) || !allowedBaseIds.has(id)) {
+      return { ok: false, code: "pod_decor_invalid", reason: "Unknown default desk item" };
+    }
+    seenHidden.add(id);
   }
 
   const bounds = podEditableBounds(room);

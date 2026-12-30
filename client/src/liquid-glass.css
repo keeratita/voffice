@@ -159,6 +159,7 @@ html[data-theme="glass"]
     .region-sign,
     .knock-prompts,
     .pod-drawer,
+    .pod-decor-panel,
     .share-preview,
     .share-start-popover,
     .voice-roster,
@@ -980,12 +981,41 @@ html[data-theme="glass"] .chip-btn.locked {
   opacity: 0.55;
 }
 
-html[data-theme="glass"] :is(.knock-prompts, .pod-drawer) {
+html[data-theme="glass"] :is(.knock-prompts, .pod-drawer, .pod-decor-panel) {
   background-color: var(--g-bg-strong);
   border-radius: 20px;
   padding: 11px 12px;
   border-color: var(--g-line);
   border-top-color: var(--g-line-top);
+}
+html[data-theme="glass"] .pod-decor-panel {
+  font-family: var(--g-font);
+  --pd-border: rgba(255, 255, 255, 0.2);
+  --pd-bg: rgba(255, 255, 255, 0.08);
+  --pd-bg-hover: rgba(255, 255, 255, 0.16);
+  --pd-bg-active: rgba(124, 180, 148, 0.34);
+  --pd-border-active: rgba(124, 180, 148, 0.9);
+  --pd-sel-bg: rgba(0, 0, 0, 0.28);
+  --pd-thumb-bg: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="glass"] .pod-decor-panel .chip-btn {
+  background-color: var(--g-fill-2);
+  border-color: var(--g-line-strong);
+  color: var(--g-text);
+}
+html[data-theme="glass"] .pod-decor-panel .chip-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+html[data-theme="glass"] .pod-decor-panel .chip-btn.primary {
+  background-color: rgba(48, 209, 88, 0.28);
+  border-color: rgba(48, 209, 88, 0.65);
+  color: #f5f5f7;
+}
+html[data-theme="glass"] .pod-decor-panel .chip-btn.danger {
+  background-color: var(--g-red-soft);
+  border-color: var(--g-red-line);
+  color: var(--g-red-text);
 }
 html[data-theme="glass"] .knock-prompts-head,
 html[data-theme="glass"] .pod-drawer-head {

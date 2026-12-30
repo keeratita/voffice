@@ -70,7 +70,7 @@ function buildFloorBase(
   }
 }
 
-function resolveGroundVolume(
+export function resolveGroundVolume(
   object: string,
   variant: string | undefined,
   accent: string | undefined,
@@ -105,7 +105,7 @@ function resolveGroundVolume(
   return kitByObject(object)?.volume ?? null;
 }
 
-function resolveTabletopVolume(
+export function resolveTabletopVolume(
   object: string,
   variant: string | undefined,
   fixtures: LayoutFixtures,
@@ -187,7 +187,7 @@ export function patchPodDecorRect(
   // 2) Gather ground/tabletop props to render in the local StackScene.
   const localScene = createStackScene(rw, rh, { shadows: false });
   const groundFixtures: PropFixture[] = [];
-  const supportHeights = new Map<string, { x: number; y: number; h: number }>();
+  const supportHeights = new Map<string, { x: number; y: number; h: number; yaw: number }>();
 
   const placeGround = (
     id: string,
@@ -222,7 +222,7 @@ export function patchPodDecorRect(
       variant,
       accent,
     });
-    supportHeights.set(id, { x: lx, y: ly, h: vol.h });
+    supportHeights.set(id, { x: lx, y: ly, h: vol.h, yaw });
   };
 
   if (base.desk) {
@@ -319,7 +319,23 @@ export function patchPodDecorRect(
     paintWallFixture(localBuf, target.images, wallProp, localRoom);
   }
 
-  // 4) Place tabletop props above their resolved supports.
+  // 4) Place pre-existing desk tabletop props (unless hidden/promoted) and custom tabletop props.
+  const hiddenBase = new Set(decor?.hiddenBaseProps ?? []);
+  const deskSup = base.desk ? supportHeights.get(base.desk.id) : undefined;
+  if (deskSup) {
+    for (const tp of base.tabletop) {
+      if (hiddenBase.has(tp.id)) continue;
+      const lp = toLocalRoomProp(tp, room);
+      const vol = resolveTabletopVolume(lp.object, lp.variant, target.fixtures, lp.id, regionId);
+      if (!vol) continue;
+      localScene.place(lp.id, vol, lp.x, lp.y, {
+        z: tabletopZ(deskSup.h),
+        yaw: lp.yaw,
+        radius: 8,
+        liftBottomOutline: true,
+      });
+    }
+  }
   for (const item of decor?.tabletop ?? []) {
     const sup =
       supportHeights.get(item.support) ?? supportHeights.get(`pd_${regionId}_${item.support}`);
@@ -328,7 +344,7 @@ export function patchPodDecorRect(
     if (!vol) continue;
     localScene.place(`pd_${regionId}_${item.id}`, vol, sup.x + item.dx, sup.y + item.dy, {
       z: tabletopZ(sup.h),
-      yaw: 0,
+      yaw: sup.yaw,
       radius: 8,
       liftBottomOutline: true,
     });

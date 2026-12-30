@@ -81,5 +81,11 @@ describe("patchPodDecorRect", () => {
     const gx = room.x + 28;
     const gy = room.y + 148;
     expect(propZ[gy * frame.width + gx]).toBeGreaterThan(POD_EMPTY_Z + 1e8);
+
+    // Pre-existing pod1 desk monitor remains rendered when pod is decorated.
+    const monitor = FIXTURES.props.find((p) => p.id === "pod1_desk_monitor")!;
+    expect(
+      propZ[Math.round(monitor.y) * frame.width + Math.round(monitor.x)]
+    ).toBeGreaterThan(POD_EMPTY_Z + 1e8);
   });
 });

@@ -1,6 +1,7 @@
 <aside
   id="podDecorPanel"
   class="pod-decor-panel card"
+  [class.has-selection]="!!inspector()"
   role="dialog"
   aria-label="Decorate pod"
 >
@@ -54,21 +55,111 @@
     }
   </nav>
 
-  @if (bridge.selection(); as sel) {
-    <div class="pod-decor-sel-bar" role="group" aria-label="Selected item controls">
-      <span class="pod-decor-sel-label">Selected: {{ sel.kind }}</span>
-      <button type="button" class="chip-btn" aria-label="Nudge left" (click)="bridge.nudgeSelected(-4, 0)">←</button>
-      <button type="button" class="chip-btn" aria-label="Nudge up" (click)="bridge.nudgeSelected(0, -4)">↑</button>
-      <button type="button" class="chip-btn" aria-label="Nudge down" (click)="bridge.nudgeSelected(0, 4)">↓</button>
-      <button type="button" class="chip-btn" aria-label="Nudge right" (click)="bridge.nudgeSelected(4, 0)">→</button>
-      @if (sel.kind === "ground") {
-        <button type="button" class="chip-btn" aria-label="Rotate selected item" (click)="bridge.rotateSelected()">Rotate</button>
-      }
-      <button type="button" class="chip-btn danger" aria-label="Remove selected item" (click)="bridge.deleteSelected()">Remove</button>
-    </div>
-  }
-
   <div class="pod-decor-body">
+    @if (inspector(); as ins) {
+      <section class="pod-decor-inspector" aria-label="Edit selected item">
+        <div class="pod-decor-inspector-head">
+          @if (ins.thumb) {
+            <span class="decor-thumb-frame inspector-thumb" [class.is-wall]="ins.isWall">
+              <img class="decor-thumb" [src]="ins.thumb" alt="" aria-hidden="true" />
+            </span>
+          }
+          <div class="pod-decor-inspector-meta">
+            <strong class="pod-decor-inspector-title">{{ ins.title }}</strong>
+            <span class="pod-decor-inspector-sub">{{ ins.subtitle }}</span>
+          </div>
+          <div class="pod-decor-inspector-actions">
+            @if (ins.canMove) {
+              <button type="button" class="chip-btn" aria-label="Nudge left" (click)="bridge.nudgeSelected(-4, 0)">←</button>
+              <button type="button" class="chip-btn" aria-label="Nudge up" (click)="bridge.nudgeSelected(0, -4)">↑</button>
+              <button type="button" class="chip-btn" aria-label="Nudge down" (click)="bridge.nudgeSelected(0, 4)">↓</button>
+              <button type="button" class="chip-btn" aria-label="Nudge right" (click)="bridge.nudgeSelected(4, 0)">→</button>
+            }
+            @if (ins.canRotate) {
+              <button type="button" class="chip-btn" aria-label="Rotate selected item" (click)="bridge.rotateSelected()">
+                Rotate{{ ins.facingLabel ? ` · ${ins.facingLabel}` : "" }}
+              </button>
+            }
+            @if (ins.canRemove) {
+              <button type="button" class="chip-btn danger" [attr.aria-label]="`${ins.removeLabel} selected item`" (click)="bridge.deleteSelected()">
+                {{ ins.removeLabel }}
+              </button>
+            }
+            <button type="button" class="chip-btn" aria-label="Close item editor" (click)="bridge.clearSelection()">×</button>
+          </div>
+        </div>
+
+        @if (ins.patternOptions.length) {
+          <div class="pod-decor-group">
+            <span class="pod-decor-group-title">Pattern</span>
+            <div class="pod-decor-chips">
+              @for (opt of ins.patternOptions; track opt.label) {
+                <button
+                  type="button"
+                  class="decor-swatch"
+                  [class.active]="opt.active"
+                  [attr.aria-label]="opt.ariaLabel"
+                  [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                  (click)="setInspectorPattern(opt.id, opt.active)"
+                >
+                  @if (opt.thumb) {
+                    <img class="decor-swatch-thumb is-rug" [src]="opt.thumb" alt="" aria-hidden="true" />
+                  }
+                  <span>{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (ins.styleOptions.length) {
+          <div class="pod-decor-group">
+            <span class="pod-decor-group-title">{{ ins.styleLabel }}</span>
+            <div class="pod-decor-chips">
+              @for (opt of ins.styleOptions; track opt.id ?? opt.label) {
+                <button
+                  type="button"
+                  class="decor-swatch"
+                  [class.active]="opt.active"
+                  [attr.aria-label]="opt.ariaLabel"
+                  [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                  (click)="setInspectorStyle(opt.id, opt.active)"
+                >
+                  @if (opt.thumb) {
+                    <img class="decor-swatch-thumb" [class.is-wall]="ins.isWall" [src]="opt.thumb" alt="" aria-hidden="true" />
+                  }
+                  <span>{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (ins.colorOptions.length) {
+          <div class="pod-decor-group">
+            <span class="pod-decor-group-title">{{ ins.colorLabel }}</span>
+            <div class="pod-decor-chips">
+              @for (opt of ins.colorOptions; track opt.id ?? opt.label) {
+                <button
+                  type="button"
+                  class="decor-swatch"
+                  [class.active]="opt.active"
+                  [attr.aria-label]="opt.ariaLabel"
+                  [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                  (click)="setInspectorColor(opt.id, ins, opt.active)"
+                >
+                  @if (opt.thumb) {
+                    <img class="decor-swatch-thumb" [class.is-rug]="ins.isRug" [src]="opt.thumb" alt="" aria-hidden="true" />
+                  }
+                  <span>{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
     @if (bridge.tab() === "floor") {
       <div class="pod-decor-group">
         <span class="pod-decor-group-title">Carpet</span>
@@ -79,37 +170,55 @@
             [class.active]="!bridge.doc()?.floorTheme"
             (click)="setFloorTheme(null)"
           >Default</button>
-          @for (theme of catalog.floorThemes; track theme) {
+          @for (swatch of carpetSwatches(); track swatch.id) {
             <button
               type="button"
               class="decor-swatch"
-              [class.active]="bridge.doc()?.floorTheme === theme"
-              (click)="setFloorTheme(theme)"
-            >{{ theme }}</button>
+              [class.active]="bridge.doc()?.floorTheme === swatch.id"
+              [attr.aria-label]="swatch.ariaLabel"
+              (click)="setFloorTheme(swatch.id)"
+            >
+              @if (swatch.thumb) {
+                <img class="decor-swatch-thumb" [src]="swatch.thumb" alt="" aria-hidden="true" />
+              }
+              <span>{{ swatch.label }}</span>
+            </button>
           }
         </div>
       </div>
       <div class="pod-decor-group">
         <span class="pod-decor-group-title">Area rug</span>
         <div class="pod-decor-chips">
-          @for (pattern of catalog.rugPatterns; track pattern) {
+          @for (card of rugPatternCards(); track card.id) {
             <button
               type="button"
               class="decor-swatch"
-              [class.active]="bridge.doc()?.rug?.pattern === pattern"
-              (click)="toggleRug(pattern)"
-            >{{ pattern }}</button>
+              [class.active]="bridge.doc()?.rug?.pattern === card.id"
+              [attr.aria-label]="card.ariaLabel"
+              (click)="toggleRug(card.id)"
+            >
+              @if (card.thumb) {
+                <img class="decor-swatch-thumb is-rug" [src]="card.thumb" alt="" aria-hidden="true" />
+              }
+              <span>{{ card.label }}</span>
+            </button>
           }
         </div>
-        @if (bridge.doc()?.rug) {
+        @if (rugThemeSwatches().length) {
           <div class="pod-decor-chips">
-            @for (theme of catalog.floorThemes; track theme) {
+            @for (swatch of rugThemeSwatches(); track swatch.id) {
               <button
                 type="button"
                 class="decor-swatch"
-                [class.active]="bridge.doc()?.rug?.theme === theme"
-                (click)="setRugTheme(theme)"
-              >{{ theme }}</button>
+                [class.active]="bridge.doc()?.rug?.theme === swatch.id"
+                [attr.aria-label]="swatch.ariaLabel"
+                (click)="setRugTheme(swatch.id)"
+              >
+                @if (swatch.thumb) {
+                  <img class="decor-swatch-thumb is-rug" [src]="swatch.thumb" alt="" aria-hidden="true" />
+                }
+                <span>{{ swatch.label }}</span>
+              </button>
             }
           </div>
         }
@@ -120,21 +229,37 @@
       <div class="pod-decor-group">
         <button
           type="button"
-          class="decor-swatch"
+          class="decor-swatch decor-toggle"
           [class.active]="bridge.doc()?.hideBaseWallArt"
           (click)="toggleHideBaseWallArt()"
         >{{ bridge.doc()?.hideBaseWallArt ? "Show default wall art" : "Hide default wall art" }}</button>
       </div>
-      <div class="pod-decor-grid">
-        @for (opt of wallOptions(); track opt.id) {
-          <button
-            type="button"
-            class="decor-item"
-            [class.active]="bridge.activeTool()?.object === opt.id"
-            (click)="pickWallTool(opt)"
-          >{{ opt.label }}</button>
-        }
-      </div>
+      @for (group of wallGroups(); track group.id) {
+        <div class="pod-decor-group">
+          <span class="pod-decor-group-title">{{ group.title }}</span>
+          <div class="pod-decor-grid">
+            @for (card of group.items; track card.key) {
+              <button
+                type="button"
+                class="decor-item"
+                [class.active]="isToolActive(group.kind, card)"
+                [attr.aria-label]="card.ariaLabel"
+                [attr.aria-pressed]="isToolActive(group.kind, card) ? 'true' : 'false'"
+                [attr.data-object]="card.object"
+                [attr.data-variant]="card.variant ?? null"
+                (click)="pickCard(group.kind, card)"
+              >
+                @if (card.thumb) {
+                  <span class="decor-thumb-frame is-wall">
+                    <img class="decor-thumb" [src]="card.thumb" alt="" aria-hidden="true" />
+                  </span>
+                }
+                <span class="decor-item-label">{{ card.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
     }
 
     @if (bridge.tab() === "style") {
@@ -147,13 +272,19 @@
             [class.active]="!bridge.doc()?.baseChairAccent"
             (click)="setBaseChairAccent(null)"
           >Default</button>
-          @for (accent of catalog.accentKeys; track accent) {
+          @for (swatch of chairAccentCards(); track swatch.id) {
             <button
               type="button"
               class="decor-swatch"
-              [class.active]="bridge.doc()?.baseChairAccent === accent"
-              (click)="setBaseChairAccent(accent)"
-            >{{ accent }}</button>
+              [class.active]="bridge.doc()?.baseChairAccent === swatch.id"
+              [attr.aria-label]="swatch.ariaLabel"
+              (click)="setBaseChairAccent(swatch.id)"
+            >
+              @if (swatch.thumb) {
+                <img class="decor-swatch-thumb" [src]="swatch.thumb" alt="" aria-hidden="true" />
+              }
+              <span>{{ swatch.label }}</span>
+            </button>
           }
         </div>
       </div>
@@ -161,18 +292,27 @@
         <span class="pod-decor-group-title">Base plant</span>
         <button
           type="button"
-          class="decor-swatch"
+          class="decor-swatch decor-toggle"
           [class.active]="bridge.doc()?.hideBasePlant"
           (click)="toggleHideBasePlant()"
         >{{ bridge.doc()?.hideBasePlant ? "Show base plant" : "Hide base plant" }}</button>
-        <div class="pod-decor-chips">
-          @for (variant of catalog.plantVariants; track variant) {
+        <div class="pod-decor-grid is-compact">
+          @for (card of basePlantCards(); track card.id) {
             <button
               type="button"
-              class="decor-swatch"
-              [class.active]="bridge.doc()?.basePlantVariant === variant"
-              (click)="setBasePlantVariant(variant)"
-            >{{ variant }}</button>
+              class="decor-item is-compact"
+              [class.active]="bridge.doc()?.basePlantVariant === card.id"
+              [attr.aria-label]="card.ariaLabel"
+              [attr.aria-pressed]="bridge.doc()?.basePlantVariant === card.id ? 'true' : 'false'"
+              (click)="setBasePlantVariant(card.id)"
+            >
+              @if (card.thumb) {
+                <span class="decor-thumb-frame">
+                  <img class="decor-thumb" [src]="card.thumb" alt="" aria-hidden="true" />
+                </span>
+              }
+              <span class="decor-item-label">{{ card.label }}</span>
+            </button>
           }
         </div>
       </div>
@@ -191,29 +331,62 @@
           }
         </div>
       }
-      <div class="pod-decor-grid">
-        @for (opt of deskOptions; track opt.id) {
-          <button
-            type="button"
-            class="decor-item"
-            [class.active]="bridge.activeTool()?.object === opt.id"
-            (click)="pickDeskTool(opt)"
-          >{{ opt.label }}</button>
-        }
-      </div>
+      @for (group of deskGroups(); track group.id) {
+        <div class="pod-decor-group">
+          <span class="pod-decor-group-title">{{ group.title }}</span>
+          <div class="pod-decor-grid">
+            @for (card of group.items; track card.key) {
+              <button
+                type="button"
+                class="decor-item"
+                [class.active]="isToolActive(group.kind, card)"
+                [attr.aria-label]="card.ariaLabel"
+                [attr.aria-pressed]="isToolActive(group.kind, card) ? 'true' : 'false'"
+                [attr.data-object]="card.object"
+                [attr.data-variant]="card.variant ?? null"
+                (click)="pickCard(group.kind, card)"
+              >
+                @if (card.thumb) {
+                  <span class="decor-thumb-frame">
+                    <img class="decor-thumb" [src]="card.thumb" alt="" aria-hidden="true" />
+                  </span>
+                }
+                <span class="decor-item-label">{{ card.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
     }
 
     @if (bridge.tab() === "furniture") {
-      <div class="pod-decor-grid">
-        @for (opt of furnitureOptions; track opt.id) {
-          <button
-            type="button"
-            class="decor-item"
-            [class.active]="bridge.activeTool()?.object === opt.id"
-            (click)="pickFurnitureTool(opt)"
-          >{{ opt.label }}</button>
-        }
-      </div>
+      @for (group of furnitureGroups(); track group.id) {
+        <div class="pod-decor-group">
+          <span class="pod-decor-group-title">{{ group.title }}</span>
+          <div class="pod-decor-grid" [class.is-compact]="group.compact">
+            @for (card of group.items; track card.key) {
+              <button
+                type="button"
+                class="decor-item"
+                [class.is-compact]="group.compact"
+                [class.active]="isToolActive(group.kind, card)"
+                [attr.aria-label]="card.ariaLabel"
+                [attr.aria-pressed]="isToolActive(group.kind, card) ? 'true' : 'false'"
+                [attr.data-object]="card.object"
+                [attr.data-variant]="card.variant ?? null"
+                (click)="pickCard(group.kind, card)"
+              >
+                @if (card.thumb) {
+                  <span class="decor-thumb-frame">
+                    <img class="decor-thumb" [src]="card.thumb" alt="" aria-hidden="true" />
+                  </span>
+                }
+                <span class="decor-item-label">{{ card.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
     }
   </div>
 </aside>

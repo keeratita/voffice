@@ -618,6 +618,12 @@ pub struct PodDecorDoc {
     pub hide_base_wall_art: bool,
     #[serde(default, rename = "hideBasePlant")]
     pub hide_base_plant: bool,
+    #[serde(
+        default,
+        rename = "hiddenBaseProps",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub hidden_base_props: Vec<String>,
     #[serde(default)]
     pub wall: Vec<PodWallItemWire>,
     #[serde(default)]
@@ -636,6 +642,7 @@ impl Default for PodDecorDoc {
             base_plant_variant: None,
             hide_base_wall_art: false,
             hide_base_plant: false,
+            hidden_base_props: Vec::new(),
             wall: Vec::new(),
             tabletop: Vec::new(),
             ground: Vec::new(),
@@ -3073,6 +3080,7 @@ pub fn golden_fixtures() -> WireFixture {
                     base_plant_variant: Some("snake:celadon".into()),
                     hide_base_wall_art: false,
                     hide_base_plant: false,
+                    hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),
                         object: "framed_print".into(),
@@ -3153,6 +3161,7 @@ pub fn golden_fixtures() -> WireFixture {
                     base_plant_variant: Some("snake:celadon".into()),
                     hide_base_wall_art: false,
                     hide_base_plant: false,
+                    hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),
                         object: "framed_print".into(),

@@ -28,7 +28,9 @@ describe("PodDecorLauncherComponent", () => {
     decor.doc.set(emptyPodDecorDoc());
     decor.open.set(true);
     fixture.detectChanges();
-    await new Promise((r) => setTimeout(r, 30));
+    await import("./pod-decor-panel.component");
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(document.getElementById("podDecorPanel")).not.toBeNull();
 

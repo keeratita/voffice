@@ -1,16 +1,86 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { POD_DECOR_CATALOG } from "../../contracts/pod-decor.generated";
 import { POD_DECOR_BRIDGE, type PodDecorTab } from "./pod-decor-bridge";
+import {
+  carpetThumb,
+  formatVariantLabel,
+  rugThumb,
+  voxelThumb,
+  wallThumb,
+} from "./pod-decor-thumbs";
 
-interface CatalogOption {
-  id: string;
-  label: string;
-  variants?: readonly string[];
-  defaultVariant?: string;
-  accents?: readonly string[];
-  defaultAccent?: string;
-  allowsFacing?: boolean;
+interface SwatchOption {
+  readonly id: string;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly thumb: string | null;
 }
+
+interface InspectorOption {
+  readonly id: string | null;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly active: boolean;
+  readonly thumb: string | null;
+}
+
+interface SelectedInspector {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly thumb: string | null;
+  readonly isWall: boolean;
+  readonly canMove: boolean;
+  readonly canRotate: boolean;
+  readonly facingLabel: string | null;
+  readonly canRemove: boolean;
+  readonly removeLabel: string;
+  readonly isRug: boolean;
+  readonly patternOptions: readonly InspectorOption[];
+  readonly styleLabel: string;
+  readonly styleOptions: readonly InspectorOption[];
+  readonly colorLabel: string;
+  readonly colorOptions: readonly InspectorOption[];
+  readonly isPlant: boolean;
+  readonly currentSpecies: string | null;
+  readonly currentGlaze: string | null;
+  readonly isAccent: boolean;
+  readonly isBaseChair: boolean;
+}
+
+interface DecorCard {
+  readonly key: string;
+  readonly object: string;
+  readonly label: string;
+  readonly ariaLabel: string;
+  readonly variant?: string;
+  readonly accent?: string;
+  readonly allowsFacing?: boolean;
+  readonly thumb: string | null;
+}
+
+interface DecorGroup {
+  readonly id: string;
+  readonly title: string;
+  readonly items: readonly DecorCard[];
+  readonly kind: "wall" | "tabletop" | "ground";
+  readonly compact?: boolean;
+}
+
+const WALL_ORDER = [
+  "framed_print",
+  "pinboard",
+  "wall_clock",
+  "wall_plaque",
+  "wall_shelf",
+  "whiteboard",
+];
+
+const PLANT_SPECIES = Array.from(
+  new Set(POD_DECOR_CATALOG.plantVariants.map((v) => v.split(":")[0]!))
+);
+const PLANT_GLAZES = Array.from(
+  new Set(POD_DECOR_CATALOG.plantVariants.map((v) => v.split(":")[1]!))
+);
 
 @Component({
   selector: "app-pod-decor-panel",
@@ -30,48 +100,680 @@ export class PodDecorPanelComponent {
 
   readonly selectedSupport = signal<string>("");
 
-  readonly wallOptions = computed<CatalogOption[]>(() =>
-    Object.entries(this.catalog.objects)
-      .filter(([id, entry]) => {
-        if (entry.category !== "wall") return false;
-        if (id === "whiteboard" && this.bridge.hasNorthDoor()) return false;
-        return true;
-      })
-      .map(([id, entry]) => ({
-        id,
-        label: entry.label,
-        variants: entry.variants,
-        defaultVariant: entry.defaultVariant,
-      }))
-  );
-
-  readonly deskOptions: readonly CatalogOption[] = Object.entries(this.catalog.objects)
-    .filter(([, entry]) => entry.category === "desk")
-    .map(([id, entry]) => ({
-      id,
-      label: entry.label,
-      variants: entry.variants,
-      defaultVariant: entry.defaultVariant,
-    }));
-
-  readonly furnitureOptions: readonly CatalogOption[] = Object.entries(this.catalog.objects)
-    .filter(([, entry]) => entry.category === "furniture")
-    .map(([id, entry]) => ({
-      id,
-      label: entry.label,
-      variants: entry.variants,
-      defaultVariant: entry.defaultVariant,
-      accents: entry.accents,
-      defaultAccent: entry.defaultAccent,
-      allowsFacing: entry.allowsFacing,
-    }));
-
   readonly activeSupportId = computed(() => {
     const chosen = this.selectedSupport();
     const list = this.bridge.supports();
     if (chosen && list.some((s) => s.id === chosen)) return chosen;
     return this.bridge.baseDeskId() ?? list[0]?.id ?? "";
   });
+
+  readonly inspector = computed<SelectedInspector | null>(() => {
+    const sel = this.bridge.selection();
+    const doc = this.bridge.doc();
+    if (!sel || !doc) return null;
+    const images = this.bridge.worldImages();
+    const fixtures = this.bridge.fixtures();
+    const base = this.bridge.baseProps();
+
+    if (sel.kind === "rug" && doc.rug) {
+      const rug = doc.rug;
+      return {
+        title: "Area rug",
+        subtitle: "Custom · drag or nudge to move",
+        thumb: rugThumb(rug.pattern, rug.theme, images),
+        isWall: false,
+        canMove: true,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: true,
+        removeLabel: "Remove",
+        isRug: true,
+        patternOptions: this.catalog.rugPatterns.map((pattern) => ({
+          id: pattern,
+          label: formatVariantLabel(pattern),
+          ariaLabel: `Rug pattern — ${formatVariantLabel(pattern)}`,
+          active: rug.pattern === pattern,
+          thumb: rugThumb(pattern, rug.theme, images),
+        })),
+        styleLabel: "",
+        styleOptions: [],
+        colorLabel: "Color",
+        colorOptions: this.catalog.floorThemes.map((theme) => ({
+          id: theme,
+          label: formatVariantLabel(theme),
+          ariaLabel: `Rug color — ${formatVariantLabel(theme)}`,
+          active: rug.theme === theme,
+          thumb: rugThumb(rug.pattern, theme, images),
+        })),
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    if (sel.kind === "baseChair" && base?.chair) {
+      const currentAccent = doc.baseChairAccent ?? null;
+      const facing = base.chair.facing ?? "south";
+      return {
+        title: base.chair.label,
+        subtitle: "Map default · fixed position",
+        thumb: voxelThumb(
+          "ground",
+          "chair",
+          undefined,
+          currentAccent ?? base.chair.accent,
+          fixtures,
+          facing
+        ),
+        isWall: false,
+        canMove: false,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: false,
+        removeLabel: "Remove",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "",
+        styleOptions: [],
+        colorLabel: "Color",
+        colorOptions: [
+          {
+            id: null,
+            label: "Default",
+            ariaLabel: "Chair color — Default",
+            active: !currentAccent,
+            thumb: voxelThumb("ground", "chair", undefined, base.chair.accent, fixtures, facing),
+          },
+          ...this.catalog.accentKeys.map((accent) => ({
+            id: accent,
+            label: formatVariantLabel(accent),
+            ariaLabel: `Chair color — ${formatVariantLabel(accent)}`,
+            active: currentAccent === accent,
+            thumb: voxelThumb("ground", "chair", undefined, accent, fixtures, facing),
+          })),
+        ],
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: true,
+        isBaseChair: true,
+      };
+    }
+
+    if (sel.kind === "basePlant" && base?.plant) {
+      const currentVariant =
+        doc.basePlantVariant ??
+        base.plant.variant ??
+        this.catalog.objects.plant_small?.defaultVariant ??
+        "fig:clay";
+      const [species = "fig", glaze = "clay"] = currentVariant.split(":");
+      return {
+        title: base.plant.label,
+        subtitle: "Map default · edit to customize",
+        thumb: voxelThumb("ground", "plant_small", currentVariant, undefined, fixtures, "south"),
+        isWall: false,
+        canMove: true,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: true,
+        removeLabel: "Hide",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "Plant style",
+        styleOptions: PLANT_SPECIES.map((sp) => ({
+          id: `${sp}:${glaze}`,
+          label: formatVariantLabel(sp),
+          ariaLabel: `Plant style — ${formatVariantLabel(sp)}`,
+          active: species === sp,
+          thumb: voxelThumb(
+            "ground",
+            "plant_small",
+            `${sp}:${glaze}`,
+            undefined,
+            fixtures,
+            "south"
+          ),
+        })),
+        colorLabel: "Pot color",
+        colorOptions: PLANT_GLAZES.map((gl) => ({
+          id: `${species}:${gl}`,
+          label: formatVariantLabel(gl),
+          ariaLabel: `Pot color — ${formatVariantLabel(gl)}`,
+          active: glaze === gl,
+          thumb: voxelThumb(
+            "ground",
+            "plant_small",
+            `${species}:${gl}`,
+            undefined,
+            fixtures,
+            "south"
+          ),
+        })),
+        isPlant: true,
+        currentSpecies: species,
+        currentGlaze: glaze,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    if (sel.kind === "baseWallArt" && base?.wallArt) {
+      const entry = this.catalog.objects[base.wallArt.object];
+      const currentVariant = base.wallArt.variant ?? entry?.defaultVariant;
+      const variants = entry?.variants ?? [];
+      return {
+        title: base.wallArt.label,
+        subtitle: "Map default · edit to customize",
+        thumb: wallThumb(base.wallArt.object, currentVariant, images),
+        isWall: true,
+        canMove: true,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: true,
+        removeLabel: "Hide",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "Style",
+        styleOptions: variants.map((variant) => ({
+          id: variant,
+          label: formatVariantLabel(variant),
+          ariaLabel: `${base.wallArt!.label} — ${formatVariantLabel(variant)}`,
+          active: currentVariant === variant,
+          thumb: wallThumb(base.wallArt!.object, variant, images),
+        })),
+        colorLabel: "",
+        colorOptions: [],
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    if (sel.kind === "baseTabletop") {
+      const tp = base?.tabletop.find((p) => p.id === sel.id);
+      if (!tp) return null;
+      const entry = this.catalog.objects[tp.object];
+      const currentVariant = tp.variant ?? entry?.defaultVariant;
+      const variants = entry?.variants ?? [];
+      const facing = tp.facing ?? "south";
+      return {
+        title: tp.label,
+        subtitle: "Map default · desk item",
+        thumb: voxelThumb("tabletop", tp.object, currentVariant, undefined, fixtures, facing),
+        isWall: false,
+        canMove: true,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: true,
+        removeLabel: "Hide",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "Style",
+        styleOptions: variants.map((variant) => ({
+          id: variant,
+          label: formatVariantLabel(variant),
+          ariaLabel: `${tp.label} — ${formatVariantLabel(variant)}`,
+          active: currentVariant === variant,
+          thumb: voxelThumb("tabletop", tp.object, variant, undefined, fixtures, facing),
+        })),
+        colorLabel: "",
+        colorOptions: [],
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    if (sel.kind === "wall") {
+      const item = doc.wall?.find((w) => w.id === sel.id);
+      if (!item) return null;
+      const entry = this.catalog.objects[item.object];
+      const label = entry?.label ?? formatVariantLabel(item.object);
+      const currentVariant = item.variant ?? entry?.defaultVariant;
+      const variants = entry?.variants ?? [];
+      return {
+        title: label,
+        subtitle: "Wall item",
+        thumb: wallThumb(item.object, currentVariant, images),
+        isWall: true,
+        canMove: true,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: true,
+        removeLabel: "Remove",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "Style",
+        styleOptions: variants.map((variant) => ({
+          id: variant,
+          label: formatVariantLabel(variant),
+          ariaLabel: `${label} — ${formatVariantLabel(variant)}`,
+          active: currentVariant === variant,
+          thumb: wallThumb(item.object, variant, images),
+        })),
+        colorLabel: "",
+        colorOptions: [],
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    if (sel.kind === "tabletop") {
+      const item = doc.tabletop?.find((t) => t.id === sel.id);
+      if (!item) return null;
+      const entry = this.catalog.objects[item.object];
+      const label = entry?.label ?? formatVariantLabel(item.object);
+      const currentVariant = item.variant ?? entry?.defaultVariant;
+      const variants = entry?.variants ?? [];
+      return {
+        title: label,
+        subtitle: "Desk item",
+        thumb: voxelThumb("tabletop", item.object, currentVariant, undefined, fixtures, "south"),
+        isWall: false,
+        canMove: true,
+        canRotate: false,
+        facingLabel: null,
+        canRemove: true,
+        removeLabel: "Remove",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "Style",
+        styleOptions: variants.map((variant) => ({
+          id: variant,
+          label: formatVariantLabel(variant),
+          ariaLabel: `${label} — ${formatVariantLabel(variant)}`,
+          active: currentVariant === variant,
+          thumb: voxelThumb("tabletop", item.object, variant, undefined, fixtures, "south"),
+        })),
+        colorLabel: "",
+        colorOptions: [],
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    if (sel.kind === "ground") {
+      const item = doc.ground?.find((g) => g.id === sel.id);
+      if (!item) return null;
+      const entry = this.catalog.objects[item.object];
+      const label = entry?.label ?? formatVariantLabel(item.object);
+      const facing = (item.facing ?? "south") as "north" | "south" | "east" | "west";
+      const isPlant = item.object === "plant_small" || item.object === "plant_large";
+      const currentVariant = item.variant ?? entry?.defaultVariant;
+      const currentAccent = item.accent ?? entry?.defaultAccent;
+
+      if (isPlant) {
+        const effective = currentVariant ?? "fig:clay";
+        const [species = "fig", glaze = "clay"] = effective.split(":");
+        return {
+          title: label,
+          subtitle: "Floor item",
+          thumb: voxelThumb("ground", item.object, effective, undefined, fixtures, facing),
+          isWall: false,
+          canMove: true,
+          canRotate: !!entry?.allowsFacing,
+          facingLabel: entry?.allowsFacing ? formatVariantLabel(facing) : null,
+          canRemove: true,
+          removeLabel: "Remove",
+          isRug: false,
+          patternOptions: [],
+          styleLabel: "Plant style",
+          styleOptions: PLANT_SPECIES.map((sp) => ({
+            id: `${sp}:${glaze}`,
+            label: formatVariantLabel(sp),
+            ariaLabel: `Plant style — ${formatVariantLabel(sp)}`,
+            active: species === sp,
+            thumb: voxelThumb("ground", item.object, `${sp}:${glaze}`, undefined, fixtures, facing),
+          })),
+          colorLabel: "Pot color",
+          colorOptions: PLANT_GLAZES.map((gl) => ({
+            id: `${species}:${gl}`,
+            label: formatVariantLabel(gl),
+            ariaLabel: `Pot color — ${formatVariantLabel(gl)}`,
+            active: glaze === gl,
+            thumb: voxelThumb(
+              "ground",
+              item.object,
+              `${species}:${gl}`,
+              undefined,
+              fixtures,
+              facing
+            ),
+          })),
+          isPlant: true,
+          currentSpecies: species,
+          currentGlaze: glaze,
+          isAccent: false,
+          isBaseChair: false,
+        };
+      }
+
+      if (entry?.accents?.length) {
+        return {
+          title: label,
+          subtitle: entry.allowsFacing ? `Floor item · Facing ${facing}` : "Floor item",
+          thumb: voxelThumb("ground", item.object, undefined, currentAccent, fixtures, facing),
+          isWall: false,
+          canMove: true,
+          canRotate: !!entry.allowsFacing,
+          facingLabel: entry.allowsFacing ? formatVariantLabel(facing) : null,
+          canRemove: true,
+          removeLabel: "Remove",
+          isRug: false,
+          patternOptions: [],
+          styleLabel: "",
+          styleOptions: [],
+          colorLabel: "Color",
+          colorOptions: entry.accents.map((accent) => ({
+            id: accent,
+            label: formatVariantLabel(accent),
+            ariaLabel: `${label} color — ${formatVariantLabel(accent)}`,
+            active: currentAccent === accent,
+            thumb: voxelThumb("ground", item.object, undefined, accent, fixtures, facing),
+          })),
+          isPlant: false,
+          currentSpecies: null,
+          currentGlaze: null,
+          isAccent: true,
+          isBaseChair: false,
+        };
+      }
+
+      const variants = entry?.variants ?? [];
+      return {
+        title: label,
+        subtitle: entry?.allowsFacing ? `Floor item · Facing ${facing}` : "Floor item",
+        thumb: voxelThumb("ground", item.object, currentVariant, currentAccent, fixtures, facing),
+        isWall: false,
+        canMove: true,
+        canRotate: !!entry?.allowsFacing,
+        facingLabel: entry?.allowsFacing ? formatVariantLabel(facing) : null,
+        canRemove: true,
+        removeLabel: "Remove",
+        isRug: false,
+        patternOptions: [],
+        styleLabel: "Style",
+        styleOptions: variants.map((variant) => ({
+          id: variant,
+          label: formatVariantLabel(variant),
+          ariaLabel: `${label} — ${formatVariantLabel(variant)}`,
+          active: currentVariant === variant,
+          thumb: voxelThumb("ground", item.object, variant, undefined, fixtures, facing),
+        })),
+        colorLabel: "",
+        colorOptions: [],
+        isPlant: false,
+        currentSpecies: null,
+        currentGlaze: null,
+        isAccent: false,
+        isBaseChair: false,
+      };
+    }
+
+    return null;
+  });
+
+  readonly carpetSwatches = computed<readonly SwatchOption[]>(() => {
+    if (this.bridge.tab() !== "floor") return [];
+    const images = this.bridge.worldImages();
+    return this.catalog.floorThemes.map((theme) => ({
+      id: theme,
+      label: formatVariantLabel(theme),
+      ariaLabel: `Carpet theme — ${formatVariantLabel(theme)}`,
+      thumb: carpetThumb(theme, images),
+    }));
+  });
+
+  readonly rugPatternCards = computed<readonly SwatchOption[]>(() => {
+    if (this.bridge.tab() !== "floor") return [];
+    const images = this.bridge.worldImages();
+    const doc = this.bridge.doc();
+    const previewTheme = doc?.rug?.theme ?? doc?.floorTheme ?? "coral";
+    return this.catalog.rugPatterns.map((pattern) => ({
+      id: pattern,
+      label: formatVariantLabel(pattern),
+      ariaLabel: `Area rug — ${formatVariantLabel(pattern)}`,
+      thumb: rugThumb(pattern, previewTheme, images),
+    }));
+  });
+
+  readonly rugThemeSwatches = computed<readonly SwatchOption[]>(() => {
+    if (this.bridge.tab() !== "floor") return [];
+    const rug = this.bridge.doc()?.rug;
+    if (!rug) return [];
+    const images = this.bridge.worldImages();
+    return this.catalog.floorThemes.map((theme) => ({
+      id: theme,
+      label: formatVariantLabel(theme),
+      ariaLabel: `Rug color — ${formatVariantLabel(theme)}`,
+      thumb: rugThumb(rug.pattern, theme, images),
+    }));
+  });
+
+  readonly wallGroups = computed<readonly DecorGroup[]>(() => {
+    if (this.bridge.tab() !== "wall") return [];
+    const images = this.bridge.worldImages();
+    const hideWhiteboard = this.bridge.hasNorthDoor();
+    const entries = Object.entries(this.catalog.objects)
+      .filter(([id, entry]) => {
+        if (entry.category !== "wall") return false;
+        if (id === "whiteboard" && hideWhiteboard) return false;
+        return true;
+      })
+      .sort(([aId, a], [bId, b]) => {
+        const ai = WALL_ORDER.indexOf(aId);
+        const bi = WALL_ORDER.indexOf(bId);
+        if (ai !== -1 && bi !== -1) return ai - bi;
+        if (ai !== -1) return -1;
+        if (bi !== -1) return 1;
+        return a.label.localeCompare(b.label);
+      });
+
+    return entries.map(([id, entry]) => {
+      const variants = entry.variants?.length ? entry.variants : [entry.defaultVariant];
+      const items: DecorCard[] = variants.map((variant) => {
+        const variantLabel = variant ? formatVariantLabel(variant) : entry.label;
+        return {
+          key: `${id}:${variant ?? ""}`,
+          object: id,
+          label: variant ? variantLabel : entry.label,
+          ariaLabel: variant ? `${entry.label} — ${variantLabel}` : entry.label,
+          variant,
+          thumb: wallThumb(id, variant, images),
+        };
+      });
+      return { id, title: entry.label, kind: "wall", items };
+    });
+  });
+
+  readonly chairAccentCards = computed<readonly SwatchOption[]>(() => {
+    if (this.bridge.tab() !== "style") return [];
+    const fixtures = this.bridge.fixtures();
+    return this.catalog.accentKeys.map((accent) => ({
+      id: accent,
+      label: formatVariantLabel(accent),
+      ariaLabel: `Pod chair accent — ${formatVariantLabel(accent)}`,
+      thumb: voxelThumb("ground", "chair", undefined, accent, fixtures, "south"),
+    }));
+  });
+
+  readonly basePlantCards = computed<readonly SwatchOption[]>(() => {
+    if (this.bridge.tab() !== "style") return [];
+    const fixtures = this.bridge.fixtures();
+    return this.catalog.plantVariants.map((variant) => ({
+      id: variant,
+      label: formatVariantLabel(variant),
+      ariaLabel: `Base plant — ${formatVariantLabel(variant)}`,
+      thumb: voxelThumb("ground", "plant_small", variant, undefined, fixtures, "south"),
+    }));
+  });
+
+  readonly deskGroups = computed<readonly DecorGroup[]>(() => {
+    if (this.bridge.tab() !== "desk") return [];
+    const fixtures = this.bridge.fixtures();
+    const singles: DecorCard[] = [];
+    const variantGroups: DecorGroup[] = [];
+    const entries = Object.entries(this.catalog.objects)
+      .filter(([, entry]) => entry.category === "desk")
+      .sort(([, a], [, b]) => a.label.localeCompare(b.label));
+
+    for (const [id, entry] of entries) {
+      if (entry.variants?.length) {
+        variantGroups.push({
+          id,
+          title: entry.label,
+          kind: "tabletop",
+          items: entry.variants.map((variant) => {
+            const variantLabel = formatVariantLabel(variant);
+            return {
+              key: `${id}:${variant}`,
+              object: id,
+              label: variantLabel,
+              ariaLabel: `${entry.label} — ${variantLabel}`,
+              variant,
+              thumb: voxelThumb("tabletop", id, variant, undefined, fixtures, "south"),
+            };
+          }),
+        });
+      } else {
+        singles.push({
+          key: id,
+          object: id,
+          label: entry.label,
+          ariaLabel: entry.label,
+          variant: entry.defaultVariant,
+          thumb: voxelThumb("tabletop", id, entry.defaultVariant, undefined, fixtures, "south"),
+        });
+      }
+    }
+
+    const groups: DecorGroup[] = [];
+    if (singles.length) {
+      groups.push({ id: "desk_items", title: "Desk items", kind: "tabletop", items: singles });
+    }
+    return groups.concat(variantGroups);
+  });
+
+  readonly furnitureGroups = computed<readonly DecorGroup[]>(() => {
+    if (this.bridge.tab() !== "furniture") return [];
+    const fixtures = this.bridge.fixtures();
+    const singles: DecorCard[] = [];
+    const accentGroups: DecorGroup[] = [];
+    const variantGroups: DecorGroup[] = [];
+    const plantGroups: DecorGroup[] = [];
+    const entries = Object.entries(this.catalog.objects)
+      .filter(([, entry]) => entry.category === "furniture")
+      .sort(([, a], [, b]) => a.label.localeCompare(b.label));
+
+    for (const [id, entry] of entries) {
+      if (entry.accents?.length) {
+        accentGroups.push({
+          id,
+          title: entry.label,
+          kind: "ground",
+          items: entry.accents.map((accent) => {
+            const accentLabel = formatVariantLabel(accent);
+            return {
+              key: `${id}:accent:${accent}`,
+              object: id,
+              label: accentLabel,
+              ariaLabel: `${entry.label} — ${accentLabel}`,
+              accent,
+              allowsFacing: entry.allowsFacing,
+              thumb: voxelThumb("ground", id, undefined, accent, fixtures, "south"),
+            };
+          }),
+        });
+      } else if (entry.variants?.length) {
+        const isPlant = id === "plant_large" || id === "plant_small";
+        const group: DecorGroup = {
+          id,
+          title: entry.label,
+          kind: "ground",
+          compact: isPlant,
+          items: entry.variants.map((variant) => {
+            const variantLabel = formatVariantLabel(variant);
+            return {
+              key: `${id}:${variant}`,
+              object: id,
+              label: variantLabel,
+              ariaLabel: `${entry.label} — ${variantLabel}`,
+              variant,
+              allowsFacing: entry.allowsFacing,
+              thumb: voxelThumb("ground", id, variant, undefined, fixtures, "south"),
+            };
+          }),
+        };
+        if (isPlant) plantGroups.push(group);
+        else variantGroups.push(group);
+      } else {
+        singles.push({
+          key: id,
+          object: id,
+          label: entry.label,
+          ariaLabel: entry.label,
+          variant: entry.defaultVariant,
+          accent: entry.defaultAccent,
+          allowsFacing: entry.allowsFacing,
+          thumb: voxelThumb(
+            "ground",
+            id,
+            entry.defaultVariant,
+            entry.defaultAccent,
+            fixtures,
+            "south"
+          ),
+        });
+      }
+    }
+
+    const groups: DecorGroup[] = [];
+    if (singles.length) {
+      groups.push({ id: "essentials", title: "Essentials", kind: "ground", items: singles });
+    }
+    return groups.concat(accentGroups, variantGroups, plantGroups);
+  });
+
+  setInspectorPattern(pattern: string | null, active = false): void {
+    if (active || !pattern) return;
+    this.bridge.updateDoc((doc) => (doc.rug ? { ...doc, rug: { ...doc.rug, pattern } } : doc));
+  }
+
+  setInspectorStyle(value: string | null, active = false): void {
+    if (active || value === null) return;
+    this.bridge.updateSelected({ variant: value });
+  }
+
+  setInspectorColor(value: string | null, ins: SelectedInspector, active = false): void {
+    if (active) return;
+    if (ins.isRug) {
+      if (!value) return;
+      this.bridge.updateDoc((doc) =>
+        doc.rug ? { ...doc, rug: { ...doc.rug, theme: value } } : doc
+      );
+      return;
+    }
+    if (ins.isPlant) {
+      if (!value) return;
+      this.bridge.updateSelected({ variant: value });
+      return;
+    }
+    if (ins.isAccent) {
+      this.bridge.updateSelected({ accent: value });
+    }
+  }
 
   setFloorTheme(theme: string | null): void {
     this.bridge.updateDoc((doc) => ({ ...doc, floorTheme: theme }));
@@ -108,31 +810,22 @@ export class PodDecorPanelComponent {
     this.bridge.updateDoc((doc) => ({ ...doc, hideBasePlant: !doc.hideBasePlant }));
   }
 
-  pickWallTool(opt: CatalogOption, variant?: string): void {
-    this.bridge.selectTool({
-      kind: "wall",
-      object: opt.id,
-      variant: variant ?? opt.defaultVariant,
-    });
+  isToolActive(kind: "wall" | "tabletop" | "ground", card: DecorCard): boolean {
+    const tool = this.bridge.activeTool();
+    if (!tool || tool.kind !== kind || tool.object !== card.object) return false;
+    return (
+      (tool.variant ?? undefined) === card.variant && (tool.accent ?? undefined) === card.accent
+    );
   }
 
-  pickDeskTool(opt: CatalogOption, variant?: string): void {
-    const support = this.activeSupportId();
+  pickCard(kind: "wall" | "tabletop" | "ground", card: DecorCard): void {
     this.bridge.selectTool({
-      kind: "tabletop",
-      object: opt.id,
-      variant: variant ?? opt.defaultVariant,
-      support: support || undefined,
-    });
-  }
-
-  pickFurnitureTool(opt: CatalogOption, variant?: string, accent?: string): void {
-    this.bridge.selectTool({
-      kind: "ground",
-      object: opt.id,
-      variant: variant ?? opt.defaultVariant,
-      accent: accent ?? opt.defaultAccent,
-      facing: opt.allowsFacing ? "south" : undefined,
+      kind,
+      object: card.object,
+      variant: card.variant,
+      accent: card.accent,
+      facing: kind === "ground" && card.allowsFacing ? "south" : undefined,
+      support: kind === "tabletop" ? this.activeSupportId() || undefined : undefined,
     });
   }
 }

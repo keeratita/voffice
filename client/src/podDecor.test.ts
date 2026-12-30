@@ -102,4 +102,31 @@ describe("podDecor contract & geometry parity", () => {
     expect(occupied.ok).toBe(false);
     expect(occupied.code).toBe("pod_decor_occupied");
   });
+
+  it("extracts pod tabletop props and validates hiddenBaseProps", () => {
+    const pod1 = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
+    const base = extractPodBaseProps(pod1, FIXTURES);
+    expect(base.tabletop.some((p) => p.id === "pod1_desk_mug")).toBe(true);
+    expect(
+      validatePodDecor(
+        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod1_desk_mug"] },
+        pod1,
+        base
+      ).ok
+    ).toBe(true);
+    expect(
+      validatePodDecor(
+        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod2_desk_mug"] },
+        pod1,
+        base
+      ).ok
+    ).toBe(false);
+    expect(
+      validatePodDecor(
+        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod1_desk_mug", "pod1_desk_mug"] },
+        pod1,
+        base
+      ).ok
+    ).toBe(false);
+  });
 });

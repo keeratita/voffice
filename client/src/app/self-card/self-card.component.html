@@ -218,6 +218,7 @@
     ></video>
     @if (bridge.sharePreviewCollapsed()) {
       <div id="sharePreviewCollapsedBar" class="share-preview-collapsed-bar" role="group" aria-label="Collapsed screen share">
+        <span class="live-dot" aria-hidden="true"></span>
         <span class="share-preview-audience">Sharing</span>
         <span class="share-preview-audience">· {{ watchingLabel() }}</span>
         @if (requestCount() > 0) {
@@ -234,13 +235,19 @@
       </div>
     } @else {
       <div class="share-preview-head">
-        <span id="sharePreviewLabel">Your screen</span>
-        <span id="sharePreviewAudience" class="share-preview-audience" role="status" aria-live="polite">{{ shareAudienceLabel() }}</span>
+        <div class="share-preview-head-meta">
+          <span class="share-preview-title-row">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="sharePreviewLabel">Your screen</span>
+          </span>
+          <span id="sharePreviewAudience" class="share-preview-audience" role="status" aria-live="polite">{{ shareAudienceLabel() }}</span>
+        </div>
         <button
           id="sharePreviewCollapse"
           class="icon-btn share-preview-collapse"
           type="button"
           aria-label="Collapse screen preview"
+          title="Collapse preview"
           (click)="collapsePreview()"
         >▾</button>
       </div>

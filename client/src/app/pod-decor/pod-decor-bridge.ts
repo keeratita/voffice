@@ -55,6 +55,7 @@ export interface PodDecorHandlers {
   close(): void;
   setTab(tab: PodDecorTab): void;
   selectTool(tool: PodDecorPlacementTool | null): void;
+  rotateActiveTool(): void;
   updateDoc(updater: (doc: PodDecorDoc) => PodDecorDoc): void;
   updateSelected(patch: PodDecorSelectedPatch): void;
   clearSelection(): void;
@@ -111,6 +112,10 @@ export class PodDecorBridge {
   selectTool(tool: PodDecorPlacementTool | null): void {
     this.activeTool.set(tool);
     this.handlers.selectTool?.(tool);
+  }
+
+  rotateActiveTool(): void {
+    this.handlers.rotateActiveTool?.();
   }
 
   updateDoc(updater: (doc: PodDecorDoc) => PodDecorDoc): void {

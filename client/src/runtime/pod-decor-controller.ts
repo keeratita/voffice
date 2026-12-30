@@ -101,6 +101,11 @@ export class PodDecorController {
       this.redo();
       return;
     }
+    if (ev.key.toLowerCase() === "r" && this.activeTool) {
+      ev.preventDefault();
+      this.rotateActiveTool();
+      return;
+    }
     if (!this.selection) return;
     if (ev.key === "Delete" || ev.key === "Backspace") {
       ev.preventDefault();
@@ -134,6 +139,7 @@ export class PodDecorController {
         podDecorBridge.selection.set(null);
         this.refreshGhost();
       },
+      rotateActiveTool: () => this.rotateActiveTool(),
       updateDoc: (updater) => {
         if (!this.draftDoc) return;
         const next = updater(clonePodDecorDoc(this.draftDoc));
@@ -603,6 +609,20 @@ export class PodDecorController {
       ];
       if (this.commitDoc(next)) this.setSelection({ kind: "tabletop", id });
     }
+  }
+
+  rotateActiveTool(): void {
+    if (!this.activeTool) return;
+    const meta = POD_DECOR_CATALOG.objects[this.activeTool.object];
+    if (!meta?.allowsFacing) return;
+    const idx = FACING_ORDER.indexOf(
+      (this.activeTool.facing ?? "south") as (typeof FACING_ORDER)[number]
+    );
+    const nextTool: PodDecorPlacementTool = {
+      ...this.activeTool,
+      facing: FACING_ORDER[(idx + 1) % FACING_ORDER.length],
+    };
+    this.setTool(nextTool);
   }
 
   rotateSelected(): void {

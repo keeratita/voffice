@@ -47,6 +47,25 @@ interface SelectedInspector {
   readonly isBaseChair: boolean;
 }
 
+interface PlacingBanner {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly thumb: string | null;
+  readonly isWall: boolean;
+  readonly canRotate: boolean;
+  readonly facingLabel: string | null;
+}
+
+interface PlantComposer {
+  readonly id: "plant_large" | "plant_small";
+  readonly title: string;
+  readonly active: boolean;
+  readonly variant: string;
+  readonly thumb: string | null;
+  readonly species: readonly InspectorOption[];
+  readonly glazes: readonly InspectorOption[];
+}
+
 interface DecorCard {
   readonly key: string;
   readonly object: string;
@@ -99,12 +118,53 @@ export class PodDecorPanelComponent {
   ];
 
   readonly selectedSupport = signal<string>("");
+  readonly catalogQuery = signal<string>("");
+  readonly plantDraft = signal<Record<"plant_large" | "plant_small", string>>({
+    plant_large: POD_DECOR_CATALOG.objects.plant_large?.defaultVariant ?? "snake:celadon",
+    plant_small: POD_DECOR_CATALOG.objects.plant_small?.defaultVariant ?? "fig:clay",
+  });
 
   readonly activeSupportId = computed(() => {
     const chosen = this.selectedSupport();
     const list = this.bridge.supports();
     if (chosen && list.some((s) => s.id === chosen)) return chosen;
     return this.bridge.baseDeskId() ?? list[0]?.id ?? "";
+  });
+
+  readonly statusTone = computed<"busy" | "ok" | "warn">(() => {
+    if (this.bridge.saving()) return "busy";
+    const msg = this.bridge.statusMessage();
+    if (!msg || msg.startsWith("Saved") || msg.startsWith("Click")) return "ok";
+    return "warn";
+  });
+
+  readonly placingBanner = computed<PlacingBanner | null>(() => {
+    const tool = this.bridge.activeTool();
+    if (!tool) return null;
+    const entry = this.catalog.objects[tool.object];
+    const label = entry?.label ?? formatVariantLabel(tool.object);
+    const detailRaw = tool.accent ?? tool.variant;
+    const title = detailRaw ? `${label} · ${formatVariantLabel(detailRaw)}` : label;
+    const images = this.bridge.worldImages();
+    const fixtures = this.bridge.fixtures();
+    const facing = (tool.facing ?? "south") as "north" | "south" | "east" | "west";
+    const thumb =
+      tool.kind === "wall"
+        ? wallThumb(tool.object, tool.variant, images)
+        : voxelThumb(tool.kind, tool.object, tool.variant, tool.accent, fixtures, facing);
+    return {
+      title,
+      subtitle:
+        tool.kind === "wall"
+          ? "Click on the north wall · Esc to cancel"
+          : tool.kind === "tabletop"
+            ? "Click on the desk surface · Esc to cancel"
+            : "Click inside your pod · Esc to cancel",
+      thumb,
+      isWall: tool.kind === "wall",
+      canRotate: tool.kind === "ground" && !!entry?.allowsFacing,
+      facingLabel: entry?.allowsFacing ? formatVariantLabel(facing) : null,
+    };
   });
 
   readonly inspector = computed<SelectedInspector | null>(() => {
@@ -467,7 +527,7 @@ export class PodDecorPanelComponent {
           thumb: voxelThumb("ground", item.object, undefined, currentAccent, fixtures, facing),
           isWall: false,
           canMove: true,
-          canRotate: !!entry.allowsFacing,
+          canRotate: !!entry?.allowsFacing,
           facingLabel: entry.allowsFacing ? formatVariantLabel(facing) : null,
           canRemove: true,
           removeLabel: "Remove",
@@ -609,19 +669,46 @@ export class PodDecorPanelComponent {
     }));
   });
 
-  readonly basePlantCards = computed<readonly SwatchOption[]>(() => {
-    if (this.bridge.tab() !== "style") return [];
+  readonly basePlantState = computed(() => {
+    if (this.bridge.tab() !== "style") return null;
     const fixtures = this.bridge.fixtures();
-    return this.catalog.plantVariants.map((variant) => ({
-      id: variant,
-      label: formatVariantLabel(variant),
-      ariaLabel: `Base plant — ${formatVariantLabel(variant)}`,
-      thumb: voxelThumb("ground", "plant_small", variant, undefined, fixtures, "south"),
-    }));
+    const base = this.bridge.baseProps();
+    const current =
+      this.bridge.doc()?.basePlantVariant ??
+      base?.plant?.variant ??
+      this.catalog.objects.plant_small?.defaultVariant ??
+      "fig:clay";
+    const [species = "fig", glaze = "clay"] = current.split(":");
+    return {
+      variant: current,
+      thumb: voxelThumb("ground", "plant_small", current, undefined, fixtures, "south"),
+      species: PLANT_SPECIES.map((sp) => ({
+        id: `${sp}:${glaze}`,
+        label: formatVariantLabel(sp),
+        ariaLabel: `Base plant style — ${formatVariantLabel(sp)}`,
+        active: species === sp,
+        thumb: voxelThumb("ground", "plant_small", `${sp}:${glaze}`, undefined, fixtures, "south"),
+      })),
+      glazes: PLANT_GLAZES.map((gl) => ({
+        id: `${species}:${gl}`,
+        label: formatVariantLabel(gl),
+        ariaLabel: `Base plant pot — ${formatVariantLabel(gl)}`,
+        active: glaze === gl,
+        thumb: voxelThumb(
+          "ground",
+          "plant_small",
+          `${species}:${gl}`,
+          undefined,
+          fixtures,
+          "south"
+        ),
+      })),
+    };
   });
 
   readonly deskGroups = computed<readonly DecorGroup[]>(() => {
     if (this.bridge.tab() !== "desk") return [];
+    const q = this.catalogQuery().trim().toLowerCase();
     const fixtures = this.bridge.fixtures();
     const singles: DecorCard[] = [];
     const variantGroups: DecorGroup[] = [];
@@ -631,11 +718,8 @@ export class PodDecorPanelComponent {
 
     for (const [id, entry] of entries) {
       if (entry.variants?.length) {
-        variantGroups.push({
-          id,
-          title: entry.label,
-          kind: "tabletop",
-          items: entry.variants.map((variant) => {
+        const items = entry.variants
+          .map((variant) => {
             const variantLabel = formatVariantLabel(variant);
             return {
               key: `${id}:${variant}`,
@@ -645,9 +729,23 @@ export class PodDecorPanelComponent {
               variant,
               thumb: voxelThumb("tabletop", id, variant, undefined, fixtures, "south"),
             };
-          }),
-        });
+          })
+          .filter(
+            (card) =>
+              !q || entry.label.toLowerCase().includes(q) || card.label.toLowerCase().includes(q)
+          );
+        if (items.length) {
+          variantGroups.push({
+            id,
+            title: entry.label,
+            kind: "tabletop",
+            items,
+          });
+        }
       } else {
+        if (q && !entry.label.toLowerCase().includes(q) && !id.toLowerCase().includes(q)) {
+          continue;
+        }
         singles.push({
           key: id,
           object: id,
@@ -668,22 +766,20 @@ export class PodDecorPanelComponent {
 
   readonly furnitureGroups = computed<readonly DecorGroup[]>(() => {
     if (this.bridge.tab() !== "furniture") return [];
+    const q = this.catalogQuery().trim().toLowerCase();
     const fixtures = this.bridge.fixtures();
     const singles: DecorCard[] = [];
     const accentGroups: DecorGroup[] = [];
     const variantGroups: DecorGroup[] = [];
-    const plantGroups: DecorGroup[] = [];
     const entries = Object.entries(this.catalog.objects)
       .filter(([, entry]) => entry.category === "furniture")
       .sort(([, a], [, b]) => a.label.localeCompare(b.label));
 
     for (const [id, entry] of entries) {
+      if (id === "plant_large" || id === "plant_small") continue;
       if (entry.accents?.length) {
-        accentGroups.push({
-          id,
-          title: entry.label,
-          kind: "ground",
-          items: entry.accents.map((accent) => {
+        const items = entry.accents
+          .map((accent) => {
             const accentLabel = formatVariantLabel(accent);
             return {
               key: `${id}:accent:${accent}`,
@@ -694,16 +790,22 @@ export class PodDecorPanelComponent {
               allowsFacing: entry.allowsFacing,
               thumb: voxelThumb("ground", id, undefined, accent, fixtures, "south"),
             };
-          }),
-        });
+          })
+          .filter(
+            (card) =>
+              !q || entry.label.toLowerCase().includes(q) || card.label.toLowerCase().includes(q)
+          );
+        if (items.length) {
+          accentGroups.push({
+            id,
+            title: entry.label,
+            kind: "ground",
+            items,
+          });
+        }
       } else if (entry.variants?.length) {
-        const isPlant = id === "plant_large" || id === "plant_small";
-        const group: DecorGroup = {
-          id,
-          title: entry.label,
-          kind: "ground",
-          compact: isPlant,
-          items: entry.variants.map((variant) => {
+        const items = entry.variants
+          .map((variant) => {
             const variantLabel = formatVariantLabel(variant);
             return {
               key: `${id}:${variant}`,
@@ -714,11 +816,23 @@ export class PodDecorPanelComponent {
               allowsFacing: entry.allowsFacing,
               thumb: voxelThumb("ground", id, variant, undefined, fixtures, "south"),
             };
-          }),
-        };
-        if (isPlant) plantGroups.push(group);
-        else variantGroups.push(group);
+          })
+          .filter(
+            (card) =>
+              !q || entry.label.toLowerCase().includes(q) || card.label.toLowerCase().includes(q)
+          );
+        if (items.length) {
+          variantGroups.push({
+            id,
+            title: entry.label,
+            kind: "ground",
+            items,
+          });
+        }
       } else {
+        if (q && !entry.label.toLowerCase().includes(q) && !id.toLowerCase().includes(q)) {
+          continue;
+        }
         singles.push({
           key: id,
           object: id,
@@ -743,8 +857,78 @@ export class PodDecorPanelComponent {
     if (singles.length) {
       groups.push({ id: "essentials", title: "Essentials", kind: "ground", items: singles });
     }
-    return groups.concat(accentGroups, variantGroups, plantGroups);
+    return groups.concat(accentGroups, variantGroups);
   });
+
+  readonly plantComposers = computed<readonly PlantComposer[]>(() => {
+    if (this.bridge.tab() !== "furniture") return [];
+    const q = this.catalogQuery().trim().toLowerCase();
+    const fixtures = this.bridge.fixtures();
+    const draft = this.plantDraft();
+    const tool = this.bridge.activeTool();
+    const specs: Array<{ id: "plant_large" | "plant_small"; title: string }> = [
+      { id: "plant_large", title: "Large plant" },
+      { id: "plant_small", title: "Small plant" },
+    ];
+    return specs
+      .filter(
+        ({ id, title }) =>
+          !q ||
+          title.toLowerCase().includes(q) ||
+          id.includes(q) ||
+          PLANT_SPECIES.some((sp) => sp.includes(q)) ||
+          PLANT_GLAZES.some((gl) => gl.includes(q))
+      )
+      .map(({ id, title }) => {
+        const variant = draft[id];
+        const [species = "fig", glaze = "clay"] = variant.split(":");
+        return {
+          id,
+          title,
+          active: tool?.kind === "ground" && tool.object === id,
+          variant,
+          thumb: voxelThumb("ground", id, variant, undefined, fixtures, "south"),
+          species: PLANT_SPECIES.map((sp) => ({
+            id: `${sp}:${glaze}`,
+            label: formatVariantLabel(sp),
+            ariaLabel: `${title} style — ${formatVariantLabel(sp)}`,
+            active: species === sp,
+            thumb: voxelThumb("ground", id, `${sp}:${glaze}`, undefined, fixtures, "south"),
+          })),
+          glazes: PLANT_GLAZES.map((gl) => ({
+            id: `${species}:${gl}`,
+            label: formatVariantLabel(gl),
+            ariaLabel: `${title} pot — ${formatVariantLabel(gl)}`,
+            active: glaze === gl,
+            thumb: voxelThumb("ground", id, `${species}:${gl}`, undefined, fixtures, "south"),
+          })),
+        };
+      });
+  });
+
+  onTabClick(tab: PodDecorTab): void {
+    this.catalogQuery.set("");
+    this.bridge.setTab(tab);
+  }
+
+  onSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    this.catalogQuery.set(input?.value ?? "");
+  }
+
+  pickPlantVariant(id: "plant_large" | "plant_small", variant: string | null): void {
+    if (!variant) return;
+    this.plantDraft.update((prev) => ({ ...prev, [id]: variant }));
+    this.bridge.selectTool({ kind: "ground", object: id, variant });
+  }
+
+  placePlant(composer: PlantComposer): void {
+    this.bridge.selectTool({
+      kind: "ground",
+      object: composer.id,
+      variant: composer.variant,
+    });
+  }
 
   setInspectorPattern(pattern: string | null, active = false): void {
     if (active || !pattern) return;
@@ -799,6 +983,7 @@ export class PodDecorPanelComponent {
   }
 
   setBasePlantVariant(variant: string | null): void {
+    if (!variant) return;
     this.bridge.updateDoc((doc) => ({ ...doc, basePlantVariant: variant }));
   }
 

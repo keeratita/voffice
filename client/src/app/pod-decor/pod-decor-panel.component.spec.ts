@@ -12,6 +12,7 @@ describe("PodDecorPanelComponent", () => {
     bridge.doc.set(emptyPodDecorDoc());
     bridge.statusMessage.set("Saved live");
     const selectTool = vi.fn();
+    const rotateActiveTool = vi.fn();
     const updateSelected = vi.fn();
     const clearSelection = vi.fn();
     const rotateSelected = vi.fn();
@@ -22,6 +23,7 @@ describe("PodDecorPanelComponent", () => {
     const close = vi.fn();
     bridge.register({
       selectTool,
+      rotateActiveTool,
       updateSelected,
       clearSelection,
       rotateSelected,
@@ -41,6 +43,7 @@ describe("PodDecorPanelComponent", () => {
       fixture,
       bridge,
       selectTool,
+      rotateActiveTool,
       updateSelected,
       clearSelection,
       rotateSelected,
@@ -124,8 +127,8 @@ describe("PodDecorPanelComponent", () => {
     expect(el.querySelector('button[data-object="whiteboard"]')).toBeNull();
   });
 
-  it("expands variant and accent cards across Desk, Style, and Furniture tabs", async () => {
-    const { fixture, bridge } = await setup();
+  it("expands variant/accent cards and compact plant composers across Desk, Style, and Furniture tabs", async () => {
+    const { fixture, bridge, selectTool } = await setup();
     const el: HTMLElement = fixture.nativeElement;
 
     bridge.setTab("desk");
@@ -133,16 +136,60 @@ describe("PodDecorPanelComponent", () => {
     expect(el.querySelectorAll('button[data-object="mug"]').length).toBe(5);
     expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(3);
 
+    // Search filters desk items cleanly.
+    const search = el.querySelector(
+      'input[aria-label="Filter decoration items"]'
+    ) as HTMLInputElement;
+    search.value = "mug";
+    search.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('button[data-object="mug"]').length).toBe(5);
+    expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(0);
+    (el.querySelector('button[aria-label="Clear filter"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(3);
+
     bridge.setTab("style");
     fixture.detectChanges();
     expect(el.querySelectorAll('button[aria-label^="Pod chair accent — "]').length).toBe(5);
-    expect(el.querySelectorAll('button[aria-label^="Base plant — "]').length).toBe(32);
+    expect(el.querySelectorAll('button[aria-label^="Base plant style — "]').length).toBe(8);
+    expect(el.querySelectorAll('button[aria-label^="Base plant pot — "]').length).toBe(4);
 
     bridge.setTab("furniture");
     fixture.detectChanges();
     expect(el.querySelectorAll('button[data-object="armchair"]').length).toBe(5);
     expect(el.querySelectorAll('button[data-object="bookshelf"]').length).toBe(4);
-    expect(el.querySelectorAll('button[data-object="plant_small"]').length).toBe(32);
+    expect(el.querySelectorAll('button[aria-label^="Small plant style — "]').length).toBe(8);
+    expect(el.querySelectorAll('button[aria-label^="Small plant pot — "]').length).toBe(4);
+    (
+      el.querySelector('button[aria-label="Small plant style — Fern"]') as HTMLButtonElement
+    ).click();
+    expect(selectTool).toHaveBeenLastCalledWith({
+      kind: "ground",
+      object: "plant_small",
+      variant: "fern:clay",
+    });
+  });
+
+  it("shows the placement banner with pre-rotate and cancel actions", async () => {
+    const { fixture, bridge, rotateActiveTool, selectTool } = await setup();
+    bridge.selectTool({
+      kind: "ground",
+      object: "armchair",
+      accent: "coral",
+      facing: "south",
+    });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector(".pod-decor-placing-title")?.textContent).toContain("Armchair · Coral");
+    const rotateBtn = el.querySelector(
+      'button[aria-label="Rotate item before placing"]'
+    ) as HTMLButtonElement;
+    expect(rotateBtn.textContent).toContain("South");
+    rotateBtn.click();
+    expect(rotateActiveTool).toHaveBeenCalledTimes(1);
+    (el.querySelector('button[aria-label="Cancel placing item"]') as HTMLButtonElement).click();
+    expect(selectTool).toHaveBeenLastCalledWith(null);
   });
 
   it("formats variant labels and degrades safely when images are absent", () => {

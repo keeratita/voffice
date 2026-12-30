@@ -590,6 +590,13 @@ export class OfficeScene {
       g.strokeRect(ghost.lockedDesk.x, ghost.lockedDesk.y, ghost.lockedDesk.w, ghost.lockedDesk.h);
     }
     if (ghost.selectedRect) {
+      g.lineStyle(4, 0x10141a, 0.55);
+      g.strokeRect(
+        ghost.selectedRect.x - 1,
+        ghost.selectedRect.y - 1,
+        ghost.selectedRect.w + 2,
+        ghost.selectedRect.h + 2
+      );
       g.lineStyle(2, 0xf2c94c, 0.95);
       g.strokeRect(
         ghost.selectedRect.x - 1,

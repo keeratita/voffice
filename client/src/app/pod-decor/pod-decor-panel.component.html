@@ -1,15 +1,16 @@
 <aside
   id="podDecorPanel"
   class="pod-decor-panel card"
-  [class.has-selection]="!!inspector()"
+  [class.has-selection]="!!inspector() || !!placingBanner()"
   role="dialog"
   aria-label="Decorate pod"
 >
   <header class="pod-decor-head">
-    <div>
+    <div class="pod-decor-head-meta">
       <h3 class="pod-decor-title">Decorate {{ bridge.podLabel() }}</h3>
-      <span class="pod-decor-status" role="status" aria-live="polite">
-        {{ bridge.saving() ? "Saving…" : bridge.statusMessage() }}
+      <span class="pod-decor-status" [attr.data-tone]="statusTone()" role="status" aria-live="polite">
+        <span class="pd-status-dot" aria-hidden="true"></span>
+        <span>{{ bridge.saving() ? "Saving…" : bridge.statusMessage() }}</span>
       </span>
     </div>
     <div class="pod-decor-head-actions">
@@ -18,6 +19,7 @@
         class="chip-btn"
         [disabled]="!bridge.canUndo()"
         aria-label="Undo decoration change"
+        title="Undo (Ctrl/⌘Z)"
         (click)="bridge.undo()"
       >Undo</button>
       <button
@@ -25,18 +27,21 @@
         class="chip-btn"
         [disabled]="!bridge.canRedo()"
         aria-label="Redo decoration change"
+        title="Redo (Ctrl/⌘⇧Z)"
         (click)="bridge.redo()"
       >Redo</button>
       <button
         type="button"
         class="chip-btn"
         aria-label="Reset pod to default"
+        title="Clear all pod decorations"
         (click)="bridge.resetPod()"
       >Reset</button>
       <button
         type="button"
         class="chip-btn primary"
         aria-label="Done decorating"
+        title="Close decorator (Esc)"
         (click)="bridge.requestClose()"
       >Done</button>
     </div>
@@ -50,10 +55,42 @@
         class="pod-decor-tab"
         [class.active]="bridge.tab() === t.id"
         [attr.aria-selected]="bridge.tab() === t.id ? 'true' : 'false'"
-        (click)="bridge.setTab(t.id)"
+        (click)="onTabClick(t.id)"
       >{{ t.label }}</button>
     }
   </nav>
+
+  @if (placingBanner(); as placing) {
+    <div class="pod-decor-placing" role="status" aria-live="polite">
+      @if (placing.thumb) {
+        <span class="decor-thumb-frame placing-thumb" [class.is-wall]="placing.isWall">
+          <img class="decor-thumb" [src]="placing.thumb" alt="" aria-hidden="true" />
+        </span>
+      }
+      <div class="pod-decor-placing-meta">
+        <strong class="pod-decor-placing-title">Placing: {{ placing.title }}</strong>
+        <span class="pod-decor-placing-sub">{{ placing.subtitle }}</span>
+      </div>
+      <div class="pod-decor-inspector-actions">
+        @if (placing.canRotate) {
+          <button
+            type="button"
+            class="chip-btn"
+            aria-label="Rotate item before placing"
+            title="Rotate (R)"
+            (click)="bridge.rotateActiveTool()"
+          >Rotate{{ placing.facingLabel ? ` · ${placing.facingLabel}` : "" }}</button>
+        }
+        <button
+          type="button"
+          class="chip-btn"
+          aria-label="Cancel placing item"
+          title="Cancel (Esc)"
+          (click)="bridge.selectTool(null)"
+        >Cancel</button>
+      </div>
+    </div>
+  }
 
   <div class="pod-decor-body">
     @if (inspector(); as ins) {
@@ -70,22 +107,22 @@
           </div>
           <div class="pod-decor-inspector-actions">
             @if (ins.canMove) {
-              <button type="button" class="chip-btn" aria-label="Nudge left" (click)="bridge.nudgeSelected(-4, 0)">←</button>
-              <button type="button" class="chip-btn" aria-label="Nudge up" (click)="bridge.nudgeSelected(0, -4)">↑</button>
-              <button type="button" class="chip-btn" aria-label="Nudge down" (click)="bridge.nudgeSelected(0, 4)">↓</button>
-              <button type="button" class="chip-btn" aria-label="Nudge right" (click)="bridge.nudgeSelected(4, 0)">→</button>
+              <button type="button" class="chip-btn" aria-label="Nudge left" title="Arrow Left" (click)="bridge.nudgeSelected(-4, 0)">←</button>
+              <button type="button" class="chip-btn" aria-label="Nudge up" title="Arrow Up" (click)="bridge.nudgeSelected(0, -4)">↑</button>
+              <button type="button" class="chip-btn" aria-label="Nudge down" title="Arrow Down" (click)="bridge.nudgeSelected(0, 4)">↓</button>
+              <button type="button" class="chip-btn" aria-label="Nudge right" title="Arrow Right" (click)="bridge.nudgeSelected(4, 0)">→</button>
             }
             @if (ins.canRotate) {
-              <button type="button" class="chip-btn" aria-label="Rotate selected item" (click)="bridge.rotateSelected()">
+              <button type="button" class="chip-btn" aria-label="Rotate selected item" title="Rotate (R)" (click)="bridge.rotateSelected()">
                 Rotate{{ ins.facingLabel ? ` · ${ins.facingLabel}` : "" }}
               </button>
             }
             @if (ins.canRemove) {
-              <button type="button" class="chip-btn danger" [attr.aria-label]="`${ins.removeLabel} selected item`" (click)="bridge.deleteSelected()">
+              <button type="button" class="chip-btn danger" [attr.aria-label]="`${ins.removeLabel} selected item`" title="Delete / Backspace" (click)="bridge.deleteSelected()">
                 {{ ins.removeLabel }}
               </button>
             }
-            <button type="button" class="chip-btn" aria-label="Close item editor" (click)="bridge.clearSelection()">×</button>
+            <button type="button" class="chip-btn" aria-label="Close item editor" title="Deselect (Esc)" (click)="bridge.clearSelection()">×</button>
           </div>
         </div>
 
@@ -157,7 +194,36 @@
             </div>
           </div>
         }
+
+        @if (ins.canMove || ins.canRotate || ins.canRemove) {
+          <span class="pod-decor-hint">
+            Tip: {{ ins.canRotate ? "R to rotate · " : "" }}{{ ins.canMove ? "Arrows to nudge · " : "" }}{{ ins.canRemove ? "Delete to remove · " : "" }}Esc to close
+          </span>
+        }
       </section>
+    }
+
+    @if (bridge.tab() === "desk" || bridge.tab() === "furniture") {
+      <div class="pod-decor-search">
+        <input
+          type="search"
+          class="pod-decor-search-input"
+          [placeholder]="bridge.tab() === 'desk' ? 'Filter desk items…' : 'Filter furniture or plants…'"
+          aria-label="Filter decoration items"
+          autocomplete="off"
+          spellcheck="false"
+          [value]="catalogQuery()"
+          (input)="onSearchInput($event)"
+        />
+        @if (catalogQuery()) {
+          <button
+            type="button"
+            class="chip-btn"
+            aria-label="Clear filter"
+            (click)="catalogQuery.set('')"
+          >Clear</button>
+        }
+      </div>
     }
 
     @if (bridge.tab() === "floor") {
@@ -288,34 +354,63 @@
           }
         </div>
       </div>
-      <div class="pod-decor-group">
-        <span class="pod-decor-group-title">Base plant</span>
-        <button
-          type="button"
-          class="decor-swatch decor-toggle"
-          [class.active]="bridge.doc()?.hideBasePlant"
-          (click)="toggleHideBasePlant()"
-        >{{ bridge.doc()?.hideBasePlant ? "Show base plant" : "Hide base plant" }}</button>
-        <div class="pod-decor-grid is-compact">
-          @for (card of basePlantCards(); track card.id) {
+      @if (basePlantState(); as plant) {
+        <div class="pod-decor-group pod-decor-plant-box">
+          <div class="pod-decor-plant-head">
+            @if (plant.thumb) {
+              <span class="decor-thumb-frame placing-thumb">
+                <img class="decor-thumb" [src]="plant.thumb" alt="" aria-hidden="true" />
+              </span>
+            }
+            <div class="pod-decor-placing-meta">
+              <span class="pod-decor-group-title">Base plant</span>
+              <span class="pod-decor-inspector-sub">Pick a plant style and pot color</span>
+            </div>
             <button
               type="button"
-              class="decor-item is-compact"
-              [class.active]="bridge.doc()?.basePlantVariant === card.id"
-              [attr.aria-label]="card.ariaLabel"
-              [attr.aria-pressed]="bridge.doc()?.basePlantVariant === card.id ? 'true' : 'false'"
-              (click)="setBasePlantVariant(card.id)"
-            >
-              @if (card.thumb) {
-                <span class="decor-thumb-frame">
-                  <img class="decor-thumb" [src]="card.thumb" alt="" aria-hidden="true" />
-                </span>
-              }
-              <span class="decor-item-label">{{ card.label }}</span>
-            </button>
-          }
+              class="decor-swatch decor-toggle"
+              [class.active]="bridge.doc()?.hideBasePlant"
+              (click)="toggleHideBasePlant()"
+            >{{ bridge.doc()?.hideBasePlant ? "Show base plant" : "Hide base plant" }}</button>
+          </div>
+          <span class="pod-decor-group-title">Plant style</span>
+          <div class="pod-decor-chips">
+            @for (opt of plant.species; track opt.id) {
+              <button
+                type="button"
+                class="decor-swatch"
+                [class.active]="opt.active"
+                [attr.aria-label]="opt.ariaLabel"
+                [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                (click)="setBasePlantVariant(opt.id)"
+              >
+                @if (opt.thumb) {
+                  <img class="decor-swatch-thumb" [src]="opt.thumb" alt="" aria-hidden="true" />
+                }
+                <span>{{ opt.label }}</span>
+              </button>
+            }
+          </div>
+          <span class="pod-decor-group-title">Pot color</span>
+          <div class="pod-decor-chips">
+            @for (opt of plant.glazes; track opt.id) {
+              <button
+                type="button"
+                class="decor-swatch"
+                [class.active]="opt.active"
+                [attr.aria-label]="opt.ariaLabel"
+                [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                (click)="setBasePlantVariant(opt.id)"
+              >
+                @if (opt.thumb) {
+                  <img class="decor-swatch-thumb" [src]="opt.thumb" alt="" aria-hidden="true" />
+                }
+                <span>{{ opt.label }}</span>
+              </button>
+            }
+          </div>
         </div>
-      </div>
+      }
     }
 
     @if (bridge.tab() === "desk") {
@@ -356,6 +451,8 @@
             }
           </div>
         </div>
+      } @empty {
+        <div class="pod-decor-empty">No desk items match “{{ catalogQuery().trim() }}”.</div>
       }
     }
 
@@ -386,6 +483,65 @@
             }
           </div>
         </div>
+      }
+      @for (composer of plantComposers(); track composer.id) {
+        <div class="pod-decor-group pod-decor-plant-box" [attr.data-plant-composer]="composer.id">
+          <div class="pod-decor-plant-head">
+            @if (composer.thumb) {
+              <span class="decor-thumb-frame placing-thumb">
+                <img class="decor-thumb" [src]="composer.thumb" alt="" aria-hidden="true" />
+              </span>
+            }
+            <div class="pod-decor-placing-meta">
+              <span class="pod-decor-group-title">{{ composer.title }}</span>
+              <span class="pod-decor-inspector-sub">Pick style &amp; pot, then click in your pod</span>
+            </div>
+            <button
+              type="button"
+              class="chip-btn"
+              [class.primary]="composer.active"
+              [attr.aria-label]="`Place ${composer.title}`"
+              (click)="placePlant(composer)"
+            >{{ composer.active ? "Placing…" : "Place" }}</button>
+          </div>
+          <div class="pod-decor-chips">
+            @for (opt of composer.species; track opt.id) {
+              <button
+                type="button"
+                class="decor-swatch"
+                [class.active]="opt.active"
+                [attr.aria-label]="opt.ariaLabel"
+                [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                (click)="pickPlantVariant(composer.id, opt.id)"
+              >
+                @if (opt.thumb) {
+                  <img class="decor-swatch-thumb" [src]="opt.thumb" alt="" aria-hidden="true" />
+                }
+                <span>{{ opt.label }}</span>
+              </button>
+            }
+          </div>
+          <div class="pod-decor-chips">
+            @for (opt of composer.glazes; track opt.id) {
+              <button
+                type="button"
+                class="decor-swatch"
+                [class.active]="opt.active"
+                [attr.aria-label]="opt.ariaLabel"
+                [attr.aria-pressed]="opt.active ? 'true' : 'false'"
+                (click)="pickPlantVariant(composer.id, opt.id)"
+              >
+                @if (opt.thumb) {
+                  <img class="decor-swatch-thumb" [src]="opt.thumb" alt="" aria-hidden="true" />
+                }
+                <span>{{ opt.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+      @if (furnitureGroups().length === 0 && plantComposers().length === 0) {
+        <div class="pod-decor-empty">No furniture matches “{{ catalogQuery().trim() }}”.</div>
       }
     }
   </div>

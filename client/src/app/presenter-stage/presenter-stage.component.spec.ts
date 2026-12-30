@@ -503,4 +503,16 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
       bridge.resetSession();
     }
   });
+
+  it("shows the drag-to-pan hint only when zoomed beyond 100%", async () => {
+    bridge.setPresenter({ peerId: "p1", name: "Maya" });
+    bridge.show();
+    await settle();
+
+    expect(root().querySelector(".presenter-pan-hint")).toBeNull();
+    bridge.setZoomLevel(125);
+    await settle();
+    expect(root().querySelector(".presenter-pan-hint")?.textContent?.trim()).toBe("Drag to pan");
+    bridge.resetSession();
+  });
 });

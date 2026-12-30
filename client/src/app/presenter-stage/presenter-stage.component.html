@@ -18,8 +18,12 @@
   <div class="presenter-head">
     <div class="presenter-meta">
       <div class="presenter-title">
+        <span class="live-dot" aria-hidden="true"></span>
         <span id="presenterName" class="presenter-name">{{ presenterName() }}</span>
         <span class="presenter-state">is sharing their screen</span>
+        @if (!minimized() && canDragPan()) {
+          <span class="presenter-pan-hint">Drag to pan</span>
+        }
       </div>
       <div id="presenterAudience" class="presenter-audience" role="status" aria-live="polite">
         {{ audienceHint() }}
@@ -164,6 +168,7 @@
       playsinline
       aria-label="Live screen share"
       (loadedmetadata)="onVideoMetadata($event)"
+      (dblclick)="onVideoDoubleClick()"
       (enterpictureinpicture)="onEnterPip()"
       (leavepictureinpicture)="onLeavePip()"
       (webkitpresentationmodechanged)="onWebkitPresentationChange()"

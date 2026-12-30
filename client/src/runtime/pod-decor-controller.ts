@@ -16,6 +16,7 @@ import { PALETTE } from "../colors";
 import type { Connection } from "../connection";
 import { isTyping } from "../dom";
 import type { Room, Wall } from "../map/types";
+import { accentForProp } from "../map/stack/compose";
 import { decorVariantAssignments } from "../map/stack/decorCatalog";
 import type { LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
 import { STACK_LIFT, STACK_SQUASH } from "../map/stack/volumes";
@@ -333,14 +334,15 @@ export class PodDecorController {
   }
 
   private baseItemMeta(prop: PropFixture, fallbackLabel?: string): PodDecorBaseItemMeta {
-    const assignments = decorVariantAssignments(this.host.fixtures());
+    const fixtures = this.host.fixtures();
+    const assignments = decorVariantAssignments(fixtures);
     const catalogEntry = POD_DECOR_CATALOG.objects[prop.object];
     return {
       id: prop.id,
       object: prop.object,
       label: fallbackLabel ?? catalogEntry?.label ?? prop.object.replace(/_/g, " "),
       variant: prop.variant ?? assignments.get(prop.id) ?? catalogEntry?.defaultVariant,
-      accent: prop.accent ?? catalogEntry?.defaultAccent,
+      accent: prop.accent ?? accentForProp(prop, fixtures)?.accent ?? catalogEntry?.defaultAccent,
       facing: prop.facing,
     };
   }

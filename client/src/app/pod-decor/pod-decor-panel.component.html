@@ -1,13 +1,29 @@
 <aside
+  #panelEl
   id="podDecorPanel"
   class="pod-decor-panel card"
   [class.has-selection]="!!inspector() || !!placingBanner()"
+  [class.is-dragged]="!!panelPos()"
+  [class.is-dragging]="dragging()"
+  [style.left.px]="panelPos()?.x ?? null"
+  [style.top.px]="panelPos()?.y ?? null"
   role="dialog"
   aria-label="Decorate pod"
 >
-  <header class="pod-decor-head">
+  <header
+    class="pod-decor-head"
+    title="Drag to move · double-click to recenter"
+    (pointerdown)="onHeadPointerDown($event)"
+    (pointermove)="onHeadPointerMove($event)"
+    (pointerup)="onHeadPointerUp($event)"
+    (pointercancel)="onHeadPointerUp($event)"
+    (dblclick)="onHeadDoubleClick($event)"
+  >
     <div class="pod-decor-head-meta">
-      <h3 class="pod-decor-title">Decorate {{ bridge.podLabel() }}</h3>
+      <div class="pod-decor-head-title-row">
+        <span class="pod-decor-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <h3 class="pod-decor-title">Decorate {{ bridge.podLabel() }}</h3>
+      </div>
       <span class="pod-decor-status" [attr.data-tone]="statusTone()" role="status" aria-live="polite">
         <span class="pd-status-dot" aria-hidden="true"></span>
         <span>{{ bridge.saving() ? "Saving…" : bridge.statusMessage() }}</span>
@@ -337,7 +353,12 @@
             class="decor-swatch"
             [class.active]="!bridge.doc()?.baseChairAccent"
             (click)="setBaseChairAccent(null)"
-          >Default</button>
+          >
+            @if (baseChairDefaultThumb(); as defThumb) {
+              <img class="decor-swatch-thumb" [src]="defThumb" alt="" aria-hidden="true" />
+            }
+            <span>Default</span>
+          </button>
           @for (swatch of chairAccentCards(); track swatch.id) {
             <button
               type="button"

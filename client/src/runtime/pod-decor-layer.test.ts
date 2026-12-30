@@ -88,4 +88,31 @@ describe("patchPodDecorRect", () => {
       propZ[Math.round(monitor.y) * frame.width + Math.round(monitor.x)]
     ).toBeGreaterThan(POD_EMPTY_Z + 1e8);
   });
+
+  it("keeps each pod's seeded map-default chair accent when baseChairAccent is null", () => {
+    const images = stubImages();
+    const composed = composeStackMap(MAP_DOC, FIXTURES, images, { background: "paperShade" });
+    const before = composed.render();
+    const frame = composed.render();
+    const propZ = new Float32Array(composed.scene.stage.zBuf);
+    const chair = FIXTURES.props.find((p) => p.id === "pod6_chair")!;
+
+    patchPodDecorRect(
+      {
+        doc: MAP_DOC,
+        fixtures: FIXTURES,
+        images,
+        fullScene: composed.scene,
+        mapFrame: frame,
+        mapCanvas: null,
+        propZ,
+      },
+      "pod6",
+      { ...emptyPodDecorDoc(), baseChairAccent: null }
+    );
+
+    const cx = Math.round(chair.x);
+    const cy = Math.round(chair.y - 6);
+    expect(frame.data[cy * frame.width + cx]).toBe(before.data[cy * frame.width + cx]);
+  });
 });

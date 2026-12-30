@@ -94,4 +94,14 @@ describe("PodDecorController review regressions", () => {
     expect(podDecorBridge.selection()).toEqual(lampSel);
     controller.close();
   });
+
+  it("matches the map's seeded default chair accent for pod6 (coral) and pod1 (mint)", () => {
+    const pod6 = makeHarness("pod6");
+    expect(podDecorBridge.baseProps()?.chair?.accent).toBe("coral");
+    pod6.controller.close();
+
+    const pod1 = makeHarness("pod1");
+    expect(podDecorBridge.baseProps()?.chair?.accent).toBe("mint");
+    pod1.controller.close();
+  });
 });

@@ -29,12 +29,46 @@
   max-height: 54vh;
 }
 
+.pod-decor-panel.is-dragged {
+  bottom: auto;
+  transform: none;
+}
+
 .pod-decor-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.pod-decor-panel.is-dragging .pod-decor-head {
+  cursor: grabbing;
+}
+
+.pod-decor-head-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pod-decor-grip {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 3px);
+  gap: 2px;
+  opacity: 0.45;
+  flex: none;
+}
+
+.pod-decor-grip i {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .pod-decor-head-meta {

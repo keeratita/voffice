@@ -192,6 +192,76 @@ describe("PodDecorPanelComponent", () => {
     expect(selectTool).toHaveBeenLastCalledWith(null);
   });
 
+  it("drags the panel by its header, ignores header buttons, and recenters on double-click", async () => {
+    const { fixture } = await setup();
+    const el: HTMLElement = fixture.nativeElement;
+    const panel = el.querySelector("#podDecorPanel") as HTMLElement;
+    const head = el.querySelector(".pod-decor-head") as HTMLElement;
+    const resetBtn = el.querySelector(
+      'button[aria-label="Reset pod to default"]'
+    ) as HTMLButtonElement;
+
+    vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({
+      left: 280,
+      top: 400,
+      width: 600,
+      height: 240,
+      right: 880,
+      bottom: 640,
+      x: 280,
+      y: 400,
+      toJSON: () => ({}),
+    });
+
+    // Pointer down on a header button must not start a drag.
+    resetBtn.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        pointerId: 1,
+        button: 0,
+        clientX: 700,
+        clientY: 420,
+        bubbles: true,
+      })
+    );
+    head.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 1, clientX: 100, clientY: 100, bubbles: true })
+    );
+    fixture.detectChanges();
+    expect(panel.classList.contains("is-dragged")).toBe(false);
+
+    // Dragging the header moves the panel and clamps within viewport.
+    head.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        pointerId: 2,
+        button: 0,
+        clientX: 320,
+        clientY: 420,
+        bubbles: true,
+      })
+    );
+    head.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 2, clientX: 120, clientY: 80, bubbles: true })
+    );
+    fixture.detectChanges();
+    expect(panel.classList.contains("is-dragged")).toBe(true);
+    expect(panel.classList.contains("is-dragging")).toBe(true);
+    expect(panel.style.left).toBe("80px");
+    expect(panel.style.top).toBe("60px");
+
+    head.dispatchEvent(
+      new PointerEvent("pointerup", { pointerId: 2, clientX: 120, clientY: 80, bubbles: true })
+    );
+    fixture.detectChanges();
+    expect(panel.classList.contains("is-dragging")).toBe(false);
+
+    // Double-clicking the header snaps back to default position.
+    head.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    fixture.detectChanges();
+    expect(panel.classList.contains("is-dragged")).toBe(false);
+    expect(panel.style.left).toBe("");
+    expect(panel.style.top).toBe("");
+  });
+
   it("formats variant labels and degrades safely when images are absent", () => {
     expect(formatVariantLabel("fig:clay")).toBe("Fig · Clay");
     expect(formatVariantLabel("all_hands")).toBe("All hands");

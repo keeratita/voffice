@@ -1,4 +1,12 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import {
+  Component,
+  computed,
+  DestroyRef,
+  type ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
 import { POD_DECOR_CATALOG } from "../../contracts/pod-decor.generated";
 import { POD_DECOR_BRIDGE, type PodDecorTab } from "./pod-decor-bridge";
 import {
@@ -108,6 +116,7 @@ const PLANT_GLAZES = Array.from(
 })
 export class PodDecorPanelComponent {
   readonly bridge = inject(POD_DECOR_BRIDGE);
+  private readonly destroyRef = inject(DestroyRef);
   readonly catalog = POD_DECOR_CATALOG;
   readonly tabs: Array<{ id: PodDecorTab; label: string }> = [
     { id: "floor", label: "Floor" },
@@ -117,12 +126,113 @@ export class PodDecorPanelComponent {
     { id: "furniture", label: "Furniture" },
   ];
 
+  private readonly panelEl = viewChild<ElementRef<HTMLElement>>("panelEl");
   readonly selectedSupport = signal<string>("");
   readonly catalogQuery = signal<string>("");
+  readonly panelPos = signal<{ x: number; y: number } | null>(null);
+  readonly dragging = signal(false);
+  private dragState: {
+    pointerId: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    height: number;
+  } | null = null;
+  private readonly onResize = (): void => {
+    const pos = this.panelPos();
+    const el = this.panelEl()?.nativeElement;
+    if (!pos || !el) return;
+    const rect = el.getBoundingClientRect();
+    this.panelPos.set(this.clampPanelPos(pos.x, pos.y, rect.width, rect.height));
+  };
   readonly plantDraft = signal<Record<"plant_large" | "plant_small", string>>({
     plant_large: POD_DECOR_CATALOG.objects.plant_large?.defaultVariant ?? "snake:celadon",
     plant_small: POD_DECOR_CATALOG.objects.plant_small?.defaultVariant ?? "fig:clay",
   });
+
+  constructor() {
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", this.onResize);
+      this.destroyRef.onDestroy(() => window.removeEventListener("resize", this.onResize));
+    }
+  }
+
+  private clampPanelPos(
+    x: number,
+    y: number,
+    width: number,
+    height: number
+  ): { x: number; y: number } {
+    const pad = 8;
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 720;
+    const maxX = Math.max(pad, vw - width - pad);
+    const maxY = Math.max(pad, vh - height - pad);
+    return {
+      x: Math.round(Math.max(pad, Math.min(maxX, x))),
+      y: Math.round(Math.max(pad, Math.min(maxY, y))),
+    };
+  }
+
+  onHeadPointerDown(event: PointerEvent): void {
+    if (event.button > 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, input, a, select, textarea")) return;
+    const el = this.panelEl()?.nativeElement;
+    const head = event.currentTarget as HTMLElement | null;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    this.dragState = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    this.dragging.set(true);
+    if (head && typeof head.setPointerCapture === "function") {
+      try {
+        head.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic pointer events in tests may not be active.
+      }
+    }
+    event.preventDefault();
+  }
+
+  onHeadPointerMove(event: PointerEvent): void {
+    const drag = this.dragState;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    this.panelPos.set(
+      this.clampPanelPos(
+        event.clientX - drag.offsetX,
+        event.clientY - drag.offsetY,
+        drag.width,
+        drag.height
+      )
+    );
+  }
+
+  onHeadPointerUp(event: PointerEvent): void {
+    const drag = this.dragState;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    this.dragState = null;
+    this.dragging.set(false);
+    const head = event.currentTarget as HTMLElement | null;
+    if (head && typeof head.releasePointerCapture === "function") {
+      try {
+        head.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic release errors.
+      }
+    }
+  }
+
+  onHeadDoubleClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, input, a, select, textarea")) return;
+    this.panelPos.set(null);
+  }
 
   readonly activeSupportId = computed(() => {
     const chosen = this.selectedSupport();
@@ -656,6 +766,19 @@ export class PodDecorPanelComponent {
       });
       return { id, title: entry.label, kind: "wall", items };
     });
+  });
+
+  readonly baseChairDefaultThumb = computed<string | null>(() => {
+    if (this.bridge.tab() !== "style") return null;
+    const chair = this.bridge.baseProps()?.chair;
+    return voxelThumb(
+      "ground",
+      "chair",
+      undefined,
+      chair?.accent,
+      this.bridge.fixtures(),
+      chair?.facing ?? "south"
+    );
   });
 
   readonly chairAccentCards = computed<readonly SwatchOption[]>(() => {

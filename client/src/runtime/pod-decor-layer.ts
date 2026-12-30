@@ -15,6 +15,7 @@ import {
   paintRug,
   paintWallFixture,
 } from "../map/stack/backdrop";
+import { accentForProp } from "../map/stack/compose";
 import { resolveDecorVariant } from "../map/stack/decorCatalog";
 import {
   accentArmchairVolume,
@@ -231,6 +232,7 @@ export function patchPodDecorRect(
   }
   if (base.chair) {
     const lp = toLocalRoomProp(base.chair, room);
+    const defaultAccent = accentForProp(base.chair, target.fixtures)?.accent;
     placeGround(
       lp.id,
       lp.object,
@@ -241,7 +243,7 @@ export function patchPodDecorRect(
       lp.facing,
       lp.solid,
       lp.variant,
-      decor?.baseChairAccent ?? lp.accent
+      decor?.baseChairAccent ?? defaultAccent ?? lp.accent
     );
   }
   if (base.plant && !decor?.hideBasePlant) {

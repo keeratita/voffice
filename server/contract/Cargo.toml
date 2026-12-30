@@ -1,6 +1,6 @@
 [package]
 name = "voffice-contract"
-version = "0.1.1"
+version = "0.2.0"
 license = "PolyForm-Noncommercial-1.0.0"
 publish = false
 edition = "2021"

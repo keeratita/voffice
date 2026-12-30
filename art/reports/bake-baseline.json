@@ -1,49 +1,49 @@
 {
   "schema": "voffice-bake-baseline/1",
-  "measuredAt": "2026-12-24T14:23:48.675Z",
-  "node": "v26.15.1",
+  "measuredAt": "2026-12-30T02:04:25.225Z",
+  "node": "v26.12.1",
   "platform": "darwin",
   "bakeVersion": 1,
   "runs": 5,
   "totalMsRuns": [
-    4177.99,
-    4309.83,
-    4471.35,
-    4516.12,
-    4495.98
+    11034.52,
+    12245.63,
+    9402.93,
+    9205.05,
+    9328.22
   ],
-  "medianMs": 4471.35,
+  "medianMs": 9402.93,
   "artifacts": [
     {
       "id": "character.atlas",
       "family": "character",
       "deliveryClass": "boot-critical",
-      "imageBytes": 152736,
-      "metaBytes": 56925,
-      "totalRuntimeBytes": 209661,
-      "masterBytes": 1705096,
-      "layerCount": 80,
+      "imageBytes": 92279,
+      "metaBytes": 92559,
+      "totalRuntimeBytes": 184838,
+      "masterBytes": 5642828,
+      "layerCount": 249,
       "supersample": 4,
       "metrics": {
         "previewSheets": 6,
         "walkGifs": 2,
-        "frameCount": 3200,
+        "frameCount": 9960,
         "distinctColors": 47,
-        "bytes": 152736
+        "bytes": 92279
       }
     },
     {
       "id": "hud.panel_frame_9slice",
       "family": "hud",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 250,
-      "metaBytes": 1664,
-      "totalRuntimeBytes": 1914,
+      "imageBytes": 258,
+      "metaBytes": 1641,
+      "totalRuntimeBytes": 1899,
       "masterBytes": 881,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -51,14 +51,14 @@
       "id": "hud.chip_frame_9slice",
       "family": "hud",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 162,
-      "metaBytes": 1626,
-      "totalRuntimeBytes": 1788,
+      "imageBytes": 177,
+      "metaBytes": 1612,
+      "totalRuntimeBytes": 1789,
       "masterBytes": 506,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -66,14 +66,14 @@
       "id": "hud.button_frame_9slice",
       "family": "hud",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 170,
-      "metaBytes": 1627,
+      "imageBytes": 184,
+      "metaBytes": 1613,
       "totalRuntimeBytes": 1797,
       "masterBytes": 584,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -81,14 +81,14 @@
       "id": "hud.divider",
       "family": "hud",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 171,
-      "metaBytes": 1447,
-      "totalRuntimeBytes": 1618,
+      "imageBytes": 189,
+      "metaBytes": 1437,
+      "totalRuntimeBytes": 1626,
       "masterBytes": 491,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -96,14 +96,14 @@
       "id": "hud.ornament.corner",
       "family": "hud",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 157,
-      "metaBytes": 1507,
-      "totalRuntimeBytes": 1664,
+      "imageBytes": 170,
+      "metaBytes": 1497,
+      "totalRuntimeBytes": 1667,
       "masterBytes": 390,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -111,14 +111,14 @@
       "id": "hud.icons.sheet",
       "family": "hud",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 452,
-      "metaBytes": 2040,
-      "totalRuntimeBytes": 2492,
+      "imageBytes": 457,
+      "metaBytes": 2026,
+      "totalRuntimeBytes": 2483,
       "masterBytes": 1186,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -126,14 +126,14 @@
       "id": "hud.skeleton_frame_9slice",
       "family": "hud",
       "deliveryClass": "boot-critical",
-      "imageBytes": 146,
-      "metaBytes": 1600,
-      "totalRuntimeBytes": 1746,
+      "imageBytes": 156,
+      "metaBytes": 1587,
+      "totalRuntimeBytes": 1743,
       "masterBytes": 409,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 1508,
+        "familyBytes": 1591,
         "artifacts": 7
       }
     },
@@ -141,14 +141,14 @@
       "id": "world.floor.wood",
       "family": "world",
       "deliveryClass": "boot-critical",
-      "imageBytes": 1134,
-      "metaBytes": 4634,
-      "totalRuntimeBytes": 5768,
-      "masterBytes": 3458,
+      "imageBytes": 1133,
+      "metaBytes": 4618,
+      "totalRuntimeBytes": 5751,
+      "masterBytes": 3875,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -156,14 +156,14 @@
       "id": "world.floor.carpets",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 3008,
-      "metaBytes": 5277,
-      "totalRuntimeBytes": 8285,
-      "masterBytes": 15950,
+      "imageBytes": 3229,
+      "metaBytes": 5260,
+      "totalRuntimeBytes": 8489,
+      "masterBytes": 17099,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -171,14 +171,14 @@
       "id": "world.floor.terrazzo",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 1214,
-      "metaBytes": 4596,
-      "totalRuntimeBytes": 5810,
-      "masterBytes": 3666,
+      "imageBytes": 1223,
+      "metaBytes": 4580,
+      "totalRuntimeBytes": 5803,
+      "masterBytes": 4144,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -186,14 +186,14 @@
       "id": "world.backdrop.rug_motifs",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 854,
-      "metaBytes": 4937,
-      "totalRuntimeBytes": 5791,
-      "masterBytes": 7768,
+      "imageBytes": 1053,
+      "metaBytes": 4922,
+      "totalRuntimeBytes": 5975,
+      "masterBytes": 8273,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -201,14 +201,14 @@
       "id": "world.wall.panel",
       "family": "world",
       "deliveryClass": "boot-critical",
-      "imageBytes": 236,
-      "metaBytes": 5008,
-      "totalRuntimeBytes": 5244,
+      "imageBytes": 238,
+      "metaBytes": 4991,
+      "totalRuntimeBytes": 5229,
       "masterBytes": 1027,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -216,14 +216,14 @@
       "id": "world.fixture.window",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 143,
-      "metaBytes": 4457,
-      "totalRuntimeBytes": 4600,
-      "masterBytes": 355,
+      "imageBytes": 160,
+      "metaBytes": 4444,
+      "totalRuntimeBytes": 4604,
+      "masterBytes": 350,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -231,14 +231,14 @@
       "id": "world.fixture.whiteboard",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 199,
-      "metaBytes": 4515,
-      "totalRuntimeBytes": 4714,
-      "masterBytes": 574,
+      "imageBytes": 198,
+      "metaBytes": 4482,
+      "totalRuntimeBytes": 4680,
+      "masterBytes": 580,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -246,14 +246,14 @@
       "id": "world.fixture.presentation_screen",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 297,
-      "metaBytes": 4531,
-      "totalRuntimeBytes": 4828,
+      "imageBytes": 295,
+      "metaBytes": 4512,
+      "totalRuntimeBytes": 4807,
       "masterBytes": 1304,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -261,14 +261,14 @@
       "id": "world.fixture.menu_board",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 176,
-      "metaBytes": 4508,
-      "totalRuntimeBytes": 4684,
-      "masterBytes": 451,
+      "imageBytes": 180,
+      "metaBytes": 4488,
+      "totalRuntimeBytes": 4668,
+      "masterBytes": 457,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -276,14 +276,14 @@
       "id": "world.decals.signage",
       "family": "world",
       "deliveryClass": "deferred-decorative",
-      "imageBytes": 549,
-      "metaBytes": 5292,
-      "totalRuntimeBytes": 5841,
-      "masterBytes": 2529,
+      "imageBytes": 555,
+      "metaBytes": 5274,
+      "totalRuntimeBytes": 5829,
+      "masterBytes": 3055,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -292,13 +292,13 @@
       "family": "world",
       "deliveryClass": "contextual-lazy",
       "imageBytes": 868,
-      "metaBytes": 6850,
-      "totalRuntimeBytes": 7718,
-      "masterBytes": 4122,
+      "metaBytes": 6837,
+      "totalRuntimeBytes": 7705,
+      "masterBytes": 4356,
       "layerCount": 2,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -306,14 +306,14 @@
       "id": "world.fixture.wall_life",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 1992,
-      "metaBytes": 6988,
-      "totalRuntimeBytes": 8980,
-      "masterBytes": 6205,
+      "imageBytes": 2016,
+      "metaBytes": 6959,
+      "totalRuntimeBytes": 8975,
+      "masterBytes": 6558,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     },
@@ -321,14 +321,14 @@
       "id": "world.board_variants",
       "family": "world",
       "deliveryClass": "contextual-lazy",
-      "imageBytes": 1428,
-      "metaBytes": 5561,
-      "totalRuntimeBytes": 6989,
-      "masterBytes": 5326,
+      "imageBytes": 1437,
+      "metaBytes": 5551,
+      "totalRuntimeBytes": 6988,
+      "masterBytes": 5632,
       "layerCount": 1,
       "supersample": 4,
       "metrics": {
-        "familyBytes": 12098,
+        "familyBytes": 12585,
         "artifacts": 13
       }
     }
@@ -336,37 +336,37 @@
   "byFamily": {
     "character": {
       "artifacts": 1,
-      "bytes": 209661
+      "bytes": 184838
     },
     "hud": {
       "artifacts": 7,
-      "bytes": 13019
+      "bytes": 13004
     },
     "world": {
       "artifacts": 13,
-      "bytes": 79252
+      "bytes": 79503
     }
   },
   "byDeliveryClass": {
     "boot-critical": {
       "artifacts": 4,
-      "bytes": 222419
+      "bytes": 197561
     },
     "deferred-decorative": {
       "artifacts": 7,
-      "bytes": 17114
+      "bytes": 17090
     },
     "contextual-lazy": {
       "artifacts": 10,
-      "bytes": 62399
+      "bytes": 62694
     }
   },
   "totals": {
     "artifacts": 21,
-    "componentLayerSets": 100,
-    "runtimeBytes": 301932,
-    "imageBytes": 166342,
-    "metaBytes": 135590,
-    "masterBytes": 1762278
+    "componentLayerSets": 269,
+    "runtimeBytes": 277345,
+    "imageBytes": 106455,
+    "metaBytes": 170890,
+    "masterBytes": 5703985
   }
 }

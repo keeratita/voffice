@@ -9,7 +9,10 @@
         4,
         7,
         8,
-        9
+        9,
+        10,
+        11,
+        14
       ]
     },
     {
@@ -20,7 +23,10 @@
         3,
         5,
         6,
-        7
+        7,
+        12,
+        13,
+        14
       ]
     }
   ],
@@ -64,6 +70,26 @@
     {
       "id": "regent",
       "name": "Regent"
+    },
+    {
+      "id": "spiky",
+      "name": "Spiky"
+    },
+    {
+      "id": "side_part",
+      "name": "Side part"
+    },
+    {
+      "id": "twin_tails",
+      "name": "Twin tails"
+    },
+    {
+      "id": "pixie",
+      "name": "Pixie cut"
+    },
+    {
+      "id": "braid",
+      "name": "Side braid"
     }
   ],
   "eyeStyles": [
@@ -82,6 +108,26 @@
     {
       "id": "happy",
       "name": "Happy"
+    },
+    {
+      "id": "surprised",
+      "name": "Surprised"
+    },
+    {
+      "id": "determined",
+      "name": "Determined"
+    },
+    {
+      "id": "sparkle",
+      "name": "Starry"
+    },
+    {
+      "id": "smug",
+      "name": "Smug"
+    },
+    {
+      "id": "shy",
+      "name": "Shy"
     }
   ],
   "shoeStyles": [
@@ -100,6 +146,26 @@
     {
       "id": "sandals",
       "name": "Sandals"
+    },
+    {
+      "id": "high_tops",
+      "name": "High-tops"
+    },
+    {
+      "id": "mary_janes",
+      "name": "Mary Janes"
+    },
+    {
+      "id": "heels",
+      "name": "Heels"
+    },
+    {
+      "id": "slippers",
+      "name": "Slippers"
+    },
+    {
+      "id": "chelsea",
+      "name": "Chelsea boots"
     }
   ],
   "glassesStyles": [
@@ -118,6 +184,26 @@
     {
       "id": "shades",
       "name": "Shades"
+    },
+    {
+      "id": "aviator",
+      "name": "Aviator"
+    },
+    {
+      "id": "cat_eye",
+      "name": "Cat-eye"
+    },
+    {
+      "id": "half_rim",
+      "name": "Half-rim"
+    },
+    {
+      "id": "visor",
+      "name": "Visor"
+    },
+    {
+      "id": "monocle",
+      "name": "Monocle"
     }
   ],
   "hatStyles": [
@@ -140,6 +226,26 @@
     {
       "id": "beret",
       "name": "Beret"
+    },
+    {
+      "id": "fedora",
+      "name": "Fedora"
+    },
+    {
+      "id": "sun_hat",
+      "name": "Sun hat"
+    },
+    {
+      "id": "cowboy",
+      "name": "Cowboy hat"
+    },
+    {
+      "id": "headphones",
+      "name": "Headphones"
+    },
+    {
+      "id": "headband",
+      "name": "Headband"
     }
   ],
   "groups": {
@@ -1570,6 +1676,46 @@
     {
       "id": "blouse",
       "name": "Blouse"
+    },
+    {
+      "id": "cardigan",
+      "name": "Cardigan"
+    },
+    {
+      "id": "polo",
+      "name": "Polo"
+    },
+    {
+      "id": "blazer",
+      "name": "Blazer"
+    },
+    {
+      "id": "vest",
+      "name": "Vest"
+    },
+    {
+      "id": "turtleneck",
+      "name": "Turtleneck"
+    },
+    {
+      "id": "varsity",
+      "name": "Varsity jacket"
+    },
+    {
+      "id": "trench",
+      "name": "Trench coat"
+    },
+    {
+      "id": "flannel",
+      "name": "Flannel"
+    },
+    {
+      "id": "jersey",
+      "name": "Jersey"
+    },
+    {
+      "id": "poncho",
+      "name": "Poncho"
     }
   ],
   "bottomStyles": [
@@ -1588,6 +1734,46 @@
     {
       "id": "skirt",
       "name": "Skirt"
+    },
+    {
+      "id": "chinos",
+      "name": "Chinos"
+    },
+    {
+      "id": "cargo",
+      "name": "Cargo pants"
+    },
+    {
+      "id": "joggers",
+      "name": "Joggers"
+    },
+    {
+      "id": "culottes",
+      "name": "Culottes"
+    },
+    {
+      "id": "capris",
+      "name": "Capris"
+    },
+    {
+      "id": "long_skirt",
+      "name": "Long skirt"
+    },
+    {
+      "id": "plaid_skirt",
+      "name": "Plaid skirt"
+    },
+    {
+      "id": "bermuda",
+      "name": "Bermuda"
+    },
+    {
+      "id": "overalls",
+      "name": "Overalls"
+    },
+    {
+      "id": "leggings",
+      "name": "Leggings"
     }
   ]
 }

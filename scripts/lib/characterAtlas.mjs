@@ -19,15 +19,16 @@ export function createAtlasAccessor(baked) {
   const coordCols = cols;
   const cache = new Map();
   const getFrameTokens = (frameIndex) => {
-    if (cache.has(frameIndex)) return cache.get(frameIndex);
-    const sx0 = (frameIndex % coordCols) * fw;
-    const sy0 = Math.floor(frameIndex / coordCols) * fh;
+    const packedIndex = meta.frameMap ? meta.frameMap[frameIndex] : frameIndex;
+    if (cache.has(packedIndex)) return cache.get(packedIndex);
+    const sx0 = (packedIndex % coordCols) * fw;
+    const sy0 = Math.floor(packedIndex / coordCols) * fh;
     const arr = new Array(fw * fh).fill(null);
     for (let y = 0; y < fh; y++) {
       const row = (sy0 + y) * outW + sx0;
       for (let x = 0; x < fw; x++) arr[y * fw + x] = baked.tokens[row + x] ?? null;
     }
-    cache.set(frameIndex, arr);
+    cache.set(packedIndex, arr);
     return arr;
   };
   return {
@@ -198,10 +199,14 @@ export function recolorMapFor(look, customization, basePalette = null) {
   return map;
 }
 
-/** Canonical structural draw order for a look. Skirt (bottom style 3) sits
+const SKIRT_BOTTOM_STYLES = new Set([3, 9, 10]);
+
+/** Canonical structural draw order for a look. Skirt bottoms (3, 9, 10) sit
  * above shoes (covering boot cuffs); other bottoms go legs -> shoes. */
 export function structuralLayerKeys(look) {
-  return (look.bottomStyle ?? 0) === 3 ? ["shoes", "bottom", "top", "head"] : ["bottom", "shoes", "top", "head"];
+  return SKIRT_BOTTOM_STYLES.has(look.bottomStyle ?? 0)
+    ? ["shoes", "bottom", "top", "head"]
+    : ["bottom", "shoes", "top", "head"];
 }
 
 /** Compose one local frame of a look into an RGBA image (32x46). */

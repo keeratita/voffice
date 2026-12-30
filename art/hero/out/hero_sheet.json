@@ -89,243 +89,897 @@
     },
     {
       "gender": "masc",
-      "hair": 2,
-      "eyes": 0,
+      "hair": 0,
+      "eyes": 4,
       "base": 160
     },
     {
       "gender": "masc",
-      "hair": 2,
-      "eyes": 1,
+      "hair": 0,
+      "eyes": 5,
       "base": 200
     },
     {
       "gender": "masc",
-      "hair": 2,
-      "eyes": 2,
+      "hair": 0,
+      "eyes": 6,
       "base": 240
     },
     {
       "gender": "masc",
-      "hair": 2,
-      "eyes": 3,
+      "hair": 0,
+      "eyes": 7,
       "base": 280
     },
     {
       "gender": "masc",
-      "hair": 4,
-      "eyes": 0,
+      "hair": 0,
+      "eyes": 8,
       "base": 320
     },
     {
       "gender": "masc",
-      "hair": 4,
-      "eyes": 1,
+      "hair": 2,
+      "eyes": 0,
       "base": 360
     },
     {
       "gender": "masc",
-      "hair": 4,
-      "eyes": 2,
+      "hair": 2,
+      "eyes": 1,
       "base": 400
     },
     {
       "gender": "masc",
-      "hair": 4,
-      "eyes": 3,
+      "hair": 2,
+      "eyes": 2,
       "base": 440
     },
     {
       "gender": "masc",
-      "hair": 7,
-      "eyes": 0,
+      "hair": 2,
+      "eyes": 3,
       "base": 480
     },
     {
       "gender": "masc",
-      "hair": 7,
-      "eyes": 1,
+      "hair": 2,
+      "eyes": 4,
       "base": 520
     },
     {
       "gender": "masc",
-      "hair": 7,
-      "eyes": 2,
+      "hair": 2,
+      "eyes": 5,
       "base": 560
     },
     {
       "gender": "masc",
-      "hair": 7,
-      "eyes": 3,
+      "hair": 2,
+      "eyes": 6,
       "base": 600
     },
     {
       "gender": "masc",
-      "hair": 8,
-      "eyes": 0,
+      "hair": 2,
+      "eyes": 7,
       "base": 640
     },
     {
       "gender": "masc",
-      "hair": 8,
-      "eyes": 1,
+      "hair": 2,
+      "eyes": 8,
       "base": 680
     },
     {
       "gender": "masc",
-      "hair": 8,
-      "eyes": 2,
+      "hair": 4,
+      "eyes": 0,
       "base": 720
     },
     {
       "gender": "masc",
-      "hair": 8,
-      "eyes": 3,
+      "hair": 4,
+      "eyes": 1,
       "base": 760
     },
     {
       "gender": "masc",
-      "hair": 9,
-      "eyes": 0,
+      "hair": 4,
+      "eyes": 2,
       "base": 800
     },
     {
       "gender": "masc",
-      "hair": 9,
-      "eyes": 1,
+      "hair": 4,
+      "eyes": 3,
       "base": 840
     },
     {
       "gender": "masc",
+      "hair": 4,
+      "eyes": 4,
+      "base": 880
+    },
+    {
+      "gender": "masc",
+      "hair": 4,
+      "eyes": 5,
+      "base": 920
+    },
+    {
+      "gender": "masc",
+      "hair": 4,
+      "eyes": 6,
+      "base": 960
+    },
+    {
+      "gender": "masc",
+      "hair": 4,
+      "eyes": 7,
+      "base": 1000
+    },
+    {
+      "gender": "masc",
+      "hair": 4,
+      "eyes": 8,
+      "base": 1040
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 0,
+      "base": 1080
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 1,
+      "base": 1120
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 2,
+      "base": 1160
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 3,
+      "base": 1200
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 4,
+      "base": 1240
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 5,
+      "base": 1280
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 6,
+      "base": 1320
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 7,
+      "base": 1360
+    },
+    {
+      "gender": "masc",
+      "hair": 7,
+      "eyes": 8,
+      "base": 1400
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 0,
+      "base": 1440
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 1,
+      "base": 1480
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 2,
+      "base": 1520
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 3,
+      "base": 1560
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 4,
+      "base": 1600
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 5,
+      "base": 1640
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 6,
+      "base": 1680
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 7,
+      "base": 1720
+    },
+    {
+      "gender": "masc",
+      "hair": 8,
+      "eyes": 8,
+      "base": 1760
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 0,
+      "base": 1800
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 1,
+      "base": 1840
+    },
+    {
+      "gender": "masc",
       "hair": 9,
       "eyes": 2,
-      "base": 880
+      "base": 1880
     },
     {
       "gender": "masc",
       "hair": 9,
       "eyes": 3,
-      "base": 920
+      "base": 1920
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 4,
+      "base": 1960
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 5,
+      "base": 2000
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 6,
+      "base": 2040
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 7,
+      "base": 2080
+    },
+    {
+      "gender": "masc",
+      "hair": 9,
+      "eyes": 8,
+      "base": 2120
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 0,
+      "base": 2160
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 1,
+      "base": 2200
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 2,
+      "base": 2240
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 3,
+      "base": 2280
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 4,
+      "base": 2320
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 5,
+      "base": 2360
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 6,
+      "base": 2400
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 7,
+      "base": 2440
+    },
+    {
+      "gender": "masc",
+      "hair": 10,
+      "eyes": 8,
+      "base": 2480
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 0,
+      "base": 2520
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 1,
+      "base": 2560
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 2,
+      "base": 2600
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 3,
+      "base": 2640
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 4,
+      "base": 2680
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 5,
+      "base": 2720
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 6,
+      "base": 2760
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 7,
+      "base": 2800
+    },
+    {
+      "gender": "masc",
+      "hair": 11,
+      "eyes": 8,
+      "base": 2840
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 0,
+      "base": 2880
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 1,
+      "base": 2920
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 2,
+      "base": 2960
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 3,
+      "base": 3000
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 4,
+      "base": 3040
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 5,
+      "base": 3080
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 6,
+      "base": 3120
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 7,
+      "base": 3160
+    },
+    {
+      "gender": "masc",
+      "hair": 14,
+      "eyes": 8,
+      "base": 3200
     },
     {
       "gender": "fem",
       "hair": 1,
       "eyes": 0,
-      "base": 960
+      "base": 3240
     },
     {
       "gender": "fem",
       "hair": 1,
       "eyes": 1,
-      "base": 1000
+      "base": 3280
     },
     {
       "gender": "fem",
       "hair": 1,
       "eyes": 2,
-      "base": 1040
+      "base": 3320
     },
     {
       "gender": "fem",
       "hair": 1,
       "eyes": 3,
-      "base": 1080
+      "base": 3360
+    },
+    {
+      "gender": "fem",
+      "hair": 1,
+      "eyes": 4,
+      "base": 3400
+    },
+    {
+      "gender": "fem",
+      "hair": 1,
+      "eyes": 5,
+      "base": 3440
+    },
+    {
+      "gender": "fem",
+      "hair": 1,
+      "eyes": 6,
+      "base": 3480
+    },
+    {
+      "gender": "fem",
+      "hair": 1,
+      "eyes": 7,
+      "base": 3520
+    },
+    {
+      "gender": "fem",
+      "hair": 1,
+      "eyes": 8,
+      "base": 3560
     },
     {
       "gender": "fem",
       "hair": 3,
       "eyes": 0,
-      "base": 1120
+      "base": 3600
     },
     {
       "gender": "fem",
       "hair": 3,
       "eyes": 1,
-      "base": 1160
+      "base": 3640
     },
     {
       "gender": "fem",
       "hair": 3,
       "eyes": 2,
-      "base": 1200
+      "base": 3680
     },
     {
       "gender": "fem",
       "hair": 3,
       "eyes": 3,
-      "base": 1240
+      "base": 3720
+    },
+    {
+      "gender": "fem",
+      "hair": 3,
+      "eyes": 4,
+      "base": 3760
+    },
+    {
+      "gender": "fem",
+      "hair": 3,
+      "eyes": 5,
+      "base": 3800
+    },
+    {
+      "gender": "fem",
+      "hair": 3,
+      "eyes": 6,
+      "base": 3840
+    },
+    {
+      "gender": "fem",
+      "hair": 3,
+      "eyes": 7,
+      "base": 3880
+    },
+    {
+      "gender": "fem",
+      "hair": 3,
+      "eyes": 8,
+      "base": 3920
     },
     {
       "gender": "fem",
       "hair": 5,
       "eyes": 0,
-      "base": 1280
+      "base": 3960
     },
     {
       "gender": "fem",
       "hair": 5,
       "eyes": 1,
-      "base": 1320
+      "base": 4000
     },
     {
       "gender": "fem",
       "hair": 5,
       "eyes": 2,
-      "base": 1360
+      "base": 4040
     },
     {
       "gender": "fem",
       "hair": 5,
       "eyes": 3,
-      "base": 1400
+      "base": 4080
+    },
+    {
+      "gender": "fem",
+      "hair": 5,
+      "eyes": 4,
+      "base": 4120
+    },
+    {
+      "gender": "fem",
+      "hair": 5,
+      "eyes": 5,
+      "base": 4160
+    },
+    {
+      "gender": "fem",
+      "hair": 5,
+      "eyes": 6,
+      "base": 4200
+    },
+    {
+      "gender": "fem",
+      "hair": 5,
+      "eyes": 7,
+      "base": 4240
+    },
+    {
+      "gender": "fem",
+      "hair": 5,
+      "eyes": 8,
+      "base": 4280
     },
     {
       "gender": "fem",
       "hair": 6,
       "eyes": 0,
-      "base": 1440
+      "base": 4320
     },
     {
       "gender": "fem",
       "hair": 6,
       "eyes": 1,
-      "base": 1480
+      "base": 4360
     },
     {
       "gender": "fem",
       "hair": 6,
       "eyes": 2,
-      "base": 1520
+      "base": 4400
     },
     {
       "gender": "fem",
       "hair": 6,
       "eyes": 3,
-      "base": 1560
+      "base": 4440
+    },
+    {
+      "gender": "fem",
+      "hair": 6,
+      "eyes": 4,
+      "base": 4480
+    },
+    {
+      "gender": "fem",
+      "hair": 6,
+      "eyes": 5,
+      "base": 4520
+    },
+    {
+      "gender": "fem",
+      "hair": 6,
+      "eyes": 6,
+      "base": 4560
+    },
+    {
+      "gender": "fem",
+      "hair": 6,
+      "eyes": 7,
+      "base": 4600
+    },
+    {
+      "gender": "fem",
+      "hair": 6,
+      "eyes": 8,
+      "base": 4640
     },
     {
       "gender": "fem",
       "hair": 7,
       "eyes": 0,
-      "base": 1600
+      "base": 4680
     },
     {
       "gender": "fem",
       "hair": 7,
       "eyes": 1,
-      "base": 1640
+      "base": 4720
     },
     {
       "gender": "fem",
       "hair": 7,
       "eyes": 2,
-      "base": 1680
+      "base": 4760
     },
     {
       "gender": "fem",
       "hair": 7,
       "eyes": 3,
-      "base": 1720
+      "base": 4800
+    },
+    {
+      "gender": "fem",
+      "hair": 7,
+      "eyes": 4,
+      "base": 4840
+    },
+    {
+      "gender": "fem",
+      "hair": 7,
+      "eyes": 5,
+      "base": 4880
+    },
+    {
+      "gender": "fem",
+      "hair": 7,
+      "eyes": 6,
+      "base": 4920
+    },
+    {
+      "gender": "fem",
+      "hair": 7,
+      "eyes": 7,
+      "base": 4960
+    },
+    {
+      "gender": "fem",
+      "hair": 7,
+      "eyes": 8,
+      "base": 5000
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 0,
+      "base": 5040
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 1,
+      "base": 5080
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 2,
+      "base": 5120
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 3,
+      "base": 5160
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 4,
+      "base": 5200
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 5,
+      "base": 5240
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 6,
+      "base": 5280
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 7,
+      "base": 5320
+    },
+    {
+      "gender": "fem",
+      "hair": 12,
+      "eyes": 8,
+      "base": 5360
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 0,
+      "base": 5400
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 1,
+      "base": 5440
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 2,
+      "base": 5480
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 3,
+      "base": 5520
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 4,
+      "base": 5560
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 5,
+      "base": 5600
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 6,
+      "base": 5640
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 7,
+      "base": 5680
+    },
+    {
+      "gender": "fem",
+      "hair": 13,
+      "eyes": 8,
+      "base": 5720
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 0,
+      "base": 5760
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 1,
+      "base": 5800
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 2,
+      "base": 5840
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 3,
+      "base": 5880
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 4,
+      "base": 5920
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 5,
+      "base": 5960
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 6,
+      "base": 6000
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 7,
+      "base": 6040
+    },
+    {
+      "gender": "fem",
+      "hair": 14,
+      "eyes": 8,
+      "base": 6080
     }
   ],
   "tops": [
@@ -334,91 +988,231 @@
       "style": 0,
       "id": "hoodie",
       "name": "Hoodie",
-      "base": 1760
+      "base": 6120
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "tee",
       "name": "T-shirt",
-      "base": 1800
+      "base": 6160
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "tank",
       "name": "Tank top",
-      "base": 1840
+      "base": 6200
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "sweater",
       "name": "Sweater",
-      "base": 1880
+      "base": 6240
     },
     {
       "gender": "masc",
       "style": 4,
       "id": "shirt",
       "name": "Button shirt",
-      "base": 1920
+      "base": 6280
     },
     {
       "gender": "masc",
       "style": 6,
       "id": "blouse",
       "name": "Blouse",
-      "base": 1960
+      "base": 6320
+    },
+    {
+      "gender": "masc",
+      "style": 7,
+      "id": "cardigan",
+      "name": "Cardigan",
+      "base": 6360
+    },
+    {
+      "gender": "masc",
+      "style": 8,
+      "id": "polo",
+      "name": "Polo",
+      "base": 6400
+    },
+    {
+      "gender": "masc",
+      "style": 9,
+      "id": "blazer",
+      "name": "Blazer",
+      "base": 6440
+    },
+    {
+      "gender": "masc",
+      "style": 10,
+      "id": "vest",
+      "name": "Vest",
+      "base": 6480
+    },
+    {
+      "gender": "masc",
+      "style": 11,
+      "id": "turtleneck",
+      "name": "Turtleneck",
+      "base": 6520
+    },
+    {
+      "gender": "masc",
+      "style": 12,
+      "id": "varsity",
+      "name": "Varsity jacket",
+      "base": 6560
+    },
+    {
+      "gender": "masc",
+      "style": 13,
+      "id": "trench",
+      "name": "Trench coat",
+      "base": 6600
+    },
+    {
+      "gender": "masc",
+      "style": 14,
+      "id": "flannel",
+      "name": "Flannel",
+      "base": 6640
+    },
+    {
+      "gender": "masc",
+      "style": 15,
+      "id": "jersey",
+      "name": "Jersey",
+      "base": 6680
+    },
+    {
+      "gender": "masc",
+      "style": 16,
+      "id": "poncho",
+      "name": "Poncho",
+      "base": 6720
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "hoodie",
       "name": "Hoodie",
-      "base": 2000
+      "base": 6760
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "tee",
       "name": "T-shirt",
-      "base": 2040
+      "base": 6800
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "tank",
       "name": "Tank top",
-      "base": 2080
+      "base": 6840
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "sweater",
       "name": "Sweater",
-      "base": 2120
+      "base": 6880
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "shirt",
       "name": "Button shirt",
-      "base": 2160
+      "base": 6920
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "kimono",
       "name": "Kimono",
-      "base": 2200
+      "base": 6960
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "blouse",
       "name": "Blouse",
-      "base": 2240
+      "base": 7000
+    },
+    {
+      "gender": "fem",
+      "style": 7,
+      "id": "cardigan",
+      "name": "Cardigan",
+      "base": 7040
+    },
+    {
+      "gender": "fem",
+      "style": 8,
+      "id": "polo",
+      "name": "Polo",
+      "base": 7080
+    },
+    {
+      "gender": "fem",
+      "style": 9,
+      "id": "blazer",
+      "name": "Blazer",
+      "base": 7120
+    },
+    {
+      "gender": "fem",
+      "style": 10,
+      "id": "vest",
+      "name": "Vest",
+      "base": 7160
+    },
+    {
+      "gender": "fem",
+      "style": 11,
+      "id": "turtleneck",
+      "name": "Turtleneck",
+      "base": 7200
+    },
+    {
+      "gender": "fem",
+      "style": 12,
+      "id": "varsity",
+      "name": "Varsity jacket",
+      "base": 7240
+    },
+    {
+      "gender": "fem",
+      "style": 13,
+      "id": "trench",
+      "name": "Trench coat",
+      "base": 7280
+    },
+    {
+      "gender": "fem",
+      "style": 14,
+      "id": "flannel",
+      "name": "Flannel",
+      "base": 7320
+    },
+    {
+      "gender": "fem",
+      "style": 15,
+      "id": "jersey",
+      "name": "Jersey",
+      "base": 7360
+    },
+    {
+      "gender": "fem",
+      "style": 16,
+      "id": "poncho",
+      "name": "Poncho",
+      "base": 7400
     }
   ],
   "bottoms": [
@@ -427,56 +1221,196 @@
       "style": 0,
       "id": "jeans",
       "name": "Jeans",
-      "base": 2280
+      "base": 7440
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "trousers",
       "name": "Trousers",
-      "base": 2320
+      "base": 7480
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "shorts",
       "name": "Shorts",
-      "base": 2360
+      "base": 7520
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "skirt",
       "name": "Skirt",
-      "base": 2400
+      "base": 7560
+    },
+    {
+      "gender": "masc",
+      "style": 4,
+      "id": "chinos",
+      "name": "Chinos",
+      "base": 7600
+    },
+    {
+      "gender": "masc",
+      "style": 5,
+      "id": "cargo",
+      "name": "Cargo pants",
+      "base": 7640
+    },
+    {
+      "gender": "masc",
+      "style": 6,
+      "id": "joggers",
+      "name": "Joggers",
+      "base": 7680
+    },
+    {
+      "gender": "masc",
+      "style": 7,
+      "id": "culottes",
+      "name": "Culottes",
+      "base": 7720
+    },
+    {
+      "gender": "masc",
+      "style": 8,
+      "id": "capris",
+      "name": "Capris",
+      "base": 7760
+    },
+    {
+      "gender": "masc",
+      "style": 9,
+      "id": "long_skirt",
+      "name": "Long skirt",
+      "base": 7800
+    },
+    {
+      "gender": "masc",
+      "style": 10,
+      "id": "plaid_skirt",
+      "name": "Plaid skirt",
+      "base": 7840
+    },
+    {
+      "gender": "masc",
+      "style": 11,
+      "id": "bermuda",
+      "name": "Bermuda",
+      "base": 7880
+    },
+    {
+      "gender": "masc",
+      "style": 12,
+      "id": "overalls",
+      "name": "Overalls",
+      "base": 7920
+    },
+    {
+      "gender": "masc",
+      "style": 13,
+      "id": "leggings",
+      "name": "Leggings",
+      "base": 7960
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "jeans",
       "name": "Jeans",
-      "base": 2440
+      "base": 8000
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "trousers",
       "name": "Trousers",
-      "base": 2480
+      "base": 8040
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "shorts",
       "name": "Shorts",
-      "base": 2520
+      "base": 8080
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "skirt",
       "name": "Skirt",
-      "base": 2560
+      "base": 8120
+    },
+    {
+      "gender": "fem",
+      "style": 4,
+      "id": "chinos",
+      "name": "Chinos",
+      "base": 8160
+    },
+    {
+      "gender": "fem",
+      "style": 5,
+      "id": "cargo",
+      "name": "Cargo pants",
+      "base": 8200
+    },
+    {
+      "gender": "fem",
+      "style": 6,
+      "id": "joggers",
+      "name": "Joggers",
+      "base": 8240
+    },
+    {
+      "gender": "fem",
+      "style": 7,
+      "id": "culottes",
+      "name": "Culottes",
+      "base": 8280
+    },
+    {
+      "gender": "fem",
+      "style": 8,
+      "id": "capris",
+      "name": "Capris",
+      "base": 8320
+    },
+    {
+      "gender": "fem",
+      "style": 9,
+      "id": "long_skirt",
+      "name": "Long skirt",
+      "base": 8360
+    },
+    {
+      "gender": "fem",
+      "style": 10,
+      "id": "plaid_skirt",
+      "name": "Plaid skirt",
+      "base": 8400
+    },
+    {
+      "gender": "fem",
+      "style": 11,
+      "id": "bermuda",
+      "name": "Bermuda",
+      "base": 8440
+    },
+    {
+      "gender": "fem",
+      "style": 12,
+      "id": "overalls",
+      "name": "Overalls",
+      "base": 8480
+    },
+    {
+      "gender": "fem",
+      "style": 13,
+      "id": "leggings",
+      "name": "Leggings",
+      "base": 8520
     }
   ],
   "shoes": [
@@ -485,56 +1419,126 @@
       "style": 0,
       "id": "sneakers",
       "name": "Sneakers",
-      "base": 2600
+      "base": 8560
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "boots",
       "name": "Boots",
-      "base": 2640
+      "base": 8600
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "loafers",
       "name": "Loafers",
-      "base": 2680
+      "base": 8640
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "sandals",
       "name": "Sandals",
-      "base": 2720
+      "base": 8680
+    },
+    {
+      "gender": "masc",
+      "style": 4,
+      "id": "high_tops",
+      "name": "High-tops",
+      "base": 8720
+    },
+    {
+      "gender": "masc",
+      "style": 5,
+      "id": "mary_janes",
+      "name": "Mary Janes",
+      "base": 8760
+    },
+    {
+      "gender": "masc",
+      "style": 6,
+      "id": "heels",
+      "name": "Heels",
+      "base": 8800
+    },
+    {
+      "gender": "masc",
+      "style": 7,
+      "id": "slippers",
+      "name": "Slippers",
+      "base": 8840
+    },
+    {
+      "gender": "masc",
+      "style": 8,
+      "id": "chelsea",
+      "name": "Chelsea boots",
+      "base": 8880
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "sneakers",
       "name": "Sneakers",
-      "base": 2760
+      "base": 8920
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "boots",
       "name": "Boots",
-      "base": 2800
+      "base": 8960
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "loafers",
       "name": "Loafers",
-      "base": 2840
+      "base": 9000
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "sandals",
       "name": "Sandals",
-      "base": 2880
+      "base": 9040
+    },
+    {
+      "gender": "fem",
+      "style": 4,
+      "id": "high_tops",
+      "name": "High-tops",
+      "base": 9080
+    },
+    {
+      "gender": "fem",
+      "style": 5,
+      "id": "mary_janes",
+      "name": "Mary Janes",
+      "base": 9120
+    },
+    {
+      "gender": "fem",
+      "style": 6,
+      "id": "heels",
+      "name": "Heels",
+      "base": 9160
+    },
+    {
+      "gender": "fem",
+      "style": 7,
+      "id": "slippers",
+      "name": "Slippers",
+      "base": 9200
+    },
+    {
+      "gender": "fem",
+      "style": 8,
+      "id": "chelsea",
+      "name": "Chelsea boots",
+      "base": 9240
     }
   ],
   "accessories": [
@@ -542,43 +1546,103 @@
       "kind": "glasses",
       "style": 1,
       "name": "Round",
-      "base": 2920
+      "base": 9280
     },
     {
       "kind": "glasses",
       "style": 2,
       "name": "Square",
-      "base": 2960
+      "base": 9320
     },
     {
       "kind": "glasses",
       "style": 3,
       "name": "Shades",
-      "base": 3000
+      "base": 9360
+    },
+    {
+      "kind": "glasses",
+      "style": 4,
+      "name": "Aviator",
+      "base": 9400
+    },
+    {
+      "kind": "glasses",
+      "style": 5,
+      "name": "Cat-eye",
+      "base": 9440
+    },
+    {
+      "kind": "glasses",
+      "style": 6,
+      "name": "Half-rim",
+      "base": 9480
+    },
+    {
+      "kind": "glasses",
+      "style": 7,
+      "name": "Visor",
+      "base": 9520
+    },
+    {
+      "kind": "glasses",
+      "style": 8,
+      "name": "Monocle",
+      "base": 9560
     },
     {
       "kind": "hat",
       "style": 1,
       "name": "Cap",
-      "base": 3040
+      "base": 9600
     },
     {
       "kind": "hat",
       "style": 2,
       "name": "Beanie",
-      "base": 3080
+      "base": 9640
     },
     {
       "kind": "hat",
       "style": 3,
       "name": "Bucket hat",
-      "base": 3120
+      "base": 9680
     },
     {
       "kind": "hat",
       "style": 4,
       "name": "Beret",
-      "base": 3160
+      "base": 9720
+    },
+    {
+      "kind": "hat",
+      "style": 5,
+      "name": "Fedora",
+      "base": 9760
+    },
+    {
+      "kind": "hat",
+      "style": 6,
+      "name": "Sun hat",
+      "base": 9800
+    },
+    {
+      "kind": "hat",
+      "style": 7,
+      "name": "Cowboy hat",
+      "base": 9840
+    },
+    {
+      "kind": "hat",
+      "style": 8,
+      "name": "Headphones",
+      "base": 9880
+    },
+    {
+      "kind": "hat",
+      "style": 9,
+      "name": "Headband",
+      "base": 9920
     }
   ],
   "basePalette": {
@@ -839,7 +1903,10 @@
           4,
           7,
           8,
-          9
+          9,
+          10,
+          11,
+          14
         ]
       },
       {
@@ -850,7 +1917,10 @@
           3,
           5,
           6,
-          7
+          7,
+          12,
+          13,
+          14
         ]
       }
     ],
@@ -894,6 +1964,26 @@
       {
         "id": "regent",
         "name": "Regent"
+      },
+      {
+        "id": "spiky",
+        "name": "Spiky"
+      },
+      {
+        "id": "side_part",
+        "name": "Side part"
+      },
+      {
+        "id": "twin_tails",
+        "name": "Twin tails"
+      },
+      {
+        "id": "pixie",
+        "name": "Pixie cut"
+      },
+      {
+        "id": "braid",
+        "name": "Side braid"
       }
     ],
     "eyeStyles": [
@@ -912,6 +2002,26 @@
       {
         "id": "happy",
         "name": "Happy"
+      },
+      {
+        "id": "surprised",
+        "name": "Surprised"
+      },
+      {
+        "id": "determined",
+        "name": "Determined"
+      },
+      {
+        "id": "sparkle",
+        "name": "Starry"
+      },
+      {
+        "id": "smug",
+        "name": "Smug"
+      },
+      {
+        "id": "shy",
+        "name": "Shy"
       }
     ],
     "shoeStyles": [
@@ -930,6 +2040,26 @@
       {
         "id": "sandals",
         "name": "Sandals"
+      },
+      {
+        "id": "high_tops",
+        "name": "High-tops"
+      },
+      {
+        "id": "mary_janes",
+        "name": "Mary Janes"
+      },
+      {
+        "id": "heels",
+        "name": "Heels"
+      },
+      {
+        "id": "slippers",
+        "name": "Slippers"
+      },
+      {
+        "id": "chelsea",
+        "name": "Chelsea boots"
       }
     ],
     "glassesStyles": [
@@ -948,6 +2078,26 @@
       {
         "id": "shades",
         "name": "Shades"
+      },
+      {
+        "id": "aviator",
+        "name": "Aviator"
+      },
+      {
+        "id": "cat_eye",
+        "name": "Cat-eye"
+      },
+      {
+        "id": "half_rim",
+        "name": "Half-rim"
+      },
+      {
+        "id": "visor",
+        "name": "Visor"
+      },
+      {
+        "id": "monocle",
+        "name": "Monocle"
       }
     ],
     "hatStyles": [
@@ -970,6 +2120,26 @@
       {
         "id": "beret",
         "name": "Beret"
+      },
+      {
+        "id": "fedora",
+        "name": "Fedora"
+      },
+      {
+        "id": "sun_hat",
+        "name": "Sun hat"
+      },
+      {
+        "id": "cowboy",
+        "name": "Cowboy hat"
+      },
+      {
+        "id": "headphones",
+        "name": "Headphones"
+      },
+      {
+        "id": "headband",
+        "name": "Headband"
       }
     ],
     "groups": {
@@ -2400,6 +3570,46 @@
       {
         "id": "blouse",
         "name": "Blouse"
+      },
+      {
+        "id": "cardigan",
+        "name": "Cardigan"
+      },
+      {
+        "id": "polo",
+        "name": "Polo"
+      },
+      {
+        "id": "blazer",
+        "name": "Blazer"
+      },
+      {
+        "id": "vest",
+        "name": "Vest"
+      },
+      {
+        "id": "turtleneck",
+        "name": "Turtleneck"
+      },
+      {
+        "id": "varsity",
+        "name": "Varsity jacket"
+      },
+      {
+        "id": "trench",
+        "name": "Trench coat"
+      },
+      {
+        "id": "flannel",
+        "name": "Flannel"
+      },
+      {
+        "id": "jersey",
+        "name": "Jersey"
+      },
+      {
+        "id": "poncho",
+        "name": "Poncho"
       }
     ],
     "bottomStyles": [
@@ -2418,8 +3628,48 @@
       {
         "id": "skirt",
         "name": "Skirt"
+      },
+      {
+        "id": "chinos",
+        "name": "Chinos"
+      },
+      {
+        "id": "cargo",
+        "name": "Cargo pants"
+      },
+      {
+        "id": "joggers",
+        "name": "Joggers"
+      },
+      {
+        "id": "culottes",
+        "name": "Culottes"
+      },
+      {
+        "id": "capris",
+        "name": "Capris"
+      },
+      {
+        "id": "long_skirt",
+        "name": "Long skirt"
+      },
+      {
+        "id": "plaid_skirt",
+        "name": "Plaid skirt"
+      },
+      {
+        "id": "bermuda",
+        "name": "Bermuda"
+      },
+      {
+        "id": "overalls",
+        "name": "Overalls"
+      },
+      {
+        "id": "leggings",
+        "name": "Leggings"
       }
     ]
   },
-  "frameCount": 3200
+  "frameCount": 9960
 }

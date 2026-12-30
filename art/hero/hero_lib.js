@@ -15,8 +15,8 @@
 //    gender-aware silhouettes (tops, bottoms, shoes) for Masc vs Fem.
 //  - Cute compact chibi E/W side profile (1px button nose, zero snout).
 //  - Natural pendulum S/N/E/W walk/run arm swing with opposite-phase far-arm peek.
-//  - Polished pixel clusters for all 10 hairs, 7 tops, 4 bottoms, 4 shoes,
-//    3 glasses, and 4 hats.
+//  - Polished pixel clusters for all 15 hairs, 17 tops, 14 bottoms, 9 shoes,
+//    9 eyes, 8 glasses, and 9 hats.
 
 const path = require("path");
 const P = require(path.join(__dirname, "vendor/codixel/pixel.js"));
@@ -361,6 +361,69 @@ function drawHairFrontBase(b, bob) {
     return;
   }
 
+  if (h === 10) {
+    // Spiky: energetic swept-up anime spikes framing the crown
+    const rows = [
+      [2, 13, 14], [2, 18, 19],
+      [3, 10, 11], [3, 13, 16], [3, 17, 20],
+      [4, 9, 22], [5, 7, 24], [6, 7, 24],
+      [7, 7, 24], [8, 7, 24], [9, 7, 24],
+      [10, 7, 24], [11, 7, 24], [12, 8, 23],
+      [13, 8, 9], [13, 22, 23], [14, 8, 9], [14, 22, 23],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 11) {
+    // Side part: classic crisp tapered cut with smooth lifted side sweep
+    const rows = [
+      [4, 11, 19], [5, 9, 22], [6, 8, 23], [7, 8, 23],
+      [8, 8, 23], [9, 8, 23], [10, 8, 23], [11, 8, 23],
+      [12, 8, 10], [12, 21, 23], [13, 8, 9], [13, 22, 23],
+      [14, 8, 9], [14, 22, 23], [15, 8, 9], [15, 22, 23],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 12) {
+    // Twin tails: pulled-back crown + bouncy symmetric side pigtails added in details
+    const rows = [
+      [5, 12, 19], [6, 10, 21], [7, 8, 23], [8, 8, 23],
+      [9, 8, 23], [10, 8, 23], [11, 8, 23], [12, 8, 23],
+      [13, 8, 9], [13, 22, 23], [14, 8, 9], [14, 22, 23],
+      [15, 8, 9], [15, 22, 23], [16, 8, 9], [16, 22, 23],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 13) {
+    // Pixie cut: chic feathered short layered crop tucking neatly above ears
+    const rows = [
+      [4, 12, 19], [5, 10, 21], [6, 8, 23], [7, 7, 23],
+      [8, 7, 23], [9, 7, 23], [10, 7, 23], [11, 7, 23],
+      [12, 7, 10], [12, 21, 23], [13, 7, 9], [13, 22, 23],
+      [14, 7, 8], [14, 22, 23], [15, 7, 8],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 14) {
+    // Side braid: soft full crown with a woven plait draped over the right shoulder
+    const rows = [
+      [4, 12, 19], [5, 10, 21], [6, 8, 23], [7, 7, 24],
+      [8, 7, 24], [9, 7, 24], [10, 7, 24], [11, 7, 24],
+      [12, 7, 24], [13, 7, 9], [13, 22, 24], [14, 7, 9], [14, 22, 24],
+      [15, 7, 9], [15, 22, 24], [16, 7, 9], [16, 22, 24],
+      [17, 7, 9], [17, 22, 24],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
   if (h === 5 || h === 6) {
     // Pulled-back crown for High Ponytail (5) & Top Bun (6)
     const rows = [
@@ -466,6 +529,115 @@ function drawHairFrontDetails(b, bob) {
     vcol(b, 8, y(11), y(15), PAL.hLit);
     vcol(b, 23, y(11), y(15), PAL.hDark);
     p(b, 9, y(16), PAL.hDark); p(b, 22, y(16), PAL.hDark);
+    return;
+  }
+
+  if (h === 10) {
+    // Spiky: sculpted multi-peak anime spikes with glossy tips
+    shadeHairVolume(b, bob, { topY: 3, sheenY: 6 });
+    p(b, 13, y(2), PAL.hGlint); p(b, 14, y(2), PAL.hLit);
+    p(b, 18, y(2), PAL.hLit); p(b, 19, y(2), PAL.hMid);
+    p(b, 10, y(3), PAL.hHi); p(b, 11, y(3), PAL.hLit);
+    p(b, 14, y(3), PAL.hHi); p(b, 15, y(3), PAL.hGlint);
+    p(b, 18, y(3), PAL.hHi); p(b, 19, y(3), PAL.hDark);
+    p(b, 7, y(5), PAL.hLit); p(b, 6, y(6), PAL.hLit); p(b, 24, y(5), PAL.hDark); p(b, 25, y(6), PAL.hDark);
+    // Sharp dynamic spiked bangs
+    hrow(b, y(10), 8, 23, PAL.hMid);
+    p(b, 9, y(11), PAL.hLit); p(b, 10, y(11), PAL.hHi); p(b, 11, y(11), PAL.hDark);
+    p(b, 14, y(11), PAL.hLit); p(b, 15, y(11), PAL.hGlint); p(b, 16, y(11), PAL.hMid); p(b, 17, y(11), PAL.hDark);
+    p(b, 20, y(11), PAL.hLit); p(b, 21, y(11), PAL.hDark);
+    p(b, 10, y(12), PAL.hMid); p(b, 15, y(12), PAL.hLit); p(b, 16, y(12), PAL.hDark); p(b, 21, y(12), PAL.hDark);
+    p(b, 15, y(13), PAL.hDark);
+    return;
+  }
+
+  if (h === 11) {
+    // Side part: executive swept fringe with a crisp diagonal left part
+    shadeHairVolume(b, bob, { topY: 4, sheenY: 6 });
+    p(b, 11, y(5), PAL.hDark); p(b, 11, y(6), PAL.hDark); p(b, 10, y(7), PAL.hDark);
+    hrow(b, y(5), 13, 19, PAL.hHi);
+    hrow(b, y(5), 14, 17, PAL.hGlint);
+    hrow(b, y(6), 14, 21, PAL.hLit);
+    hrow(b, y(7), 16, 22, PAL.hLit);
+    // Sweeping angled hairline leaving forehead neat & open
+    hrow(b, y(10), 10, 22, PAL.hMid);
+    hrow(b, y(10), 12, 17, PAL.hLit);
+    p(b, 18, y(11), PAL.hMid); p(b, 19, y(11), PAL.hLit); p(b, 20, y(11), PAL.hMid); p(b, 21, y(11), PAL.hDark);
+    p(b, 9, y(11), PAL.hLit); p(b, 10, y(11), PAL.hDark);
+    vcol(b, 8, y(11), y(15), PAL.hLit);
+    vcol(b, 23, y(11), y(15), PAL.hDark);
+    return;
+  }
+
+  if (h === 12) {
+    // Twin tails: wispy parted bangs + symmetric teal scrunchies + bouncy twin pigtails
+    shadeHairVolume(b, bob, { topY: 5, sheenY: 7 });
+    hrow(b, y(11), 9, 22, PAL.hMid);
+    p(b, 11, y(11), PAL.hLit); p(b, 15, y(11), PAL.hDark); p(b, 19, y(11), PAL.hDark);
+    p(b, 10, y(12), PAL.hLit); p(b, 11, y(12), PAL.hDark);
+    p(b, 20, y(12), PAL.hMid); p(b, 21, y(12), PAL.hDark);
+    // Scrunchies at temples
+    drawScrunchie(b, 6, 7, y(10));
+    drawScrunchie(b, 24, 25, y(10));
+    // Left bouncy pigtail
+    const tailL = [
+      [11, 4, 6], [12, 3, 6], [13, 3, 6], [14, 2, 6],
+      [15, 2, 6], [16, 2, 6], [17, 3, 6], [18, 3, 6],
+      [19, 3, 5], [20, 4, 5], [21, 4, 4],
+    ];
+    for (const [yy, xl, xr] of tailL) {
+      for (let x = xl; x <= xr; x++) {
+        p(b, x, y(yy), x === xl ? (yy <= 15 ? PAL.hHi : PAL.hLit) : (x === xr ? PAL.hDark : PAL.hMid));
+      }
+    }
+    p(b, 4, y(13), PAL.hGlint);
+    // Right bouncy pigtail
+    const tailR = [
+      [11, 25, 27], [12, 25, 28], [13, 25, 28], [14, 25, 29],
+      [15, 25, 29], [16, 25, 29], [17, 25, 28], [18, 25, 28],
+      [19, 26, 28], [20, 26, 27], [21, 27, 27],
+    ];
+    for (const [yy, xl, xr] of tailR) {
+      for (let x = xl; x <= xr; x++) {
+        p(b, x, y(yy), x === xl ? PAL.hLit : (x === xr ? PAL.hDark : PAL.hMid));
+      }
+    }
+    p(b, 26, y(13), PAL.hHi);
+    return;
+  }
+
+  if (h === 13) {
+    // Pixie cut: asymmetric feathered fringe + sleek swept crown + light nape
+    shadeHairVolume(b, bob, { topY: 4, sheenY: 6 });
+    hrow(b, y(10), 9, 22, PAL.hMid);
+    hrow(b, y(11), 9, 17, PAL.hLit);
+    p(b, 12, y(11), PAL.hHi); p(b, 13, y(11), PAL.hGlint); p(b, 17, y(11), PAL.hMid);
+    p(b, 19, y(11), PAL.hMid); p(b, 20, y(11), PAL.hDark);
+    p(b, 10, y(12), PAL.hHi); p(b, 11, y(12), PAL.hLit); p(b, 12, y(12), PAL.hDark);
+    p(b, 15, y(12), PAL.hLit); p(b, 16, y(12), PAL.hDark);
+    p(b, 7, y(13), PAL.hLit); p(b, 7, y(14), PAL.hMid); p(b, 7, y(15), PAL.hDark);
+    return;
+  }
+
+  if (h === 14) {
+    // Side braid: soft center-parted bangs + diagonal woven braid resting on right shoulder
+    shadeHairVolume(b, bob, { topY: 4, sheenY: 7 });
+    hrow(b, y(11), 9, 22, PAL.hMid);
+    p(b, 11, y(11), PAL.hLit); p(b, 15, y(11), PAL.hDark); p(b, 19, y(11), PAL.hDark);
+    p(b, 10, y(12), PAL.hLit); p(b, 11, y(12), PAL.hDark);
+    p(b, 20, y(12), PAL.hMid); p(b, 21, y(12), PAL.hDark);
+    // Woven chevron braid links cascading forward-right (rows 17..24)
+    for (let yy = 17; yy <= 24; yy++) {
+      const bx = 21 + (yy >= 21 ? 1 : 0);
+      const odd = (yy & 1) === 1;
+      p(b, bx, y(yy), odd ? PAL.hHi : PAL.hLit);
+      p(b, bx + 1, y(yy), odd ? PAL.hMid : PAL.hDark);
+      p(b, bx + 2, y(yy), odd ? PAL.hDark : PAL.hMid);
+    }
+    // Cute teal hair tie + tapered tassel tip
+    drawScrunchie(b, 22, 24, y(24));
+    p(b, 22, y(25), PAL.hLit); p(b, 23, y(25), PAL.hMid); p(b, 24, y(25), PAL.hDark);
+    p(b, 23, y(26), PAL.hDark);
     return;
   }
 
@@ -655,6 +827,113 @@ function drawHeadBack(b, yoff = 0) {
     return;
   }
 
+  if (h === 10) {
+    // Spiky back: crisp crown spikes + layered tapered nape
+    const rows = [
+      [2, 13, 14], [2, 18, 19],
+      [3, 10, 11], [3, 13, 16], [3, 17, 20],
+      [4, 9, 22], [5, 7, 24], ...Array.from({ length: 13 }, (_, i) => [6 + i, 7, 24]),
+      [19, 9, 22], [20, 11, 20],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    shadeHairVolume(b, yoff, { topY: 3, sheenY: 6 });
+    p(b, 13, y(2), PAL.hGlint); p(b, 18, y(2), PAL.hLit);
+    p(b, 10, y(3), PAL.hHi); p(b, 15, y(3), PAL.hGlint);
+    vcol(b, 11, y(14), y(19), PAL.hDark);
+    vcol(b, 16, y(13), y(19), PAL.hDark);
+    vcol(b, 20, y(14), y(19), PAL.hDark);
+    hrow(b, y(20), 11, 20, PAL.hDark);
+    return;
+  }
+
+  if (h === 11) {
+    // Side part back: neat gentleman's tapered back
+    const rows = [
+      [4, 11, 19], [5, 9, 22], [6, 8, 23], ...Array.from({ length: 12 }, (_, i) => [7 + i, 8, 23]),
+      [19, 10, 21],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    shadeHairVolume(b, yoff, { topY: 4, sheenY: 6 });
+    hrow(b, y(18), 9, 22, PAL.hDark);
+    hrow(b, y(19), 10, 21, PAL.hDeep);
+    p(b, 11, y(17), PAL.hLit); p(b, 15, y(17), PAL.hMid);
+    return;
+  }
+
+  if (h === 12) {
+    // Twin tails back: center part + teal scrunchies + symmetric swinging pigtails
+    const rows = [
+      [5, 12, 19], [6, 10, 21], [7, 8, 23], ...Array.from({ length: 10 }, (_, i) => [8 + i, 8, 23]),
+      [18, 9, 22], [19, 11, 20],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    shadeHairVolume(b, yoff, { topY: 5, sheenY: 7 });
+    vcol(b, 15, y(6), y(18), PAL.hDark);
+    hrow(b, y(18), 10, 21, PAL.hDark);
+    hrow(b, y(19), 11, 20, PAL.hDark);
+    drawScrunchie(b, 6, 7, y(10));
+    drawScrunchie(b, 24, 25, y(10));
+    const tailL = [
+      [11, 4, 6], [12, 3, 6], [13, 3, 6], [14, 2, 6],
+      [15, 2, 6], [16, 2, 6], [17, 3, 6], [18, 3, 6],
+      [19, 3, 5], [20, 4, 5], [21, 4, 4],
+    ];
+    for (const [yy, xl, xr] of tailL) {
+      for (let x = xl; x <= xr; x++) {
+        p(b, x, y(yy), x === xl ? (yy <= 15 ? PAL.hHi : PAL.hLit) : (x === xr ? PAL.hDark : PAL.hMid));
+      }
+    }
+    const tailR = [
+      [11, 25, 27], [12, 25, 28], [13, 25, 28], [14, 25, 29],
+      [15, 25, 29], [16, 25, 29], [17, 25, 28], [18, 25, 28],
+      [19, 26, 28], [20, 26, 27], [21, 27, 27],
+    ];
+    for (const [yy, xl, xr] of tailR) {
+      for (let x = xl; x <= xr; x++) {
+        p(b, x, y(yy), x === xl ? PAL.hLit : (x === xr ? PAL.hDark : PAL.hMid));
+      }
+    }
+    return;
+  }
+
+  if (h === 13) {
+    // Pixie back: feathered crown tapering snugly into cute short nape
+    const rows = [
+      [4, 12, 19], [5, 10, 21], [6, 8, 23], ...Array.from({ length: 11 }, (_, i) => [7 + i, 8, 23]),
+      [18, 9, 22], [19, 12, 19],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    shadeHairVolume(b, yoff, { topY: 4, sheenY: 6 });
+    p(b, 10, y(17), PAL.hLit); p(b, 14, y(17), PAL.hDark); p(b, 19, y(17), PAL.hDark);
+    hrow(b, y(18), 10, 21, PAL.hDark);
+    hrow(b, y(19), 12, 19, PAL.hDeep);
+    p(b, 7, y(15), PAL.skin); p(b, 24, y(15), PAL.skShade);
+    return;
+  }
+
+  if (h === 14) {
+    // Side braid back: smooth crown + thick braided plait curving right
+    const rows = [
+      [4, 12, 19], [5, 10, 21], [6, 8, 23], [7, 7, 24],
+      ...Array.from({ length: 11 }, (_, i) => [8 + i, 7, 24]),
+      [19, 9, 22],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    shadeHairVolume(b, yoff, { topY: 4, sheenY: 7 });
+    hrow(b, y(19), 9, 22, PAL.hDark);
+    for (let yy = 16; yy <= 25; yy++) {
+      const bx = 18 + (yy >= 20 ? 1 : 0);
+      const odd = (yy & 1) === 1;
+      p(b, bx, y(yy), odd ? PAL.hHi : PAL.hLit);
+      p(b, bx + 1, y(yy), odd ? PAL.hMid : PAL.hDark);
+      p(b, bx + 2, y(yy), odd ? PAL.hDark : PAL.hMid);
+    }
+    drawScrunchie(b, 19, 21, y(25));
+    p(b, 19, y(26), PAL.hLit); p(b, 20, y(26), PAL.hMid); p(b, 21, y(26), PAL.hDark);
+    p(b, 20, y(27), PAL.hDark);
+    return;
+  }
+
   if (h === 5) {
     // High ponytail back: sleek pulled-up back + scrunchie + lush cascading tail
     const rows = [
@@ -766,9 +1045,51 @@ function drawEyesFront(b, bob, expr) {
   const fem = isFem();
 
   const drawOpenEye = (ex, isLeft) => {
+    const e = OPTS.eyes;
     if (fem) {
-      // Sparkling feminine 4x4 eyes with cute outer winged lash flick & soulful pupil!
-      if (OPTS.eyes === 1) {
+      if (e === 4) {
+        // Surprised: wide tall round eyes with bright double catchlight
+        hrow(b, y(13), ex + 1, ex + 2, PAL.eyeDark);
+        p(b, ex, y(14), PAL.eyeDark); p(b, ex + 1, y(14), PAL.glint); p(b, ex + 2, y(14), PAL.irisDark); p(b, ex + 3, y(14), PAL.eyeDark);
+        p(b, ex, y(15), PAL.eyeDark); p(b, ex + 1, y(15), PAL.irisHi); p(b, ex + 2, y(15), PAL.glint); p(b, ex + 3, y(15), PAL.eyeDark);
+        p(b, ex + 1, y(16), PAL.irisHi); p(b, ex + 2, y(16), PAL.iris);
+        p(b, ex + 1, y(12), PAL.hDark); p(b, ex + 2, y(12), PAL.hDark);
+      } else if (e === 5) {
+        // Determined: angled focused brows dipping sharply inward + crisp gaze
+        const outer = isLeft ? ex : ex + 3;
+        const inner = isLeft ? ex + 3 : ex;
+        p(b, outer, y(13), PAL.hDark);
+        p(b, isLeft ? ex + 1 : ex + 2, y(13), PAL.eyeDark);
+        p(b, isLeft ? ex + 2 : ex + 1, y(14), PAL.eyeDark);
+        p(b, inner, y(14), PAL.eyeDark);
+        p(b, outer, y(14), PAL.eyeDark);
+        p(b, ex, y(15), PAL.skin); p(b, ex + 3, y(15), PAL.skin);
+        p(b, ex + 1, y(15), PAL.glint); p(b, ex + 2, y(15), PAL.irisDark);
+        p(b, ex + 1, y(16), PAL.irisHi); p(b, ex + 2, y(16), PAL.iris);
+      } else if (e === 6) {
+        // Starry: dazzling glossy eyes with big bright cross sparkle
+        hrow(b, y(13), ex, ex + 3, PAL.eyeDark);
+        p(b, isLeft ? ex - 1 : ex + 4, y(13), PAL.eyeDark);
+        p(b, ex, y(14), PAL.eyeDark); p(b, ex + 1, y(14), PAL.glint); p(b, ex + 2, y(14), PAL.glint); p(b, ex + 3, y(14), PAL.eyeDark);
+        p(b, ex, y(15), PAL.eyeDark); p(b, ex + 1, y(15), PAL.irisHi); p(b, ex + 2, y(15), PAL.irisHi); p(b, ex + 3, y(15), PAL.eyeDark);
+        p(b, ex + 1, y(16), PAL.glint); p(b, ex + 2, y(16), PAL.iris);
+      } else if (e === 7) {
+        // Smug: half-lidded confident gaze with cheeky raised outer brow
+        const outer = isLeft ? ex : ex + 3;
+        p(b, outer, y(13), PAL.hDark);
+        hrow(b, y(14), ex, ex + 3, PAL.eyeDark);
+        p(b, isLeft ? ex - 1 : ex + 4, y(14), PAL.eyeDark);
+        p(b, ex, y(15), PAL.eyeDark); p(b, ex + 1, y(15), PAL.irisDark); p(b, ex + 2, y(15), PAL.glint); p(b, ex + 3, y(15), PAL.eyeDark);
+        p(b, ex + 1, y(16), PAL.irisHi); p(b, ex + 2, y(16), PAL.irisDark);
+      } else if (e === 8) {
+        // Shy: sweet side-glancing gaze shifted softly toward outer side
+        hrow(b, y(13), ex, ex + 3, PAL.eyeDark);
+        p(b, ex, y(14), PAL.skin); p(b, ex + 3, y(14), PAL.skin);
+        const gx = isLeft ? ex : ex + 1;
+        p(b, gx, y(14), PAL.eyeDark); p(b, gx + 1, y(14), PAL.glint); p(b, gx + 2, y(14), PAL.irisDark);
+        p(b, gx, y(15), PAL.eyeDark); p(b, gx + 1, y(15), PAL.irisHi); p(b, gx + 2, y(15), PAL.iris);
+        p(b, gx + 1, y(16), PAL.glint); p(b, ex + 2, y(16), PAL.iris);
+      } else if (e === 1) {
         hrow(b, y(14), ex, ex + 3, PAL.eyeDark);
         p(b, isLeft ? ex - 1 : ex + 4, y(14), PAL.eyeDark);
         p(b, ex, y(15), PAL.eyeDark); p(b, ex + 1, y(15), PAL.glint);
@@ -786,7 +1107,39 @@ function drawEyesFront(b, bob, expr) {
     } else {
       // Handsome soulful masculine 3x3 eyes (compact, warm pupil, zero staring robot box!)
       const mx = isLeft ? ex + 1 : ex;
-      if (OPTS.eyes === 1) {
+      if (e === 4) {
+        // Surprised: tall wide-open alert eyes with bright double catchlight
+        hrow(b, y(13), mx, mx + 2, PAL.eyeDark);
+        p(b, mx, y(14), PAL.glint); p(b, mx + 1, y(14), PAL.glint); p(b, mx + 2, y(14), PAL.eyeDark);
+        p(b, mx, y(15), PAL.glint); p(b, mx + 1, y(15), PAL.irisDark); p(b, mx + 2, y(15), PAL.eyeDark);
+        p(b, mx, y(16), PAL.irisHi); p(b, mx + 1, y(16), PAL.iris); p(b, mx + 2, y(16), PAL.irisDark);
+      } else if (e === 5) {
+        // Determined: angled brow dipping toward center
+        p(b, isLeft ? mx : mx + 2, y(13), PAL.hDeep);
+        p(b, mx + 1, y(13), PAL.hDark);
+        p(b, isLeft ? mx + 2 : mx, y(14), PAL.hDeep);
+        hrow(b, y(14), isLeft ? mx : mx + 1, isLeft ? mx + 1 : mx + 2, PAL.eyeDark);
+        p(b, mx, y(15), PAL.glint); p(b, mx + 1, y(15), PAL.irisDark); p(b, mx + 2, y(15), PAL.eyeDark);
+        p(b, mx, y(16), PAL.iris); p(b, mx + 1, y(16), PAL.irisHi); p(b, mx + 2, y(16), PAL.irisDark);
+      } else if (e === 6) {
+        // Starry: bright double-glint sparkling eyes
+        hrow(b, y(14), mx, mx + 2, PAL.eyeDark);
+        p(b, mx, y(15), PAL.glint); p(b, mx + 1, y(15), PAL.glint); p(b, mx + 2, y(15), PAL.eyeDark);
+        p(b, mx, y(16), PAL.irisHi); p(b, mx + 1, y(16), PAL.glint); p(b, mx + 2, y(16), PAL.iris);
+      } else if (e === 7) {
+        // Smug: flat heavy half-lids with cheeky asymmetric raised brow
+        if (!isLeft) hrow(b, y(13), mx + 1, mx + 2, PAL.hDeep);
+        else hrow(b, y(13), mx, mx + 2, PAL.hDark);
+        hrow(b, y(15), mx, mx + 2, PAL.eyeDark);
+        p(b, mx, y(16), PAL.irisDark); p(b, mx + 1, y(16), PAL.glint); p(b, mx + 2, y(16), PAL.iris);
+      } else if (e === 8) {
+        // Shy: soft side-glancing eyes
+        hrow(b, y(14), mx, mx + 2, PAL.eyeDark);
+        const sx = isLeft ? mx : mx + 1;
+        p(b, sx, y(15), PAL.irisDark); p(b, sx + 1, y(15), PAL.glint);
+        p(b, mx + (isLeft ? 2 : 0), y(15), PAL.skin);
+        p(b, mx, y(16), PAL.iris); p(b, mx + 1, y(16), PAL.irisHi); p(b, mx + 2, y(16), PAL.irisDark);
+      } else if (e === 1) {
         hrow(b, y(15), mx, mx + 2, PAL.eyeDark);
         p(b, mx, y(16), PAL.glint); p(b, mx + 1, y(16), PAL.irisDark); p(b, mx + 2, y(16), PAL.iris);
       } else {
@@ -829,7 +1182,7 @@ function drawHeadFront(b, bob = 0, expr) {
   drawHairFrontBase(b, bob);
 
   // 2. Cute ears for short/buzz/tied hair styles
-  if (OPTS.hair === 4 || OPTS.hair === 2 || OPTS.hair === 9) {
+  if (OPTS.hair === 4 || OPTS.hair === 2 || OPTS.hair === 9 || OPTS.hair === 10 || OPTS.hair === 11 || OPTS.hair === 13) {
     p(b, 8, y(15), PAL.skin); p(b, 8, y(16), PAL.skShade);
     p(b, 23, y(15), PAL.skin); p(b, 23, y(16), PAL.skShade);
   }
@@ -875,9 +1228,12 @@ function drawHeadFront(b, bob = 0, expr) {
     p(b, 16, y(18), PAL.blush);
   } else {
     // Confident friendly eyebrows clearly visible at y=13 right above the 3x3 eyes!
-    hrow(b, y(13), 11, 13, PAL.hDark);
-    hrow(b, y(13), 18, 20, PAL.hDark);
-    p(b, 12, y(13), PAL.hDeep); p(b, 19, y(13), PAL.hDeep);
+    // Surprised (4), Determined (5), and Smug (7) draw their own custom brow positions.
+    if (OPTS.eyes !== 4 && OPTS.eyes !== 5 && OPTS.eyes !== 7) {
+      hrow(b, y(13), 11, 13, PAL.hDark);
+      hrow(b, y(13), 18, 20, PAL.hDark);
+      p(b, 12, y(13), PAL.hDeep); p(b, 19, y(13), PAL.hDeep);
+    }
     hrow(b, y(18), 15, 16, PAL.mouth);
   }
 
@@ -944,6 +1300,63 @@ function drawHairSideBase(b, yoff) {
       [4, 10, 18], [5, 8, 20], [6, 7, 21], [7, 6, 22],
       [8, 6, 22], [9, 6, 22], [10, 6, 22], [11, 6, 18],
       [12, 6, 15], [13, 6, 14],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 10) {
+    // Spiky side: energetic back-to-front crown spikes
+    const rows = [
+      [2, 11, 13], [2, 16, 18],
+      [3, 9, 14], [3, 15, 20],
+      [4, 7, 22], [5, 6, 22], [6, 5, 22], [7, 5, 22],
+      [8, 6, 22], [9, 6, 22], [10, 6, 22], [11, 7, 17],
+      [12, 7, 15], [13, 7, 14], [14, 7, 13], [15, 7, 13],
+      [16, 8, 12], [17, 9, 12],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 11) {
+    // Side part side: crisp classic tapered profile with slight front lift
+    const rows = [
+      [4, 11, 19], [5, 9, 21], [6, 7, 22], [7, 7, 22],
+      [8, 7, 22], [9, 7, 22], [10, 7, 21], [11, 7, 17],
+      [12, 7, 15], [13, 7, 14], [14, 7, 13], [15, 7, 13],
+      [16, 7, 12], [17, 8, 12], [18, 9, 12],
+    ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 12 || h === 13) {
+    // Twin tails (12) pulled-back crown / Pixie cut (13) sleek feathered side
+    const rows = h === 13
+      ? [
+          [4, 11, 18], [5, 9, 20], [6, 7, 21], [7, 7, 22],
+          [8, 7, 22], [9, 7, 22], [10, 7, 22], [11, 7, 18],
+          [12, 7, 15], [13, 7, 14], [14, 7, 13], [15, 7, 12],
+          [16, 8, 12], [17, 9, 12],
+        ]
+      : [
+          [5, 11, 18], [6, 9, 20], [7, 7, 21], [8, 7, 22],
+          [9, 7, 22], [10, 7, 22], [11, 7, 17], [12, 7, 15],
+          [13, 7, 14], [14, 7, 13], [15, 7, 13], [16, 7, 13],
+          [17, 8, 12], [18, 9, 12],
+        ];
+    for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
+    return;
+  }
+
+  if (h === 14) {
+    // Side braid side: soft full head + sweeping plait hanging behind shoulder
+    const rows = [
+      [4, 11, 18], [5, 9, 20], [6, 7, 21], [7, 7, 22],
+      [8, 6, 22], [9, 6, 22], [10, 6, 22], [11, 6, 17],
+      [12, 6, 15], [13, 6, 14], [14, 6, 14], [15, 6, 14],
+      [16, 6, 13], [17, 7, 13], [18, 7, 12],
     ];
     for (const [yy, x0, x1] of rows) hrow(b, y(yy), x0, x1, PAL.hMid);
     return;
@@ -1026,7 +1439,7 @@ function drawHeadSide(b, yoff = 0, expr) {
   }
 
   // Cute tiny ear peek for short/buzz/tied hair
-  if (h === 2 || h === 4 || h === 5 || h === 6 || h === 9) {
+  if (h === 2 || h === 4 || h === 5 || h === 6 || h === 9 || h === 10 || h === 11 || h === 12 || h === 13) {
     p(b, 13, y(15), PAL.skin); p(b, 14, y(15), PAL.skinLit);
     p(b, 13, y(16), PAL.skShade2); p(b, 14, y(16), PAL.skShade);
   }
@@ -1041,7 +1454,33 @@ function drawHeadSide(b, yoff = 0, expr) {
     if (fem) p(b, 17, y(ay), PAL.eyeDark);
   } else if (fem) {
     // Sparkling feminine side eye with soulful dark pupil + cute outer lash flick
-    if (OPTS.eyes === 1) {
+    if (OPTS.eyes === 4) {
+      hrow(b, y(12), 18, 20, PAL.hDark);
+      hrow(b, y(13), 18, 20, PAL.eyeDark);
+      p(b, 18, y(14), PAL.eyeDark); p(b, 19, y(14), PAL.glint); p(b, 20, y(14), PAL.irisDark);
+      p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisHi); p(b, 20, y(15), PAL.glint);
+      p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.iris);
+    } else if (OPTS.eyes === 5) {
+      p(b, 17, y(12), PAL.hDark); p(b, 18, y(13), PAL.hDark); p(b, 19, y(13), PAL.eyeDark); p(b, 20, y(13), PAL.eyeDark);
+      hrow(b, y(14), 18, 20, PAL.eyeDark);
+      p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisDark); p(b, 20, y(15), PAL.glint);
+      p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.iris);
+    } else if (OPTS.eyes === 6) {
+      hrow(b, y(13), 18, 20, PAL.eyeDark); p(b, 17, y(13), PAL.eyeDark);
+      p(b, 18, y(14), PAL.eyeDark); p(b, 19, y(14), PAL.glint); p(b, 20, y(14), PAL.glint);
+      p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisHi); p(b, 20, y(15), PAL.iris);
+      p(b, 19, y(16), PAL.glint); p(b, 20, y(16), PAL.irisDark);
+    } else if (OPTS.eyes === 7) {
+      p(b, 17, y(13), PAL.hDark);
+      hrow(b, y(14), 17, 20, PAL.eyeDark);
+      p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisDark); p(b, 20, y(15), PAL.glint);
+      p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.irisDark);
+    } else if (OPTS.eyes === 8) {
+      hrow(b, y(13), 18, 20, PAL.eyeDark); p(b, 17, y(13), PAL.eyeDark);
+      p(b, 18, y(14), PAL.eyeDark); p(b, 19, y(14), PAL.glint); p(b, 20, y(14), PAL.skin);
+      p(b, 18, y(15), PAL.irisHi); p(b, 19, y(15), PAL.iris); p(b, 20, y(15), PAL.irisDark);
+      p(b, 19, y(16), PAL.glint);
+    } else if (OPTS.eyes === 1) {
       hrow(b, y(14), 17, 20, PAL.eyeDark);
       p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisDark); p(b, 20, y(15), PAL.glint);
       p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.iris);
@@ -1055,15 +1494,41 @@ function drawHeadSide(b, yoff = 0, expr) {
     }
   } else {
     // Handsome masculine side eye + crisp brow clearly visible at y=13!
-    hrow(b, y(13), 18, 20, PAL.hDark);
-    p(b, 19, y(13), PAL.hDeep);
-    if (OPTS.eyes === 1) {
-      hrow(b, y(15), 18, 20, PAL.eyeDark);
-      p(b, 18, y(16), PAL.iris); p(b, 19, y(16), PAL.irisDark); p(b, 20, y(16), PAL.glint);
-    } else {
-      hrow(b, y(14), 18, 20, PAL.eyeDark);
+    if (OPTS.eyes === 4) {
+      hrow(b, y(13), 18, 20, PAL.eyeDark);
+      p(b, 18, y(14), PAL.eyeDark); p(b, 19, y(14), PAL.glint); p(b, 20, y(14), PAL.glint);
+      p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisDark); p(b, 20, y(15), PAL.glint);
+      p(b, 18, y(16), PAL.irisHi); p(b, 19, y(16), PAL.iris); p(b, 20, y(16), PAL.irisDark);
+    } else if (OPTS.eyes === 5) {
+      p(b, 18, y(13), PAL.hDeep); p(b, 19, y(13), PAL.hDark); p(b, 20, y(14), PAL.hDeep);
+      hrow(b, y(14), 18, 19, PAL.eyeDark);
       p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisDark); p(b, 20, y(15), PAL.glint);
       p(b, 18, y(16), PAL.iris); p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.irisDark);
+    } else if (OPTS.eyes === 6) {
+      hrow(b, y(13), 18, 20, PAL.hDark); p(b, 19, y(13), PAL.hDeep);
+      hrow(b, y(14), 18, 20, PAL.eyeDark);
+      p(b, 18, y(15), PAL.glint); p(b, 19, y(15), PAL.glint); p(b, 20, y(15), PAL.eyeDark);
+      p(b, 18, y(16), PAL.irisHi); p(b, 19, y(16), PAL.glint); p(b, 20, y(16), PAL.iris);
+    } else if (OPTS.eyes === 7) {
+      hrow(b, y(13), 18, 20, PAL.hDark);
+      hrow(b, y(15), 18, 20, PAL.eyeDark);
+      p(b, 18, y(16), PAL.irisDark); p(b, 19, y(16), PAL.glint); p(b, 20, y(16), PAL.iris);
+    } else if (OPTS.eyes === 8) {
+      hrow(b, y(13), 18, 20, PAL.hDark); p(b, 19, y(13), PAL.hDeep);
+      hrow(b, y(14), 18, 20, PAL.eyeDark);
+      p(b, 18, y(15), PAL.irisDark); p(b, 19, y(15), PAL.glint); p(b, 20, y(15), PAL.skin);
+      p(b, 18, y(16), PAL.iris); p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.irisDark);
+    } else {
+      hrow(b, y(13), 18, 20, PAL.hDark);
+      p(b, 19, y(13), PAL.hDeep);
+      if (OPTS.eyes === 1) {
+        hrow(b, y(15), 18, 20, PAL.eyeDark);
+        p(b, 18, y(16), PAL.iris); p(b, 19, y(16), PAL.irisDark); p(b, 20, y(16), PAL.glint);
+      } else {
+        hrow(b, y(14), 18, 20, PAL.eyeDark);
+        p(b, 18, y(15), PAL.eyeDark); p(b, 19, y(15), PAL.irisDark); p(b, 20, y(15), PAL.glint);
+        p(b, 18, y(16), PAL.iris); p(b, 19, y(16), PAL.irisHi); p(b, 20, y(16), PAL.irisDark);
+      }
     }
   }
 
@@ -1112,6 +1577,67 @@ function drawHeadSide(b, yoff = 0, expr) {
     hrow(b, y(9), 8, 17, PAL.hDark);
     hrow(b, y(10), 8, 16, PAL.hLit);
     p(b, 14, y(13), PAL.hDark); // tidy sideburn
+    return;
+  }
+
+  if (h === 10) {
+    shadeHairVolume(b, yoff, { cx: 14, topY: 3, sheenY: 6, sideMode: true });
+    p(b, 11, y(2), PAL.hHi); p(b, 12, y(2), PAL.hLit);
+    p(b, 16, y(2), PAL.hGlint); p(b, 17, y(2), PAL.hLit);
+    p(b, 5, y(6), PAL.hLit); p(b, 6, y(8), PAL.hDark);
+    p(b, 17, y(11), PAL.hLit); p(b, 18, y(11), PAL.hHi); p(b, 20, y(11), PAL.hLit); p(b, 21, y(11), PAL.hDark);
+    p(b, 14, y(13), PAL.hDark);
+    return;
+  }
+
+  if (h === 11) {
+    shadeHairVolume(b, yoff, { cx: 14, topY: 4, sheenY: 6, sideMode: true });
+    hrow(b, y(5), 11, 19, PAL.hHi);
+    hrow(b, y(6), 9, 20, PAL.hLit);
+    hrow(b, y(8), 8, 18, PAL.hDark);
+    p(b, 18, y(11), PAL.hLit); p(b, 19, y(11), PAL.hMid); p(b, 20, y(11), PAL.hDark);
+    p(b, 14, y(13), PAL.hDark);
+    return;
+  }
+
+  if (h === 12) {
+    shadeHairVolume(b, yoff, { cx: 14, topY: 5, sheenY: 7, sideMode: true });
+    drawScrunchie(b, 7, 9, y(10));
+    const tail = [
+      [11, 5, 8], [12, 4, 8], [13, 4, 8], [14, 3, 8],
+      [15, 3, 8], [16, 4, 8], [17, 4, 8], [18, 4, 8],
+      [19, 5, 8], [20, 5, 7], [21, 6, 7],
+    ];
+    for (const [yy, xl, xr] of tail) {
+      for (let x = xl; x <= xr; x++) {
+        p(b, x, y(yy), x <= xl + 1 ? (yy <= 16 ? PAL.hHi : PAL.hLit) : (x === xr ? PAL.hDark : PAL.hMid));
+      }
+    }
+    p(b, 5, y(13), PAL.hGlint);
+    p(b, 16, y(11), PAL.hLit); p(b, 18, y(11), PAL.hMid); p(b, 20, y(11), PAL.hDark);
+    return;
+  }
+
+  if (h === 13) {
+    shadeHairVolume(b, yoff, { cx: 14, topY: 4, sheenY: 6, sideMode: true });
+    p(b, 16, y(11), PAL.hHi); p(b, 17, y(11), PAL.hLit); p(b, 19, y(11), PAL.hMid); p(b, 21, y(11), PAL.hDark);
+    p(b, 14, y(13), PAL.hMid); p(b, 14, y(14), PAL.hDark);
+    return;
+  }
+
+  if (h === 14) {
+    shadeHairVolume(b, yoff, { cx: 14, topY: 4, sheenY: 7, sideMode: true });
+    for (let yy = 17; yy <= 25; yy++) {
+      const bx = 9 + (yy >= 21 ? 1 : 0);
+      const odd = (yy & 1) === 1;
+      p(b, bx, y(yy), odd ? PAL.hHi : PAL.hLit);
+      p(b, bx + 1, y(yy), odd ? PAL.hMid : PAL.hDark);
+      p(b, bx + 2, y(yy), odd ? PAL.hDark : PAL.hMid);
+    }
+    drawScrunchie(b, 10, 12, y(25));
+    p(b, 10, y(26), PAL.hLit); p(b, 11, y(26), PAL.hMid); p(b, 12, y(26), PAL.hDark);
+    p(b, 11, y(27), PAL.hDark);
+    p(b, 16, y(11), PAL.hLit); p(b, 18, y(11), PAL.hMid); p(b, 20, y(11), PAL.hDark);
     return;
   }
 
@@ -1310,11 +1836,36 @@ function drawArmFrontStyled(b, side, yt, armSwing, style, opts = {}) {
   }
 
   // Sleeve length by style
-  const capEnd = (style === 1 || style === 6) ? Math.min(sleeveBot - 1, yTop + 3) : sleeveBot;
+  const isShortSleeve = style === 1 || style === 6 || style === 8 || style === 15;
+  const isCreamSleeve = style === 10 || style === 12;
+  const capEnd = isShortSleeve ? Math.min(sleeveBot - 1, yTop + 3) : sleeveBot;
+
+  // Poncho (style 16): wide cozy draped cape over upper arms + forearms peeking below
+  if (style === 16) {
+    const pBot = sit ? 29 : (yt + 6 + (depth <= -1 ? -1 : depth >= 2 ? 1 : 0));
+    for (let y = yTop; y <= pBot; y++) {
+      const flare = y <= yTop + 2 ? 1 : 2;
+      const xl = isL ? baseX - flare : baseX;
+      const xr = isL ? baseX + 1 : baseX + 1 + flare;
+      for (let x = xl; x <= xr; x++) {
+        let c = dim ? PAL.hoodDark : PAL.hood;
+        if (y === pBot - 1) c = (x & 1) === 0 ? PAL.badge : PAL.teal;
+        else if (y === pBot) c = (x & 1) === 0 ? PAL.cord : PAL.hoodDark;
+        else if (x === xl) c = dim ? PAL.hood : (litBoost ? PAL.hoodHi : PAL.hoodLit);
+        else if (x === xr) c = PAL.hoodDark;
+        p(b, x, y, c);
+      }
+    }
+    const hx = baseX;
+    const hy = pBot + 1;
+    p(b, hx, hy, dim ? PAL.skShade2 : PAL.skinLit);
+    p(b, hx + 1, hy, dim ? PAL.skShade : PAL.skin);
+    return;
+  }
 
   for (let y = yTop; y <= sleeveBot; y++) {
     const ax = baseX;
-    const isSkin = style === 2 || ((style === 1 || style === 6) && y > capEnd);
+    const isSkin = style === 2 || (isShortSleeve && y > capEnd);
     const isPuff = style === 6 && fem && y > yTop && y <= capEnd;
 
     if (isSkin) {
@@ -1323,6 +1874,14 @@ function drawArmFrontStyled(b, side, yt, armSwing, style, opts = {}) {
         if (k === 0 && isL) c = dim ? PAL.skin : PAL.skinLit;
         else if (k === w - 1 && !isL) c = dim ? PAL.skShade : PAL.skShade2;
         else if (k === w - 1 && isL) c = PAL.skShade2;
+        p(b, ax + k, y, c);
+      }
+    } else if (isCreamSleeve) {
+      for (let k = 0; k < w; k++) {
+        let c = dim ? PAL.lensHi : PAL.badge;
+        if (k === w - 1 && !isL) c = PAL.lensHi;
+        else if (k === w - 1 && isL) c = PAL.lensHi;
+        if (y === sleeveBot) c = style === 12 ? PAL.teal : PAL.cord;
         p(b, ax + k, y, c);
       }
     } else {
@@ -1341,10 +1900,11 @@ function drawArmFrontStyled(b, side, yt, armSwing, style, opts = {}) {
         if (accentRows && accentRows.includes(y)) {
           c = k === (isL ? 0 : w - 1) ? PAL.hoodHi : PAL.hoodLit;
         }
+        if (style === 14 && (y & 1) === 0 && k === 1) c = PAL.cord;
         // Cuff detailing
-        if (y === capEnd && (style === 1 || style === 6)) {
-          c = k === 0 && isL ? PAL.hood : PAL.hoodDark;
-        } else if (y === sleeveBot && (style === 0 || style === 3 || style === 4)) {
+        if (y === capEnd && isShortSleeve) {
+          c = style === 15 ? PAL.teal : (k === 0 && isL ? PAL.hood : PAL.hoodDark);
+        } else if (y === sleeveBot && (style === 0 || style === 3 || style === 4 || style === 7 || style === 9 || style === 11 || style === 13 || style === 14)) {
           c = (style === 4 && k === Math.floor(w / 2)) ? PAL.hoodHi : PAL.cord;
         }
         p(b, ax + k, y, c);
@@ -1385,13 +1945,15 @@ function drawFarArmSide(b, yt, style, farArm, farLift) {
     ? (farArm >= 3 ? 21 : 20)
     : (farArm <= -3 ? 9 : 10);
   const nRows = Math.max(1, hy - sy);
-  const sleeveEnd = style === 2 ? sy - 1 : (style === 1 || style === 6) ? sy + 1 : hy - 1;
+  const isShort = style === 1 || style === 6 || style === 8 || style === 15;
+  const isCream = style === 10 || style === 12;
+  const sleeveEnd = style === 2 ? sy - 1 : isShort ? sy + 1 : hy - 1;
   for (let yr = sy; yr < hy; yr++) {
     const t = (yr - sy) / nRows;
     const cx = Math.round(sx + (hx - sx) * t);
     const bare = yr > sleeveEnd;
-    p(b, cx, yr, bare ? PAL.skShade2 : PAL.hoodDark);
-    p(b, cx + 1, yr, bare ? PAL.skShade : PAL.hoodDark);
+    p(b, cx, yr, bare ? PAL.skShade2 : (isCream ? PAL.lensHi : PAL.hoodDark));
+    p(b, cx + 1, yr, bare ? PAL.skShade : (isCream ? PAL.lensHi : PAL.hoodDark));
   }
   // Clearly readable rounded far hand
   p(b, hx, hy, PAL.skin);
@@ -1404,21 +1966,31 @@ function drawNearArmSide(b, yt, style, armSwing, armLift, sit = false) {
   const sx = fem ? 15 : 14;
   const sy = yt + 2;
 
+  const isShort = style === 1 || style === 6 || style === 8 || style === 15;
+  const isCream = style === 10 || style === 12;
+
   if (sit) {
     // Seated side arm: relaxed upper arm drops cleanly down then forearm rests forward on lap!
     const elbowY = yt + 5;
     const handX = 18;
     const handY = yt + 7;
-    const sleeveEnd = style === 2 ? sy - 1 : (style === 1 || style === 6) ? sy + 2 : handY;
+    const sleeveEnd = style === 2 ? sy - 1 : isShort ? sy + 2 : handY;
     for (let yr = sy; yr <= elbowY; yr++) {
       const bare = yr > sleeveEnd;
-      if (style === 5) {
+      if (style === 5 || style === 16) {
         hrow(b, yr, sx - 2, sx + 2, PAL.hood);
         p(b, sx - 2, yr, PAL.hoodLit); p(b, sx + 2, yr, PAL.hoodDark);
+        if (style === 16 && yr === elbowY - 1) hrow(b, yr, sx - 2, sx + 2, PAL.teal);
+        if (style === 16 && yr === elbowY) {
+          for (let x = sx - 2; x <= sx + 2; x++) p(b, x, yr, (x & 1) === 0 ? PAL.badge : PAL.hoodLit);
+        }
       } else if (bare) {
         p(b, sx, yr, style === 2 && yr === sy ? PAL.skin : PAL.skinLit);
         p(b, sx + 1, yr, style === 2 ? PAL.skShade2 : PAL.skin);
         if (!fem) p(b, sx + 2, yr, PAL.skShade2);
+      } else if (isCream) {
+        p(b, sx, yr, PAL.badge); p(b, sx + 1, yr, PAL.badge);
+        if (!fem) p(b, sx + 2, yr, PAL.lensHi);
       } else {
         p(b, sx, yr, PAL.hoodLit); p(b, sx + 1, yr, PAL.hood);
         if (!fem) p(b, sx + 2, yr, PAL.hoodDark);
@@ -1436,6 +2008,9 @@ function drawNearArmSide(b, yt, style, armSwing, armLift, sit = false) {
         p(b, fx - 2, fy, PAL.hoodLit); p(b, fx + 1, fy, PAL.hoodDark);
       } else if (bare) {
         p(b, fx, fy, PAL.skinLit); p(b, fx + 1, fy, PAL.skin);
+      } else if (isCream) {
+        p(b, fx, fy, PAL.badge); p(b, fx + 1, fy, PAL.badge);
+        if (!fem) p(b, fx + 2, fy, PAL.lensHi);
       } else {
         p(b, fx, fy, PAL.hoodLit); p(b, fx + 1, fy, PAL.hood);
         if (!fem) p(b, fx + 2, fy, PAL.hoodDark);
@@ -1453,7 +2028,7 @@ function drawNearArmSide(b, yt, style, armSwing, armLift, sit = false) {
   const fwdReach = armSwing > 0 ? armSwing + (armSwing >= 3 ? 2 : 1) : armSwing;
   const hx = sx + fwdReach;
   const nRows = Math.max(1, hy - sy);
-  const sleeveEnd = style === 2 ? sy - 1 : (style === 1 || style === 6) ? sy + 2 : hy - 1;
+  const sleeveEnd = style === 2 ? sy - 1 : isShort ? sy + 2 : hy - 1;
   const w = fem ? 2 : 3;
 
   for (let yr = sy; yr < hy; yr++) {
@@ -1462,13 +2037,14 @@ function drawNearArmSide(b, yt, style, armSwing, armLift, sit = false) {
     const curveT = armSwing > 0 ? Math.pow(t, 1.55) : Math.pow(t, 1.15);
     const cx = Math.round(sx + (hx - sx) * curveT);
 
-    if (style === 5) {
+    if (style === 5 || style === 16) {
       const wide = yr <= sy + 1 ? 2 : 3;
       for (let k = -wide + 1; k <= wide; k++) {
         let c = PAL.hood;
         if (k === -wide + 1) c = PAL.hoodLit;
         else if (k === wide) c = PAL.hoodDark;
-        if (yr === hy - 1) c = k === 0 ? PAL.hoodHi : PAL.hoodDark;
+        if (style === 16 && yr === hy - 2) c = (k & 1) === 0 ? PAL.badge : PAL.teal;
+        else if (yr === hy - 1) c = k === 0 ? PAL.hoodHi : PAL.hoodDark;
         p(b, cx + k, yr, c);
       }
       continue;
@@ -1479,10 +2055,16 @@ function drawNearArmSide(b, yt, style, armSwing, armLift, sit = false) {
       p(b, cx, yr, PAL.skinLit);
       p(b, cx + 1, yr, PAL.skin);
       if (w === 3) p(b, cx + 2, yr, PAL.skShade2);
+    } else if (isCream) {
+      for (let k = 0; k < w; k++) {
+        let c = k === w - 1 ? PAL.lensHi : PAL.badge;
+        if (yr === hy - 1) c = style === 12 ? PAL.teal : PAL.cord;
+        p(b, cx + k, yr, c);
+      }
     } else {
       const isKnitStripe = style === 3 && (yr === yt + 4 || yr === yt + 5);
-      const isCuff = yr === hy - 1 && (style === 0 || style === 3 || style === 4);
-      const isShortHem = yr === sleeveEnd && (style === 1 || style === 6);
+      const isCuff = yr === hy - 1 && (style === 0 || style === 3 || style === 4 || style === 7 || style === 9 || style === 11 || style === 13 || style === 14);
+      const isShortHem = yr === sleeveEnd && isShort;
       if (style === 6 && fem && yr === sy + 1) {
         p(b, cx - 1, yr, PAL.hoodLit);
         p(b, cx + w, yr, PAL.hoodDark);
@@ -1490,7 +2072,8 @@ function drawNearArmSide(b, yt, style, armSwing, armLift, sit = false) {
       for (let k = 0; k < w; k++) {
         let c = k === 0 ? PAL.hoodLit : (k === w - 1 ? PAL.hoodDark : PAL.hood);
         if (isKnitStripe) c = k === 0 ? PAL.hoodHi : PAL.hoodLit;
-        if (isShortHem) c = k === 0 ? PAL.hood : PAL.hoodDark;
+        if (style === 14 && (yr & 1) === 0 && k === 1) c = PAL.cord;
+        if (isShortHem) c = style === 15 ? PAL.teal : (k === 0 ? PAL.hood : PAL.hoodDark);
         if (isCuff) c = (style === 4 && k === 0) ? PAL.hoodHi : PAL.cord;
         p(b, cx + k, yr, c);
       }
@@ -1676,6 +2259,126 @@ function drawTopFrontDetails(b, style, yt, hemY) {
       vcol(b, 15, yt + 2, hemY - 1, PAL.cord);
       for (let y = yt + 3; y <= hemY - 2; y += 2) p(b, 15, y, PAL.hoodHi);
     }
+  } else if (style === 7) {
+    // Cardigan: open V-neck knit sweater over cream inner tee + buttons + patch pockets
+    hrow(b, yt, 14, 17, PAL.skin);
+    hrow(b, yt + 1, 14, 17, PAL.badge);
+    vcol(b, 15, yt + 2, hemY - 1, PAL.badge);
+    vcol(b, 16, yt + 2, hemY - 1, PAL.lensHi);
+    // Ribbed cardigan placket + wooden buttons
+    vcol(b, 14, yt + 1, hemY - 1, PAL.cord);
+    vcol(b, 17, yt + 1, hemY - 1, PAL.cord);
+    for (let y = yt + 3; y <= hemY - 2; y += 2) p(b, 17, y, PAL.hoodHi);
+    // Twin lower patch pockets
+    hrow(b, yt + 6, 12, 13, PAL.hoodDark); p(b, 12, yt + 7, PAL.hoodLit);
+    hrow(b, yt + 6, 18, 19, PAL.hoodDark); p(b, 19, yt + 7, PAL.hoodDark);
+  } else if (style === 8) {
+    // Polo: crisp folded collar with cream trim + 2-button placket + teal chest badge
+    hrow(b, yt, 14, 17, PAL.skin);
+    hrow(b, yt, 12, 13, PAL.badge); hrow(b, yt, 18, 19, PAL.badge);
+    p(b, 13, yt + 1, PAL.cord); p(b, 18, yt + 1, PAL.cord);
+    vcol(b, 15, yt + 1, yt + 3, PAL.cord);
+    p(b, 15, yt + 2, PAL.badge); p(b, 15, yt + 3, PAL.badge);
+    p(b, 18, yt + 3, PAL.tealHi); p(b, 19, yt + 3, PAL.teal);
+  } else if (style === 9) {
+    // Blazer: tailored jacket lapels + crisp cream V shirt + teal pocket square + single button
+    hrow(b, yt, 14, 17, PAL.skin);
+    hrow(b, yt + 1, 15, 16, PAL.badge);
+    hrow(b, yt + 2, 15, 16, PAL.badge);
+    p(b, 15, yt + 3, PAL.lensHi); p(b, 16, yt + 3, PAL.badge);
+    // Structured notched lapels
+    p(b, 13, yt, PAL.hoodHi); p(b, 14, yt + 1, PAL.hoodHi); p(b, 14, yt + 2, PAL.hoodLit); p(b, 14, yt + 3, PAL.cord);
+    p(b, 18, yt, PAL.hoodLit); p(b, 17, yt + 1, PAL.hoodLit); p(b, 17, yt + 2, PAL.hoodDark); p(b, 17, yt + 3, PAL.cord);
+    // Single tailored center button + pocket square
+    vcol(b, 15, yt + 4, hemY - 1, PAL.cord);
+    p(b, 16, yt + 5, PAL.hoodHi);
+    hrow(b, yt + 3, 18, 19, PAL.tealHi);
+    hrow(b, yt + 4, 18, 19, PAL.hoodDark);
+  } else if (style === 10) {
+    // Vest: knit waistcoat worn over crisp cream collared shirt
+    hrow(b, yt, 14, 17, PAL.skin);
+    hrow(b, yt, 12, 13, PAL.badge); hrow(b, yt, 18, 19, PAL.badge);
+    p(b, 14, yt + 1, PAL.badge); p(b, 15, yt + 1, PAL.badge); p(b, 16, yt + 1, PAL.badge); p(b, 17, yt + 1, PAL.lensHi);
+    p(b, 15, yt + 2, PAL.badge); p(b, 16, yt + 2, PAL.lensHi);
+    // Argyle diamond accent on vest front
+    p(b, 15, yt + 4, PAL.hoodHi); p(b, 16, yt + 4, PAL.hoodHi);
+    p(b, 14, yt + 5, PAL.cord); p(b, 15, yt + 5, PAL.badge); p(b, 16, yt + 5, PAL.tealHi); p(b, 17, yt + 5, PAL.cord);
+    p(b, 15, yt + 6, PAL.hoodHi); p(b, 16, yt + 6, PAL.hoodDark);
+  } else if (style === 11) {
+    // Turtleneck: high folded ribbed neckband + clean vertical knit ribs
+    hrow(b, yt - 1, 13, 18, PAL.hoodLit);
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 1, 13, 18, PAL.cord);
+    for (const x of [13, 15, 17]) p(b, x, yt, PAL.hoodLit);
+    for (const rx of [13, 15, 17, 19]) {
+      vcol(b, rx, yt + 2, hemY - 1, rx === 19 ? PAL.hoodDark : PAL.hoodLit);
+    }
+  } else if (style === 12) {
+    // Varsity jacket: snap placket, striped collar/hem, cream varsity patch
+    hrow(b, yt, 13, 18, PAL.teal);
+    hrow(b, yt, 14, 17, PAL.badge);
+    vcol(b, 15, yt + 1, hemY - 1, PAL.cord);
+    for (let y = yt + 2; y <= hemY - 2; y += 2) p(b, 16, y, PAL.badge);
+    // Chest letter patch
+    p(b, 12, yt + 3, PAL.badge); p(b, 13, yt + 3, PAL.badge);
+    p(b, 12, yt + 4, PAL.badge); p(b, 13, yt + 4, PAL.teal);
+    // Striped varsity waist rib
+    hrow(b, hemY - 1, 11, 20, PAL.badge);
+    hrow(b, hemY, 11, 20, PAL.teal);
+  } else if (style === 13) {
+    // Trench coat: storm collar, double-breasted buttons, belted waist + teal buckle
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt, 15, 16, PAL.skin);
+    hrow(b, yt + 1, 14, 17, PAL.cord);
+    // Double-breasted buttons
+    for (const by of [yt + 2, yt + 4]) {
+      p(b, 13, by, PAL.cord); p(b, 18, by, PAL.cord);
+    }
+    // Crisp waist belt + teal buckle
+    hrow(b, yt + 6, 11, 20, PAL.cord);
+    hrow(b, yt + 6, 15, 16, PAL.tealHi);
+    // Coat split hem
+    vcol(b, 15, yt + 7, hemY, PAL.cord);
+    p(b, 11, hemY, PAL.hoodDark); p(b, 20, hemY, PAL.hoodDark);
+  } else if (style === 14) {
+    // Flannel: crisp collar + woven tartan check across torso + flap pocket
+    hrow(b, yt, 14, 17, PAL.skin);
+    p(b, 12, yt, PAL.hoodHi); p(b, 13, yt, PAL.hoodHi);
+    p(b, 18, yt, PAL.hoodLit); p(b, 19, yt, PAL.hoodLit);
+    for (let y = yt + 2; y <= hemY - 1; y++) {
+      for (let x = 11; x <= 20; x++) {
+        if ((y - yt) % 3 === 0 && (x - 11) % 3 === 0) p(b, x, y, PAL.cord);
+        else if ((y - yt) % 3 === 0 || (x - 11) % 3 === 0) p(b, x, y, PAL.hoodDark);
+        else if ((y + x) % 4 === 0) p(b, x, y, PAL.hoodLit);
+      }
+    }
+    vcol(b, 15, yt + 1, hemY - 1, PAL.cord);
+    p(b, 15, yt + 3, PAL.badge); p(b, 15, yt + 5, PAL.badge);
+  } else if (style === 15) {
+    // Jersey: sporty raglan stripe, cream torso band, teal collar & chest number
+    hrow(b, yt, 13, 18, PAL.teal);
+    hrow(b, yt, 14, 17, PAL.skin);
+    hrow(b, yt + 3, 11, 20, PAL.badge);
+    hrow(b, yt + 4, 11, 20, PAL.badge);
+    p(b, 14, yt + 3, PAL.teal); p(b, 15, yt + 3, PAL.teal); p(b, 17, yt + 3, PAL.teal);
+    p(b, 15, yt + 4, PAL.teal); p(b, 17, yt + 4, PAL.teal);
+    hrow(b, hemY, 11, 20, PAL.teal);
+  } else if (style === 16) {
+    // Poncho: cozy V-neck woven shawl with cream/teal horizontal border + tasseled hem
+    hrow(b, yt, 14, 17, PAL.skin);
+    p(b, 13, yt, PAL.hoodHi); p(b, 18, yt, PAL.hoodHi);
+    p(b, 14, yt + 1, PAL.hoodHi); p(b, 15, yt + 1, PAL.skin); p(b, 16, yt + 1, PAL.skin); p(b, 17, yt + 1, PAL.hoodHi);
+    hrow(b, yt + 2, 15, 16, PAL.cord);
+    // Decorative woven horizontal stripes
+    hrow(b, yt + 5, 11, 20, PAL.teal);
+    for (let x = 11; x <= 20; x++) {
+      p(b, x, yt + 6, (x & 1) === 0 ? PAL.badge : PAL.hoodLit);
+      p(b, x, yt + 7, PAL.cord);
+    }
+    // Fringed tassel hem
+    for (let x = 11; x <= 20; x++) {
+      p(b, x, hemY, (x & 1) === 0 ? PAL.badge : PAL.hoodDark);
+    }
   }
 }
 
@@ -1767,6 +2470,70 @@ function drawTopBackDetails(b, style, yt, hemY) {
     hrow(b, yt, 13, 18, PAL.hoodHi);
     hrow(b, yt + 1, 14, 17, PAL.hoodLit);
     vcol(b, 15, yt + 2, hemY - 2, PAL.hoodDark);
+  } else if (style === 7) {
+    // Cardigan back
+    hrow(b, yt, 13, 18, PAL.cord);
+    hrow(b, yt + 1, 13, 18, PAL.hoodLit);
+    vcol(b, 13, yt + 3, hemY - 2, PAL.hoodLit);
+    vcol(b, 18, yt + 3, hemY - 2, PAL.hoodDark);
+  } else if (style === 8) {
+    // Polo back
+    hrow(b, yt, 13, 18, PAL.badge);
+    hrow(b, yt + 1, 13, 18, PAL.hoodDark);
+  } else if (style === 9) {
+    // Blazer back with center vent
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 2, 11, 20, PAL.hoodDark);
+    vcol(b, 15, yt + 6, hemY, PAL.cord);
+  } else if (style === 10) {
+    // Vest back over cream collar
+    hrow(b, yt, 13, 18, PAL.badge);
+    hrow(b, yt + 1, 12, 19, PAL.hoodDark);
+  } else if (style === 11) {
+    // Turtleneck back
+    hrow(b, yt - 1, 13, 18, PAL.hoodLit);
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 1, 13, 18, PAL.cord);
+    for (const rx of [13, 15, 17, 19]) vcol(b, rx, yt + 2, hemY - 1, rx === 19 ? PAL.hoodDark : PAL.hoodLit);
+  } else if (style === 12) {
+    // Varsity back
+    hrow(b, yt, 13, 18, PAL.teal);
+    hrow(b, yt + 3, 13, 18, PAL.badge);
+    hrow(b, yt + 4, 14, 17, PAL.badge);
+    hrow(b, hemY - 1, 11, 20, PAL.badge);
+    hrow(b, hemY, 11, 20, PAL.teal);
+  } else if (style === 13) {
+    // Trench back storm flap + waist belt
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 2, 11, 20, PAL.hoodDark);
+    hrow(b, yt + 3, 12, 19, PAL.hoodLit);
+    hrow(b, yt + 6, 11, 20, PAL.cord);
+    vcol(b, 15, yt + 7, hemY, PAL.cord);
+  } else if (style === 14) {
+    // Flannel back plaid
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    for (let y = yt + 2; y <= hemY - 1; y++) {
+      for (let x = 11; x <= 20; x++) {
+        if ((y - yt) % 3 === 0 && (x - 11) % 3 === 0) p(b, x, y, PAL.cord);
+        else if ((y - yt) % 3 === 0 || (x - 11) % 3 === 0) p(b, x, y, PAL.hoodDark);
+        else if ((y + x) % 4 === 0) p(b, x, y, PAL.hoodLit);
+      }
+    }
+  } else if (style === 15) {
+    // Jersey back stripes
+    hrow(b, yt, 13, 18, PAL.teal);
+    hrow(b, yt + 3, 11, 20, PAL.badge);
+    hrow(b, yt + 4, 11, 20, PAL.badge);
+    hrow(b, hemY, 11, 20, PAL.teal);
+  } else if (style === 16) {
+    // Poncho back woven stripe + tassels
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 5, 11, 20, PAL.teal);
+    for (let x = 11; x <= 20; x++) {
+      p(b, x, yt + 6, (x & 1) === 0 ? PAL.badge : PAL.hoodLit);
+      p(b, x, yt + 7, PAL.cord);
+      p(b, x, hemY, (x & 1) === 0 ? PAL.badge : PAL.hoodDark);
+    }
   }
 }
 
@@ -1833,6 +2600,60 @@ function drawTopSideDetails(b, style, yt, hemY) {
     p(b, 16, yt, PAL.hoodHi); p(b, 17, yt, PAL.hoodHi); p(b, 18, yt, PAL.hoodLit);
     vcol(b, 18, yt + 2, hemY - 1, PAL.cord);
     for (let y = yt + 3; y <= hemY - 2; y += 2) p(b, 18, y, PAL.hoodHi);
+  } else if (style === 7) {
+    // Cardigan side
+    p(b, 17, yt, PAL.badge); p(b, 18, yt, PAL.badge);
+    vcol(b, 18, yt + 1, hemY - 1, PAL.cord);
+    hrow(b, yt + 6, 15, 17, PAL.hoodDark);
+  } else if (style === 8) {
+    // Polo side
+    p(b, 15, yt, PAL.badge); p(b, 16, yt, PAL.badge); p(b, 17, yt, PAL.skin);
+  } else if (style === 9) {
+    // Blazer side
+    p(b, 16, yt, PAL.hoodHi); p(b, 17, yt, PAL.badge); p(b, 18, yt, PAL.badge);
+    vcol(b, 18, yt + 2, hemY - 1, PAL.cord);
+    p(b, 17, yt + 5, PAL.hoodHi);
+  } else if (style === 10) {
+    // Vest side
+    p(b, 15, yt, PAL.badge); p(b, 16, yt, PAL.badge); p(b, 17, yt, PAL.badge);
+    p(b, 16, yt + 5, PAL.badge); p(b, 17, yt + 5, PAL.tealHi);
+  } else if (style === 11) {
+    // Turtleneck side
+    hrow(b, yt - 1, 13, 18, PAL.hoodLit);
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 1, 13, 18, PAL.cord);
+  } else if (style === 12) {
+    // Varsity side
+    hrow(b, yt, 13, 18, PAL.teal);
+    hrow(b, hemY - 1, 11, 19, PAL.badge);
+    hrow(b, hemY, 11, 19, PAL.teal);
+  } else if (style === 13) {
+    // Trench side belt + storm collar
+    hrow(b, yt, 13, 18, PAL.hoodHi);
+    hrow(b, yt + 6, 11, 19, PAL.cord);
+    p(b, 18, yt + 6, PAL.tealHi);
+  } else if (style === 14) {
+    // Flannel side plaid
+    p(b, 16, yt, PAL.hoodHi); p(b, 17, yt, PAL.skin);
+    for (let y = yt + 2; y <= hemY - 1; y++) {
+      for (let x = 11; x <= 19; x++) {
+        if ((y - yt) % 3 === 0 && (x - 11) % 3 === 0) p(b, x, y, PAL.cord);
+        else if ((y - yt) % 3 === 0 || (x - 11) % 3 === 0) p(b, x, y, PAL.hoodDark);
+      }
+    }
+  } else if (style === 15) {
+    // Jersey side
+    hrow(b, yt, 13, 18, PAL.teal);
+    hrow(b, yt + 3, 11, 19, PAL.badge);
+    hrow(b, yt + 4, 11, 19, PAL.badge);
+    hrow(b, hemY, 11, 19, PAL.teal);
+  } else if (style === 16) {
+    // Poncho side
+    hrow(b, yt + 5, 11, 19, PAL.teal);
+    for (let x = 11; x <= 19; x++) {
+      p(b, x, yt + 6, (x & 1) === 0 ? PAL.badge : PAL.hoodLit);
+      p(b, x, hemY, (x & 1) === 0 ? PAL.badge : PAL.hoodDark);
+    }
   }
 }
 
@@ -1878,11 +2699,20 @@ function drawPelvisFront(b, back) {
   hrow(b, 29, xl, xr, PAL.jeans);
   p(b, xl, 28, PAL.jeansLit); p(b, xl, 29, PAL.jeansLit);
   p(b, xr, 28, PAL.jeansDark); p(b, xr, 29, PAL.jeansDark);
-  if (back && OPTS.bottom === 0) {
-    // Cute subtle denim back pocket stitch
+  if (back && (OPTS.bottom === 0 || OPTS.bottom === 5 || OPTS.bottom === 12)) {
+    // Cute subtle denim/utility back pocket stitch
     p(b, xl + 1, 29, PAL.jeansDark); p(b, xr - 1, 29, PAL.jeansDark);
   } else {
     p(b, 15, 29, PAL.jeansDark); p(b, 16, 29, PAL.jeansDark);
+  }
+  if (OPTS.bottom === 6) {
+    // Jogger cream waist drawstring
+    p(b, 14, 28, PAL.badge); p(b, 17, 28, PAL.badge);
+    p(b, 14, 29, PAL.badge); p(b, 17, 29, PAL.badge);
+  } else if (OPTS.bottom === 12) {
+    // Workwear overalls brass/cream belt loops
+    p(b, xl + 1, 28, PAL.badge); p(b, xr - 1, 28, PAL.badge);
+    hrow(b, 28, 15, 16, PAL.tealHi);
   }
 }
 
@@ -1890,9 +2720,15 @@ function drawLegColFront(b, xl, w, off, isL, style) {
   const top = 30;
   const bot = 33 + off;
   const shortsHem = Math.min(31, Math.max(top, bot - 2));
+  const bermudaHem = Math.min(32, Math.max(top + 1, bot - 1));
+  const capriHem = Math.min(32, Math.max(top + 1, bot - 1));
   for (let y = top; y <= bot; y++) {
-    if (style === 2 && y > shortsHem) {
-      // Bare lower leg/calf in Shorts
+    const bare =
+      (style === 2 && y > shortsHem) ||
+      (style === 11 && y > bermudaHem) ||
+      (style === 8 && y > capriHem) ||
+      ((style === 4 || style === 7) && y === bot);
+    if (bare) {
       for (let k = 0; k < w; k++) {
         let c = PAL.skin;
         if (k === 0 && isL) c = PAL.skinLit;
@@ -1905,63 +2741,108 @@ function drawLegColFront(b, xl, w, off, isL, style) {
       let c = PAL.jeans;
       if (k === 0) c = isL ? PAL.jeansLit : PAL.jeansDark;
       else if (k === w - 1) c = PAL.jeansDark;
-      else if (style === 1 && k === 1 && y < bot) c = PAL.jeansHi; // crisp chino crease
-      else if (style === 0 && k === 1 && y === top + 1) c = isL ? PAL.jeansHi : PAL.jeansLit; // denim fade
+      else if ((style === 1 || style === 11) && k === 1 && y < bot) c = PAL.jeansHi;
+      else if (style === 0 && k === 1 && y === top + 1) c = isL ? PAL.jeansHi : PAL.jeansLit;
+      else if (style === 12 && y === top + 2 && k === 1) c = PAL.badge; // knee patch rivet
+      else if (style === 13 && k === 1) c = isL ? PAL.jeansLit : PAL.jeans;
       p(b, xl + k, y, c);
+    }
+    // Side stripes / utility pockets
+    if (style === 6 && y < bot) {
+      p(b, isL ? xl : xl + w - 1, y, PAL.badge);
+    } else if (style === 13 && y < bot) {
+      p(b, isL ? xl : xl + w - 1, y, PAL.tealHi);
+    } else if (style === 5 && (y === top + 1 || y === top + 2)) {
+      const px = isL ? xl - 1 : xl + w;
+      p(b, px, y, y === top + 1 ? PAL.jeansLit : PAL.jeansDark);
+    } else if (style === 7 && y >= top && y < bot) {
+      const px = isL ? xl - 1 : xl + w;
+      p(b, px, y, isL ? PAL.jeansLit : PAL.jeansDark);
     }
   }
   if (style === 2) {
-    // Clean shorts cuff hem
     hrow(b, shortsHem, xl, xl + w - 1, PAL.jeansDark);
     p(b, xl, shortsHem, isL ? PAL.jeansLit : PAL.jeans);
+  } else if (style === 11) {
+    hrow(b, bermudaHem, xl, xl + w - 1, PAL.jeansDark);
+    p(b, xl + 1, bermudaHem, PAL.jeansHi);
+  } else if (style === 8) {
+    hrow(b, capriHem, xl, xl + w - 1, PAL.jeansDark);
+    p(b, xl, capriHem, PAL.jeansLit);
+  } else if (style === 4 || style === 7) {
+    hrow(b, bot - 1, xl, xl + w - 1, isL ? PAL.jeansLit : PAL.jeans);
+    if (style === 7) p(b, isL ? xl - 1 : xl + w, bot - 1, PAL.jeansDark);
   } else if (style === 1) {
-    // Pressed trouser turned cuff
     hrow(b, bot - 1, xl, xl + w - 1, isL ? PAL.jeansLit : PAL.jeans);
     hrow(b, bot, xl, xl + w - 1, PAL.jeansDark);
+  } else if (style === 6) {
+    hrow(b, bot, xl, xl + w - 1, PAL.badge);
+  } else if (style === 12) {
+    hrow(b, bot, xl, xl + w - 1, PAL.jeansLit);
+    p(b, xl + w - 1, bot, PAL.jeansDark);
   } else {
     hrow(b, bot, xl, xl + w - 1, PAL.jeansDark);
   }
 }
 
-function drawSkirtFront(b, pose, back) {
+function drawSkirtFront(b, pose, back, variant = 3) {
   const fem = isFem();
   const sway = pose.legL > 0 ? 1 : pose.legL < 0 ? -1 : 0;
-  // Charming proportional pleated A-line skirt (max 16px wide: 8..23 — NEVER a huge 20px UFO!)
-  const rows = fem
-    ? [
-        [28, 12, 19], [29, 11, 20], [30, 10, 21],
-        [31, 9, 22], [32, 9, 22], [33, 8, 23], [34, 8, 23],
-      ]
-    : [
-        [28, 11, 20], [29, 11, 20], [30, 10, 21],
-        [31, 9, 22], [32, 9, 22], [33, 8, 23], [34, 8, 23],
-      ];
-  // Subtle bare knees/legs peeking right under the skirt hem during walk!
-  const legLx = fem ? 12 : 11, legRx = fem ? 17 : 18;
-  for (const [lx, off, isL] of [[legLx, pose.legL, true], [legRx, pose.legR, false]]) {
-    const bot = 33 + off;
-    if (bot >= 34) {
-      for (let y = 34; y <= bot; y++) {
-        p(b, lx, y, isL ? PAL.skinLit : PAL.skin);
-        p(b, lx + 1, y, PAL.skin);
-        p(b, lx + 2, y, PAL.skShade2);
+  // Long skirt (9) flows gracefully to row 36; Skirt (3) & Plaid skirt (10) end at 34.
+  const isLong = variant === 9;
+  const isPlaid = variant === 10;
+  const rows = isLong
+    ? (fem
+        ? [
+            [28, 12, 19], [29, 11, 20], [30, 10, 21], [31, 10, 21],
+            [32, 9, 22], [33, 9, 22], [34, 8, 23], [35, 8, 23], [36, 8, 23],
+          ]
+        : [
+            [28, 11, 20], [29, 11, 20], [30, 10, 21], [31, 10, 21],
+            [32, 9, 22], [33, 9, 22], [34, 8, 23], [35, 8, 23], [36, 8, 23],
+          ])
+    : fem
+      ? [
+          [28, 12, 19], [29, 11, 20], [30, 10, 21],
+          [31, 9, 22], [32, 9, 22], [33, 8, 23], [34, 8, 23],
+        ]
+      : [
+          [28, 11, 20], [29, 11, 20], [30, 10, 21],
+          [31, 9, 22], [32, 9, 22], [33, 8, 23], [34, 8, 23],
+        ];
+  const hemY = isLong ? 36 : 34;
+  // Subtle bare knees/legs peeking right under shorter skirts during walk!
+  if (!isLong) {
+    const legLx = fem ? 12 : 11, legRx = fem ? 17 : 18;
+    for (const [lx, off, isL] of [[legLx, pose.legL, true], [legRx, pose.legR, false]]) {
+      const bot = 33 + off;
+      if (bot >= 34) {
+        for (let y = 34; y <= bot; y++) {
+          p(b, lx, y, isL ? PAL.skinLit : PAL.skin);
+          p(b, lx + 1, y, PAL.skin);
+          p(b, lx + 2, y, PAL.skShade2);
+        }
       }
     }
   }
   for (const [y, xl0, xr0] of rows) {
     const sh = y >= 32 ? sway : 0;
     const xl = xl0 + sh, xr = xr0 + sh;
-    const isHem = y === 34;
+    const isHem = y === hemY;
     for (let x = xl; x <= xr; x++) {
       const u = (x - xl) / Math.max(1, xr - xl);
       let c = PAL.jeans;
       if (u < 0.2) c = PAL.jeansLit;
       else if (u > 0.82) c = PAL.jeansDark;
+      if (isPlaid && !isHem) {
+        if (y === 31 || y === 33) c = (x & 1) === 0 ? PAL.teal : PAL.badge;
+        else if ((x - xl) % 4 === 2) c = PAL.teal;
+      }
       if (isHem) c = PAL.jeansDark;
       p(b, x, y, c);
     }
     // Crisp vertical box pleats (3 clean folds)
-    if (!isHem && y >= 30) {
+    if (!isHem && y >= 30 && !isPlaid) {
       const pleat1 = Math.round(xl + (xr - xl) * 0.30);
       const pleat2 = Math.round(xl + (xr - xl) * 0.50);
       const pleat3 = Math.round(xl + (xr - xl) * 0.72);
@@ -1970,7 +2851,7 @@ function drawSkirtFront(b, pose, back) {
       p(b, pleat3, y, PAL.jeansDark); p(b, pleat3 - 1, y, back ? PAL.jeans : PAL.jeansLit);
     }
     if (isHem) {
-      p(b, xl + 1, y, PAL.jeansLit);
+      p(b, xl + 1, y, isPlaid ? PAL.badge : PAL.jeansLit);
       p(b, xl + 4, y, PAL.jeans);
       p(b, xr - 4, y, PAL.jeans);
     }
@@ -1987,17 +2868,26 @@ function drawLegsSide(b, legSwing, style) {
   hrow(b, 29, fem ? 12 : 11, 18, PAL.jeans);
   p(b, fem ? 12 : 11, 28, PAL.jeansLit); p(b, 18, 28, PAL.jeansDark);
 
-  if (style === 3) {
-    // Graceful A-line side skirt with walk sway + subtle leg peek below
+  if (style === 3 || style === 9 || style === 10) {
+    // Graceful A-line / long / plaid side skirt with walk sway + subtle leg peek below
+    const isLong = style === 9;
+    const isPlaid = style === 10;
+    const hemY = isLong ? 36 : 34;
     const sway = legSwing > 0 ? 1 : legSwing < 0 ? -1 : 0;
-    const rows = [
-      [28, 12, 18], [29, 11, 19], [30, 11, 20],
-      [31, 10, 20], [32, 10, 21], [33, 9, 21], [34, 9, 21],
-    ];
-    // Striding ankles peeking at bottom of skirt
-    for (const [fx, near] of [[14 - legSwing, false], [15 + legSwing, true]]) {
-      p(b, fx, 34, near ? PAL.skinLit : PAL.skShade2);
-      p(b, fx + 1, 34, near ? PAL.skin : PAL.skShade);
+    const rows = isLong
+      ? [
+          [28, 12, 18], [29, 11, 19], [30, 11, 20], [31, 10, 20],
+          [32, 10, 21], [33, 9, 21], [34, 9, 21], [35, 9, 21], [36, 9, 21],
+        ]
+      : [
+          [28, 12, 18], [29, 11, 19], [30, 11, 20],
+          [31, 10, 20], [32, 10, 21], [33, 9, 21], [34, 9, 21],
+        ];
+    if (!isLong) {
+      for (const [fx, near] of [[14 - legSwing, false], [15 + legSwing, true]]) {
+        p(b, fx, 34, near ? PAL.skinLit : PAL.skShade2);
+        p(b, fx + 1, 34, near ? PAL.skin : PAL.skShade);
+      }
     }
     for (const [y, xl0, xr0] of rows) {
       const sh = y >= 32 ? sway : 0;
@@ -2006,10 +2896,14 @@ function drawLegsSide(b, legSwing, style) {
         let c = PAL.jeans;
         if (x <= xl + 1) c = PAL.jeansLit;
         else if (x >= xr - 1) c = PAL.jeansDark;
-        if (y === 34) c = (x % 3 === 0) ? PAL.jeans : PAL.jeansDark;
+        if (isPlaid && y < hemY) {
+          if (y === 31 || y === 33) c = (x & 1) === 0 ? PAL.teal : PAL.badge;
+          else if ((x - xl) % 4 === 2) c = PAL.teal;
+        }
+        if (y === hemY) c = (x % 3 === 0) ? PAL.jeans : PAL.jeansDark;
         p(b, x, y, c);
       }
-      if (y >= 30 && y < 34) {
+      if (y >= 30 && y < hemY && !isPlaid) {
         const px1 = Math.round(xl + (xr - xl) * 0.40);
         const px2 = Math.round(xl + (xr - xl) * 0.72);
         p(b, px1, y, PAL.jeansDark); p(b, px1 - 1, y, PAL.jeansLit);
@@ -2027,26 +2921,41 @@ function drawLegsSide(b, legSwing, style) {
     for (let yy = top; yy <= bot; yy++) {
       const t = (yy - top) / (bot - top);
       const cx = Math.round(hipC + (footC - hipC) * t) - Math.floor(w / 2);
-      const isSkin = style === 2 && yy >= 32;
+      const isSkin =
+        (style === 2 && yy >= 32) ||
+        ((style === 8 || style === 11) && yy >= 33) ||
+        ((style === 4 || style === 7) && yy === bot);
       for (let k = 0; k < w; k++) {
         let c;
         if (isSkin) {
           c = k === 0 ? (near ? PAL.skinLit : PAL.skShade2) : (k === w - 1 ? PAL.skShade : (near ? PAL.skin : PAL.skShade2));
         } else {
           c = k === 0 ? (near ? PAL.jeansLit : PAL.jeans) : (k === w - 1 ? PAL.jeansDark : (near ? PAL.jeans : PAL.jeansDark));
-          if (style === 1 && k === 1 && yy < bot && near) c = PAL.jeansHi;
+          if ((style === 1 || style === 11) && k === 1 && yy < bot && near) c = PAL.jeansHi;
+          else if (style === 6 && k === 1 && yy < bot && near) c = PAL.badge;
+          else if (style === 13 && k === 1 && yy < bot && near) c = PAL.tealHi;
+          else if (style === 12 && k === 1 && yy === 32 && near) c = PAL.badge;
         }
         p(b, cx + k, yy, c);
       }
+      if (style === 5 && (yy === 31 || yy === 32) && near) {
+        p(b, cx + w, yy, PAL.jeansDark);
+      } else if (style === 7 && yy < bot) {
+        p(b, cx - 1, yy, PAL.jeansLit);
+      }
     }
     // Cuff line
-    if (style === 2) {
-      const t31 = (31 - top) / (bot - top);
-      const cx = Math.round(hipC + (footC - hipC) * t31) - Math.floor(w / 2);
-      hrow(b, 31, cx, cx + w - 1, PAL.jeansDark);
+    if (style === 2 || style === 8 || style === 11) {
+      const hemRow = style === 2 ? 31 : 32;
+      const th = (hemRow - top) / (bot - top);
+      const cx = Math.round(hipC + (footC - hipC) * th) - Math.floor(w / 2);
+      hrow(b, hemRow, cx, cx + w - 1, PAL.jeansDark);
+    } else if (style === 6) {
+      const fx = Math.round(footC) - Math.floor(w / 2);
+      hrow(b, bot, fx, fx + w - 1, PAL.badge);
     } else {
       const fx = Math.round(footC) - Math.floor(w / 2);
-      hrow(b, bot, fx, fx + w - 1, PAL.jeansDark);
+      hrow(b, bot, fx, fx + w - 1, style === 12 ? PAL.jeansLit : PAL.jeansDark);
     }
   }
 }
@@ -2055,17 +2964,23 @@ function drawLegsSide(b, legSwing, style) {
 function drawSeatedBottomFront(b, style) {
   const fem = isFem();
   const lx = fem ? 11 : 10, rx = fem ? 18 : 19; // neat forward-facing knees!
-  if (style === 3) {
-    // Pleated skirt draping neatly over seated lap
+  if (style === 3 || style === 9 || style === 10) {
+    // Pleated / long / plaid skirt draping neatly over seated lap
     hrow(b, 32, 10, 21, PAL.jeans);
     hrow(b, 33, 9, 22, PAL.jeans);
     hrow(b, 34, 9, 22, PAL.jeans);
     hrow(b, 35, 9, 22, PAL.jeansDark);
+    if (style === 9) hrow(b, 36, 9, 22, PAL.jeansDark);
     for (let y = 32; y <= 34; y++) {
       p(b, 9, y, PAL.jeansLit); p(b, 10, y, PAL.jeansLit);
       p(b, 21, y, PAL.jeansDark); p(b, 22, y, PAL.jeansDark);
-      p(b, 13, y, PAL.jeansDark); p(b, 18, y, PAL.jeansDark);
-      if (y === 33) { p(b, 12, y, PAL.jeansLit); p(b, 15, y, PAL.jeansLit); p(b, 17, y, PAL.jeansLit); }
+      p(b, 13, y, style === 10 ? PAL.teal : PAL.jeansDark);
+      p(b, 18, y, style === 10 ? PAL.teal : PAL.jeansDark);
+      if (y === 33) {
+        p(b, 12, y, style === 10 ? PAL.badge : PAL.jeansLit);
+        p(b, 15, y, PAL.jeansLit);
+        p(b, 17, y, style === 10 ? PAL.badge : PAL.jeansLit);
+      }
     }
     p(b, 10, 35, PAL.jeansLit); p(b, 15, 35, PAL.jeans); p(b, 20, 35, PAL.jeans);
     return;
@@ -2085,13 +3000,14 @@ function drawSeatedBottomFront(b, style) {
     p(b, lx + 1, 34, PAL.jeansHi); p(b, rx + 1, 34, PAL.jeansHi);
   }
   // Bent knees / short shins (row 35)
-  if (style === 2) {
+  if (style === 2 || style === 8 || style === 11) {
     hrow(b, 34, lx, lx + 2, PAL.jeansDark); hrow(b, 34, rx, rx + 2, PAL.jeansDark);
     hrow(b, 35, lx, lx + 2, PAL.skin); hrow(b, 35, rx, rx + 2, PAL.skin);
     p(b, lx, 35, PAL.skinLit); p(b, rx + 2, 35, PAL.skShade2);
   } else {
     hrow(b, 35, lx, lx + 2, PAL.jeans); hrow(b, 35, rx, rx + 2, PAL.jeans);
-    p(b, lx, 35, PAL.jeansLit); p(b, rx + 2, 35, PAL.jeansDark);
+    p(b, lx, 35, style === 6 ? PAL.badge : (style === 13 ? PAL.tealHi : PAL.jeansLit));
+    p(b, rx + 2, 35, style === 6 ? PAL.badge : (style === 13 ? PAL.tealHi : PAL.jeansDark));
     if (style === 1) { p(b, lx + 1, 35, PAL.jeansHi); p(b, rx + 1, 35, PAL.jeansLit); }
   }
 }
@@ -2105,18 +3021,20 @@ function drawSeatedBottomBack(b, style) {
   const fem = isFem();
   const xl = fem ? 11 : 10, xr = fem ? 20 : 21;
 
-  if (style === 3) {
-    // Pleated skirt draped smoothly across seated hips & rounded cheeks
+  if (style === 3 || style === 9 || style === 10) {
+    // Pleated / long / plaid skirt draped smoothly across seated hips & rounded cheeks
     hrow(b, 32, xl, xr, PAL.jeans);
     hrow(b, 33, xl, xr, PAL.jeans);
     hrow(b, 34, xl, xr, PAL.jeans);
     hrow(b, 35, xl, xr, PAL.jeansDark);
+    if (style === 9) hrow(b, 36, xl, xr, PAL.jeansDark);
     for (let y = 32; y <= 34; y++) {
       p(b, xl, y, PAL.jeansLit);
       p(b, xr, y, PAL.jeansDark);
-      p(b, 13, y, PAL.jeansDark); p(b, 18, y, PAL.jeansDark);
+      p(b, 13, y, style === 10 ? PAL.teal : PAL.jeansDark);
+      p(b, 18, y, style === 10 ? PAL.teal : PAL.jeansDark);
     }
-    p(b, 11, 33, PAL.jeansHi); p(b, 12, 33, PAL.jeansLit);
+    p(b, 11, 33, PAL.jeansHi); p(b, 12, 33, style === 10 ? PAL.badge : PAL.jeansLit);
     hrow(b, 33, 15, 16, PAL.jeansLit);
     hrow(b, 34, 15, 16, PAL.jeansLit);
     p(b, 14, 35, PAL.jeans); p(b, 17, 35, PAL.jeans);
@@ -2148,7 +3066,7 @@ function drawSeatedBottomBack(b, style) {
   p(b, 15, 34, PAL.jeansDark); p(b, 16, 34, PAL.jeansDark);
 
   // Row 35: twin rounded under-cheek arcs (clean bottom contour!)
-  if (style === 2) {
+  if (style === 2 || style === 8 || style === 11) {
     // Shorts cuff curving neatly beneath each cheek + shadowed bare calves tucked under
     hrow(b, 34, xl, xr, PAL.jeansDark);
     p(b, 12, 34, PAL.jeans); p(b, 13, 34, PAL.jeans);
@@ -2176,20 +3094,24 @@ function drawSeatedBottomSide(b, style) {
   const fem = isFem();
   const hipL = fem ? 11 : 10;
 
-  if (style === 3) {
-    // Pleated skirt draping over seated hip & forward over the lap toward the right knee!
+  if (style === 3 || style === 9 || style === 10) {
+    // Pleated / long / plaid skirt draping over seated hip & forward toward right knee!
     hrow(b, 31, hipL, 19, PAL.jeans);
     hrow(b, 32, hipL, 20, PAL.jeans);
     hrow(b, 33, hipL, 21, PAL.jeans);
     hrow(b, 34, hipL + 1, 21, PAL.jeans);
     hrow(b, 35, hipL + 2, 20, PAL.jeansDark);
+    if (style === 9) hrow(b, 36, hipL + 2, 20, PAL.jeansDark);
     hrow(b, 31, hipL, 17, PAL.jeansLit);
     hrow(b, 32, hipL, 18, PAL.jeansLit);
-    p(b, 14, 33, PAL.jeansDark); p(b, 15, 34, PAL.jeansDark);
-    p(b, 18, 33, PAL.jeansDark); p(b, 19, 34, PAL.jeansDark);
+    p(b, 14, 33, style === 10 ? PAL.teal : PAL.jeansDark);
+    p(b, 15, 34, style === 10 ? PAL.badge : PAL.jeansDark);
+    p(b, 18, 33, style === 10 ? PAL.teal : PAL.jeansDark);
+    p(b, 19, 34, PAL.jeansDark);
     p(b, 20, 32, PAL.jeansDark); p(b, 21, 33, PAL.jeansDark); p(b, 21, 34, PAL.jeansDark);
-    // Bare ankle peeking beneath front skirt edge into East-pointing shoe
-    p(b, 19, 35, PAL.skinLit); p(b, 20, 35, PAL.skin); p(b, 21, 35, PAL.skShade2);
+    if (style !== 9) {
+      p(b, 19, 35, PAL.skinLit); p(b, 20, 35, PAL.skin); p(b, 21, 35, PAL.skShade2);
+    }
     return;
   }
 
@@ -2207,7 +3129,7 @@ function drawSeatedBottomSide(b, style) {
   p(b, hipL, 33, PAL.jeansLit);
   p(b, 21, 33, PAL.jeansDark);
 
-  if (style === 2) {
+  if (style === 2 || style === 8 || style === 11) {
     // Shorts end cleanly at mid-thigh (x=17), revealing bare bent knee & shin going EAST/down!
     vcol(b, 17, 32, 34, PAL.jeansDark);
     hrow(b, 32, 18, 20, PAL.skinLit);
@@ -2238,8 +3160,8 @@ function bottomCell(style, localIdx, gender = "masc") {
       else drawSeatedBottomSide(b, style);
     } else if (cfg.view === "S" || cfg.view === "N") {
       const back = cfg.view === "N";
-      if (style === 3) {
-        drawSkirtFront(b, pose, back);
+      if (style === 3 || style === 9 || style === 10) {
+        drawSkirtFront(b, pose, back, style);
       } else {
         drawPelvisFront(b, back);
         if (fem) {
@@ -2262,6 +3184,63 @@ function bottomCell(style, localIdx, gender = "masc") {
 // ---------------------------------------------------------------------------
 function drawShoeFrontStyled(b, x0, w, sy, lit, style) {
   const x1 = x0 + w - 1;
+  if (style === 4) {
+    // High-tops: tall ankle shaft with cream collar/laces + rubber toe cap + thick sole
+    for (let y = sy - 3; y <= sy - 1; y++) {
+      hrow(b, y, x0 + (w > 4 ? 1 : 0), x1, lit ? PAL.shoe : PAL.shoeDark);
+      p(b, x0 + 1, y, y === sy - 3 ? PAL.badge : (y === sy - 2 ? PAL.badge : PAL.shoeLit));
+      p(b, x1, y, PAL.shoeDark);
+    }
+    hrow(b, sy, x0, x1, lit ? PAL.shoeLit : PAL.shoe);
+    p(b, x0 + 1, sy, PAL.badge);
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.badge);
+    hrow(b, sy + 3, x0, x1, lit ? PAL.sole : PAL.soleShade);
+    p(b, x0, sy + 3, PAL.badge);
+    return;
+  }
+  if (style === 5) {
+    // Mary Janes: open skin instep + glossy strap with tiny buckle + rounded flat
+    hrow(b, sy, x0 + 1, x1 - 1, PAL.skin);
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoeLit : PAL.shoe);
+    p(b, x0 + 2, sy + 1, PAL.badge);
+    hrow(b, sy + 2, x0, x1, PAL.shoeDark);
+    p(b, x0 + 1, sy + 2, lit ? PAL.shoeLit : PAL.shoe);
+    hrow(b, sy + 3, x0, x1, PAL.soleShade);
+    p(b, x0, sy + 3, PAL.shoeDark); p(b, x1, sy + 3, PAL.shoeDark);
+    return;
+  }
+  if (style === 6) {
+    // Heels: sleek slim glossy dress shoe with narrow toe + raised notched heel
+    hrow(b, sy, x0 + 1, x1 - 1, PAL.skin);
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoe : PAL.shoeDark);
+    p(b, x0 + 1, sy + 1, PAL.shoeLit);
+    hrow(b, sy + 2, x0, x1, PAL.shoeDark);
+    p(b, x0 + 1, sy + 2, lit ? PAL.shoe : PAL.shoeDark);
+    p(b, x0 + 1, sy + 3, PAL.shoeDark); p(b, x1 - 1, sy + 3, PAL.shoeDark);
+    return;
+  }
+  if (style === 7) {
+    // Slippers: plush rounded house slippers with fluffy cream cuff trim
+    hrow(b, sy, x0, x1, PAL.badge);
+    p(b, x1, sy, PAL.lensHi);
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoeLit : PAL.shoe);
+    hrow(b, sy + 2, x0, x1, lit ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 3, x0, x1, PAL.soleShade);
+    return;
+  }
+  if (style === 8) {
+    // Chelsea boots: smooth ankle boot with dark elastic side gore + stacked lug sole
+    for (let y = sy - 3; y <= sy - 1; y++) {
+      hrow(b, y, x0 + (w > 4 ? 1 : 0), x1, lit ? PAL.shoe : PAL.shoeDark);
+      p(b, x1, y, PAL.ink);
+    }
+    hrow(b, sy, x0, x1, lit ? PAL.shoeLit : PAL.shoe);
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.shoeDark);
+    hrow(b, sy + 3, x0, x1, PAL.ink);
+    return;
+  }
   if (style === 1) {
     // Lace-up boots: 3-row shaft (sy-3..sy-1) + chunky foot + lug sole
     for (let y = sy - 3; y <= sy - 1; y++) {
@@ -2320,6 +3299,48 @@ function drawShoeFrontStyled(b, x0, w, sy, lit, style) {
 
 function drawShoeBackStyled(b, x0, w, sy, lit, style) {
   const x1 = x0 + w - 1;
+  if (style === 4) {
+    for (let y = sy - 3; y <= sy; y++) {
+      hrow(b, y, x0 + (w > 4 ? 1 : 0), x1, lit ? PAL.shoe : PAL.shoeDark);
+      if (y === sy - 3) hrow(b, y, x0 + (w > 4 ? 1 : 0), x1, PAL.badge);
+    }
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.badge);
+    hrow(b, sy + 3, x0, x1, lit ? PAL.sole : PAL.soleShade);
+    return;
+  }
+  if (style === 5) {
+    hrow(b, sy, x0 + 1, x1 - 1, PAL.skin);
+    hrow(b, sy + 1, x0, x1, PAL.shoeDark);
+    p(b, x0 + 1, sy + 1, lit ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.shoeDark);
+    hrow(b, sy + 3, x0, x1, PAL.soleShade);
+    return;
+  }
+  if (style === 6) {
+    hrow(b, sy, x0 + 1, x1 - 1, PAL.skin);
+    hrow(b, sy + 1, x0, x1, PAL.shoeDark);
+    hrow(b, sy + 2, x0 + 1, x1 - 1, PAL.shoeDark);
+    p(b, x0 + 1, sy + 3, PAL.shoeDark); p(b, x1 - 1, sy + 3, PAL.shoeDark);
+    return;
+  }
+  if (style === 7) {
+    hrow(b, sy, x0, x1, PAL.badge);
+    hrow(b, sy + 1, x0, x1, lit ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.shoeDark);
+    hrow(b, sy + 3, x0, x1, PAL.soleShade);
+    return;
+  }
+  if (style === 8) {
+    for (let y = sy - 3; y <= sy; y++) {
+      hrow(b, y, x0 + (w > 4 ? 1 : 0), x1, lit ? PAL.shoe : PAL.shoeDark);
+      p(b, x1, y, PAL.ink);
+    }
+    hrow(b, sy + 1, x0, x1, PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.shoeDark);
+    hrow(b, sy + 3, x0, x1, PAL.ink);
+    return;
+  }
   if (style === 1) {
     for (let y = sy - 3; y <= sy; y++) {
       hrow(b, y, x0 + (w > 4 ? 1 : 0), x1, PAL.shoeDark);
@@ -2360,6 +3381,51 @@ function drawShoeSideStyled(b, legX, sy, near, style) {
   const fem = isFem();
   const x0 = legX - 1;
   const x1 = x0 + (fem ? 3 : 4);
+  if (style === 4) {
+    for (let y = sy - 3; y <= sy - 1; y++) {
+      hrow(b, y, x0, x1 - 1, near ? PAL.shoe : PAL.shoeDark);
+      p(b, x0 + 1, y, y === sy - 3 ? PAL.badge : (y === sy - 2 ? PAL.badge : PAL.shoeLit));
+    }
+    hrow(b, sy, x0, x1, near ? PAL.shoe : PAL.shoeDark);
+    p(b, x1, sy, PAL.badge);
+    hrow(b, sy + 1, x0, x1, PAL.badge);
+    hrow(b, sy + 2, x0, x1, near ? PAL.sole : PAL.soleShade);
+    return;
+  }
+  if (style === 5) {
+    hrow(b, sy, x0, x0 + 2, PAL.skin);
+    p(b, x0 + 1, sy, near ? PAL.shoeLit : PAL.shoe);
+    p(b, x0 + 2, sy, PAL.badge);
+    hrow(b, sy + 1, x0, x1, near ? PAL.shoe : PAL.shoeDark);
+    p(b, x0 + 1, sy + 1, near ? PAL.shoeLit : PAL.shoe);
+    hrow(b, sy + 2, x0, x1, PAL.soleShade);
+    return;
+  }
+  if (style === 6) {
+    hrow(b, sy, x0, x0 + 1, near ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy, x0 + 2, x1 - 1, PAL.skin);
+    hrow(b, sy + 1, x0, x1, near ? PAL.shoe : PAL.shoeDark);
+    p(b, x1, sy + 1, PAL.shoeLit);
+    p(b, x0, sy + 2, PAL.shoeDark);
+    hrow(b, sy + 2, x1 - 1, x1, PAL.shoeDark);
+    return;
+  }
+  if (style === 7) {
+    hrow(b, sy, x0, x1 - 1, PAL.badge);
+    hrow(b, sy + 1, x0, x1, near ? PAL.shoeLit : PAL.shoe);
+    hrow(b, sy + 2, x0, x1, PAL.soleShade);
+    return;
+  }
+  if (style === 8) {
+    for (let y = sy - 3; y <= sy - 1; y++) {
+      hrow(b, y, x0, x1 - 1, near ? PAL.shoe : PAL.shoeDark);
+      p(b, x0 + 1, y, PAL.ink);
+    }
+    hrow(b, sy, x0, x1, near ? PAL.shoeLit : PAL.shoe);
+    hrow(b, sy + 1, x0, x1, near ? PAL.shoe : PAL.shoeDark);
+    hrow(b, sy + 2, x0, x1, PAL.ink);
+    return;
+  }
   if (style === 1) {
     for (let y = sy - 3; y <= sy - 1; y++) {
       hrow(b, y, x0, x1 - 1, PAL.shoeDark);
@@ -2405,7 +3471,28 @@ function drawSeatedShoesFront(b, style) {
   const pairs = fem ? [[10, 4, true], [18, 4, false]] : [[9, 4, true], [19, 4, false]];
   for (const [bx, w, lit] of pairs) {
     const x1 = bx + w - 1;
-    if (style === 1) {
+    if (style === 4) {
+      hrow(b, 35, bx, x1, PAL.badge);
+      hrow(b, 36, bx, x1, lit ? PAL.shoe : PAL.shoeDark);
+      p(b, bx + 1, 36, PAL.badge);
+      hrow(b, 37, bx, x1, lit ? PAL.sole : PAL.soleShade);
+    } else if (style === 5) {
+      hrow(b, 36, bx, x1, lit ? PAL.shoeLit : PAL.shoe);
+      p(b, bx + 2, 36, PAL.badge);
+      hrow(b, 37, bx, x1, PAL.soleShade);
+    } else if (style === 6) {
+      hrow(b, 36, bx, x1, lit ? PAL.shoe : PAL.shoeDark);
+      p(b, bx + 1, 37, PAL.shoeDark); p(b, x1, 37, PAL.shoeDark);
+    } else if (style === 7) {
+      hrow(b, 35, bx, x1, PAL.badge);
+      hrow(b, 36, bx, x1, lit ? PAL.shoeLit : PAL.shoe);
+      hrow(b, 37, bx, x1, PAL.soleShade);
+    } else if (style === 8) {
+      hrow(b, 35, bx, x1, lit ? PAL.shoe : PAL.shoeDark);
+      p(b, x1, 35, PAL.ink);
+      hrow(b, 36, bx, x1, lit ? PAL.shoe : PAL.shoeDark);
+      hrow(b, 37, bx, x1, PAL.ink);
+    } else if (style === 1) {
       hrow(b, 35, bx, x1, PAL.shoeDark);
       p(b, bx + 1, 35, lit ? PAL.shoeLit : PAL.shoe);
       hrow(b, 36, bx, x1, PAL.shoeDark);
@@ -2442,7 +3529,28 @@ function drawSeatedShoesSide(b, style) {
   // Heel sits cleanly under shin at x=19, toe extends distinctly EAST to x=22..23!
   const x0 = 19;
   const x1 = isFem() ? 22 : 23;
-  if (style === 1) {
+  if (style === 4) {
+    hrow(b, 35, x0, x0 + 2, PAL.badge);
+    hrow(b, 36, x0, x1, PAL.shoe);
+    p(b, x1, 36, PAL.badge);
+    hrow(b, 37, x0, x1, PAL.sole);
+  } else if (style === 5) {
+    hrow(b, 36, x0, x1, PAL.shoe);
+    p(b, x0 + 2, 36, PAL.badge);
+    hrow(b, 37, x0, x1, PAL.soleShade);
+  } else if (style === 6) {
+    hrow(b, 36, x0, x1, PAL.shoe);
+    p(b, x1, 36, PAL.shoeLit);
+    p(b, x0, 37, PAL.shoeDark); hrow(b, 37, x1 - 1, x1, PAL.shoeDark);
+  } else if (style === 7) {
+    hrow(b, 35, x0, x0 + 2, PAL.badge);
+    hrow(b, 36, x0, x1, PAL.shoeLit);
+    hrow(b, 37, x0, x1, PAL.soleShade);
+  } else if (style === 8) {
+    hrow(b, 35, x0, x0 + 2, PAL.shoe); p(b, x0 + 1, 35, PAL.ink);
+    hrow(b, 36, x0, x1, PAL.shoeLit);
+    hrow(b, 37, x0, x1, PAL.ink);
+  } else if (style === 1) {
     hrow(b, 35, x0, x0 + 2, PAL.shoeDark);
     p(b, x0 + 1, 35, PAL.shoeLit);
     hrow(b, 36, x0, x1, PAL.shoeDark);
@@ -2506,6 +3614,90 @@ function shoeCell(style, localIdx, gender = "masc") {
 // ---------------------------------------------------------------------------
 function drawGlassesFront(b, yoff, style) {
   const g = (x, yy, c) => p(b, x, yy + yoff, c);
+  if (style === 4) {
+    // Aviator: teardrop tinted lenses with double wire bridge
+    hrow(b, 13 + yoff, 10, 21, PAL.glassLit);
+    g(15, 13, PAL.glassHi); g(16, 13, PAL.glassHi);
+    hrow(b, 14 + yoff, 15, 16, PAL.glass);
+    for (const bx of [9, 17]) {
+      hrow(b, 13 + yoff, bx + 1, bx + 4, PAL.glassLit);
+      for (let yy = 14; yy <= 16; yy++) {
+        g(bx, yy, PAL.glass); g(bx + 5, yy, PAL.glassDark);
+        for (let x = bx + 1; x <= bx + 4; x++) {
+          g(x, yy, yy === 16 ? PAL.lensDark : PAL.lens);
+        }
+      }
+      g(bx + 1, 14, PAL.lensHi); g(bx + 2, 14, PAL.lensHi); g(bx + 1, 15, PAL.lensHi);
+      hrow(b, 17 + yoff, bx + 1, bx + 3, PAL.glassDark);
+      g(bx + 2, 17, PAL.lensDark); g(bx + 2, 18, PAL.glassDark);
+    }
+    g(8, 14, PAL.glassDark); g(23, 14, PAL.glassDark);
+    return;
+  }
+
+  if (style === 5) {
+    // Cat-eye: retro upswept winged outer corners with bold upper browline
+    for (const [bx, isLeft] of [[9, true], [17, false]]) {
+      hrow(b, 13 + yoff, bx, bx + 5, PAL.glassDark);
+      p(b, bx + (isLeft ? 0 : 5), 12 + yoff, PAL.glassLit);
+      p(b, bx + (isLeft ? -1 : 6), 12 + yoff, PAL.glassHi);
+      p(b, bx + (isLeft ? 1 : 4), 13 + yoff, PAL.glassLit);
+      hrow(b, 17 + yoff, bx + 1, bx + 4, PAL.glassDark);
+      g(bx, 14, PAL.glassDark); g(bx, 15, PAL.glass); g(bx, 16, PAL.glassDark);
+      g(bx + 5, 14, PAL.glassDark); g(bx + 5, 15, PAL.glass); g(bx + 5, 16, PAL.glassDark);
+    }
+    g(15, 14, PAL.glassDark); g(16, 14, PAL.glassDark);
+    return;
+  }
+
+  if (style === 6) {
+    // Half-rim (browline): bold dark upper bar + delicate thin lower wire
+    for (const bx of [9, 17]) {
+      hrow(b, 13 + yoff, bx, bx + 5, PAL.glassDark);
+      hrow(b, 13 + yoff, bx + 1, bx + 3, PAL.glass);
+      g(bx, 13, PAL.glassHi);
+      g(bx, 14, PAL.glassDark); g(bx + 5, 14, PAL.glassDark);
+      g(bx, 15, PAL.glassLit); g(bx + 5, 15, PAL.glass);
+      g(bx + 1, 16, PAL.glass); g(bx + 4, 16, PAL.glass);
+      hrow(b, 17 + yoff, bx + 1, bx + 4, PAL.glassLit);
+    }
+    g(15, 14, PAL.glassDark); g(16, 14, PAL.glassDark);
+    g(8, 14, PAL.glassDark); g(23, 14, PAL.glassDark);
+    return;
+  }
+
+  if (style === 7) {
+    // Visor: futuristic single-piece wrap-around shield shades
+    hrow(b, 13 + yoff, 8, 23, PAL.glassDark);
+    hrow(b, 13 + yoff, 10, 14, PAL.glassHi);
+    for (let yy = 14; yy <= 16; yy++) {
+      g(8, yy, PAL.glassDark); g(23, yy, PAL.glassDark);
+      for (let x = 9; x <= 22; x++) {
+        g(x, yy, yy === 16 ? PAL.lensDark : PAL.lens);
+      }
+    }
+    g(10, 14, PAL.lensHi); g(11, 14, PAL.lensHi); g(10, 15, PAL.lensHi);
+    g(18, 14, PAL.lensHi); g(19, 14, PAL.lensHi);
+    hrow(b, 17 + yoff, 9, 14, PAL.glassDark);
+    hrow(b, 17 + yoff, 17, 22, PAL.glassDark);
+    g(15, 16, PAL.glassLit); g(16, 16, PAL.glassLit);
+    return;
+  }
+
+  if (style === 8) {
+    // Monocle: charming single round frame on the right eye with dangling chain
+    const bx = 17;
+    hrow(b, 13 + yoff, bx + 1, bx + 4, PAL.glassLit);
+    g(bx + 1, 13, PAL.glassHi); g(bx + 4, 13, PAL.glass);
+    hrow(b, 17 + yoff, bx + 1, bx + 4, PAL.glass);
+    g(bx, 14, PAL.glassLit); g(bx, 15, PAL.glass); g(bx, 16, PAL.glass);
+    g(bx + 5, 14, PAL.glass); g(bx + 5, 15, PAL.glass); g(bx + 5, 16, PAL.glassDark);
+    // Dangling chain along right cheek
+    g(23, 15, PAL.glassLit); g(23, 17, PAL.glass); g(23, 19, PAL.glassLit);
+    g(22, 16, PAL.glass); g(22, 18, PAL.glassLit);
+    return;
+  }
+
   if (style === 3) {
     // Cool sleek Shades: crisp dark frame + deep tinted lenses + diagonal specular shine!
     for (const bx of [9, 17]) {
@@ -2560,6 +3752,63 @@ function drawGlassesFront(b, yoff, style) {
 function drawGlassesSide(b, yoff, style) {
   // Aligned cleanly over the new cute rounded side-profile eye (x=17..21, y=13..17)!
   const g = (x, yy, c) => p(b, x, yy + yoff, c);
+  if (style === 4) {
+    hrow(b, 13 + yoff, 17, 21, PAL.glassLit);
+    g(18, 13, PAL.glassHi);
+    for (let yy = 14; yy <= 16; yy++) {
+      g(17, yy, PAL.glass); g(21, yy, PAL.glassDark);
+      for (let x = 18; x <= 20; x++) g(x, yy, yy === 16 ? PAL.lensDark : PAL.lens);
+    }
+    g(18, 14, PAL.lensHi); g(19, 14, PAL.lensHi); g(18, 15, PAL.lensHi);
+    hrow(b, 17 + yoff, 18, 20, PAL.glassDark);
+    g(19, 18, PAL.glassDark);
+    hrow(b, 14 + yoff, 13, 16, PAL.glassLit);
+    return;
+  }
+
+  if (style === 5) {
+    hrow(b, 13 + yoff, 17, 21, PAL.glassDark);
+    g(16, 12, PAL.glassHi); g(17, 12, PAL.glassLit);
+    hrow(b, 17 + yoff, 18, 20, PAL.glassDark);
+    g(17, 14, PAL.glassDark); g(17, 15, PAL.glass); g(17, 16, PAL.glassDark);
+    g(21, 14, PAL.glassDark); g(21, 15, PAL.glass);
+    hrow(b, 14 + yoff, 13, 16, PAL.glassDark);
+    return;
+  }
+
+  if (style === 6) {
+    hrow(b, 13 + yoff, 17, 21, PAL.glassDark);
+    g(18, 13, PAL.glassHi);
+    g(17, 14, PAL.glassDark); g(21, 14, PAL.glassDark);
+    g(17, 15, PAL.glassLit); g(21, 15, PAL.glass);
+    hrow(b, 17 + yoff, 18, 20, PAL.glassLit);
+    hrow(b, 14 + yoff, 13, 16, PAL.glassDark);
+    return;
+  }
+
+  if (style === 7) {
+    hrow(b, 13 + yoff, 16, 22, PAL.glassDark);
+    g(17, 13, PAL.glassHi); g(18, 13, PAL.glassHi);
+    for (let yy = 14; yy <= 16; yy++) {
+      g(16, yy, PAL.glassDark); g(22, yy, PAL.glassDark);
+      for (let x = 17; x <= 21; x++) g(x, yy, yy === 16 ? PAL.lensDark : PAL.lens);
+    }
+    g(18, 14, PAL.lensHi); g(19, 14, PAL.lensHi); g(18, 15, PAL.lensHi);
+    hrow(b, 17 + yoff, 17, 21, PAL.glassDark);
+    hrow(b, 14 + yoff, 13, 15, PAL.glassDark);
+    return;
+  }
+
+  if (style === 8) {
+    hrow(b, 13 + yoff, 18, 20, PAL.glassLit);
+    g(18, 13, PAL.glassHi);
+    hrow(b, 17 + yoff, 18, 20, PAL.glass);
+    g(17, 14, PAL.glassLit); g(17, 15, PAL.glass); g(17, 16, PAL.glass);
+    g(21, 14, PAL.glass); g(21, 15, PAL.glass); g(21, 16, PAL.glassDark);
+    g(16, 16, PAL.glassLit); g(15, 17, PAL.glass); g(15, 18, PAL.glassLit); g(14, 19, PAL.glass);
+    return;
+  }
+
   if (style === 3) {
     hrow(b, 13 + yoff, 17, 21, PAL.glassDark);
     g(18, 13, PAL.glassLit); g(19, 13, PAL.glassHi);
@@ -2758,6 +4007,136 @@ function drawBeret(b, yoff, view) {
   }
 }
 
+function drawFedora(b, yoff, view) {
+  const side = view === "E";
+  const rows = side
+    ? [[3, 11, 18], [4, 9, 20], [5, 8, 21], [6, 8, 21], [7, 8, 21]]
+    : [[3, 11, 20], [4, 10, 21], [5, 9, 22], [6, 9, 22], [7, 9, 22]];
+  for (const [yy, x0, x1] of rows) hrow(b, yy + yoff, x0, x1, PAL.hat);
+  // Pinched crown dent at top center
+  hrow(b, 3 + yoff, side ? 13 : 14, side ? 16 : 17, PAL.hatDark);
+  hrow(b, 4 + yoff, side ? 10 : 11, side ? 14 : 15, PAL.hatLit);
+  p(b, side ? 10 : 11, 3 + yoff, PAL.hatHi);
+  // Contrast ribbon band
+  hrow(b, 7 + yoff, side ? 8 : 9, side ? 21 : 22, PAL.hatTrim);
+  hrow(b, 7 + yoff, side ? 9 : 10, side ? 13 : 14, PAL.hatDark);
+  // Wide crisp flat brim
+  const fl = side ? 5 : 6, fr = side ? 25 : 25;
+  hrow(b, 8 + yoff, fl, fr, PAL.hat);
+  hrow(b, 8 + yoff, fl, fl + 5, PAL.hatLit);
+  p(b, fl + 1, 8 + yoff, PAL.hatHi);
+  hrow(b, 9 + yoff, fl, fr, PAL.hatDark);
+}
+
+function drawSunHat(b, yoff, view) {
+  const side = view === "E";
+  const rows = side
+    ? [[3, 11, 18], [4, 9, 20], [5, 8, 21], [6, 8, 21], [7, 8, 21]]
+    : [[3, 12, 19], [4, 10, 21], [5, 9, 22], [6, 9, 22], [7, 9, 22]];
+  for (const [yy, x0, x1] of rows) hrow(b, yy + yoff, x0, x1, PAL.hat);
+  hrow(b, 4 + yoff, side ? 10 : 11, side ? 15 : 16, PAL.hatLit);
+  hrow(b, 3 + yoff, side ? 12 : 13, side ? 15 : 16, PAL.hatHi);
+  // Breezy teal ribbon band + little knot
+  hrow(b, 7 + yoff, side ? 8 : 9, side ? 21 : 22, PAL.teal);
+  p(b, side ? 11 : 20, 7 + yoff, PAL.tealHi);
+  // Extra-wide floppy brim
+  const fl = side ? 3 : 4, fr = side ? 26 : 27;
+  hrow(b, 8 + yoff, fl + 1, fr - 1, PAL.hat);
+  hrow(b, 8 + yoff, fl + 1, fl + 7, PAL.hatLit);
+  hrow(b, 9 + yoff, fl, fr, PAL.hat);
+  hrow(b, 9 + yoff, fl, fl + 5, PAL.hatLit);
+  p(b, fl + 2, 9 + yoff, PAL.hatHi);
+  hrow(b, 10 + yoff, fl, fl + 2, PAL.hatDark);
+  hrow(b, 10 + yoff, fr - 2, fr, PAL.hatDark);
+}
+
+function drawCowboy(b, yoff, view) {
+  const side = view === "E";
+  // Tall pinched cowboy crown (rows 1..7)
+  const rows = side
+    ? [[2, 10, 14], [2, 16, 19], [3, 9, 20], [4, 8, 21], [5, 8, 21], [6, 8, 21], [7, 8, 21]]
+    : [[2, 10, 14], [2, 17, 21], [3, 9, 22], [4, 9, 22], [5, 9, 22], [6, 9, 22], [7, 9, 22]];
+  for (const [yy, x0, x1] of rows) hrow(b, yy + yoff, x0, x1, PAL.hat);
+  hrow(b, 2 + yoff, side ? 11 : 11, side ? 13 : 13, PAL.hatHi);
+  hrow(b, 3 + yoff, side ? 10 : 10, side ? 14 : 15, PAL.hatLit);
+  hrow(b, 7 + yoff, side ? 8 : 9, side ? 21 : 22, PAL.hatTrim);
+  // Upturned curved brim tips on left and right
+  const fl = side ? 4 : 5, fr = side ? 25 : 26;
+  hrow(b, 8 + yoff, fl + 1, fr - 1, PAL.hat);
+  hrow(b, 8 + yoff, fl + 1, fl + 5, PAL.hatLit);
+  hrow(b, 9 + yoff, fl + 2, fr - 2, PAL.hatDark);
+  p(b, fl, 7 + yoff, PAL.hatLit); p(b, fl + 1, 7 + yoff, PAL.hat);
+  p(b, fr, 7 + yoff, PAL.hatDark); p(b, fr - 1, 7 + yoff, PAL.hatDark);
+  p(b, fl, 6 + yoff, PAL.hatHi); p(b, fr, 6 + yoff, PAL.hatDark);
+}
+
+function drawHeadphones(b, yoff, view) {
+  const side = view === "E";
+  if (side) {
+    // Arched padded headband over side crown
+    hrow(b, 3 + yoff, 12, 16, PAL.hat);
+    hrow(b, 3 + yoff, 12, 14, PAL.hatHi);
+    hrow(b, 4 + yoff, 10, 12, PAL.hatLit);
+    hrow(b, 4 + yoff, 16, 17, PAL.hatDark);
+    for (let yy = 5; yy <= 12; yy++) {
+      p(b, 13, yy + yoff, PAL.hatDark);
+      p(b, 14, yy + yoff, yy <= 8 ? PAL.hatLit : PAL.hat);
+    }
+    // Cushioned round ear cup over side ear
+    hrow(b, 13 + yoff, 11, 15, PAL.hatTrim);
+    hrow(b, 14 + yoff, 10, 16, PAL.hat);
+    hrow(b, 15 + yoff, 10, 16, PAL.hat);
+    hrow(b, 16 + yoff, 10, 16, PAL.hatDark);
+    hrow(b, 17 + yoff, 11, 15, PAL.hatTrim);
+    p(b, 12, 14 + yoff, PAL.hatHi); p(b, 13, 15 + yoff, PAL.tealHi);
+    return;
+  }
+  // Front / Back arched studio headband
+  hrow(b, 3 + yoff, 12, 19, PAL.hat);
+  hrow(b, 3 + yoff, 12, 16, PAL.hatHi);
+  hrow(b, 4 + yoff, 9, 12, PAL.hatLit);
+  hrow(b, 4 + yoff, 19, 22, PAL.hatDark);
+  for (let yy = 5; yy <= 12; yy++) {
+    p(b, yy <= 7 ? 7 : 6, yy + yoff, PAL.hatLit);
+    p(b, yy <= 7 ? 8 : 7, yy + yoff, PAL.hatDark);
+    p(b, yy <= 7 ? 23 : 24, yy + yoff, PAL.hatDark);
+    p(b, yy <= 7 ? 24 : 25, yy + yoff, PAL.hat);
+  }
+  // Twin cushioned over-ear cups flanking head
+  for (const [xl, xr, lit] of [[5, 8, true], [23, 26, false]]) {
+    hrow(b, 13 + yoff, xl + 1, xr, PAL.hatTrim);
+    hrow(b, 14 + yoff, xl, xr, lit ? PAL.hat : PAL.hatDark);
+    hrow(b, 15 + yoff, xl, xr, lit ? PAL.hat : PAL.hatDark);
+    hrow(b, 16 + yoff, xl, xr, PAL.hatDark);
+    hrow(b, 17 + yoff, xl + 1, xr, PAL.hatTrim);
+    p(b, lit ? xl + 1 : xr - 1, 14 + yoff, lit ? PAL.hatHi : PAL.hatLit);
+    p(b, lit ? xl + 1 : xr - 1, 15 + yoff, PAL.tealHi);
+  }
+}
+
+function drawHeadband(b, yoff, view) {
+  const side = view === "E";
+  const xl = side ? 7 : 8, xr = side ? 21 : 23;
+  // Sleek snug fabric sport/fashion headband hugging forehead
+  hrow(b, 8 + yoff, xl, xr, PAL.hat);
+  hrow(b, 8 + yoff, xl + 1, xl + 6, PAL.hatLit);
+  p(b, xl + 2, 8 + yoff, PAL.hatHi); p(b, xl + 3, 8 + yoff, PAL.hatHi);
+  hrow(b, 9 + yoff, xl, xr, PAL.hatDark);
+  // Crisp centre stripe
+  for (let x = xl + 3; x <= xr - 3; x += 4) p(b, x, 8 + yoff, PAL.badge);
+  // Cute tied side knot & ribbon tails
+  if (side) {
+    p(b, 6, 8 + yoff, PAL.hatHi); p(b, 5, 9 + yoff, PAL.hat); p(b, 4, 10 + yoff, PAL.hatDark);
+    p(b, 6, 10 + yoff, PAL.hatLit); p(b, 5, 11 + yoff, PAL.hatDark);
+  } else if (view === "N") {
+    p(b, 15, 8 + yoff, PAL.hatHi); p(b, 16, 8 + yoff, PAL.hatHi);
+    p(b, 14, 10 + yoff, PAL.hat); p(b, 17, 10 + yoff, PAL.hatDark);
+    p(b, 13, 11 + yoff, PAL.hatLit); p(b, 18, 11 + yoff, PAL.hatDark);
+  } else {
+    p(b, 23, 8 + yoff, PAL.hatHi); p(b, 24, 7 + yoff, PAL.hatLit); p(b, 24, 9 + yoff, PAL.hatDark);
+  }
+}
+
 function accessoryCell(kind, style, localIdx) {
   const cfg = localFrameConfig(localIdx);
   const b = new P.Buf(CW, CH);
@@ -2771,6 +4150,11 @@ function accessoryCell(kind, style, localIdx) {
     else if (style === 2) drawBeanie(b, yoff, cfg.view);
     else if (style === 3) drawBucket(b, yoff, cfg.view);
     else if (style === 4) drawBeret(b, yoff, cfg.view);
+    else if (style === 5) drawFedora(b, yoff, cfg.view);
+    else if (style === 6) drawSunHat(b, yoff, cfg.view);
+    else if (style === 7) drawCowboy(b, yoff, cfg.view);
+    else if (style === 8) drawHeadphones(b, yoff, cfg.view);
+    else if (style === 9) drawHeadband(b, yoff, cfg.view);
     outlineCell(b, PAL.ink);
   }
   return cfg.mirror ? mirrorBuf(b) : b;
@@ -2801,7 +4185,7 @@ function composeWhole(localIdx, opt = {}) {
   const shoes = shoeCell(OPTS.shoes, localIdx, g);
   const top = topCell(OPTS.top, localIdx, g);
   const head = headCell(OPTS.hair, OPTS.eyes, localIdx, g);
-  for (const layer of (OPTS.bottom === 3 ? [shoes, bottom, top, head] : [bottom, shoes, top, head])) {
+  for (const layer of ([3, 9, 10].includes(OPTS.bottom) ? [shoes, bottom, top, head] : [bottom, shoes, top, head])) {
     overlay(layer);
   }
   outlineCell(b, PAL.ink);

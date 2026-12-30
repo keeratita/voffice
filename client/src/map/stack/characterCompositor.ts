@@ -111,15 +111,20 @@ export function createCharacterAtlas(
   if (meta.frameCount < CHARACTER_LOCAL_FRAME_COUNT * 50) {
     throw new RangeError(`Character atlas has too few frames: ${meta.frameCount}`);
   }
+  const packedCount = meta.packedFrameCount ?? meta.frameCount;
   const cells = new Map<number, PixelBuffer>();
   const getCell = (frameIndex: number): PixelBuffer => {
     if (!Number.isInteger(frameIndex) || frameIndex < 0 || frameIndex >= meta.frameCount) {
       throw new RangeError(`Character frame index out of range: ${frameIndex}`);
     }
-    const hit = cells.get(frameIndex);
+    const packedIndex = meta.frameMap ? meta.frameMap[frameIndex] : frameIndex;
+    if (!Number.isInteger(packedIndex) || packedIndex < 0 || packedIndex >= packedCount) {
+      throw new RangeError(`Character packed frame index out of range: ${String(packedIndex)}`);
+    }
+    const hit = cells.get(packedIndex);
     if (hit) return hit;
-    const sx = (frameIndex % meta.cols) * meta.frameW;
-    const sy = Math.floor(frameIndex / meta.cols) * meta.frameH;
+    const sx = (packedIndex % meta.cols) * meta.frameW;
+    const sy = Math.floor(packedIndex / meta.cols) * meta.frameH;
     const cell = createPixelBuffer(meta.frameW, meta.frameH, 0);
     const w = meta.frameW;
     const h = meta.frameH;
@@ -130,7 +135,7 @@ export function createCharacterAtlas(
         cell.data[dstRow + x] = sheet.data[srcRow + x];
       }
     }
-    cells.set(frameIndex, cell);
+    cells.set(packedIndex, cell);
     return cell;
   };
   return {

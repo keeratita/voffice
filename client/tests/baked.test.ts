@@ -127,18 +127,21 @@ describe("baked delivery manifest contract", () => {
     expect(meta.frameW).toBe(32);
     expect(meta.frameH).toBe(46);
     expect(meta.cols).toBe(16);
-    expect(meta.frameCount).toBe(3200);
-    expect(meta.rows).toBe(200);
+    expect(meta.frameCount).toBe(9960);
+    expect(meta.packedFrameCount).toBeGreaterThan(0);
+    expect(meta.packedFrameCount).toBeLessThan(meta.frameCount);
+    expect(meta.frameMap.length).toBe(9960);
+    expect(meta.rows).toBe(Math.ceil(meta.packedFrameCount / 16));
     expect(meta.width).toBe(512);
-    expect(meta.height).toBe(9200);
+    expect(meta.height).toBe(meta.rows * 46);
     expect(meta.componentCounts).toEqual({
-      heads: 44, tops: 13, bottoms: 8, shoes: 8, accessories: 7, layerSets: 80, frameCount: 3200,
+      heads: 153, tops: 33, bottoms: 28, shoes: 18, accessories: 17, layerSets: 249, frameCount: 9960,
     });
-    expect(meta.heads.length).toBe(44);
-    expect(meta.tops.length).toBe(13);
-    expect(meta.bottoms.length).toBe(8);
-    expect(meta.shoes.length).toBe(8);
-    expect(meta.accessories.length).toBe(7);
+    expect(meta.heads.length).toBe(153);
+    expect(meta.tops.length).toBe(33);
+    expect(meta.bottoms.length).toBe(28);
+    expect(meta.shoes.length).toBe(18);
+    expect(meta.accessories.length).toBe(17);
     expect(Object.keys(meta.frames)).toEqual(["S", "N", "E", "W", "sitS", "sitN", "sitE", "sitW"]);
     expect(meta.standAnchorRow).toBe(41);
     expect(meta.sitContactRow).toBe(34);
@@ -146,9 +149,12 @@ describe("baked delivery manifest contract", () => {
     expect(meta.customization).toEqual(catalog);
     expect(catalog.hairStyles.map((h: { name: string }) => h.name)).toEqual([
       "Tousled", "Long waves", "Short crop", "Bob", "Buzz", "High ponytail", "Top bun", "Curly", "Dreadlocks", "Regent",
+      "Spiky", "Side part", "Twin tails", "Pixie cut", "Side braid",
     ]);
     expect(catalog.topStyles.map((h: { name: string }) => h.name)).toEqual([
       "Hoodie", "T-shirt", "Tank top", "Sweater", "Button shirt", "Kimono", "Blouse",
+      "Cardigan", "Polo", "Blazer", "Vest", "Turtleneck",
+      "Varsity jacket", "Trench coat", "Flannel", "Jersey", "Poncho",
     ]);
     expect(catalog.presets.map((p: { name: string }) => p.name)).toEqual([
       "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura",

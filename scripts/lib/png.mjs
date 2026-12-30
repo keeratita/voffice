@@ -2,8 +2,10 @@
 // Uses the pure-Rust `png-tool` binary (flate2/miniz_oxide) for zlib
 // deflate/inflate so Bun emits identical PNG bytes without `node:zlib` drift.
 //
-// Supported input: 8-bit RGB (color type 2) and RGBA (color type 6),
-// non-interlaced. Output: 8-bit RGBA, non-interlaced, fixed filter 0.
+// Supported input: 8-bit RGB (color type 2), indexed (color type 3), and
+// RGBA (color type 6), non-interlaced. Output: 8-bit RGBA by default, or
+// deterministic 8-bit indexed (`PLTE` + optional `tRNS`) when `opts.indexed`
+// is set on hard-alpha ≤256-colour inputs. Fixed filter 0.
 // Everything the pipeline authors/emits is RGBA8, so this is deliberately
 // narrow and fails loudly on anything else instead of guessing.
 
@@ -88,7 +90,7 @@ function chunk(type, data) {
   return Buffer.concat([len, typeBytes, data, crc]);
 }
 
-/** Decode an 8-bit RGB/RGBA non-interlaced PNG into RGBA bytes. */
+/** Decode an 8-bit RGB/indexed/RGBA non-interlaced PNG into RGBA bytes. */
 export function decodePng(input) {
   const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
   if (buf.length < 8 || !buf.subarray(0, 8).equals(SIGNATURE)) {
@@ -100,6 +102,8 @@ export function decodePng(input) {
   let bitDepth = 0;
   let colorType = 0;
   let interlace = 0;
+  let plte = null;
+  let trns = null;
   const idat = [];
   while (pos + 8 <= buf.length) {
     const len = buf.readUInt32BE(pos);
@@ -120,11 +124,15 @@ export function decodePng(input) {
       const filter = data[11];
       interlace = data[12];
       if (bitDepth !== 8) throw new Error(`unsupported PNG bit depth ${bitDepth}`);
-      if (colorType !== 6 && colorType !== 2) {
-        throw new Error(`unsupported PNG color type ${colorType} (need RGBA or RGB)`);
+      if (colorType !== 6 && colorType !== 2 && colorType !== 3) {
+        throw new Error(`unsupported PNG color type ${colorType} (need RGBA, RGB, or indexed)`);
       }
       if (compression !== 0 || filter !== 0) throw new Error("unsupported PNG compression/filter method");
       if (interlace !== 0) throw new Error("interlaced PNG is unsupported");
+    } else if (type === "PLTE") {
+      plte = data;
+    } else if (type === "tRNS") {
+      trns = data;
     } else if (type === "IDAT") {
       idat.push(data);
     } else if (type === "IEND") {
@@ -133,7 +141,10 @@ export function decodePng(input) {
     pos = end + 4;
   }
   if (!width || !height) throw new Error("PNG missing IHDR");
-  const bpp = colorType === 6 ? 4 : 3;
+  if (colorType === 3 && (!plte || plte.length % 3 !== 0 || plte.length === 0)) {
+    throw new Error("indexed PNG missing valid PLTE chunk");
+  }
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
   const stride = width * bpp;
   const raw = runPngTool(["inflate"], Buffer.concat(idat));
   if (raw.length !== (stride + 1) * height) {
@@ -165,13 +176,25 @@ export function decodePng(input) {
       }
       cur[i] = v & 255;
     }
-    for (let x = 0; x < width; x++) {
-      const si = x * bpp;
-      const di = (y * width + x) * 4;
-      out[di] = cur[si];
-      out[di + 1] = cur[si + 1];
-      out[di + 2] = cur[si + 2];
-      out[di + 3] = colorType === 6 ? cur[si + 3] : 255;
+    if (colorType === 3) {
+      for (let x = 0; x < width; x++) {
+        const pi = cur[x];
+        if (pi * 3 + 2 >= plte.length) throw new Error(`indexed PNG palette index ${pi} out of range`);
+        const di = (y * width + x) * 4;
+        out[di] = plte[pi * 3];
+        out[di + 1] = plte[pi * 3 + 1];
+        out[di + 2] = plte[pi * 3 + 2];
+        out[di + 3] = trns && pi < trns.length ? trns[pi] : 255;
+      }
+    } else {
+      for (let x = 0; x < width; x++) {
+        const si = x * bpp;
+        const di = (y * width + x) * 4;
+        out[di] = cur[si];
+        out[di + 1] = cur[si + 1];
+        out[di + 2] = cur[si + 2];
+        out[di + 3] = colorType === 6 ? cur[si + 3] : 255;
+      }
     }
     const tmp = prev;
     prev = cur;
@@ -180,12 +203,68 @@ export function decodePng(input) {
   return { width, height, data: out };
 }
 
+function tryEncodeIndexedPng(width, height, rgba, level) {
+  let hasTransparent = false;
+  const opaqueSet = new Set();
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3];
+    if (a === 0) hasTransparent = true;
+    else if (a === 255) opaqueSet.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+    else return null;
+  }
+  const colors = [...opaqueSet].sort((a, b) => a - b);
+  const total = colors.length + (hasTransparent ? 1 : 0);
+  if (total === 0 || total > 256) return null;
+  const indexByRgb = new Map();
+  const plte = Buffer.alloc(total * 3);
+  const offset = hasTransparent ? 1 : 0;
+  for (let i = 0; i < colors.length; i++) {
+    const packed = colors[i];
+    const pi = i + offset;
+    indexByRgb.set(packed, pi);
+    plte[pi * 3] = (packed >>> 16) & 255;
+    plte[pi * 3 + 1] = (packed >>> 8) & 255;
+    plte[pi * 3 + 2] = packed & 255;
+  }
+  const stride = width;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const rowOut = y * (stride + 1);
+    raw[rowOut] = 0;
+    const rowIn = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const si = rowIn + x * 4;
+      raw[rowOut + 1 + x] =
+        rgba[si + 3] === 0
+          ? 0
+          : indexByRgb.get((rgba[si] << 16) | (rgba[si + 1] << 8) | rgba[si + 2]);
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 3; // indexed
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const chunks = [SIGNATURE, chunk("IHDR", ihdr), chunk("PLTE", plte)];
+  if (hasTransparent) chunks.push(chunk("tRNS", Buffer.from([0])));
+  const compressed = runPngTool(["deflate", String(level)], raw);
+  chunks.push(chunk("IDAT", compressed), chunk("IEND", Buffer.alloc(0)));
+  return Buffer.concat(chunks);
+}
+
 /** Encode RGBA bytes into a deterministic PNG (filter 0, Rust miniz_oxide level 9). */
 export function encodePng(width, height, rgba, opts = {}) {
   if (rgba.length !== width * height * 4) {
     throw new Error(`encodePng: ${rgba.length} bytes != ${width}x${height}x4`);
   }
   const level = opts.level ?? 9;
+  if (opts.indexed) {
+    const indexed = tryEncodeIndexedPng(width, height, rgba, level);
+    if (indexed) return indexed;
+  }
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);

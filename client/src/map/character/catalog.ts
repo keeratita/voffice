@@ -8,9 +8,9 @@
 //
 // Wire representation: the server's existing `style` field accepts
 // `[A-Za-z0-9_-]{1,32}` and treats it opaquely. A layered Character look is
-// packed into a deterministic 43-bit value rendered as `c1<base36>` (≤11
-// chars); legacy model keys (e.g. `megaman-x`) and unknown tokens fall back to
-// the canonical default look so older clients/servers stay compatible.
+// packed into a deterministic 54-bit BigInt value rendered as `c2<base36>`
+// (≤13 chars). Legacy 43-bit `c1<base36>` tokens continue to decode so
+// existing saved looks stay compatible; unknown tokens fall back to default.
 
 import characterSheetJson from "../../assets/baked/character/character_sheet.json";
 
@@ -133,6 +133,8 @@ export interface CharacterSheetMeta {
   cols: number;
   rows: number;
   frameCount: number;
+  packedFrameCount?: number;
+  frameMap?: number[];
   basePalette: Record<string, [number, number, number]>;
   heads: CharacterHeadSet[];
   tops: CharacterStyleLayerSet[];
@@ -411,8 +413,8 @@ export function paletteSwatchRgb(
 
 /* ------------------------ compact style encoding ------------------------- */
 
-// Field packing order (LSB → high): 43 bits total, comfortably < 36^9.
-const LOOK_FIELDS: Array<{
+// Legacy `c1` field packing order (LSB → high): 43 bits total.
+const LEGACY_LOOK_FIELDS: Array<{
   field: keyof CharacterLook;
   bits: number;
   kind: "gender" | "style" | "palette";
@@ -436,9 +438,35 @@ const LOOK_FIELDS: Array<{
   { field: "hat", bits: 3, kind: "palette", group: "hat" },
 ];
 
-export const CHARACTER_STYLE_PREFIX = "c1";
+// Current `c2` field packing order (LSB → high): 54 bits total (BigInt-safe).
+const LOOK_FIELDS: Array<{
+  field: keyof CharacterLook;
+  bits: number;
+  kind: "gender" | "style" | "palette";
+  group?: CharacterPaletteGroup;
+}> = [
+  { field: "gender", bits: 1, kind: "gender" },
+  { field: "hairStyle", bits: 4, kind: "style" },
+  { field: "hair", bits: 3, kind: "palette", group: "hair" },
+  { field: "eyeStyle", bits: 4, kind: "style" },
+  { field: "eyes", bits: 3, kind: "palette", group: "eyes" },
+  { field: "topStyle", bits: 5, kind: "style" },
+  { field: "top", bits: 3, kind: "palette", group: "top" },
+  { field: "bottomStyle", bits: 4, kind: "style" },
+  { field: "bottom", bits: 3, kind: "palette", group: "bottom" },
+  { field: "shoeStyle", bits: 4, kind: "style" },
+  { field: "shoes", bits: 3, kind: "palette", group: "shoes" },
+  { field: "skin", bits: 2, kind: "palette", group: "skin" },
+  { field: "glassesStyle", bits: 4, kind: "style" },
+  { field: "glasses", bits: 3, kind: "palette", group: "glasses" },
+  { field: "hatStyle", bits: 4, kind: "style" },
+  { field: "hat", bits: 3, kind: "palette", group: "hat" },
+];
+
+export const CHARACTER_STYLE_PREFIX = "c2";
+export const CHARACTER_STYLE_LEGACY_PREFIX = "c1";
 export const CHARACTER_STYLE_MAX_LENGTH = 32;
-export const CHARACTER_STYLE_PATTERN = /^c1[0-9a-z]+$/;
+export const CHARACTER_STYLE_PATTERN = /^c[12][0-9a-z]+$/;
 /** Server `valid_style`: non-empty ≤32 chars of [A-Za-z0-9_-]. */
 export const WIRE_STYLE_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -453,36 +481,48 @@ function fieldValue(
   }
   if (spec.kind === "palette") {
     const group = catalog.groups[spec.group!];
-    const idx = group.palettes.findIndex((p) => p.id === look[spec.field] as string);
+    const idx = group.palettes.findIndex((p) => p.id === (look[spec.field] as string));
     return idx >= 0 ? idx : null;
   }
   const value = look[spec.field] as number;
   return Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-/** Encode a valid look into a server-safe opaque `style` token (`c1<base36>`). */
+function parseBase36BigInt(digits: string): bigint | null {
+  if (!digits || !/^[0-9a-z]+$/.test(digits)) return null;
+  let value = 0n;
+  for (let i = 0; i < digits.length; i++) {
+    const code = digits.charCodeAt(i);
+    const digit = code >= 48 && code <= 57 ? code - 48 : code >= 97 && code <= 122 ? code - 87 : -1;
+    if (digit < 0 || digit >= 36) return null;
+    value = value * 36n + BigInt(digit);
+  }
+  return value;
+}
+
+/** Encode a valid look into a server-safe opaque `style` token (`c2<base36>`). */
 export function encodeCharacterStyle(
   lookRaw: CharacterLook,
   catalog: CharacterCatalog = CHARACTER_CATALOG
 ): string {
   const look = sanitizeCharacterLook(lookRaw, catalog);
-  let packed = 0;
-  let shift = 0;
+  let packed = 0n;
+  let shift = 0n;
   for (const spec of LOOK_FIELDS) {
     const value = fieldValue(look, spec, catalog);
     if (value == null || value >= 1 << spec.bits) {
       throw new Error(`Character look field ${spec.field} cannot be encoded (${String(value)})`);
     }
-    packed += value * 2 ** shift;
-    shift += spec.bits;
+    packed += BigInt(value) << shift;
+    shift += BigInt(spec.bits);
   }
-  if (shift > 43 || packed > Number.MAX_SAFE_INTEGER) {
-    throw new RangeError("Character look packed value exceeds safe integer range");
+  if (shift > 54n) {
+    throw new RangeError("Character look packed value exceeds supported width");
   }
   return `${CHARACTER_STYLE_PREFIX}${packed.toString(36)}`;
 }
 
-/** Decode a `c1<base36>` token into a catalog-valid look, or null. */
+/** Decode a `c2<base36>` or legacy `c1<base36>` token into a catalog-valid look, or null. */
 export function tryDecodeCharacterStyle(
   style: string | null | undefined,
   catalog: CharacterCatalog = CHARACTER_CATALOG
@@ -490,14 +530,16 @@ export function tryDecodeCharacterStyle(
   if (!style || !CHARACTER_STYLE_PATTERN.test(style) || style.length > CHARACTER_STYLE_MAX_LENGTH) {
     return null;
   }
+  const fields = style.startsWith(CHARACTER_STYLE_LEGACY_PREFIX) ? LEGACY_LOOK_FIELDS : LOOK_FIELDS;
   const digits = style.slice(CHARACTER_STYLE_PREFIX.length);
-  const packed = parseInt(digits, 36);
-  if (!Number.isFinite(packed) || packed < 0 || !Number.isSafeInteger(packed)) return null;
-  let shift = 0;
+  const packed = parseBase36BigInt(digits);
+  if (packed === null || packed < 0n) return null;
+  let shift = 0n;
   const out: Record<string, string | number> = {};
-  for (const spec of LOOK_FIELDS) {
-    const raw = Math.floor(packed / 2 ** shift) % (1 << spec.bits);
-    shift += spec.bits;
+  for (const spec of fields) {
+    const mask = (1n << BigInt(spec.bits)) - 1n;
+    const raw = Number((packed >> shift) & mask);
+    shift += BigInt(spec.bits);
     if (spec.kind === "gender") {
       out.gender = catalog.genders[raw]?.id ?? "";
       if (!out.gender) return null;
@@ -601,10 +643,13 @@ export function accessoryLayerBase(
   return item.base;
 }
 
-/** Canonical structural draw order for a look. Skirt (bottom style 3) sits
- * above shoes (covering boot cuffs); other bottoms go legs -> shoes. */
+/** Bottom styles rendered above shoes (covering boot cuffs): skirt, long skirt, plaid skirt. */
+export const SKIRT_BOTTOM_STYLES: ReadonlySet<number> = new Set([3, 9, 10]);
+
+/** Canonical structural draw order for a look. Skirt bottoms sit above shoes
+ * (covering boot cuffs); other bottoms go legs -> shoes. */
 export function structuralLayerOrder(look: CharacterLook): Array<"bottom" | "shoes" | "top" | "head"> {
-  return look.bottomStyle === 3
+  return SKIRT_BOTTOM_STYLES.has(look.bottomStyle)
     ? ["shoes", "bottom", "top", "head"]
     : ["bottom", "shoes", "top", "head"];
 }

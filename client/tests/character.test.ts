@@ -168,21 +168,40 @@ describe("Character catalog, look rules & wire encoding", () => {
     expect(cat.hairStyles.map((s) => s.name)).toEqual([
       "Tousled", "Long waves", "Short crop", "Bob", "Buzz",
       "High ponytail", "Top bun", "Curly", "Dreadlocks", "Regent",
+      "Spiky", "Side part", "Twin tails", "Pixie cut", "Side braid",
     ]);
     expect(cat.topStyles.map((s) => s.name)).toEqual([
       "Hoodie", "T-shirt", "Tank top", "Sweater", "Button shirt", "Kimono", "Blouse",
+      "Cardigan", "Polo", "Blazer", "Vest", "Turtleneck",
+      "Varsity jacket", "Trench coat", "Flannel", "Jersey", "Poncho",
     ]);
-    expect(cat.bottomStyles.map((s) => s.name)).toEqual(["Jeans", "Trousers", "Shorts", "Skirt"]);
-    expect(cat.shoeStyles.map((s) => s.name)).toEqual(["Sneakers", "Boots", "Loafers", "Sandals"]);
-    expect(cat.eyeStyles.map((s) => s.name)).toEqual(["Bright", "Sleepy", "Wink", "Happy"]);
-    expect(cat.glassesStyles.map((s) => s.name)).toEqual(["None", "Round", "Square", "Shades"]);
-    expect(cat.hatStyles.map((s) => s.name)).toEqual(["None", "Cap", "Beanie", "Bucket hat", "Beret"]);
+    expect(cat.bottomStyles.map((s) => s.name)).toEqual([
+      "Jeans", "Trousers", "Shorts", "Skirt",
+      "Chinos", "Cargo pants", "Joggers", "Culottes", "Capris",
+      "Long skirt", "Plaid skirt", "Bermuda", "Overalls", "Leggings",
+    ]);
+    expect(cat.shoeStyles.map((s) => s.name)).toEqual([
+      "Sneakers", "Boots", "Loafers", "Sandals",
+      "High-tops", "Mary Janes", "Heels", "Slippers", "Chelsea boots",
+    ]);
+    expect(cat.eyeStyles.map((s) => s.name)).toEqual([
+      "Bright", "Sleepy", "Wink", "Happy",
+      "Surprised", "Determined", "Starry", "Smug", "Shy",
+    ]);
+    expect(cat.glassesStyles.map((s) => s.name)).toEqual([
+      "None", "Round", "Square", "Shades",
+      "Aviator", "Cat-eye", "Half-rim", "Visor", "Monocle",
+    ]);
+    expect(cat.hatStyles.map((s) => s.name)).toEqual([
+      "None", "Cap", "Beanie", "Bucket hat", "Beret",
+      "Fedora", "Sun hat", "Cowboy hat", "Headphones", "Headband",
+    ]);
     expect(cat.presets.map((p) => p.name)).toEqual([
       "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura",
     ]);
     expect(cat.genders.map((g) => g.id)).toEqual(["masc", "fem"]);
-    expect(cat.genders[0].hairStyles).toEqual([0, 2, 4, 7, 8, 9]);
-    expect(cat.genders[1].hairStyles).toEqual([1, 3, 5, 6, 7]);
+    expect(cat.genders[0].hairStyles).toEqual([0, 2, 4, 7, 8, 9, 10, 11, 14]);
+    expect(cat.genders[1].hairStyles).toEqual([1, 3, 5, 6, 7, 12, 13, 14]);
     expect(cat.topStyles[5]).toMatchObject({ id: "kimono", genders: ["fem"] });
     expect(cat.groups.hair.palettes.length).toBe(5);
     expect(cat.groups.top.palettes.length).toBe(6);
@@ -241,11 +260,61 @@ describe("Character catalog, look rules & wire encoding", () => {
       const style = encodeCharacterStyle(look);
       expect(style).toMatch(WIRE_STYLE_PATTERN);
       expect(style.length).toBeLessThanOrEqual(32);
-      expect(style.startsWith("c1")).toBe(true);
+      expect(style.startsWith("c2")).toBe(true);
       expect(tryDecodeCharacterStyle(style)).toEqual(look);
       expect(characterLookKey(look)).toBe(style);
       expect(lookForStyle(style)).toEqual(look);
     }
+    // New high-index styles round-trip cleanly in 54-bit BigInt c2 tokens.
+    const maxStyles: CharacterLook = {
+      gender: "fem",
+      hairStyle: 14,
+      hair: "black",
+      eyeStyle: 8,
+      eyes: "violet",
+      topStyle: 16,
+      top: "charcoal",
+      bottomStyle: 13,
+      bottom: "steel",
+      shoeStyle: 8,
+      shoes: "charcoal",
+      skin: "deep",
+      glassesStyle: 8,
+      glasses: "noir",
+      hatStyle: 9,
+      hat: "charcoal",
+    };
+    const maxToken = encodeCharacterStyle(maxStyles);
+    expect(maxToken.startsWith("c2")).toBe(true);
+    expect(maxToken.length).toBeLessThanOrEqual(32);
+    expect(tryDecodeCharacterStyle(maxToken)).toEqual(maxStyles);
+    expect(structuralLayerOrder({ ...maxStyles, bottomStyle: 9 })).toEqual([
+      "shoes",
+      "bottom",
+      "top",
+      "head",
+    ]);
+    expect(structuralLayerOrder({ ...maxStyles, bottomStyle: 10 })).toEqual([
+      "shoes",
+      "bottom",
+      "top",
+      "head",
+    ]);
+    // Legacy 43-bit c1 tokens decode identically for saved accounts.
+    // Pack Sunny (all zero indices/palettes) -> c10.
+    expect(tryDecodeCharacterStyle("c10")).toEqual(lookFromPreset("sunny"));
+    // Legacy packed Rose preset (fem=1, hair=3, plum=3, eyes=2, rose=3, top=3, rose=3, bottom=3, plum=2, shoe=1, cherry=2, skin=ivory=1, glasses=0, tortoise=0, hat=4, cream=2).
+    const legacyFields: Array<[number, number]> = [
+      [1, 1], [3, 4], [3, 3], [2, 2], [3, 3], [3, 3], [3, 3], [3, 2],
+      [2, 3], [1, 2], [2, 3], [1, 2], [0, 2], [0, 3], [4, 3], [2, 3],
+    ];
+    let legacyPacked = 0;
+    let legacyShift = 0;
+    for (const [val, bits] of legacyFields) {
+      legacyPacked += val * 2 ** legacyShift;
+      legacyShift += bits;
+    }
+    expect(tryDecodeCharacterStyle(`c1${legacyPacked.toString(36)}`)).toEqual(lookFromPreset("rose"));
     const extreme: CharacterLook = {
       gender: "fem",
       hairStyle: 9 - 1, // dreadlocks (fem list includes 7; 8 not offered -> sanitize)
@@ -268,7 +337,7 @@ describe("Character catalog, look rules & wire encoding", () => {
     expect(decoded).not.toBeNull();
     expect(validateCharacterLook(decoded)).toEqual([]);
     // Legacy/whole-sprite and garbage values fall back to canonical default.
-    for (const legacy of ["megaman-x", "zero", "mickey", "sailormoon", "", null, undefined, "c1!!!!", "c1zzzzzzzzz"]) {
+    for (const legacy of ["megaman-x", "zero", "mickey", "sailormoon", "", null, undefined, "c1!!!!", "c1zzzzzzzzz", "c2zzzzzzzzzz"]) {
       expect(lookForStyle(legacy)).toEqual(DEFAULT_CHARACTER_LOOK);
     }
     expect(tryDecodeCharacterStyle("megaman-x")).toBeNull();
@@ -277,7 +346,10 @@ describe("Character catalog, look rules & wire encoding", () => {
 
 describe("Character compositor", () => {
   test("baked atlas satisfies the 40-frame/gendered-layer-set contract and anchors", () => {
-    expect(CHARACTER_META.frameCount).toBe(3200);
+    expect(CHARACTER_META.frameCount).toBe(9960);
+    expect(CHARACTER_META.packedFrameCount).toBeGreaterThan(0);
+    expect(CHARACTER_META.packedFrameCount!).toBeLessThan(CHARACTER_META.frameCount);
+    expect(CHARACTER_META.frameMap?.length).toBe(9960);
     expect(CHARACTER_META.frames).toEqual({
       S: { stand: 0, walk: [1, 2, 3, 4, 5, 6, 7, 8] },
       N: { stand: 9, walk: [10, 11, 12, 13, 14, 15, 16, 17] },
@@ -290,11 +362,11 @@ describe("Character compositor", () => {
     });
     expect(CHARACTER_META.standAnchorRow).toBe(41);
     expect(CHARACTER_META.sitContactRow).toBe(34);
-    expect(CHARACTER_META.heads.length).toBe(44);
-    expect(CHARACTER_META.tops.length).toBe(13);
-    expect(CHARACTER_META.bottoms.length).toBe(8);
-    expect(CHARACTER_META.shoes.length).toBe(8);
-    expect(CHARACTER_META.accessories.length).toBe(7);
+    expect(CHARACTER_META.heads.length).toBe(153);
+    expect(CHARACTER_META.tops.length).toBe(33);
+    expect(CHARACTER_META.bottoms.length).toBe(28);
+    expect(CHARACTER_META.shoes.length).toBe(18);
+    expect(CHARACTER_META.accessories.length).toBe(17);
     expect(accessoryLayerBase("glasses", 1)).toBeGreaterThan(0);
     expect(accessoryLayerBase("hat", 0)).toBeNull();
     const cell = ATLAS.getCell(0);
@@ -302,7 +374,7 @@ describe("Character compositor", () => {
     expect(cell.height).toBe(46);
     expect(ATLAS.getCell(0)).toBe(cell); // lazy cache reuse
     expect(() => ATLAS.getCell(-1)).toThrow(RangeError);
-    expect(() => ATLAS.getCell(3200)).toThrow(RangeError);
+    expect(() => ATLAS.getCell(9960)).toThrow(RangeError);
     // Every catalog-derived layer base resolves to a full 40-frame set.
     for (const look of listPresets().map(lookFromPreset)) {
       const bases = [

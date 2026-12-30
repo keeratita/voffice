@@ -9,6 +9,6 @@ export function encodePng(
   width: number,
   height: number,
   rgba: Uint8Array,
-  opts?: { level?: number }
+  opts?: { level?: number; indexed?: boolean }
 ): Buffer;
 export const PNG_SIGNATURE: Buffer;

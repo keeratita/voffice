@@ -516,7 +516,7 @@ function applyOutsideOutline(tokens, outW, outH, shape, tokenName) {
   return { tokens: next, added };
 }
 
-function tokensToPng(tokens, outW, outH, palette) {
+function tokensToPng(tokens, outW, outH, palette, opts = {}) {
   const rgba = new Uint8Array(outW * outH * 4);
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
@@ -527,7 +527,7 @@ function tokensToPng(tokens, outW, outH, palette) {
     rgba[i * 4 + 2] = rgb[2];
     rgba[i * 4 + 3] = 255;
   }
-  return encodePng(outW, outH, rgba);
+  return encodePng(outW, outH, rgba, opts);
 }
 
 function countTokensPerFrame(tokens, shape) {
@@ -803,7 +803,49 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
       }
     }
   }
-  const pngBytes = tokensToPng(tokens, outW, outH, palette);
+  // Deduplicate identical cells into a compact physical atlas grid while
+  // keeping logical frame indices (0..frameCount-1) stable via `frameMap`.
+  const uniqueCellKeys = new Map();
+  const uniqueCells = [];
+  const frameMap = new Array(frameCount);
+  const cellSize = frameW * frameH;
+  for (let i = 0; i < frameCount; i++) {
+    const x0 = (i % cols) * frameW;
+    const y0 = Math.floor(i / cols) * frameH;
+    const cell = new Array(cellSize);
+    for (let y = 0; y < frameH; y++) {
+      const srcRow = (y0 + y) * outW + x0;
+      const dstRow = y * frameW;
+      for (let x = 0; x < frameW; x++) {
+        cell[dstRow + x] = tokens[srcRow + x];
+      }
+    }
+    const key = cell.map((t) => (t === null ? "" : t)).join("\0");
+    let packedIdx = uniqueCellKeys.get(key);
+    if (packedIdx === undefined) {
+      packedIdx = uniqueCells.length;
+      uniqueCellKeys.set(key, packedIdx);
+      uniqueCells.push(cell);
+    }
+    frameMap[i] = packedIdx;
+  }
+  const packedFrameCount = uniqueCells.length;
+  const packedRows = Math.ceil(packedFrameCount / cols);
+  const packedOutH = packedRows * frameH;
+  const packedTokens = new Array(outW * packedOutH).fill(null);
+  for (let i = 0; i < packedFrameCount; i++) {
+    const x0 = (i % cols) * frameW;
+    const y0 = Math.floor(i / cols) * frameH;
+    const cell = uniqueCells[i];
+    for (let y = 0; y < frameH; y++) {
+      const dstRow = (y0 + y) * outW + x0;
+      const srcRow = y * frameW;
+      for (let x = 0; x < frameW; x++) {
+        packedTokens[dstRow + x] = cell[srcRow + x];
+      }
+    }
+  }
+  const pngBytes = tokensToPng(packedTokens, outW, packedOutH, palette, { indexed: true });
   const decodedCheck = decodePng(pngBytes);
   const stats = colorStats(decodedCheck);
   if (stats.partial !== 0) fail(`output has ${stats.partial} partial-alpha pixels`);
@@ -818,12 +860,14 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
     kind: "cell-atlas",
     supersample: scale,
     width: outW,
-    height: outH,
+    height: packedOutH,
     frameW,
     frameH,
     cols,
-    rows,
+    rows: packedRows,
     frameCount,
+    packedFrameCount,
+    frameMap,
     palette: paletteObj,
     basePalette: paletteObj,
     layerRoles: sourcesMeta,
@@ -836,7 +880,7 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
     ...groupLists,
     ...(assembly.metadata ?? {}),
   };
-  const metaText = prettyMeta(metadata);
+  const metaText = `${JSON.stringify(metadata)}\n`;
   return {
     art: {
       id: assembly.id,
@@ -855,15 +899,16 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
       kind: "cell-atlas",
       scale,
       outW,
-      outH,
+      outH: packedOutH,
       frameW,
       frameH,
       cols,
-      rows,
+      rows: packedRows,
       frameCount,
+      packedFrameCount,
     },
     palette,
-    tokens,
+    tokens: packedTokens,
     pngBytes,
     metaText,
     metadata,

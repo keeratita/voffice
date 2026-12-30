@@ -34,6 +34,15 @@ export const LIMITS = {
   chatTextMax: 512,
   statusTextMax: 64,
   podKnockRadius: 64,
+  podDecorMaxGround: 12,
+  podDecorMaxWall: 6,
+  podDecorMaxTabletop: 10,
+  podDecorMaxDeskItems: 6,
+  podDecorMaxSideItems: 2,
+  podDecorMaxBytes: 8192,
+  podDecorIdMax: 40,
+  podDecorWindowMs: 10000,
+  podDecorRate: 15,
   dmGroupMax: 8,
   attachmentMaxBytes: 1048576,
   attachmentMaxEdge: 4096,
@@ -49,10 +58,10 @@ export const LIMITS = {
   maxFrameBytes: 131072,
 } as const;
 
-export type WireErrorCode = "invite_invalid" | "bad_username" | "bad_password" | "bad_name" | "username_taken" | "signup_failed" | "bad_credentials" | "banned" | "auth_required" | "no_account" | "too_many_attempts" | "unavailable" | "space_full" | "invalid_move" | "rate_limited" | "forbidden" | "outbox_overflow" | "unknown_version" | "world_chat_disabled" | "already_allowed" | "already_presenting" | "attachment_invalid" | "attachment_not_found" | "attachment_storage_full" | "attachment_too_large" | "attachment_unavailable" | "bad_allowed_regions" | "bad_duration" | "bad_expiry" | "bad_frame" | "bad_json" | "bad_kind" | "bad_label" | "bad_max_uses" | "bad_spec" | "bad_target" | "bad_target_kind" | "beyond_horizon" | "booking_conflict" | "booking_in_past" | "claim_limit" | "claim_not_inside" | "claim_owned" | "forgot_password_disabled" | "group_too_large" | "guest_pass_invalid" | "invalid_seat" | "map_not_found" | "map_revision_not_found" | "muted" | "no_offer" | "no_one_nearby" | "no_presenter" | "not_found" | "not_in_region" | "not_in_scope" | "not_in_stage" | "not_near_pod" | "not_on_open_floor" | "owner_offline" | "pod_evicted" | "pod_guest_limit" | "pod_locked" | "pod_not_owned" | "pod_unlocked" | "presenter_limit" | "presenter_taken" | "reaction_limit" | "reset_token_invalid" | "revision_overflow" | "room_timeout" | "share_request_full" | "spec_too_large" | "stage_queue_full" | "timed_out" | "too_long" | "undeliverable" | "unknown_session" | "unknown_target" | "join_required";
-export const WIRE_ERROR_CODES: readonly WireErrorCode[] = ["invite_invalid", "bad_username", "bad_password", "bad_name", "username_taken", "signup_failed", "bad_credentials", "banned", "auth_required", "no_account", "too_many_attempts", "unavailable", "space_full", "invalid_move", "rate_limited", "forbidden", "outbox_overflow", "unknown_version", "world_chat_disabled", "already_allowed", "already_presenting", "attachment_invalid", "attachment_not_found", "attachment_storage_full", "attachment_too_large", "attachment_unavailable", "bad_allowed_regions", "bad_duration", "bad_expiry", "bad_frame", "bad_json", "bad_kind", "bad_label", "bad_max_uses", "bad_spec", "bad_target", "bad_target_kind", "beyond_horizon", "booking_conflict", "booking_in_past", "claim_limit", "claim_not_inside", "claim_owned", "forgot_password_disabled", "group_too_large", "guest_pass_invalid", "invalid_seat", "map_not_found", "map_revision_not_found", "muted", "no_offer", "no_one_nearby", "no_presenter", "not_found", "not_in_region", "not_in_scope", "not_in_stage", "not_near_pod", "not_on_open_floor", "owner_offline", "pod_evicted", "pod_guest_limit", "pod_locked", "pod_not_owned", "pod_unlocked", "presenter_limit", "presenter_taken", "reaction_limit", "reset_token_invalid", "revision_overflow", "room_timeout", "share_request_full", "spec_too_large", "stage_queue_full", "timed_out", "too_long", "undeliverable", "unknown_session", "unknown_target", "join_required"];
+export type WireErrorCode = "invite_invalid" | "bad_username" | "bad_password" | "bad_name" | "username_taken" | "signup_failed" | "bad_credentials" | "banned" | "auth_required" | "no_account" | "too_many_attempts" | "unavailable" | "space_full" | "invalid_move" | "rate_limited" | "forbidden" | "outbox_overflow" | "unknown_version" | "world_chat_disabled" | "already_allowed" | "already_presenting" | "attachment_invalid" | "attachment_not_found" | "attachment_storage_full" | "attachment_too_large" | "attachment_unavailable" | "bad_allowed_regions" | "bad_duration" | "bad_expiry" | "bad_frame" | "bad_json" | "bad_kind" | "bad_label" | "bad_max_uses" | "bad_spec" | "bad_target" | "bad_target_kind" | "beyond_horizon" | "booking_conflict" | "booking_in_past" | "claim_limit" | "claim_not_inside" | "claim_owned" | "forgot_password_disabled" | "group_too_large" | "guest_pass_invalid" | "invalid_seat" | "map_not_found" | "map_revision_not_found" | "muted" | "no_offer" | "no_one_nearby" | "no_presenter" | "not_found" | "not_in_region" | "not_in_scope" | "not_in_stage" | "not_near_pod" | "not_on_open_floor" | "owner_offline" | "pod_evicted" | "pod_guest_limit" | "pod_locked" | "pod_not_owned" | "pod_unlocked" | "pod_decor_invalid" | "pod_decor_conflict" | "pod_decor_occupied" | "pod_decor_blocked_path" | "presenter_limit" | "presenter_taken" | "reaction_limit" | "reset_token_invalid" | "revision_overflow" | "room_timeout" | "share_request_full" | "spec_too_large" | "stage_queue_full" | "timed_out" | "too_long" | "undeliverable" | "unknown_session" | "unknown_target" | "join_required";
+export const WIRE_ERROR_CODES: readonly WireErrorCode[] = ["invite_invalid", "bad_username", "bad_password", "bad_name", "username_taken", "signup_failed", "bad_credentials", "banned", "auth_required", "no_account", "too_many_attempts", "unavailable", "space_full", "invalid_move", "rate_limited", "forbidden", "outbox_overflow", "unknown_version", "world_chat_disabled", "already_allowed", "already_presenting", "attachment_invalid", "attachment_not_found", "attachment_storage_full", "attachment_too_large", "attachment_unavailable", "bad_allowed_regions", "bad_duration", "bad_expiry", "bad_frame", "bad_json", "bad_kind", "bad_label", "bad_max_uses", "bad_spec", "bad_target", "bad_target_kind", "beyond_horizon", "booking_conflict", "booking_in_past", "claim_limit", "claim_not_inside", "claim_owned", "forgot_password_disabled", "group_too_large", "guest_pass_invalid", "invalid_seat", "map_not_found", "map_revision_not_found", "muted", "no_offer", "no_one_nearby", "no_presenter", "not_found", "not_in_region", "not_in_scope", "not_in_stage", "not_near_pod", "not_on_open_floor", "owner_offline", "pod_evicted", "pod_guest_limit", "pod_locked", "pod_not_owned", "pod_unlocked", "pod_decor_invalid", "pod_decor_conflict", "pod_decor_occupied", "pod_decor_blocked_path", "presenter_limit", "presenter_taken", "reaction_limit", "reset_token_invalid", "revision_overflow", "room_timeout", "share_request_full", "spec_too_large", "stage_queue_full", "timed_out", "too_long", "undeliverable", "unknown_session", "unknown_target", "join_required"];
 
-export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "error";
+export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "error";
 
 export interface AttachmentWire {
   height: number;
@@ -335,6 +344,56 @@ export interface OwnerWire {
   name: string;
 }
 
+export interface PodDecorDoc {
+  baseChairAccent?: null | string;
+  basePlantVariant?: null | string;
+  floorTheme?: null | string;
+  ground: PodGroundItemWire[];
+  hideBasePlant: boolean;
+  hideBaseWallArt: boolean;
+  rug?: PodRugWire | null;
+  tabletop: PodTabletopItemWire[];
+  v: number;
+  wall: PodWallItemWire[];
+}
+
+export interface PodDecorEntryWire {
+  decor: PodDecorDoc;
+  region: string;
+  rev: number;
+}
+
+export interface PodDecorPayload {
+  decor?: PodDecorDoc | null;
+  region: string;
+  rev: number;
+}
+
+export interface PodDecorResetPayload {
+  expectedRev?: null | number;
+  region: string;
+}
+
+export interface PodDecorSetPayload {
+  decor: PodDecorDoc;
+  expectedRev: number;
+  region: string;
+}
+
+export interface PodDecorSyncPayload {
+  pods: PodDecorEntryWire[];
+}
+
+export interface PodGroundItemWire {
+  accent?: null | string;
+  facing?: null | string;
+  id: string;
+  object: string;
+  variant?: null | string;
+  x: number;
+  y: number;
+}
+
 export interface PodGuestPayload {
   admitted: boolean;
   region: string;
@@ -345,6 +404,32 @@ export interface PodGuestPayload {
 export interface PodLockPayload {
   locked: boolean;
   region: string;
+}
+
+export interface PodRugWire {
+  h: number;
+  pattern: string;
+  theme: string;
+  w: number;
+  x: number;
+  y: number;
+}
+
+export interface PodTabletopItemWire {
+  dx: number;
+  dy: number;
+  id: string;
+  object: string;
+  support: string;
+  variant?: null | string;
+}
+
+export interface PodWallItemWire {
+  id: string;
+  object: string;
+  variant?: null | string;
+  x: number;
+  y: number;
 }
 
 export interface PokeOutPayload {
@@ -644,6 +729,10 @@ export type Frame =
   | { v: number; t: "knock-out" } & KnockOutPayload
   | { v: number; t: "knock-result" } & KnockResultPayload
   | { v: number; t: "pod-guest" } & PodGuestPayload
+  | { v: number; t: "pod-decor-set" } & PodDecorSetPayload
+  | { v: number; t: "pod-decor-reset" } & PodDecorResetPayload
+  | { v: number; t: "pod-decor" } & PodDecorPayload
+  | { v: number; t: "pod-decor-sync" } & PodDecorSyncPayload
   | { v: number; t: "offer" } & RelayPayload
   | { v: number; t: "answer" } & RelayPayload
   | { v: number; t: "ice" } & RelayPayload
@@ -703,6 +792,10 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
   KnockOutPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"from":{"description":"Requester's live participant id.","type":"string"},"hue":{"type":"string"},"name":{"type":"string"},"region":{"type":"string"},"username":{"description":"Requester's durable account handle.","type":"string"}},"required":["region","from","username","name","hue"],"title":"KnockOutPayload","type":"object"},
   KnockResultPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"accepted":{"type":"boolean"},"by":{"description":"Owner display label (who admitted/declined).","type":"string"},"region":{"type":"string"}},"required":["region","accepted","by"],"title":"KnockResultPayload","type":"object"},
   PodGuestPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"admitted":{"default":false,"type":"boolean"},"region":{"type":"string"},"target":{"description":"Target participant's durable username.","type":"string"}},"required":["region","target"],"title":"PodGuestPayload","type":"object"},
+  PodDecorSetPayload: {"$defs":{"PodDecorDoc":{"description":"Room-relative customization overlay for a single Home pod.","properties":{"baseChairAccent":{"type":["string","null"]},"basePlantVariant":{"type":["string","null"]},"floorTheme":{"type":["string","null"]},"ground":{"default":[],"items":{"$ref":"#/$defs/PodGroundItemWire"},"type":"array"},"hideBasePlant":{"default":false,"type":"boolean"},"hideBaseWallArt":{"default":false,"type":"boolean"},"rug":{"anyOf":[{"$ref":"#/$defs/PodRugWire"},{"type":"null"}]},"tabletop":{"default":[],"items":{"$ref":"#/$defs/PodTabletopItemWire"},"type":"array"},"v":{"default":1,"format":"uint8","maximum":255,"minimum":0,"type":"integer"},"wall":{"default":[],"items":{"$ref":"#/$defs/PodWallItemWire"},"type":"array"}},"type":"object"},"PodGroundItemWire":{"properties":{"accent":{"type":["string","null"]},"facing":{"type":["string","null"]},"id":{"type":"string"},"object":{"type":"string"},"variant":{"type":["string","null"]},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","object","x","y"],"type":"object"},"PodRugWire":{"properties":{"h":{"format":"double","type":"number"},"pattern":{"type":"string"},"theme":{"type":"string"},"w":{"format":"double","type":"number"},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["pattern","theme","x","y","w","h"],"type":"object"},"PodTabletopItemWire":{"properties":{"dx":{"format":"double","type":"number"},"dy":{"format":"double","type":"number"},"id":{"type":"string"},"object":{"type":"string"},"support":{"type":"string"},"variant":{"type":["string","null"]}},"required":["id","object","support","dx","dy"],"type":"object"},"PodWallItemWire":{"properties":{"id":{"type":"string"},"object":{"type":"string"},"variant":{"type":["string","null"]},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","object","x","y"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"decor":{"$ref":"#/$defs/PodDecorDoc"},"expectedRev":{"format":"uint64","minimum":0,"type":"integer"},"region":{"type":"string"}},"required":["region","expectedRev","decor"],"title":"PodDecorSetPayload","type":"object"},
+  PodDecorResetPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"expectedRev":{"format":"uint64","minimum":0,"type":["integer","null"]},"region":{"type":"string"}},"required":["region"],"title":"PodDecorResetPayload","type":"object"},
+  PodDecorPayload: {"$defs":{"PodDecorDoc":{"description":"Room-relative customization overlay for a single Home pod.","properties":{"baseChairAccent":{"type":["string","null"]},"basePlantVariant":{"type":["string","null"]},"floorTheme":{"type":["string","null"]},"ground":{"default":[],"items":{"$ref":"#/$defs/PodGroundItemWire"},"type":"array"},"hideBasePlant":{"default":false,"type":"boolean"},"hideBaseWallArt":{"default":false,"type":"boolean"},"rug":{"anyOf":[{"$ref":"#/$defs/PodRugWire"},{"type":"null"}]},"tabletop":{"default":[],"items":{"$ref":"#/$defs/PodTabletopItemWire"},"type":"array"},"v":{"default":1,"format":"uint8","maximum":255,"minimum":0,"type":"integer"},"wall":{"default":[],"items":{"$ref":"#/$defs/PodWallItemWire"},"type":"array"}},"type":"object"},"PodGroundItemWire":{"properties":{"accent":{"type":["string","null"]},"facing":{"type":["string","null"]},"id":{"type":"string"},"object":{"type":"string"},"variant":{"type":["string","null"]},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","object","x","y"],"type":"object"},"PodRugWire":{"properties":{"h":{"format":"double","type":"number"},"pattern":{"type":"string"},"theme":{"type":"string"},"w":{"format":"double","type":"number"},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["pattern","theme","x","y","w","h"],"type":"object"},"PodTabletopItemWire":{"properties":{"dx":{"format":"double","type":"number"},"dy":{"format":"double","type":"number"},"id":{"type":"string"},"object":{"type":"string"},"support":{"type":"string"},"variant":{"type":["string","null"]}},"required":["id","object","support","dx","dy"],"type":"object"},"PodWallItemWire":{"properties":{"id":{"type":"string"},"object":{"type":"string"},"variant":{"type":["string","null"]},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","object","x","y"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"decor":{"anyOf":[{"$ref":"#/$defs/PodDecorDoc"},{"type":"null"}]},"region":{"type":"string"},"rev":{"format":"uint64","minimum":0,"type":"integer"}},"required":["region","rev"],"title":"PodDecorPayload","type":"object"},
+  PodDecorSyncPayload: {"$defs":{"PodDecorDoc":{"description":"Room-relative customization overlay for a single Home pod.","properties":{"baseChairAccent":{"type":["string","null"]},"basePlantVariant":{"type":["string","null"]},"floorTheme":{"type":["string","null"]},"ground":{"default":[],"items":{"$ref":"#/$defs/PodGroundItemWire"},"type":"array"},"hideBasePlant":{"default":false,"type":"boolean"},"hideBaseWallArt":{"default":false,"type":"boolean"},"rug":{"anyOf":[{"$ref":"#/$defs/PodRugWire"},{"type":"null"}]},"tabletop":{"default":[],"items":{"$ref":"#/$defs/PodTabletopItemWire"},"type":"array"},"v":{"default":1,"format":"uint8","maximum":255,"minimum":0,"type":"integer"},"wall":{"default":[],"items":{"$ref":"#/$defs/PodWallItemWire"},"type":"array"}},"type":"object"},"PodDecorEntryWire":{"properties":{"decor":{"$ref":"#/$defs/PodDecorDoc"},"region":{"type":"string"},"rev":{"format":"uint64","minimum":0,"type":"integer"}},"required":["region","rev","decor"],"type":"object"},"PodGroundItemWire":{"properties":{"accent":{"type":["string","null"]},"facing":{"type":["string","null"]},"id":{"type":"string"},"object":{"type":"string"},"variant":{"type":["string","null"]},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","object","x","y"],"type":"object"},"PodRugWire":{"properties":{"h":{"format":"double","type":"number"},"pattern":{"type":"string"},"theme":{"type":"string"},"w":{"format":"double","type":"number"},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["pattern","theme","x","y","w","h"],"type":"object"},"PodTabletopItemWire":{"properties":{"dx":{"format":"double","type":"number"},"dy":{"format":"double","type":"number"},"id":{"type":"string"},"object":{"type":"string"},"support":{"type":"string"},"variant":{"type":["string","null"]}},"required":["id","object","support","dx","dy"],"type":"object"},"PodWallItemWire":{"properties":{"id":{"type":"string"},"object":{"type":"string"},"variant":{"type":["string","null"]},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","object","x","y"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"pods":{"items":{"$ref":"#/$defs/PodDecorEntryWire"},"type":"array"}},"required":["pods"],"title":"PodDecorSyncPayload","type":"object"},
   RelayPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"candidate":{"default":"","type":"string"},"from":{"default":"","description":"Pinned by the relay at forward: the sender's participant id. The C→S\nframe names only the target; the receiver keys its peer connection by\nthe sender. NOTE: this is a COORDINATED-UPGRADE\nfield, not additive — the new client's single-dial flow requires it\n(an old server relays without `from`, and the answer/ICE then have\nno sender to key by). Client and server ship in the same binary, so\ndeploy them together.","type":"string"},"sdp":{"default":"","type":"string"},"target":{"type":"string"}},"required":["target"],"title":"RelayPayload","type":"object"},
   MediaStatePayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"C→S media toggle: the wire's presence carries mic/share, but nothing\ntold the server what they are. This frame updates the participant row\n(rides the next presence push, your mic/share state must be\nvisible to peers).","properties":{"mic":{"type":"boolean"},"share":{"type":"boolean"}},"required":["mic","share"],"title":"MediaStatePayload","type":"object"},
   StatusPayload: {"$defs":{"PresenceStatus":{"description":"Additive availability state for presence. Legacy frames omit it\n(default = online). DND suppresses recipient-side notification alerts\nclient-side while messages/unread still arrive.","enum":["online","away","busy","dnd"],"type":"string"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"C→S presence status update: availability + short status text.\nThe server trims/validates the text (≤64 glyphs, no control characters),\nstores both on the participant row and they ride the next `presence` push.","properties":{"status":{"$ref":"#/$defs/PresenceStatus","default":"online"},"text":{"default":"","type":"string"}},"title":"StatusPayload","type":"object"},
@@ -753,6 +846,10 @@ const FRAME_SHAPES: Record<FrameKind, readonly string[]> = {
   "knock-out": ["KnockOutPayload"],
   "knock-result": ["KnockResultPayload"],
   "pod-guest": ["PodGuestPayload"],
+  "pod-decor-set": ["PodDecorSetPayload"],
+  "pod-decor-reset": ["PodDecorResetPayload"],
+  "pod-decor": ["PodDecorPayload"],
+  "pod-decor-sync": ["PodDecorSyncPayload"],
   "offer": ["RelayPayload"],
   "answer": ["RelayPayload"],
   "ice": ["RelayPayload"],

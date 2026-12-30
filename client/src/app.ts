@@ -769,6 +769,14 @@ export function dispatchFrame(app: AppDeps, f: Frame): void {
       hud.onClaims(c.list, c.mine);
       break;
     }
+    case "pod-decor": {
+      hud.onPodDecor(f.region, f.rev, f.decor ?? null);
+      break;
+    }
+    case "pod-decor-sync": {
+      hud.onPodDecorSync(f.pods);
+      break;
+    }
     case "knock-out": {
       const k = f as typeof f & Record<string, unknown>;
       if (

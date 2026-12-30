@@ -98,6 +98,11 @@ impl SpaceHandle {
             } else {
                 HashMap::new()
             };
+        let pod_decor_ops = if !g.pending_pod_decor.is_empty() && self.pod_decor_write.try_begin() {
+            std::mem::take(&mut g.pending_pod_decor)
+        } else {
+            Vec::new()
+        };
         if let Some(rows) = claims {
             let seq = self.claim_gate.allocate();
             let lock = self.write_lock.clone();
@@ -200,6 +205,40 @@ impl SpaceHandle {
                 }
                 if failed {
                     write_gate.record_failure();
+                } else {
+                    write_gate.record_success();
+                }
+            });
+            push_handle(&self.pending_writes, handle);
+        }
+        if !pod_decor_ops.is_empty() {
+            let lock = self.write_lock.clone();
+            let db = self.db.clone();
+            let inner = self.inner.clone();
+            let write_gate = self.pod_decor_write.clone();
+            let guard = write_gate.guard();
+            let handle = tokio::spawn(async move {
+                let _guard = guard;
+                let _g = lock.0.lock().await;
+                let mut retry = Vec::new();
+                for op in pod_decor_ops {
+                    let res = match &op {
+                        pod_decor::PendingPodDecorWrite::Upsert(row) => db.upsert_pod_decor(row),
+                        pod_decor::PendingPodDecorWrite::Delete(region) => {
+                            db.delete_pod_decor(region)
+                        }
+                    };
+                    if let Err(e) = res {
+                        tracing::error!(err = %e, "pod_decor write failed; retained for retry");
+                        retry.push(op);
+                    }
+                }
+                if !retry.is_empty() {
+                    write_gate.record_failure();
+                    if let Ok(mut g) = inner.lock() {
+                        retry.extend(std::mem::take(&mut g.pending_pod_decor));
+                        g.pending_pod_decor = retry;
+                    }
                 } else {
                     write_gate.record_success();
                 }

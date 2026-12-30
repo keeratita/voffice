@@ -609,6 +609,41 @@ impl SpatialGrid {
         }
         false
     }
+
+    /// Same collision check as `blocked`, ignoring rects matching `skip`
+    /// (used when a claimed pod owner hides its default floor plant).
+    pub fn blocked_except(&self, rects: &[Wall], skip: &[Wall], x: f64, y: f64, r: f64) -> bool {
+        if skip.is_empty() {
+            return self.blocked(rects, x, y, r);
+        }
+        if self.cols == 0 || self.rows == 0 {
+            return false;
+        }
+        let cx0 = (((x - r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.cols - 1);
+        let cy0 = (((y - r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.rows - 1);
+        let cx1 = (((x + r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.cols - 1);
+        let cy1 = (((y + r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.rows - 1);
+        for cy in cy0..=cy1 {
+            let row = cy * self.cols;
+            for cx in cx0..=cx1 {
+                for &idx in &self.buckets[row + cx] {
+                    let w = &rects[idx];
+                    if skip.iter().any(|s| {
+                        (s.x - w.x).abs() < 0.01
+                            && (s.y - w.y).abs() < 0.01
+                            && (s.w - w.w).abs() < 0.01
+                            && (s.h - w.h).abs() < 0.01
+                    }) {
+                        continue;
+                    }
+                    if crate::domain::collision::circle_overlaps_rect(x, y, r, w.x, w.y, w.w, w.h) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
 }
 
 /// Uniform spatial grid indexing logical Region rects for O(1) `region_of`

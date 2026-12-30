@@ -666,9 +666,185 @@
       "v": 1
     },
     {
+      "decor": {
+        "baseChairAccent": "coral",
+        "basePlantVariant": "snake:celadon",
+        "floorTheme": "sage",
+        "ground": [
+          {
+            "id": "g1",
+            "object": "floor_lamp",
+            "variant": "linen",
+            "x": 124.0,
+            "y": 88.0
+          }
+        ],
+        "hideBasePlant": false,
+        "hideBaseWallArt": false,
+        "rug": {
+          "h": 64.0,
+          "pattern": "border",
+          "theme": "coral",
+          "w": 96.0,
+          "x": 24.0,
+          "y": 68.0
+        },
+        "tabletop": [
+          {
+            "dx": -16.0,
+            "dy": 2.0,
+            "id": "t1",
+            "object": "mug",
+            "support": "pod1_desk",
+            "variant": "sage"
+          }
+        ],
+        "v": 1,
+        "wall": [
+          {
+            "id": "w1",
+            "object": "framed_print",
+            "variant": "botanical",
+            "x": 20.0,
+            "y": 8.0
+          }
+        ]
+      },
+      "expectedRev": 0,
+      "region": "pod1",
+      "t": "pod-decor-set",
+      "v": 1
+    },
+    {
+      "expectedRev": 1,
+      "region": "pod1",
+      "t": "pod-decor-reset",
+      "v": 1
+    },
+    {
+      "decor": {
+        "ground": [],
+        "hideBasePlant": false,
+        "hideBaseWallArt": false,
+        "tabletop": [],
+        "v": 1,
+        "wall": []
+      },
+      "region": "pod1",
+      "rev": 1,
+      "t": "pod-decor",
+      "v": 1
+    },
+    {
+      "pods": [
+        {
+          "decor": {
+            "ground": [],
+            "hideBasePlant": false,
+            "hideBaseWallArt": false,
+            "tabletop": [],
+            "v": 1,
+            "wall": []
+          },
+          "region": "pod1",
+          "rev": 1
+        }
+      ],
+      "t": "pod-decor-sync",
+      "v": 1
+    },
+    {
       "code": "forbidden",
       "message": "not an admin",
       "t": "error",
+      "v": 1
+    },
+    {
+      "decor": {
+        "baseChairAccent": "coral",
+        "basePlantVariant": "snake:celadon",
+        "floorTheme": "sage",
+        "ground": [
+          {
+            "id": "g1",
+            "object": "floor_lamp",
+            "variant": "linen",
+            "x": 124.0,
+            "y": 88.0
+          }
+        ],
+        "hideBasePlant": false,
+        "hideBaseWallArt": false,
+        "rug": {
+          "h": 64.0,
+          "pattern": "border",
+          "theme": "coral",
+          "w": 96.0,
+          "x": 24.0,
+          "y": 68.0
+        },
+        "tabletop": [
+          {
+            "dx": -16.0,
+            "dy": 2.0,
+            "id": "t1",
+            "object": "mug",
+            "support": "pod1_desk",
+            "variant": "sage"
+          }
+        ],
+        "v": 1,
+        "wall": [
+          {
+            "id": "w1",
+            "object": "framed_print",
+            "variant": "botanical",
+            "x": 20.0,
+            "y": 8.0
+          }
+        ]
+      },
+      "expectedRev": 0,
+      "region": "pod1",
+      "t": "pod-decor-set",
+      "v": 1
+    },
+    {
+      "expectedRev": 1,
+      "region": "pod1",
+      "t": "pod-decor-reset",
+      "v": 1
+    },
+    {
+      "decor": {
+        "ground": [],
+        "hideBasePlant": false,
+        "hideBaseWallArt": false,
+        "tabletop": [],
+        "v": 1,
+        "wall": []
+      },
+      "region": "pod1",
+      "rev": 1,
+      "t": "pod-decor",
+      "v": 1
+    },
+    {
+      "pods": [
+        {
+          "decor": {
+            "ground": [],
+            "hideBasePlant": false,
+            "hideBaseWallArt": false,
+            "tabletop": [],
+            "v": 1,
+            "wall": []
+          },
+          "region": "pod1",
+          "rev": 1
+        }
+      ],
+      "t": "pod-decor-sync",
       "v": 1
     },
     {

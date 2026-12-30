@@ -44,3 +44,6 @@ playwright-report/
 stryker.log
 server/fuzz/artifacts/
 server/fuzz/coverage/
+
+# Local internal planning / handoff notes
+_plan/

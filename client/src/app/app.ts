@@ -13,6 +13,7 @@ import { ChatComponent } from "./chat/chat.component";
 import { ConversationDockComponent } from "./conversation-dock/conversation-dock.component";
 import { CustomizerComponent } from "./customizer/customizer.component";
 import { EditorLauncherComponent } from "./editor/editor-launcher.component";
+import { PodDecorLauncherComponent } from "./pod-decor/pod-decor-launcher.component";
 import { GroupStripComponent } from "./group-strip/group-strip.component";
 import { LobbyComponent } from "./lobby/lobby.component";
 import { MiniModeService } from "./mini-mode/mini-mode.service";
@@ -63,10 +64,11 @@ const SESSION_CHECK_FAILURE_MESSAGE =
     PresenterStageComponent,
     WorldHostComponent,
     EditorLauncherComponent,
+    PodDecorLauncherComponent,
     VirtualDpadComponent,
   ],
   template:
-    "<app-world-host /><app-lobby /><app-account /><app-audio /><app-chat /><app-cabinet /><app-avatar-menu /><app-self-card /><app-customizer /><app-office-status /><app-group-strip /><app-conversation-dock /><app-booking /><app-office-overlay /><app-toasts /><app-presenter-stage /><app-boot-loading /><app-boot-fallback /><app-editor-launcher /><app-virtual-dpad />",
+    "<app-world-host /><app-lobby /><app-account /><app-audio /><app-chat /><app-cabinet /><app-avatar-menu /><app-self-card /><app-customizer /><app-office-status /><app-group-strip /><app-conversation-dock /><app-booking /><app-office-overlay /><app-toasts /><app-presenter-stage /><app-boot-loading /><app-boot-fallback /><app-editor-launcher /><app-pod-decor-launcher /><app-virtual-dpad />",
   host: { style: "display: contents" },
 })
 export class App {

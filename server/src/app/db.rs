@@ -42,6 +42,9 @@ mod db_core;
 mod db_import;
 #[path = "db_maps.rs"]
 mod db_maps;
+#[path = "db_pod_decor.rs"]
+mod db_pod_decor;
+pub use db_pod_decor::PodDecorRow;
 #[path = "db_messages.rs"]
 mod db_messages;
 pub use db_messages::{

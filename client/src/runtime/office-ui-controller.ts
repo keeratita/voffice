@@ -61,6 +61,8 @@ import { ChatChannel, type ChatAckInput } from "./chat-channel";
 import { OfficeSpeechBubbles } from "./office-speech-bubbles";
 import { ShareController } from "./share-controller";
 import { PodController } from "./pod-controller";
+import { PodDecorController } from "./pod-decor-controller";
+import type { PodDecorDoc } from "../wire";
 import { plaqueBaseLabel } from "./plaque-labels";
 
 export { plaqueBaseLabel } from "./plaque-labels";
@@ -191,6 +193,25 @@ export class OfficeUiController {
       regionAt: (x, y) => controller.regionAt(x, y),
       regionNameOf: (id) => controller.regionNameOf(id),
     });
+    this.podDecorController = new PodDecorController({
+      get state() {
+        return controller.state;
+      },
+      get conn() {
+        return controller.conn;
+      },
+      rooms: () => controller.scene.currentRooms(),
+      fixtures: () => controller.scene.currentFixtures(),
+      regionNameOf: (id) => controller.regionNameOf(id),
+      toast: (text, hue) => controller.toast(text, hue),
+      applyPodDecorVisual: (region, decor) => controller.scene.applyPodDecorVisual(region, decor),
+      focusPodCamera: (room) => controller.scene.focusPodCamera(room),
+      setGhostOverlay: (ghost) => controller.scene.setPodDecorGhost(ghost),
+    });
+    this.scene.setPodDecorInput?.({
+      onMove: (wx, wy) => this.podDecorController.handlePointerMove(wx, wy),
+      onClick: (wx, wy) => this.podDecorController.handleWorldClick(wx, wy),
+    });
 
     customizerBridge.setCompositor(this.characterCompositor);
     customizerBridge.register({
@@ -286,6 +307,7 @@ export class OfficeUiController {
         );
       },
       lock: (region, locked) => this.podController.setPodLock(region, locked),
+      decorate: (region) => this.podDecorController.open(region),
       knock: (region) => this.podController.knockPod(region),
       respondKnock: (region, username, admit) => this.podController.decideKnock(region, username, admit),
       keeperUnlock: (region) => {
@@ -614,6 +636,7 @@ export class OfficeUiController {
     this.characterCueTimer = null;
     statusBridge.hideCharacterCue();
     this.podController.resetCaches();
+    this.podDecorController.resetCaches();
     this.scene.setMovementPinned?.(false);
     this.zoneCueModel.reset();
   }
@@ -807,6 +830,15 @@ export class OfficeUiController {
       this.toast("You were removed from the locked pod", PALETTE.brass);
     } else if (err.code === "pod_guest_limit") {
       this.toast("That pod's guest list is full", PALETTE.brass);
+    } else if (
+      err.code === "pod_decor_invalid" ||
+      err.code === "pod_decor_conflict" ||
+      err.code === "pod_decor_occupied" ||
+      err.code === "pod_decor_blocked_path"
+    ) {
+      this.podDecorController.onServerError(err.code, err.message);
+    } else if (err.code === "rate_limited" && err.message === "pod-decor") {
+      this.podDecorController.onServerError(err.code, "Slow down — try again in a moment");
     } else if (err.code === "rate_limited" && err.message === "knock") {
       this.podController.clearKnockPending();
       this.toast("Slow down — try knocking again in a moment", PALETTE.brass);
@@ -858,6 +890,14 @@ export class OfficeUiController {
   /** Incoming knock notification from an outsider to the pod owner. */
   onPodKnock(knock: { region: string; from: string; username: string; name: string; hue: string }): void {
     this.podController.onPodKnock(knock);
+  }
+
+  onPodDecor(region: string, rev: number, decor: PodDecorDoc | null): void {
+    this.podDecorController.onServerPodDecor(region, rev, decor);
+  }
+
+  onPodDecorSync(pods: Array<{ region: string; rev: number; decor: PodDecorDoc }>): void {
+    this.podDecorController.onServerPodDecorSync(pods);
   }
 
   /** The owner admitted/declined our knock (or revoked our guest pass). */
@@ -954,6 +994,7 @@ export class OfficeUiController {
   private micBusy = false;
   private readonly shareController: ShareController;
   private readonly podController: PodController;
+  private readonly podDecorController: PodDecorController;
   private audioMeterTimer: ReturnType<typeof setInterval> | null = null;
 
   toggleMic(): void {
@@ -1479,12 +1520,17 @@ export class OfficeUiController {
     } else {
       statusBridge.setClaimHidden(true);
     }
-    // Lock chip only while standing inside your own claimed pod.
+    // Lock and Decorate chips only while standing inside your own claimed pod.
     if (inPod && here && st.home === here.id) {
       const locked = !!st.claims.get(here.id)?.locked;
       statusBridge.setAuthoredLock(true, locked, locked ? "Unlock pod" : "Lock pod", here.id);
+      statusBridge.setDecorate(true, here.id);
     } else {
       statusBridge.setAuthoredLock(false, false, "Lock pod", null);
+      statusBridge.setDecorate(false, null);
+      if (this.podDecorController.currentRegion() && this.podDecorController.currentRegion() !== here?.id) {
+        this.podDecorController.close();
+      }
     }
   }
 

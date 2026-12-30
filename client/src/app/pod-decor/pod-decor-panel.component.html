@@ -1,0 +1,219 @@
+<aside
+  id="podDecorPanel"
+  class="pod-decor-panel card"
+  role="dialog"
+  aria-label="Decorate pod"
+>
+  <header class="pod-decor-head">
+    <div>
+      <h3 class="pod-decor-title">Decorate {{ bridge.podLabel() }}</h3>
+      <span class="pod-decor-status" role="status" aria-live="polite">
+        {{ bridge.saving() ? "Saving…" : bridge.statusMessage() }}
+      </span>
+    </div>
+    <div class="pod-decor-head-actions">
+      <button
+        type="button"
+        class="chip-btn"
+        [disabled]="!bridge.canUndo()"
+        aria-label="Undo decoration change"
+        (click)="bridge.undo()"
+      >Undo</button>
+      <button
+        type="button"
+        class="chip-btn"
+        [disabled]="!bridge.canRedo()"
+        aria-label="Redo decoration change"
+        (click)="bridge.redo()"
+      >Redo</button>
+      <button
+        type="button"
+        class="chip-btn"
+        aria-label="Reset pod to default"
+        (click)="bridge.resetPod()"
+      >Reset</button>
+      <button
+        type="button"
+        class="chip-btn primary"
+        aria-label="Done decorating"
+        (click)="bridge.requestClose()"
+      >Done</button>
+    </div>
+  </header>
+
+  <nav class="pod-decor-tabs" role="tablist" aria-label="Decoration categories">
+    @for (t of tabs; track t.id) {
+      <button
+        type="button"
+        role="tab"
+        class="pod-decor-tab"
+        [class.active]="bridge.tab() === t.id"
+        [attr.aria-selected]="bridge.tab() === t.id ? 'true' : 'false'"
+        (click)="bridge.setTab(t.id)"
+      >{{ t.label }}</button>
+    }
+  </nav>
+
+  @if (bridge.selection(); as sel) {
+    <div class="pod-decor-sel-bar" role="group" aria-label="Selected item controls">
+      <span class="pod-decor-sel-label">Selected: {{ sel.kind }}</span>
+      <button type="button" class="chip-btn" aria-label="Nudge left" (click)="bridge.nudgeSelected(-4, 0)">←</button>
+      <button type="button" class="chip-btn" aria-label="Nudge up" (click)="bridge.nudgeSelected(0, -4)">↑</button>
+      <button type="button" class="chip-btn" aria-label="Nudge down" (click)="bridge.nudgeSelected(0, 4)">↓</button>
+      <button type="button" class="chip-btn" aria-label="Nudge right" (click)="bridge.nudgeSelected(4, 0)">→</button>
+      @if (sel.kind === "ground") {
+        <button type="button" class="chip-btn" aria-label="Rotate selected item" (click)="bridge.rotateSelected()">Rotate</button>
+      }
+      <button type="button" class="chip-btn danger" aria-label="Remove selected item" (click)="bridge.deleteSelected()">Remove</button>
+    </div>
+  }
+
+  <div class="pod-decor-body">
+    @if (bridge.tab() === "floor") {
+      <div class="pod-decor-group">
+        <span class="pod-decor-group-title">Carpet</span>
+        <div class="pod-decor-chips">
+          <button
+            type="button"
+            class="decor-swatch"
+            [class.active]="!bridge.doc()?.floorTheme"
+            (click)="setFloorTheme(null)"
+          >Default</button>
+          @for (theme of catalog.floorThemes; track theme) {
+            <button
+              type="button"
+              class="decor-swatch"
+              [class.active]="bridge.doc()?.floorTheme === theme"
+              (click)="setFloorTheme(theme)"
+            >{{ theme }}</button>
+          }
+        </div>
+      </div>
+      <div class="pod-decor-group">
+        <span class="pod-decor-group-title">Area rug</span>
+        <div class="pod-decor-chips">
+          @for (pattern of catalog.rugPatterns; track pattern) {
+            <button
+              type="button"
+              class="decor-swatch"
+              [class.active]="bridge.doc()?.rug?.pattern === pattern"
+              (click)="toggleRug(pattern)"
+            >{{ pattern }}</button>
+          }
+        </div>
+        @if (bridge.doc()?.rug) {
+          <div class="pod-decor-chips">
+            @for (theme of catalog.floorThemes; track theme) {
+              <button
+                type="button"
+                class="decor-swatch"
+                [class.active]="bridge.doc()?.rug?.theme === theme"
+                (click)="setRugTheme(theme)"
+              >{{ theme }}</button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (bridge.tab() === "wall") {
+      <div class="pod-decor-group">
+        <button
+          type="button"
+          class="decor-swatch"
+          [class.active]="bridge.doc()?.hideBaseWallArt"
+          (click)="toggleHideBaseWallArt()"
+        >{{ bridge.doc()?.hideBaseWallArt ? "Show default wall art" : "Hide default wall art" }}</button>
+      </div>
+      <div class="pod-decor-grid">
+        @for (opt of wallOptions(); track opt.id) {
+          <button
+            type="button"
+            class="decor-item"
+            [class.active]="bridge.activeTool()?.object === opt.id"
+            (click)="pickWallTool(opt)"
+          >{{ opt.label }}</button>
+        }
+      </div>
+    }
+
+    @if (bridge.tab() === "style") {
+      <div class="pod-decor-group">
+        <span class="pod-decor-group-title">Pod chair accent</span>
+        <div class="pod-decor-chips">
+          <button
+            type="button"
+            class="decor-swatch"
+            [class.active]="!bridge.doc()?.baseChairAccent"
+            (click)="setBaseChairAccent(null)"
+          >Default</button>
+          @for (accent of catalog.accentKeys; track accent) {
+            <button
+              type="button"
+              class="decor-swatch"
+              [class.active]="bridge.doc()?.baseChairAccent === accent"
+              (click)="setBaseChairAccent(accent)"
+            >{{ accent }}</button>
+          }
+        </div>
+      </div>
+      <div class="pod-decor-group">
+        <span class="pod-decor-group-title">Base plant</span>
+        <button
+          type="button"
+          class="decor-swatch"
+          [class.active]="bridge.doc()?.hideBasePlant"
+          (click)="toggleHideBasePlant()"
+        >{{ bridge.doc()?.hideBasePlant ? "Show base plant" : "Hide base plant" }}</button>
+        <div class="pod-decor-chips">
+          @for (variant of catalog.plantVariants; track variant) {
+            <button
+              type="button"
+              class="decor-swatch"
+              [class.active]="bridge.doc()?.basePlantVariant === variant"
+              (click)="setBasePlantVariant(variant)"
+            >{{ variant }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (bridge.tab() === "desk") {
+      @if (bridge.supports().length > 1) {
+        <div class="pod-decor-chips">
+          @for (sup of bridge.supports(); track sup.id) {
+            <button
+              type="button"
+              class="decor-swatch"
+              [class.active]="activeSupportId() === sup.id"
+              (click)="selectedSupport.set(sup.id)"
+            >{{ sup.label }}</button>
+          }
+        </div>
+      }
+      <div class="pod-decor-grid">
+        @for (opt of deskOptions; track opt.id) {
+          <button
+            type="button"
+            class="decor-item"
+            [class.active]="bridge.activeTool()?.object === opt.id"
+            (click)="pickDeskTool(opt)"
+          >{{ opt.label }}</button>
+        }
+      </div>
+    }
+
+    @if (bridge.tab() === "furniture") {
+      <div class="pod-decor-grid">
+        @for (opt of furnitureOptions; track opt.id) {
+          <button
+            type="button"
+            class="decor-item"
+            [class.active]="bridge.activeTool()?.object === opt.id"
+            (click)="pickFurnitureTool(opt)"
+          >{{ opt.label }}</button>
+        }
+      </div>
+    }
+  </div>
+</aside>

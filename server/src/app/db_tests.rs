@@ -85,7 +85,7 @@ fn migrations_and_settings_are_durable() {
             rows.into_iter().map(|row| row.i64(0)).collect()
         })
         .unwrap();
-    assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     db.audit("root", "ban", "alice", "reason").unwrap();
     let audit = db.recent_audit(10).unwrap();
     assert_eq!(audit.len(), 1);
@@ -1650,4 +1650,31 @@ async fn db_facade_safe_under_multithread_runtime() {
         })
         .unwrap();
     assert_eq!(value.as_deref(), Some("ok"));
+}
+
+#[test]
+fn pod_decor_round_trips_and_deletes() {
+    let dir = tmpdir("pod-decor-db");
+    let db = Db::open(&dir).unwrap();
+    assert!(db.load_pod_decor().unwrap().is_empty());
+    let first = PodDecorRow {
+        region_id: "pod1".into(),
+        updated_by: "alice".into(),
+        revision: 1,
+        decor_json: r#"{"v":1,"floorTheme":"sage"}"#.into(),
+        updated_at: 100,
+    };
+    db.upsert_pod_decor(&first).unwrap();
+    assert_eq!(db.load_pod_decor().unwrap(), vec![first]);
+    let updated = PodDecorRow {
+        region_id: "pod1".into(),
+        updated_by: "bob".into(),
+        revision: 2,
+        decor_json: r#"{"v":1,"floorTheme":"coral"}"#.into(),
+        updated_at: 200,
+    };
+    db.upsert_pod_decor(&updated).unwrap();
+    assert_eq!(db.load_pod_decor().unwrap(), vec![updated]);
+    db.delete_pod_decor("pod1").unwrap();
+    assert!(db.load_pod_decor().unwrap().is_empty());
 }

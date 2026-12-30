@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import type { MapDoc } from "./map/types";
+import type { LayoutFixtures } from "./map/stack/layoutFixtures";
+import { POD_DECOR_CATALOG } from "./contracts/pod-decor.generated";
+import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
+import {
+  buildPodDecorSeats,
+  buildPodDecorSolids,
+  emptyPodDecorDoc,
+  extractPodBaseProps,
+  podEditableBounds,
+  validatePodDecor,
+} from "./podDecor";
+import { VARIANT_FAMILY_OBJECTS, variantPoolForObject } from "./map/stack/decorCatalog";
+import { WALL_ART_CELLS } from "./map/stack/worldAssets";
+import { kitByObject } from "./map/stack/kit";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const MAP_DOC = JSON.parse(fs.readFileSync(path.join(ROOT, "maps/office.json"), "utf8")) as MapDoc;
+const FIXTURES = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "maps/layout-fixtures.json"), "utf8")
+) as LayoutFixtures;
+
+describe("podDecor contract & geometry parity", () => {
+  it("resolves every pod_decor_catalog object to a real kit model or wall art cell", () => {
+    for (const [id, entry] of Object.entries(POD_DECOR_CATALOG.objects)) {
+      const prop = PROP_CATALOG[id];
+      expect(prop, `prop_catalog entry for ${id}`).toBeDefined();
+      expect(prop.surface).toBe(entry.surface);
+      if (entry.surface === "wall") {
+        if (id === "whiteboard") continue; // classic image + boardVariants
+        const found = WALL_ART_CELLS.some((c) => c.object === id);
+        expect(found, `wall art cell for ${id}`).toBe(true);
+      } else {
+        const hasKit = !!kitByObject(id);
+        const hasFamily = VARIANT_FAMILY_OBJECTS.includes(id);
+        expect(hasKit || hasFamily, `kit/family for ${id}`).toBe(true);
+        if (entry.variants && hasFamily) {
+          expect(variantPoolForObject(id)).toEqual(entry.variants);
+        }
+      }
+    }
+  });
+
+  it("derives bounds from physical Room rather than Region padding", () => {
+    const pod10 = MAP_DOC.rooms.find((r) => r.id === "pod10")!;
+    const bounds = podEditableBounds(pod10);
+    // pod10 room h=142, northFace=30 -> floor y=30..142 (height 112), NOT region h=152.
+    expect(bounds.northFace).toBe(30);
+    expect(bounds.floor).toEqual({ x: 8, y: 30, w: 136, h: 112 });
+    const rugInCutaway = {
+      ...emptyPodDecorDoc(),
+      rug: { pattern: "border", theme: "coral", x: 16, y: 120, w: 64, h: 40 },
+    };
+    expect(validatePodDecor(rugInCutaway, pod10, extractPodBaseProps(pod10, FIXTURES)).ok).toBe(false);
+  });
+
+  it("rejects wide whiteboard across pod8 north door while allowing flanking clock", () => {
+    const pod8 = MAP_DOC.rooms.find((r) => r.id === "pod8")!;
+    const base = extractPodBaseProps(pod8, FIXTURES);
+    const wide = {
+      ...emptyPodDecorDoc(),
+      wall: [{ id: "wb1", object: "whiteboard", variant: "plan", x: 10, y: 2 }],
+    };
+    expect(validatePodDecor(wide, pod8, base).ok).toBe(false);
+    const clock = {
+      ...emptyPodDecorDoc(),
+      wall: [{ id: "ck1", object: "wall_clock", variant: "morning", x: 10, y: 2 }],
+    };
+    expect(validatePodDecor(clock, pod8, base).ok).toBe(true);
+  });
+
+  it("validates Phase 2 furniture, doorway keep-out, occupant overlap, and dynamic seats", () => {
+    const pod1 = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
+    const base = extractPodBaseProps(pod1, FIXTURES);
+    const doc = {
+      ...emptyPodDecorDoc(),
+      floorTheme: "sage",
+      hideBasePlant: true,
+      ground: [
+        { id: "lamp1", object: "floor_lamp", variant: "linen", x: 28, y: 148 },
+        { id: "arm1", object: "armchair", accent: "amber", facing: "east" as const, x: 28, y: 112 },
+      ],
+    };
+    expect(validatePodDecor(doc, pod1, base).ok).toBe(true);
+    expect(buildPodDecorSolids(pod1, doc)).toHaveLength(1);
+    const seats = buildPodDecorSeats("pod1", pod1, doc);
+    expect(seats).toHaveLength(1);
+    expect(seats[0]!.id).toBe("pd_pod1_arm1-seat");
+
+    // Solid blocking east doorway rejected.
+    const blockedDoor = {
+      ...emptyPodDecorDoc(),
+      ground: [{ id: "lamp2", object: "floor_lamp", x: 120, y: 84 }],
+    };
+    expect(validatePodDecor(blockedDoor, pod1, base).ok).toBe(false);
+
+    // Solid placed on live participant rejected as occupied.
+    const occupied = validatePodDecor(doc, pod1, base, [], [{ x: 148, y: 388 }]);
+    expect(occupied.ok).toBe(false);
+    expect(occupied.code).toBe("pod_decor_occupied");
+  });
+});

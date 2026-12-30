@@ -14,7 +14,7 @@ import {
   WS_DEFLATE_CAPABILITY,
   WS_DEFLATE_MIN_BYTES,
 } from "./wire";
-import type { Frame, PresenceStatus } from "./wire";
+import type { Frame, PodDecorDoc, PresenceStatus } from "./wire";
 import type { ClientState } from "./state";
 import { decodePoseBatchBinary, salvagePoseBatchFrame } from "./world/poseBatch";
 
@@ -883,6 +883,25 @@ export class Connection {
   /** Owner admits/denies/revokes a guest by durable username. */
   sendPodGuest(region: string, target: string, admitted: boolean): void {
     this.sendRaw(buildFrame("pod-guest", { region, target, admitted }), "pod-guest");
+  }
+
+  /** Live-commit a room-relative decoration overlay for the owned Home pod. */
+  sendPodDecorSet(region: string, expectedRev: number, decor: PodDecorDoc): void {
+    this.sendRaw(
+      buildFrame("pod-decor-set", { region, expectedRev, decor }),
+      "pod-decor-set"
+    );
+  }
+
+  /** Owner resets their Home pod decoration overlay back to default. */
+  sendPodDecorReset(region: string, expectedRev?: number): void {
+    this.sendRaw(
+      buildFrame("pod-decor-reset", {
+        region,
+        ...(expectedRev !== undefined ? { expectedRev } : {}),
+      }),
+      "pod-decor-reset"
+    );
   }
 
   sendKick(target: string): void {

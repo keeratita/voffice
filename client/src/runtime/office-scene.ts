@@ -118,6 +118,15 @@ import {
 } from "../zoom";
 
 import {
+  buildPodDecorSeats,
+  buildPodDecorSolids,
+  clonePodDecorDoc,
+  extractPodBaseProps,
+} from "../podDecor";
+import { patchPodDecorRect } from "./pod-decor-layer";
+import type { PodDecorGhostState } from "./pod-decor-controller";
+import type { PodDecorDoc } from "../wire";
+import {
   CHAR_H,
   CHAR_W,
   ICON_MIC,
@@ -160,9 +169,18 @@ export class OfficeScene {
   private lastFrameMs = 0;
   private doc!: MapDoc;
   private fixtures!: LayoutFixtures;
+  private baseWalls: Wall[] = [];
   private walls!: Wall[];
   private nav!: Nav;
+  private baseSeats: SeatRegistry | null = null;
   private seats!: SeatRegistry;
+  private appliedPodDecor = new Map<string, PodDecorDoc>();
+  private podDecorGfx: CanvasGraphics | null = null;
+  private podDecorGhost: PodDecorGhostState | null = null;
+  private podDecorInput: {
+    onMove(wx: number, wy: number): boolean;
+    onClick(wx: number, wy: number): boolean;
+  } | null = null;
   private propsById = new Map<string, { object: string; label?: string }>();
   private images: WorldBakedImages = {};
   private composed: ComposedMap | null = null;
@@ -365,7 +383,8 @@ export class OfficeScene {
     // areas; the coffee shop's architectural room is an open area (no Region).
     this.regions = activeRegions(this.doc.rooms, this.doc.regions ?? []);
     this.regionsById = new Map(this.regions.map((region) => [region.id, region]));
-    this.walls = deriveCollision(this.doc);
+    this.baseWalls = deriveCollision(this.doc);
+    this.walls = [...this.baseWalls];
     const bounds = innerBounds(this.doc);
     this.minX = bounds.minX;
     this.maxX = bounds.maxX;
@@ -383,6 +402,206 @@ export class OfficeScene {
     return this.doc?.rooms ?? [];
   }
 
+  currentFixtures(): LayoutFixtures {
+    return this.fixtures;
+  }
+
+  setPodDecorInput(
+    hooks: {
+      onMove(wx: number, wy: number): boolean;
+      onClick(wx: number, wy: number): boolean;
+    } | null
+  ): void {
+    this.podDecorInput = hooks;
+  }
+
+  setPodDecorGhost(ghost: PodDecorGhostState | null): void {
+    this.podDecorGhost = ghost;
+    this.drawPodDecorGhost();
+  }
+
+  focusPodCamera(room: Room): void {
+    const z = Math.max(2, Math.min(ZOOM_MAX, Math.round(this.fitScale() * 3) || 2));
+    this.debugFocus(room.x + room.w / 2, room.y + room.h / 2, z);
+  }
+
+  applyPodDecorVisual(regionId: string, decor: PodDecorDoc | null): void {
+    if (decor) {
+      this.appliedPodDecor.set(regionId, clonePodDecorDoc(decor));
+    } else {
+      this.appliedPodDecor.delete(regionId);
+    }
+    const room = this.doc?.rooms.find((r) => r.id === regionId && r.kind === "pod");
+    if (!room || !this.composed || !this.mapFrame) return;
+    patchPodDecorRect(
+      {
+        doc: this.doc,
+        fixtures: this.fixtures,
+        images: this.images,
+        fullScene: this.composed.scene,
+        mapFrame: this.mapFrame,
+        mapCanvas: this.mapCanvas ?? null,
+        propZ: this.propZ,
+      },
+      regionId,
+      decor
+    );
+    this.propRevision++;
+    this.wallRowCache.clear();
+    this.viewStore.invalidateAll();
+    this.rebuildEffectivePodGeometry(room);
+  }
+
+  private replayAllPodDecor(): void {
+    if (!this.composed || !this.mapFrame || !this.doc) return;
+    for (const [regionId, decor] of this.appliedPodDecor) {
+      const room = this.doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
+      if (!room) {
+        this.appliedPodDecor.delete(regionId);
+        continue;
+      }
+      patchPodDecorRect(
+        {
+          doc: this.doc,
+          fixtures: this.fixtures,
+          images: this.images,
+          fullScene: this.composed.scene,
+          mapFrame: this.mapFrame,
+          mapCanvas: this.mapCanvas ?? null,
+          propZ: this.propZ,
+        },
+        regionId,
+        decor
+      );
+    }
+    if (this.appliedPodDecor.size > 0) {
+      this.propRevision++;
+      this.viewStore.invalidateAll();
+      this.rebuildEffectivePodGeometry();
+    }
+  }
+
+  private rebuildEffectivePodGeometry(changedRoom?: Room): void {
+    const removed: Wall[] = [];
+    const added: Wall[] = [];
+    const extraSeats: SeatFixture[] = [];
+    for (const [regionId, decor] of this.appliedPodDecor) {
+      const room = this.doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
+      if (!room) continue;
+      if (decor.hideBasePlant) {
+        const base = extractPodBaseProps(room, this.fixtures);
+        if (base.plant) removed.push(base.plant.rect);
+      }
+      added.push(...buildPodDecorSolids(room, decor));
+      extraSeats.push(...buildPodDecorSeats(regionId, room, decor));
+    }
+    const nextWalls = this.baseWalls.filter(
+      (w) =>
+        !removed.some(
+          (r) =>
+            Math.abs(r.x - w.x) < 0.01 &&
+            Math.abs(r.y - w.y) < 0.01 &&
+            Math.abs(r.w - w.w) < 0.01 &&
+            Math.abs(r.h - w.h) < 0.01
+        )
+    );
+    nextWalls.push(...added);
+    this.walls.length = 0;
+    this.walls.push(...nextWalls);
+    if (changedRoom) {
+      this.nav.patchRect(this.walls, changedRoom);
+    } else if (this.appliedPodDecor.size > 0) {
+      for (const regionId of this.appliedPodDecor.keys()) {
+        const room = this.doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
+        if (room) this.nav.patchRect(this.walls, room);
+      }
+    }
+    if (this.baseSeats) {
+      const mergedAll = [...this.baseSeats.all, ...extraSeats];
+      const mergedById = new Map<string, SeatFixture>(mergedAll.map((s) => [s.id, s]));
+      const baseSeats = this.baseSeats;
+      const merged: SeatRegistry = {
+        all: mergedAll,
+        byId: mergedById,
+        atPoint: (x, y, scale = 1) => {
+          const k = scale <= 0 ? 1 : scale;
+          let best = baseSeats.atPoint(x, y, k);
+          let bestD = best ? Math.hypot(x - best.sx, y - best.sy) : Infinity;
+          for (const seat of extraSeats) {
+            const d = Math.hypot(x - seat.sx, y - seat.sy);
+            if (d <= seat.hitR * k && d < bestD) {
+              best = seat;
+              bestD = d;
+            }
+          }
+          return best;
+        },
+        nearStand: (x, y, scale = 1) => {
+          const k = scale <= 0 ? 1 : scale;
+          let best = baseSeats.nearStand(x, y, k);
+          let bestD = best ? Math.hypot(x - best.sx, y - best.sy) : Infinity;
+          for (const seat of extraSeats) {
+            const d = Math.hypot(x - seat.standX, y - seat.standY);
+            if (d <= seat.sitR * k && d < bestD) {
+              best = seat;
+              bestD = d;
+            }
+          }
+          return best;
+        },
+      };
+      this.seats = merged;
+      if (this.controller) {
+        (this.controller as unknown as { ctx: { seats: SeatRegistry } }).ctx.seats = merged;
+        if (this.controller.seated && !mergedById.has(this.controller.seated.id)) {
+          this.controller.standUp();
+          this.notifyLocalSeat();
+        }
+      }
+    }
+  }
+
+  private drawPodDecorGhost(): void {
+    const g = this.podDecorGfx;
+    if (!g) return;
+    g.clear();
+    const ghost = this.podDecorGhost;
+    if (!ghost || this.overviewMode) {
+      g.setVisible(false);
+      return;
+    }
+    g.setVisible(true);
+    const { room, floor, wall, doorKeepOuts } = ghost.bounds;
+    g.lineStyle(1, 0x7cb494, 0.9);
+    g.strokeRect(room.x + floor.x, room.y + floor.y, floor.w, floor.h);
+    g.lineStyle(1, 0x9fc2d9, 0.85);
+    g.strokeRect(room.x + wall.x, room.y + wall.y, wall.w, wall.h);
+    g.fillStyle(0xdc6052, 0.16);
+    for (const k of doorKeepOuts) {
+      g.fillRect(room.x + k.x, room.y + k.y, k.w, k.h);
+    }
+    if (ghost.lockedDesk) {
+      g.lineStyle(1, 0xc7a35b, 0.85);
+      g.strokeRect(ghost.lockedDesk.x, ghost.lockedDesk.y, ghost.lockedDesk.w, ghost.lockedDesk.h);
+    }
+    if (ghost.selectedRect) {
+      g.lineStyle(2, 0xf2c94c, 0.95);
+      g.strokeRect(
+        ghost.selectedRect.x - 1,
+        ghost.selectedRect.y - 1,
+        ghost.selectedRect.w + 2,
+        ghost.selectedRect.h + 2
+      );
+    }
+    if (ghost.previewRect) {
+      const color = ghost.previewValid ? 0x38c172 : 0xe3342f;
+      g.fillStyle(color, 0.28);
+      g.fillRect(ghost.previewRect.x, ghost.previewRect.y, ghost.previewRect.w, ghost.previewRect.h);
+      g.lineStyle(2, color, 0.95);
+      g.strokeRect(ghost.previewRect.x, ghost.previewRect.y, ghost.previewRect.w, ghost.previewRect.h);
+    }
+  }
+
   applyMapPackage(doc: MapDoc, fixtures: LayoutFixtures): void {
     const base = this.overviewMode ? null : 1;
     void base;
@@ -395,7 +614,8 @@ export class OfficeScene {
     this.mapH = doc.size.h;
     this.regions = activeRegions(doc.rooms, doc.regions ?? []);
     this.regionsById = new Map(this.regions.map((region) => [region.id, region]));
-    this.walls = deriveCollision(doc);
+    this.baseWalls = deriveCollision(doc);
+    this.walls = [...this.baseWalls];
     const bounds = innerBounds(doc);
     this.minX = bounds.minX;
     this.maxX = bounds.maxX;
@@ -501,6 +721,7 @@ export class OfficeScene {
       allowPending: this.hasPendingWorld(),
     });
     this.composed = composed;
+    this.baseSeats = composed.seats;
     this.seats = composed.seats;
     const frame = composed.render();
     this.mapFrame = frame;
@@ -509,6 +730,7 @@ export class OfficeScene {
     if (this.mapCanvas) {
       presentPixelBuffer(this.mapCanvas, frame, 1);
     }
+    this.replayAllPodDecor();
     this.propRevision++;
     this.wallRowCache.clear();
     this.dustScratch.wallRows.clear();
@@ -642,6 +864,8 @@ export class OfficeScene {
     this.borderGfx = this.stage.createGraphics(1);
     this.markerGfx = this.stage.createGraphics(3);
     this.dustGfx = this.stage.createGraphics(999);
+    this.podDecorGfx = this.stage.createGraphics(1200);
+    this.podDecorGfx.setVisible(false);
 
     this.cam.setBounds(0, 0, this.mapW, this.mapH);
     this.cam.roundPixels = true;
@@ -1375,6 +1599,7 @@ export class OfficeScene {
     );
     this.drawRegionBorder();
     drawTargetMarkerOverlay(this.markerGfx, this.hoveredSeat, this.controller);
+    if (this.podDecorGhost) this.drawPodDecorGhost();
     if (this.overviewMode) {
       this.overview.update();
     }
@@ -1482,6 +1707,7 @@ export class OfficeScene {
   // --- click-to-walk / seating / pick / tooltip ----
 
   private handleWorldClick(wx: number, wy: number, p: CanvasPointerEvent): void {
+    if (this.podDecorInput?.onClick(wx, wy)) return;
     if (!this.controller || !this.seats) return;
     if (this.runningHome) this.cancelRunHome();
     const pick = this.pickAt(wx, wy);
@@ -1633,6 +1859,11 @@ export class OfficeScene {
   private updatePointerHover(p: CanvasPointerEvent): void {
     if (!this.seats || !this.canvas) return;
     const w = this.screenToWorld(p.x, p.y);
+    if (this.podDecorInput?.onMove(w.x, w.y)) {
+      this.hoveredSeat = null;
+      this.hideTooltip();
+      return;
+    }
     const region = regionOf(this.regions, w.x, w.y)?.id ?? null;
     this.hud.hoverRegion?.(region);
     const seat = this.seats.atPoint(w.x, w.y, 1);

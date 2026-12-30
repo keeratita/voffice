@@ -1,0 +1,106 @@
+.pod-decor-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 45;
+  width: min(760px, calc(100vw - 24px));
+  max-height: 44vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  color: inherit;
+}
+
+.pod-decor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pod-decor-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pod-decor-status {
+  display: block;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.pod-decor-head-actions,
+.pod-decor-tabs,
+.pod-decor-chips,
+.pod-decor-sel-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pod-decor-tab,
+.decor-swatch,
+.decor-item {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.pod-decor-tab.active,
+.decor-swatch.active,
+.decor-item.active {
+  background: rgba(124, 180, 148, 0.34);
+  border-color: rgba(124, 180, 148, 0.9);
+}
+
+.pod-decor-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.pod-decor-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pod-decor-group-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+.pod-decor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.pod-decor-sel-bar {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.pod-decor-sel-label {
+  font-size: 11px;
+  margin-right: 4px;
+}
+
+.chip-btn.danger {
+  border-color: rgba(220, 96, 82, 0.7);
+}

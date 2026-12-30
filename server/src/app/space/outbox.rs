@@ -120,6 +120,8 @@ pub(super) fn priority_for_kind(kind: FrameKind) -> OutPriority {
         | FrameKind::KnockOut
         | FrameKind::KnockResult
         | FrameKind::PodGuest
+        | FrameKind::PodDecor
+        | FrameKind::PodDecorSync
         | FrameKind::Stage
         | FrameKind::ShareEvent
         | FrameKind::Kick
@@ -153,6 +155,8 @@ pub(super) fn priority_for_kind(kind: FrameKind) -> OutPriority {
         | FrameKind::Claim
         | FrameKind::Release
         | FrameKind::Knock
+        | FrameKind::PodDecorSet
+        | FrameKind::PodDecorReset
         | FrameKind::Offer
         | FrameKind::Answer
         | FrameKind::Ice

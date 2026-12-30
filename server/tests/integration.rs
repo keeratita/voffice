@@ -4416,6 +4416,18 @@ async fn version_mismatch_and_garbage_parse_errors() {
             FrameKind::MapUpdate => {
                 let _: protocol::MapUpdatePayload = f.payload().unwrap();
             }
+            FrameKind::PodDecorSet => {
+                let _: protocol::PodDecorSetPayload = f.payload().unwrap();
+            }
+            FrameKind::PodDecorReset => {
+                let _: protocol::PodDecorResetPayload = f.payload().unwrap();
+            }
+            FrameKind::PodDecor => {
+                let _: protocol::PodDecorPayload = f.payload().unwrap();
+            }
+            FrameKind::PodDecorSync => {
+                let _: protocol::PodDecorSyncPayload = f.payload().unwrap();
+            }
         }
     }
 }

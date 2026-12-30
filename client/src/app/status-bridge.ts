@@ -20,6 +20,8 @@ export interface StatusHandlers {
   setPresence?(status: PresenceStatus, text: string): void;
   /** Owner locks/unlocks their claimed pod. */
   lock?(region: string, locked: boolean): void;
+  /** Owner opens live pod decoration mode for their claimed pod. */
+  decorate?(region: string): void;
   /** Outsider knocks on a nearby locked pod. */
   knock?(region: string): void;
   /** Owner admits/denies/revokes a guest by durable username. */
@@ -89,6 +91,9 @@ export class StatusBridge {
   readonly lockRegion = signal<string | null>(null);
   readonly lockLocked = signal(false);
   readonly lockLabel = signal("Lock pod");
+  /** Decorate chip (shown while standing inside your own claimed pod). */
+  readonly decorateVisible = signal(false);
+  readonly decorateRegion = signal<string | null>(null);
   /** Nearest locked pod the local participant may knock on. */
   readonly knockTarget = signal<PodKnockTarget | null>(null);
   readonly knockPending = signal<string | null>(null);
@@ -153,6 +158,16 @@ export class StatusBridge {
     this.lockLocked.set(locked);
     this.lockLabel.set(label);
     this.lockRegion.set(region);
+  }
+
+  setDecorate(visible: boolean, region: string | null): void {
+    this.decorateVisible.set(visible);
+    this.decorateRegion.set(region);
+  }
+
+  requestDecorate(): void {
+    const region = this.decorateRegion();
+    if (region) this.handlers.decorate?.(region);
   }
 
   setKnockTarget(target: PodKnockTarget | null): void {

@@ -63,6 +63,7 @@ html[data-theme="glass"]
     app-presenter-stage,
     app-virtual-dpad,
     app-editor-launcher,
+    app-pod-decor-launcher,
     app-world-host,
     #office
   ) {
@@ -105,6 +106,7 @@ html[data-theme="glass"]
     app-presenter-stage,
     app-virtual-dpad,
     app-editor-launcher,
+    app-pod-decor-panel,
     #office
   )
   :focus-visible {

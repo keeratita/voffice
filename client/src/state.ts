@@ -8,6 +8,7 @@ import type {
   AttachmentWire,
   ChatReactionWire,
   ClaimWire,
+  PodDecorDoc,
   PoseDeltaPayload,
   PresencePayload,
   ScopePayload,
@@ -163,6 +164,7 @@ export class ClientState {
 
   home: string | null = null; // claimed regionId
   claims = new Map<string, ClaimWire>(); // regionId → wire row
+  podDecor = new Map<string, { rev: number; decor: PodDecorDoc }>(); // regionId → room-relative decor
   banRows: Array<{ username: string; name: string; hue: string; bannedAt: number }> = [];
 
   // presence-derived: every participant incl. me id
@@ -508,6 +510,7 @@ export class ClientState {
     this.participants.clear();
     this.scopeOf.clear();
     this.claims.clear();
+    this.podDecor.clear();
     this.home = null;
     this.banRows = [];
     this.meId = null;

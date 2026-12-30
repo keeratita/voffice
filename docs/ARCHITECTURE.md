@@ -85,6 +85,12 @@ movement is validated again by the server. The client maintains typed connection
 replays safe non-position frames after reconnect, and never infers authoritative voice scope
 locally.
 
+Voice and screen sharing require a secure browser context (HTTPS, or localhost for development):
+iOS Safari and Android Chrome expose `getUserMedia`/`getDisplayMedia` only there, and the app
+surfaces the HTTPS requirement or browser-support gap instead of invoking unavailable capture
+APIs. The server grants same-origin microphone and display-capture through
+`Permissions-Policy: camera=(), microphone=(self), display-capture=(self)`; desktop-oriented
+screen constraints fall back to an unconstrained video-only picker on mobile browsers.
 Voice and screen sharing use WebRTC mesh transport inside the current conversation scope
 (a Region or an open-floor proximity group), capped at ten peers. Screen sharing has one
 presenter per scope; a permission handshake supports takeover hand-over. When the optional

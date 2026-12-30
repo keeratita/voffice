@@ -135,6 +135,29 @@ fn set_cookie(headers: &axum::http::HeaderMap) -> String {
 }
 
 #[tokio::test]
+async fn security_headers_allow_same_origin_microphone_and_screen_capture() {
+    for uri in ["/", "/readyz", "/some/spa/fallback"] {
+        let req = axum::http::Request::builder()
+            .uri(uri)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let (_status, headers, _body) = send("security-headers", req).await;
+        assert_eq!(
+            headers
+                .get("permissions-policy")
+                .and_then(|v| v.to_str().ok()),
+            Some(PERMISSIONS_POLICY),
+            "{uri} permissions-policy"
+        );
+        assert_eq!(
+            headers.get("referrer-policy").and_then(|v| v.to_str().ok()),
+            Some("no-referrer"),
+            "{uri} referrer-policy"
+        );
+    }
+}
+
+#[tokio::test]
 async fn healthz_and_readyz() {
     let (s, _, body) = send(
         "healthz",

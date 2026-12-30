@@ -126,7 +126,7 @@ list.
 | Variable | Purpose |
 |---|---|
 | `PORT` | HTTP/WS port (default `8080`, loopback-bound; terminate TLS at a reverse proxy). |
-| `VOFFICE_ORIGIN` | Public origin used by the WebSocket Origin check (loopback hosts are equivalent). |
+| `VOFFICE_ORIGIN` | Public origin used by the WebSocket Origin check (loopback hosts are equivalent). Use an `https://` origin for phone/tablet access: mobile browsers expose microphone and display-capture APIs only in a secure context, and the server sends `Permissions-Policy: camera=(), microphone=(self), display-capture=(self)`. |
 | `VOFFICE_MAP` | Path to the compiled map document (default `maps/office.json`). |
 | `DATA_DIR` | Writable data directory for the database, attachments and backups; must stay outside any served static tree. |
 | `VOFFICE_DB_BACKEND` / `VOFFICE_DB_URL` | Persistence engine (`sqlite` default, `postgres`, `mysql`) and URL; the SQLite database lives under `DATA_DIR`. Run one server process per Space. |

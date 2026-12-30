@@ -121,6 +121,15 @@ function controller(transport = new FakeTransport()) {
   return { ctl, transport, events, mic, share };
 }
 
+beforeEach(() => {
+  vi.stubGlobal("navigator", {
+    mediaDevices: {
+      getUserMedia: vi.fn(async () => ({ getTracks: () => [], getAudioTracks: () => [] })),
+      getDisplayMedia: vi.fn(async () => ({ getTracks: () => [] })),
+    },
+  });
+});
+
 describe("MediaController", () => {
   beforeEach(() => {
     vi.stubGlobal("window", {
@@ -143,6 +152,59 @@ describe("MediaController", () => {
     expect(events.onError).toHaveBeenCalledWith(
       "Microphone unavailable — check your browser permissions",
       "permission_denied"
+    );
+  });
+
+  test("insecure mobile HTTP pages explain the HTTPS requirement without invoking capture", async () => {
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      isSecureContext: false,
+    });
+    const { ctl, transport, events, mic, share } = controller();
+    expect(await ctl.setMic(true)).toBe(false);
+    expect(transport.micCalls).toEqual([]);
+    expect(mic).toHaveBeenLastCalledWith(false);
+    expect(ctl.mediaState).toBe("error");
+    expect(events.onError).toHaveBeenLastCalledWith(
+      "Microphone needs HTTPS — open vOffice over https:// to enable voice",
+      "insecure_context"
+    );
+    expect(await ctl.setShare(true)).toBe(false);
+    expect(transport.shareCalls).toEqual([]);
+    expect(share).toHaveBeenLastCalledWith(false);
+    expect(events.onError).toHaveBeenLastCalledWith(
+      "Screen share needs HTTPS — open vOffice over https:// to present",
+      "insecure_context"
+    );
+  });
+
+  test("missing display capture reports unsupported on mobile browsers while mic stays usable", async () => {
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: vi.fn() },
+    });
+    const { ctl, transport, events, share } = controller();
+    expect(await ctl.setShare(true)).toBe(false);
+    expect(transport.shareCalls).toEqual([]);
+    expect(share).toHaveBeenLastCalledWith(false);
+    expect(events.onError).toHaveBeenLastCalledWith(
+      "Screen sharing isn't available in this browser — try Safari 27+ on iOS or a desktop browser",
+      "unsupported"
+    );
+    expect(await ctl.setMic(true)).toBe(true);
+    expect(transport.micCalls).toEqual([true]);
+  });
+
+  test("missing microphone capture reports unsupported without calling the transport", async () => {
+    vi.stubGlobal("navigator", { mediaDevices: {} });
+    const { ctl, transport, events, mic } = controller();
+    expect(await ctl.setMic(true)).toBe(false);
+    expect(transport.micCalls).toEqual([]);
+    expect(mic).toHaveBeenLastCalledWith(false);
+    expect(ctl.mediaState).toBe("error");
+    expect(events.onError).toHaveBeenLastCalledWith(
+      "Microphone capture isn't available in this browser",
+      "unsupported"
     );
   });
 

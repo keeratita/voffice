@@ -520,8 +520,39 @@ describe("media", () => {
     });
     const b = makeMedia();
     await b.media.onScopeJoined(["p1"]);
-    expect(await b.media.setShare(true)).toBe(false); // fallback's audio:false also threw
-    expect(audioErr).toHaveBeenCalledTimes(2);
+    expect(await b.media.setShare(true)).toBe(false); // fallback video-only retries also threw
+    expect(audioErr).toHaveBeenCalledTimes(3);
+  });
+
+  test("S2 display capture falls back to unconstrained video when mobile rejects display constraints", async () => {
+    const getDisplay = vi.fn(async (options: DisplayMediaStreamOptions) => {
+      if (options.audio) {
+        throw Object.assign(new Error("display audio unsupported"), {
+          name: "OverconstrainedError",
+        });
+      }
+      if (options.video && typeof options.video === "object") {
+        throw Object.assign(new Error("display constraints unsupported"), {
+          name: "OverconstrainedError",
+        });
+      }
+      return new FakeStream(["video"]);
+    });
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => new FakeStream(["audio"])),
+        getDisplayMedia: getDisplay,
+      },
+    });
+    const { media, events } = makeMedia();
+    await media.onScopeJoined(["p1"]);
+    expect(await media.setShare(true)).toBe(true);
+    expect(getDisplay).toHaveBeenCalledTimes(3);
+    expect(getDisplay.mock.calls[0]?.[0]).toMatchObject({ audio: true });
+    expect(getDisplay.mock.calls[1]?.[0]).toMatchObject({ audio: false });
+    expect(getDisplay.mock.calls[2]?.[0]).toEqual({ video: true, audio: false });
+    expect(events.onShareAudio).toHaveBeenCalledWith(false, false);
+    expect(await media.setShare(false)).toBe(true);
   });
 
   test("S2 ended share-audio track detaches its sender and reports no audio; video keeps sharing", async () => {

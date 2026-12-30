@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use axum::extract::State;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
@@ -274,11 +274,16 @@ fn app(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn(
             voffice_server::http_gzip::api_gzip,
         ))
-        .route_layer(axum::middleware::from_fn(referrer_policy))
+        .layer(axum::middleware::from_fn(security_headers))
         .with_state(state)
 }
 
-async fn referrer_policy(
+/// Same-origin microphone and screen-capture permissions are required on
+/// every document (including the SPA fallback) so mobile browsers can prompt
+/// for voice and presentation; camera capture stays denied everywhere.
+const PERMISSIONS_POLICY: &str = "camera=(), microphone=(self), display-capture=(self)";
+
+async fn security_headers(
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
@@ -286,6 +291,10 @@ async fn referrer_policy(
     resp.headers_mut().insert(
         axum::http::header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
+    );
+    resp.headers_mut().insert(
+        HeaderName::from_static("permissions-policy"),
+        HeaderValue::from_static(PERMISSIONS_POLICY),
     );
     resp
 }

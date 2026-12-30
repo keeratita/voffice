@@ -32,7 +32,42 @@ export type MediaErrorCode =
   | "listen_only"
   | "outside_voice"
   | "renegotiation_failed"
+  | "insecure_context"
+  | "unsupported"
   | "generic";
+
+export type CaptureKind = "microphone" | "screen";
+
+export type CaptureBlocker = "insecure_context" | "unsupported";
+
+/**
+ * Why direct capture cannot even be attempted in this browser/page. Mobile
+ * browsers expose `navigator.mediaDevices` only in a secure context (HTTPS or
+ * localhost); surfacing that explicitly avoids mislabelling an insecure HTTP
+ * page as a denied microphone permission.
+ */
+export function captureBlocker(kind: CaptureKind): CaptureBlocker | null {
+  if (typeof window !== "undefined" && window.isSecureContext === false) {
+    return "insecure_context";
+  }
+  const devices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+  const available =
+    kind === "microphone"
+      ? typeof devices?.getUserMedia === "function"
+      : typeof devices?.getDisplayMedia === "function";
+  return available ? null : "unsupported";
+}
+
+/** Actionable copy for `captureBlocker` outcomes across desktop and mobile. */
+export function captureBlockerMessage(kind: CaptureKind, blocker: CaptureBlocker): string {
+  if (blocker === "insecure_context") {
+    return kind === "microphone"
+      ? "Microphone needs HTTPS — open vOffice over https:// to enable voice"
+      : "Screen share needs HTTPS — open vOffice over https:// to present";
+  }
+  if (kind === "microphone") return "Microphone capture isn't available in this browser";
+  return "Screen sharing isn't available in this browser — try Safari 27+ on iOS or a desktop browser";
+}
 
 export interface MediaEvents {
   onError(message: string, code?: MediaErrorCode): void;
@@ -284,9 +319,10 @@ export class MeshTransport implements MediaTransport {
   }
 
   private async captureDisplay(): Promise<MediaStream> {
+    const devices = navigator.mediaDevices;
     const video = this.shareVideoConstraints();
     try {
-      return await navigator.mediaDevices.getDisplayMedia({ video, audio: true });
+      return await devices.getDisplayMedia({ video, audio: true });
     } catch (err) {
       const name = (err as { name?: string } | null)?.name ?? "";
       const msg = String((err as { message?: string } | null)?.message ?? "").toLowerCase();
@@ -297,7 +333,20 @@ export class MeshTransport implements MediaTransport {
         name === "ConstraintNotSatisfiedError" ||
         msg.includes("audio");
       if (!unsupported) throw err;
-      return await navigator.mediaDevices.getDisplayMedia({ video, audio: false });
+      try {
+        return await devices.getDisplayMedia({ video, audio: false });
+      } catch (retryErr) {
+        const retryName = (retryErr as { name?: string } | null)?.name ?? "";
+        const constraintRejected =
+          retryName === "OverconstrainedError" ||
+          retryName === "ConstraintNotSatisfiedError" ||
+          retryName === "TypeError";
+        if (!constraintRejected) throw retryErr;
+        // Mobile display capture can reject desktop-oriented size/rate
+        // constraints; keep the picker usable with an unconstrained video
+        // request instead of failing the share outright.
+        return await devices.getDisplayMedia({ video: true, audio: false });
+      }
     }
   }
 
@@ -1505,6 +1554,15 @@ export class MediaController {
       this.onMicChanged(false);
       return false;
     }
+    if (on) {
+      const blocker = captureBlocker("microphone");
+      if (blocker) {
+        this.setState("error");
+        this.events.onError(captureBlockerMessage("microphone", blocker), blocker);
+        this.onMicChanged(false);
+        return false;
+      }
+    }
     const epoch = this.lifecycle;
     this.setState("requesting");
     const ok = await this.transport.setMic(on);
@@ -1527,6 +1585,14 @@ export class MediaController {
     if (on && (this.listenOnly || this.outside)) {
       this.events.onError("Screen share is unavailable outside a voice scope", "outside_voice");
       return false;
+    }
+    if (on) {
+      const blocker = captureBlocker("screen");
+      if (blocker) {
+        this.events.onError(captureBlockerMessage("screen", blocker), blocker);
+        this.onShareChanged(false);
+        return false;
+      }
     }
     const epoch = this.lifecycle;
     const ok = await this.transport.setShare(on);
@@ -1599,6 +1665,15 @@ export class MediaController {
   }
 
   private async setMicRaw(on: boolean): Promise<void> {
+    if (on) {
+      const blocker = captureBlocker("microphone");
+      if (blocker) {
+        this.setState("error");
+        this.events.onError(captureBlockerMessage("microphone", blocker), blocker);
+        this.onMicChanged(false);
+        return;
+      }
+    }
     const ok = await this.transport.setMic(on);
     if (ok) {
       this.micOn = on;

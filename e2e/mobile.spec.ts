@@ -849,3 +849,78 @@ test("mobile: virtual D-pad is opt-in on coarse pointers, drives walk then auto-
     await context.close();
   }
 });
+
+test("mobile: mic and screen share permission paths run from phone taps", async ({ browser }) => {
+  const { context, page } = await mobilePage(browser, 390, 844);
+  try {
+    const response = await page.request.get(server.baseUrl);
+    expect(response.headers()["permissions-policy"]).toBe(
+      "camera=(), microphone=(self), display-capture=(self)"
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.getElementById("micBtn")?.getAttribute("aria-disabled"))
+      )
+      .toBe("false");
+
+    await page.locator("#micBtn").tap();
+    await expect(page.locator("#micBtn")).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#micBtn").tap();
+    await expect(page.locator("#micBtn")).toHaveAttribute("aria-pressed", "false");
+
+    await page.locator("#shareBtn").tap();
+    await expect(page.locator("#shareStartPopover")).toBeVisible();
+    await page.locator("#shareStartPrimary").tap();
+    await expect(page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "true", {
+      timeout: 20_000,
+    });
+    await expect(page.locator("#sharePreview")).toBeVisible();
+    await expect(page.locator("#sharePreviewCollapsedBar")).toBeVisible();
+    await page.locator("#shareStopCollapsed").tap();
+    await expect(page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "false", {
+      timeout: 10_000,
+    });
+  } finally {
+    await context.close();
+  }
+});
+
+test("mobile: unsupported display capture explains browser support while mic works", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await context.addInitScript(() => {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", {
+        value: undefined,
+        configurable: true,
+      });
+    }
+  });
+  const page = await context.newPage();
+  try {
+    await loginViaUi(page, server.baseUrl, ADMIN_USER, ADMIN_PASS);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.getElementById("micBtn")?.getAttribute("aria-disabled"))
+      )
+      .toBe("false");
+
+    await page.locator("#shareBtn").tap();
+    await expect(page.locator("#shareStartPopover")).toBeVisible();
+    await page.locator("#shareStartPrimary").tap();
+    await expect(page.locator("#toasts")).toContainText(
+      "Screen sharing isn't available in this browser"
+    );
+    await expect(page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "false");
+
+    await page.locator("#micBtn").tap();
+    await expect(page.locator("#micBtn")).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await context.close();
+  }
+});

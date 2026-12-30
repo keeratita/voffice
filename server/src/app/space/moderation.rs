@@ -823,3 +823,20 @@ impl SpaceInner {
         Ok(())
     }
 }
+
+impl SpaceHandle {
+    /// Preload offline moderator display names and hues outside `Mutex<SpaceInner>`.
+    pub(super) fn preload_offline_mod_profiles(&self) -> HashMap<String, (String, String)> {
+        let snap = self.snapshot.read().unwrap();
+        let mut out = HashMap::new();
+        for username in &snap.moderators {
+            if snap.online_usernames.contains(username) {
+                continue;
+            }
+            if let Ok(Some(acct)) = self.db.get_account(username) {
+                out.insert(username.clone(), (acct.display_name, acct.hue));
+            }
+        }
+        out
+    }
+}

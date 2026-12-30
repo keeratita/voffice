@@ -279,3 +279,54 @@ impl SpaceInner {
         }
     }
 }
+
+impl SpaceHandle {
+    /// Zero-DOM fast path for validated inbound `move` frames from the WS pump.
+    /// Applies the exact same ban/liveness/movement pipeline as [`Self::handle`].
+    pub fn handle_move_direct(
+        &self,
+        session_id: &str,
+        x: f64,
+        y: f64,
+        dir: &str,
+        run: bool,
+        seat: &str,
+    ) {
+        let now = now_ms(&self.base);
+        let mut g = self.inner.lock().unwrap();
+        g.now = now;
+        let banned = match g.participants.get(session_id) {
+            Some(me) => g.bans.contains_key(&me.username),
+            None => {
+                Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
+                return;
+            }
+        };
+        if banned {
+            Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
+            if let Some(p) = g.participants.get(session_id) {
+                p.frame(FrameKind::Error, &err(ERR_BANNED, MSG_BANNED));
+            }
+            let to_notify = g.take_pending_notifies();
+            drop(g);
+            notify_outboxes(to_notify);
+            return;
+        }
+        if let Some(p) = g.participants.get_mut(session_id) {
+            p.last_seen = now;
+        }
+        if let Err(payload) = g.handle_move_fields(session_id, x, y, dir, run, seat, now) {
+            Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
+            if let Some(p) = g.participants.get(session_id) {
+                p.frame(FrameKind::Error, &payload);
+            }
+        }
+        if g.snapshot_dirty {
+            self.publish_snapshot(&mut g);
+        }
+        self.persist_if_dirty(&mut g, false);
+        let to_notify = g.take_pending_notifies();
+        drop(g);
+        notify_outboxes(to_notify);
+    }
+}

@@ -1672,46 +1672,8 @@ impl SpaceHandle {
         };
         // Preload offline moderator profiles and the joiner's DM inbox summary
         // outside `Mutex<SpaceInner>` so joins never stall the 20 Hz actor tick.
-        let preloaded_mod_profiles: HashMap<String, (String, String)> = {
-            let snap = self.snapshot.read().unwrap();
-            let mut out = HashMap::new();
-            for username in &snap.moderators {
-                if snap.online_usernames.contains(username) {
-                    continue;
-                }
-                if let Ok(Some(acct)) = self.db.get_account(username) {
-                    out.insert(username.clone(), (acct.display_name, acct.hue));
-                }
-            }
-            out
-        };
-        let preloaded_dm_threads: Option<protocol::DmThreadsPayload> = if session.is_guest() {
-            None
-        } else {
-            let ts_ms = wall_ms().min(i64::MAX as u64) as i64;
-            match self.db.list_dm_threads(&session.username, ts_ms) {
-                Ok(summaries) => Some(protocol::DmThreadsPayload {
-                    threads: summaries
-                        .into_iter()
-                        .map(|t| protocol::DmThreadWire {
-                            thread_key: t.thread_key,
-                            is_group: t.is_group,
-                            members: t.members,
-                            last_text: t.last_text,
-                            last_who: t.last_who,
-                            last_username: t.last_username,
-                            last_hue: t.last_hue,
-                            last_ts: t.last_ts,
-                            last_has_attachment: t.last_has_attachment,
-                        })
-                        .collect(),
-                }),
-                Err(e) => {
-                    tracing::warn!(err = %e, "join dm threads preload failed");
-                    None
-                }
-            }
-        };
+        let preloaded_mod_profiles = self.preload_offline_mod_profiles();
+        let preloaded_dm_threads = self.preload_join_dm_threads(session);
         let mut g = self.inner.lock().unwrap();
         g.now = now;
         let previous_stop = if let Some(generation) = claimed_generation {
@@ -1829,55 +1791,6 @@ impl SpaceHandle {
 
     pub fn handle(&self, session_id: &str, frame: Frame) {
         self.handle_at(now_ms(&self.base), session_id, frame)
-    }
-
-    /// Zero-DOM fast path for validated inbound `move` frames from the WS pump.
-    /// Applies the exact same ban/liveness/movement pipeline as [`Self::handle`].
-    pub fn handle_move_direct(
-        &self,
-        session_id: &str,
-        x: f64,
-        y: f64,
-        dir: &str,
-        run: bool,
-        seat: &str,
-    ) {
-        let now = now_ms(&self.base);
-        let mut g = self.inner.lock().unwrap();
-        g.now = now;
-        let banned = match g.participants.get(session_id) {
-            Some(me) => g.bans.contains_key(&me.username),
-            None => {
-                Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
-                return;
-            }
-        };
-        if banned {
-            Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
-            if let Some(p) = g.participants.get(session_id) {
-                p.frame(FrameKind::Error, &err(ERR_BANNED, MSG_BANNED));
-            }
-            let to_notify = g.take_pending_notifies();
-            drop(g);
-            notify_outboxes(to_notify);
-            return;
-        }
-        if let Some(p) = g.participants.get_mut(session_id) {
-            p.last_seen = now;
-        }
-        if let Err(payload) = g.handle_move_fields(session_id, x, y, dir, run, seat, now) {
-            Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
-            if let Some(p) = g.participants.get(session_id) {
-                p.frame(FrameKind::Error, &payload);
-            }
-        }
-        if g.snapshot_dirty {
-            self.publish_snapshot(&mut g);
-        }
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
     }
 
     /// Deterministic handle (tests) — the realtime wrapper's clock is the

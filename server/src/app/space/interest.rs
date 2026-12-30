@@ -7,6 +7,7 @@
 //! (or JSON `pose-batch` for `pose-batch`-only clients) per tick; legacy
 //! recipients keep per-mover `presence` deltas.
 
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -67,83 +68,86 @@ pub(super) fn state_signature(
 }
 
 struct PresenceRecipient<'a> {
-    id: &'a str,
+    uid: u64,
     region: Option<&'a str>,
     x: f64,
     y: f64,
     outbox: &'a SessionOutbox,
     compact_json: bool,
     compact_bin: bool,
-    poses: Vec<PoseDeltaPayload>,
-    bin_body: Vec<u8>,
-    bin_count: usize,
-    bin_ok: bool,
 }
+
+struct PreparedPose<'a> {
+    uid: u64,
+    region: Option<&'a str>,
+    x: f64,
+    y: f64,
+    dirty: bool,
+    due: bool,
+    bin_offset: usize,
+    bin_len: usize,
+    bin_ok: bool,
+    pose: PoseDeltaPayload,
+    legacy_idx: usize,
+    muted: bool,
+    timed_out: bool,
+    legacy_out: Option<OutFrame>,
+}
+
+const POSE_BIN_HEADER_PAD: usize = 3;
 
 impl SpaceInner {
     pub(super) fn push_presence_deltas(&mut self) {
         let now = self.now;
-        let ids: Vec<String> = self
-            .participants
-            .iter()
-            .filter(|(_, p)| {
-                p.dirty
-                    || (p.distant_dirty
-                        && now.saturating_sub(p.last_distant_push) >= DISTANT_PRESENCE_MS)
-            })
-            .map(|(id, _)| id.clone())
-            .collect();
-        if ids.is_empty() {
+        let any_pending = self.participants.values().any(|p| {
+            p.dirty
+                || (p.distant_dirty
+                    && now.saturating_sub(p.last_distant_push) >= DISTANT_PRESENCE_MS)
+        });
+        if !any_pending {
             return;
         }
-        // Phase 1: borrow participants and map regions immutably (no per-tick
-        // String clones for every recipient).
-        let mut dirty_updates: Vec<(String, Option<u64>, bool)> = Vec::with_capacity(ids.len());
-        let mut recipients: Vec<PresenceRecipient<'_>> = self
-            .participants
-            .values()
-            .map(|p| PresenceRecipient {
-                id: p.id.as_str(),
-                region: self.map.region_of(p.x, p.y).map(|r| r.id.as_str()),
+        // Phase 1: snapshot lightweight recipient views once (no per-tick
+        // String clones or duplicate region_of lookups).
+        let mut any_legacy = false;
+        let mut recipients: Vec<PresenceRecipient<'_>> =
+            Vec::with_capacity(self.participants.len());
+        let mut state_updates: HashMap<u64, u64> = HashMap::new();
+        let mut bin_pool = std::mem::take(&mut self.presence_bin_pool);
+        bin_pool.clear();
+        let mut bin_scratch = std::mem::take(&mut self.presence_bin_scratch);
+        let mut movers: Vec<PreparedPose<'_>> = Vec::new();
+        let mut state_frames: Vec<(u64, OutFrame)> = Vec::new();
+
+        for p in self.participants.values() {
+            let region = self.map.region_of(p.x, p.y).map(|r| r.id.as_str());
+            if !p.supports_pose_batch && !p.supports_pose_bin {
+                any_legacy = true;
+            }
+            let r_idx = recipients.len();
+            recipients.push(PresenceRecipient {
+                uid: p.uid,
+                region,
                 x: p.x,
                 y: p.y,
                 outbox: &p.outbox,
                 compact_json: p.supports_pose_batch,
                 compact_bin: p.supports_pose_bin,
-                poses: Vec::new(),
-                bin_body: Vec::new(),
-                bin_count: 0,
-                bin_ok: p.supports_pose_bin,
-            })
-            .collect();
-        let mut bin_scratch = Vec::with_capacity(16);
-        for id in &ids {
-            let Some(p) = self.participants.get(id) else {
-                continue;
-            };
+            });
             let due =
                 p.distant_dirty && now.saturating_sub(p.last_distant_push) >= DISTANT_PRESENCE_MS;
-            let region_id = self.map.region_of(p.x, p.y).map(|r| r.id.as_str());
+            if !(p.dirty || due) {
+                continue;
+            }
             let (muted, timed_out) = self.presence_flags(&p.username, now);
-            let sig = state_signature(region_id, p, muted, timed_out);
+            let sig = state_signature(region, p, muted, timed_out);
             let state_changed = !p.has_broadcast_once || p.state_dirty || sig != p.last_state_hash;
             if state_changed {
-                // Full presence fan-out keeps joins, metadata, seats, media
-                // flags, moderation and resyncs exact for every client.
                 let payload = presence_payload(p, &p.id, muted, timed_out);
                 let out = OutFrame::new(protocol::Frame::json(FrameKind::Presence, &payload));
-                for recipient in &recipients {
-                    if recipient.id != id.as_str() {
-                        recipient
-                            .outbox
-                            .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
-                    }
-                }
-                dirty_updates.push((id.clone(), Some(sig), false));
+                state_frames.push((p.uid, out));
+                state_updates.insert(p.uid, sig);
             } else {
-                // Movement-only delta: encode each mover's pose once and fan
-                // slices into interested recipients' batches. Avoid building a
-                // full PresencePayload (many String clones) per mover per tick.
                 let pose = PoseDeltaPayload {
                     u: p.uid,
                     x: pack_pose_coord(p.x),
@@ -151,49 +155,163 @@ impl SpaceInner {
                     d: if p.dir == "left" { -1 } else { 1 },
                     r: p.run,
                 };
-                bin_scratch.clear();
-                let entry_bin_ok = encode_pose_entry_bin(&mut bin_scratch, &pose);
-                let mut legacy_out: Option<OutFrame> = None;
-                for recipient in &mut recipients {
-                    if recipient.id == id.as_str() {
-                        continue;
-                    }
-                    let near = is_interested(
-                        region_id,
-                        p.x,
-                        p.y,
-                        recipient.region,
-                        recipient.x,
-                        recipient.y,
-                    );
-                    if !((p.dirty && near) || (due && !near)) {
-                        continue;
-                    }
-                    if recipient.compact_bin && recipient.bin_ok {
-                        if entry_bin_ok && recipient.bin_count < MAX_POSE_BATCH_POSES {
-                            recipient.bin_body.extend_from_slice(&bin_scratch);
-                            recipient.bin_count += 1;
-                        } else {
-                            // Rare overflow past 20-bit centipixels or batch cap:
-                            // recover buffered entries into JSON poses and continue.
-                            if recipient.bin_count > 0 {
-                                if let Some(decoded) = decode_pose_batch_entries(
-                                    &recipient.bin_body,
-                                    recipient.bin_count,
-                                ) {
-                                    recipient.poses.extend(decoded);
-                                }
-                                recipient.bin_body.clear();
-                                recipient.bin_count = 0;
-                            }
-                            recipient.bin_ok = false;
-                            recipient.poses.push(pose.clone());
+                let bin_offset = bin_pool.len();
+                let bin_ok = encode_pose_entry_bin(&mut bin_pool, &pose);
+                let bin_len = if bin_ok {
+                    bin_pool.len() - bin_offset
+                } else {
+                    bin_pool.truncate(bin_offset);
+                    0
+                };
+                movers.push(PreparedPose {
+                    uid: p.uid,
+                    region,
+                    x: p.x,
+                    y: p.y,
+                    dirty: p.dirty,
+                    due,
+                    bin_offset,
+                    bin_len,
+                    bin_ok,
+                    pose,
+                    legacy_idx: r_idx,
+                    muted,
+                    timed_out,
+                    legacy_out: None,
+                });
+            }
+        }
+
+        // Broadcast full presence frames for state-changed movers.
+        for (mover_uid, out) in state_frames {
+            for recipient in &recipients {
+                if recipient.uid != mover_uid {
+                    recipient
+                        .outbox
+                        .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
+                }
+            }
+        }
+
+        // Fan movement-only poses out using one reused binary scratch buffer.
+        if !movers.is_empty() {
+            let mut json_poses: Vec<PoseDeltaPayload> = Vec::new();
+            let participant_slice: Vec<&super::Participant> = if any_legacy {
+                self.participants.values().collect()
+            } else {
+                Vec::new()
+            };
+            for recipient in &recipients {
+                if recipient.compact_bin {
+                    bin_scratch.clear();
+                    bin_scratch.resize(POSE_BIN_HEADER_PAD, 0);
+                    let mut bin_count = 0usize;
+                    let mut bin_ok = true;
+                    json_poses.clear();
+                    for mover in &movers {
+                        if mover.uid == recipient.uid {
+                            continue;
                         }
-                    } else if recipient.compact_json || recipient.compact_bin {
-                        recipient.poses.push(pose.clone());
-                    } else {
-                        let out = legacy_out.get_or_insert_with(|| {
-                            let payload = presence_payload(p, &p.id, muted, timed_out);
+                        let near = is_interested(
+                            mover.region,
+                            mover.x,
+                            mover.y,
+                            recipient.region,
+                            recipient.x,
+                            recipient.y,
+                        );
+                        if !((mover.dirty && near) || (mover.due && !near)) {
+                            continue;
+                        }
+                        if bin_ok && mover.bin_ok && bin_count < MAX_POSE_BATCH_POSES {
+                            let end = mover.bin_offset + mover.bin_len;
+                            bin_scratch.extend_from_slice(&bin_pool[mover.bin_offset..end]);
+                            bin_count += 1;
+                        } else {
+                            if bin_ok {
+                                // Rare overflow past 20-bit centipixels or batch cap:
+                                // recover buffered entries into JSON poses and continue.
+                                if bin_count > 0 {
+                                    if let Some(decoded) = decode_pose_batch_entries(
+                                        &bin_scratch[POSE_BIN_HEADER_PAD..],
+                                        bin_count,
+                                    ) {
+                                        json_poses.extend(decoded);
+                                    }
+                                    bin_count = 0;
+                                }
+                                bin_ok = false;
+                            }
+                            json_poses.push(mover.pose.clone());
+                        }
+                    }
+                    if bin_ok && bin_count > 0 {
+                        let start = if bin_count <= 0x7f {
+                            bin_scratch[1] = protocol::BIN_OPCODE_POSE_BATCH;
+                            bin_scratch[2] = bin_count as u8;
+                            1
+                        } else {
+                            let mut hdr = Vec::with_capacity(POSE_BIN_HEADER_PAD);
+                            write_pose_batch_bin_header(&mut hdr, bin_count);
+                            let start = POSE_BIN_HEADER_PAD - hdr.len();
+                            bin_scratch[start..POSE_BIN_HEADER_PAD].copy_from_slice(&hdr);
+                            start
+                        };
+                        recipient.outbox.enqueue(
+                            OutEvent::Binary(Arc::from(&bin_scratch[start..])),
+                            OutPriority::Ephemeral,
+                        );
+                    } else if !json_poses.is_empty() {
+                        let raw = encode_pose_batch_json(&json_poses);
+                        let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
+                        recipient
+                            .outbox
+                            .enqueue(OutEvent::frame(text), OutPriority::Ephemeral);
+                    }
+                } else if recipient.compact_json {
+                    json_poses.clear();
+                    for mover in &movers {
+                        if mover.uid == recipient.uid {
+                            continue;
+                        }
+                        let near = is_interested(
+                            mover.region,
+                            mover.x,
+                            mover.y,
+                            recipient.region,
+                            recipient.x,
+                            recipient.y,
+                        );
+                        if (mover.dirty && near) || (mover.due && !near) {
+                            json_poses.push(mover.pose.clone());
+                        }
+                    }
+                    if !json_poses.is_empty() {
+                        let raw = encode_pose_batch_json(&json_poses);
+                        let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
+                        recipient
+                            .outbox
+                            .enqueue(OutEvent::frame(text), OutPriority::Ephemeral);
+                    }
+                } else {
+                    for mover in &mut movers {
+                        if mover.uid == recipient.uid {
+                            continue;
+                        }
+                        let near = is_interested(
+                            mover.region,
+                            mover.x,
+                            mover.y,
+                            recipient.region,
+                            recipient.x,
+                            recipient.y,
+                        );
+                        if !((mover.dirty && near) || (mover.due && !near)) {
+                            continue;
+                        }
+                        let out = mover.legacy_out.get_or_insert_with(|| {
+                            let p = participant_slice[mover.legacy_idx];
+                            let payload = presence_payload(p, &p.id, mover.muted, mover.timed_out);
                             OutFrame::new(protocol::Frame::json(FrameKind::Presence, &payload))
                         });
                         recipient
@@ -201,43 +319,34 @@ impl SpaceInner {
                             .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
                     }
                 }
-                dirty_updates.push((id.clone(), None, due));
             }
         }
-        for recipient in recipients {
-            if recipient.compact_bin && recipient.bin_ok && recipient.bin_count > 0 {
-                let mut frame = Vec::with_capacity(2 + recipient.bin_body.len());
-                write_pose_batch_bin_header(&mut frame, recipient.bin_count);
-                frame.extend_from_slice(&recipient.bin_body);
-                recipient
-                    .outbox
-                    .enqueue(OutEvent::Binary(Arc::from(frame)), OutPriority::Ephemeral);
-                continue;
-            }
-            if recipient.poses.is_empty() {
-                continue;
-            }
-            let raw = encode_pose_batch_json(&recipient.poses);
-            let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
-            recipient
-                .outbox
-                .enqueue(OutEvent::frame(text), OutPriority::Ephemeral);
-        }
+
+        drop(movers);
+        drop(recipients);
+        self.presence_bin_pool = bin_pool;
+        self.presence_bin_scratch = bin_scratch;
+
         // Phase 2: apply dirty flags now that immutable borrows are released.
-        for (id, state_sig, distant_due) in dirty_updates {
-            if let Some(p) = self.participants.get_mut(&id) {
+        for p in self.participants.values_mut() {
+            if let Some(sig) = state_updates.get(&p.uid) {
                 p.dirty = false;
-                if let Some(sig) = state_sig {
-                    p.state_dirty = false;
-                    p.has_broadcast_once = true;
-                    p.last_state_hash = sig;
-                    p.distant_dirty = false;
-                    p.last_distant_push = now;
-                } else if distant_due {
-                    p.distant_dirty = false;
-                    p.last_distant_push = now;
-                } else {
-                    p.distant_dirty = true;
+                p.state_dirty = false;
+                p.has_broadcast_once = true;
+                p.last_state_hash = *sig;
+                p.distant_dirty = false;
+                p.last_distant_push = now;
+            } else {
+                let due = p.distant_dirty
+                    && now.saturating_sub(p.last_distant_push) >= DISTANT_PRESENCE_MS;
+                if p.dirty || due {
+                    p.dirty = false;
+                    if due {
+                        p.distant_dirty = false;
+                        p.last_distant_push = now;
+                    } else {
+                        p.distant_dirty = true;
+                    }
                 }
             }
         }

@@ -4,7 +4,7 @@
 //! optional and failures degrade gracefully to database/memory paths.
 
 use std::fmt;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -431,13 +431,19 @@ fn read_reply<R: BufRead>(reader: &mut R, depth: usize) -> Result<RedisReply, Re
 
 fn read_line<R: BufRead>(reader: &mut R) -> Result<String, RedisFailure> {
     let mut line = Vec::new();
-    let mut byte = [0u8; 1];
     loop {
-        let n = reader.read(&mut byte).map_err(|e| format!("read: {e}"))?;
+        let remaining = (MAX_LINE_BYTES + 1).saturating_sub(line.len()) as u64;
+        if remaining == 0 {
+            return Err("reply line too long".into());
+        }
+        let n = reader
+            .by_ref()
+            .take(remaining)
+            .read_until(b'\n', &mut line)
+            .map_err(|e| format!("read: {e}"))?;
         if n == 0 {
             return Err("connection closed".into());
         }
-        line.push(byte[0]);
         if line.len() > MAX_LINE_BYTES {
             return Err("reply line too long".into());
         }

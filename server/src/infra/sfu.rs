@@ -2,12 +2,28 @@
 //! Room Service `RemoveParticipant`. Policy/config/JWT claims live in
 //! `app:sfu`; Rust `Space` stays the sole authority.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use crate::app::sfu::{room_admin_token, SfuConfig};
 use crate::db::now_secs;
 
 const REVOKE_TIMEOUT: Duration = Duration::from_secs(3);
+
+fn shared_client() -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client);
+    }
+    let built = reqwest::Client::builder()
+        .timeout(REVOKE_TIMEOUT)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = CLIENT.set(built);
+    CLIENT
+        .get()
+        .ok_or_else(|| "sfu http client unavailable".to_string())
+}
 
 /// Immediately revoke one participant via LiveKit Room Service
 /// `RemoveParticipant`. Best-effort network call bounded to 3 s.
@@ -18,10 +34,7 @@ pub async fn revoke_participant(cfg: &SfuConfig, room: &str, identity: &str) -> 
     );
     let body = serde_json::json!({"room": room, "identity": identity}).to_string();
     let admin = room_admin_token(cfg, now_secs());
-    let client = reqwest::Client::builder()
-        .timeout(REVOKE_TIMEOUT)
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = shared_client()?;
     let resp = client
         .post(url)
         .header(reqwest::header::CONTENT_TYPE, "application/json")

@@ -73,11 +73,13 @@ impl SpaceInner {
     /// after scope diffs, inbound frames (moderation/locks/media), joins and
     /// leaves, and on the 20Hz tick (short-TTL renewal).
     pub(super) fn sync_sfu_grants(&mut self, now: u64) {
+        self.sfu_dirty = false;
         let Some(cfg) = self.sfu.clone() else {
             // SFU disabled: make sure no stale grants hint files linger.
             for (_, state) in self.sfu_grants.drain() {
                 let _ = state;
             }
+            self.next_sfu_refresh_at = i64::MAX;
             return;
         };
         let wall_now = now_secs();
@@ -156,6 +158,12 @@ impl SpaceInner {
                 p.frame(FrameKind::SfuGrant, &payload);
             }
         }
+        self.next_sfu_refresh_at = self
+            .sfu_grants
+            .values()
+            .map(|state| state.expires_at.saturating_sub(refresh_margin))
+            .min()
+            .unwrap_or(i64::MAX);
     }
 }
 
@@ -185,6 +193,7 @@ impl SpaceHandle {
         let mut g = self.inner.lock().unwrap();
         g.sfu = cfg;
         g.scopes_dirty = true;
+        g.sfu_dirty = true;
         let now = g.now;
         g.sync_sfu_grants(now);
     }

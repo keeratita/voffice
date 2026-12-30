@@ -237,6 +237,9 @@ impl SpaceInner {
             }
         }
         self.restrictions.retain(|_, row| !row.is_empty());
+        if !changed.is_empty() {
+            self.sfu_dirty = true;
+        }
         for username in changed {
             self.refresh_moderation(&username, now);
         }

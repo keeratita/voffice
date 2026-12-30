@@ -299,6 +299,24 @@ impl SessionCache {
         }
     }
 
+    /// Capture the process-local generation barrier without a username lookup;
+    /// returns `None` for Redis, which needs per-user epoch keys.
+    fn memory_epochs(&self) -> Option<CacheEpochs> {
+        match self {
+            Self::Memory(cache) => {
+                let generation = cache
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .generation;
+                Some(CacheEpochs {
+                    key: generation.to_string(),
+                    user: String::new(),
+                })
+            }
+            Self::Redis { .. } => None,
+        }
+    }
+
     /// Read the per-session-hash and per-user revocation generations. Used
     /// before SQL reads/sign-inserts so concurrent revokes cannot cache stale
     /// rows. `None` means Redis is unavailable for this operation (skip cache).
@@ -827,6 +845,10 @@ impl Store {
                     cache.mark_negative(&hash);
                     return None;
                 }
+                // In-memory cache uses a global generation counter, so capturing
+                // it before the single SQL read prevents stale inserts without
+                // a redundant second query; Redis still needs `username` first.
+                let pre_epochs = cache.memory_epochs();
                 let first = match db.get_session(&hash) {
                     Ok(Some(row)) => row,
                     Ok(None) => {
@@ -838,25 +860,30 @@ impl Store {
                         return None;
                     }
                 };
-                // Read epoch barriers after learning the username, then
-                // re-read SQL once: a revoke/rename completing before the
-                // epoch read is observed by the second read, while one after
-                // it bumps the epoch so the signed insert is rejected.
-                let epochs = cache.epochs_for(&hash, &first.0);
-                let row = if epochs.is_some() {
-                    match db.get_session(&hash) {
-                        Ok(Some(row)) => row,
-                        Ok(None) => {
-                            cache.mark_negative(&hash);
-                            return None;
-                        }
-                        Err(e) => {
-                            tracing::error!(err = %e, "session revalidation read failed");
-                            return None;
-                        }
-                    }
+                let (epochs, row) = if pre_epochs.is_some() {
+                    (pre_epochs, first)
                 } else {
-                    first
+                    // Read epoch barriers after learning the username, then
+                    // re-read SQL once: a revoke/rename completing before the
+                    // epoch read is observed by the second read, while one after
+                    // it bumps the epoch so the signed insert is rejected.
+                    let epochs = cache.epochs_for(&hash, &first.0);
+                    let row = if epochs.is_some() {
+                        match db.get_session(&hash) {
+                            Ok(Some(row)) => row,
+                            Ok(None) => {
+                                cache.mark_negative(&hash);
+                                return None;
+                            }
+                            Err(e) => {
+                                tracing::error!(err = %e, "session revalidation read failed");
+                                return None;
+                            }
+                        }
+                    } else {
+                        first
+                    };
+                    (epochs, row)
                 };
                 let (username, name, hue, is_admin, created, expires) = row;
                 let created_t = from_epoch_secs(created);

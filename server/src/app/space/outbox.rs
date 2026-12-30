@@ -232,6 +232,7 @@ struct OutboxInner {
     /// draining clears the queue instead of rebuilding snapshots every tick.
     resync_deferred: AtomicBool,
     needs_notify: AtomicBool,
+    any_notify: Arc<AtomicBool>,
     notify: Notify,
 }
 
@@ -243,7 +244,7 @@ pub struct SessionOutbox {
 }
 
 impl SessionOutbox {
-    pub(super) fn new(metrics: Arc<Metrics>) -> Self {
+    pub(super) fn new(metrics: Arc<Metrics>, any_notify: Arc<AtomicBool>) -> Self {
         Self {
             inner: Arc::new(OutboxInner {
                 state: Mutex::new(OutboxQueue::default()),
@@ -251,6 +252,7 @@ impl SessionOutbox {
                 needs_resync: AtomicBool::new(false),
                 resync_deferred: AtomicBool::new(false),
                 needs_notify: AtomicBool::new(false),
+                any_notify,
                 notify: Notify::new(),
             }),
         }
@@ -281,6 +283,7 @@ impl SessionOutbox {
                         q.closed = true;
                         self.inner.resync_deferred.store(false, Ordering::Release);
                         self.inner.needs_notify.store(true, Ordering::Release);
+                        self.inner.any_notify.store(true, Ordering::Release);
                     }
                     Metrics::add(
                         &self.inner.metrics,
@@ -324,6 +327,7 @@ impl SessionOutbox {
                     }
                     if q.closed {
                         self.inner.needs_notify.store(true, Ordering::Release);
+                        self.inner.any_notify.store(true, Ordering::Release);
                     }
                     return;
                 }
@@ -346,6 +350,7 @@ impl SessionOutbox {
         }
         if notify {
             self.inner.needs_notify.store(true, Ordering::Release);
+            self.inner.any_notify.store(true, Ordering::Release);
         }
     }
 
@@ -404,6 +409,7 @@ impl SessionOutbox {
         }
         if notify {
             self.inner.needs_notify.store(true, Ordering::Release);
+            self.inner.any_notify.store(true, Ordering::Release);
         }
         true
     }

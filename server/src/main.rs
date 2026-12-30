@@ -62,6 +62,13 @@ fn content_type(path: &str) -> &'static str {
         .unwrap_or("application/octet-stream")
 }
 
+fn embedded_bytes(data: std::borrow::Cow<'static, [u8]>) -> axum::body::Bytes {
+    match data {
+        std::borrow::Cow::Borrowed(slice) => axum::body::Bytes::from_static(slice),
+        std::borrow::Cow::Owned(vec) => axum::body::Bytes::from(vec),
+    }
+}
+
 async fn static_file(path: Option<axum::extract::Path<String>>) -> impl IntoResponse {
     let name = match path {
         Some(p) => p.0.trim_start_matches('/').to_string(),
@@ -92,7 +99,7 @@ async fn static_file(path: Option<axum::extract::Path<String>>) -> impl IntoResp
                 ),
                 (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             ],
-            f.data.into_owned(),
+            embedded_bytes(f.data),
         )
             .into_response(),
         None => (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response(),
@@ -116,7 +123,7 @@ async fn font_file(axum::extract::Path(path): axum::extract::Path<String>) -> im
                 (axum::http::header::CONTENT_TYPE, content_type(&path)),
                 (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             ],
-            f.data.into_owned(),
+            embedded_bytes(f.data),
         )
             .into_response(),
         None => (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response(),

@@ -435,6 +435,10 @@ struct SpaceInner {
     sfu: Option<crate::sfu::SfuConfig>,
     /// Per-participant active SFU grant bookkeeping (RAM).
     sfu_grants: HashMap<String, sfu::SfuGrantState>,
+    /// Earliest wall-clock second when an active SFU grant enters its refresh window.
+    next_sfu_refresh_at: i64,
+    /// Set when non-scope state (e.g. expired timeout) requires SFU reconciliation.
+    sfu_dirty: bool,
     /// Pending LiveKit Room Service revocations (drained outside lock).
     pending_sfu_revokes: Vec<(String, String)>,
     bans: HashMap<String, BanRow>, // username → row (display name at ban time)
@@ -460,6 +464,11 @@ struct SpaceInner {
     max_participants: usize,
     /// Shared outbox registry updated on join/drop so WS `flush` never locks SpaceInner.
     outboxes: Arc<RwLock<HashMap<String, SessionOutbox>>>,
+    /// Fast-path flag avoiding an O(N) outbox notify scan on silent frames (e.g. accepted moves).
+    any_pending_notify: Arc<std::sync::atomic::AtomicBool>,
+    /// Reusable pose-batch binary buffers to avoid per-tick realloc churn.
+    presence_bin_pool: Vec<u8>,
+    presence_bin_scratch: Vec<u8>,
     dirty_claims: bool,
     dirty_bans: bool,
     scopes_dirty: bool,
@@ -506,6 +515,9 @@ impl SpaceInner {
             wall_grid,
             max_participants,
             outboxes,
+            any_pending_notify: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            presence_bin_pool: Vec::new(),
+            presence_bin_scratch: Vec::new(),
             map_id: "default".into(),
             map_rev: 1,
             snapshot_dirty: false,
@@ -533,6 +545,8 @@ impl SpaceInner {
             restrictions: HashMap::new(),
             sfu: crate::sfu::SfuConfig::from_env(),
             sfu_grants: HashMap::new(),
+            next_sfu_refresh_at: i64::MAX,
+            sfu_dirty: false,
             pending_sfu_revokes: Vec::new(),
             bans: ban_map,
             last_positions: HashMap::new(),
@@ -597,6 +611,12 @@ impl SpaceInner {
     /// Collect outboxes that received at least one frame since the last flush
     /// so WS pumps are woken once per actor boundary after releasing the mutex.
     fn take_pending_notifies(&self) -> Vec<SessionOutbox> {
+        if !self
+            .any_pending_notify
+            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            return Vec::new();
+        }
         self.participants
             .values()
             .filter(|p| p.outbox.take_pending_notify())
@@ -676,7 +696,7 @@ impl SpaceInner {
         let id = session.id.clone();
         let uid = self.next_uid;
         self.next_uid = self.next_uid.wrapping_add(1);
-        let outbox = SessionOutbox::new(self.metrics.clone());
+        let outbox = SessionOutbox::new(self.metrics.clone(), self.any_pending_notify.clone());
         self.outboxes
             .write()
             .unwrap()
@@ -875,7 +895,7 @@ impl SpaceInner {
             p.last_seen = now;
         }
         match frame.kind {
-            FrameKind::Move => self.handle_move(session_id.to_string(), frame, now),
+            FrameKind::Move => self.handle_move(session_id, frame, now),
             FrameKind::Chat => self.handle_chat(session_id.to_string(), frame, now),
             FrameKind::ChatEdit => self.handle_chat_edit(session_id.to_string(), frame, now),
             FrameKind::ChatDelete => self.handle_chat_delete(session_id.to_string(), frame, now),
@@ -1122,8 +1142,14 @@ impl SpaceInner {
         if self.scopes_dirty {
             self.push_scope_diffs(now); // also reconciles SFU grants
         }
-        if self.sfu.is_some() && !had_scopes_dirty {
-            // Refresh short-TTL SFU grants (and expire/revoke stale state).
+        if self.sfu.is_some()
+            && !had_scopes_dirty
+            && (self.sfu_dirty
+                || (!self.sfu_grants.is_empty()
+                    && crate::db::now_secs() >= self.next_sfu_refresh_at))
+        {
+            // Refresh short-TTL SFU grants (and expire/revoke stale state)
+            // only when state changed or a grant reaches its refresh window.
             self.sync_sfu_grants(now);
         }
         self.push_presence_deltas();

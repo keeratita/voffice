@@ -972,7 +972,7 @@ fn sqlite_pool_options(options: AnyPoolOptions, enabled: bool) -> AnyPoolOptions
     options.after_connect(|conn, _meta| {
         Box::pin(async move {
             sqlx::raw_sql(
-                "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=10000",
+                "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=10000; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-4000",
             )
             .execute(&mut *conn)
             .await?;

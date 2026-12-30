@@ -100,7 +100,12 @@ pub async fn api_gzip(req: axum::extract::Request, next: axum::middleware::Next)
             .headers
             .append(header::VARY, HeaderValue::from_static("Accept-Encoding"));
     }
-    if !wants_gzip {
+    if !wants_gzip
+        || body
+            .size_hint()
+            .upper()
+            .is_some_and(|n| n < HTTP_GZIP_MIN_BYTES as u64)
+    {
         return Response::from_parts(parts, body);
     }
     let Ok(bytes) = axum::body::to_bytes(body, MAX_BUFFERED_BODY_BYTES).await else {
@@ -113,6 +118,9 @@ pub async fn api_gzip(req: axum::extract::Request, next: axum::middleware::Next)
         )
             .into_response();
     };
+    if bytes.len() < HTTP_GZIP_MIN_BYTES {
+        return Response::from_parts(parts, axum::body::Body::from(bytes));
+    }
     let Ok((bytes, compressed)) = tokio::task::spawn_blocking(move || {
         let compressed = gzip_bytes(&bytes);
         (bytes, compressed)

@@ -107,6 +107,7 @@ pub struct Db {
     fail_next_replaces: Arc<AtomicUsize>,
     max_attachment_total_bytes: Arc<AtomicI64>,
     max_chat_history_total: Arc<AtomicI64>,
+    chat_appends: Arc<AtomicUsize>,
 }
 
 /// Durable co-moderator role grant (account-level, persisted).
@@ -420,6 +421,7 @@ impl Db {
             fail_next_replaces: Arc::new(AtomicUsize::new(0)),
             max_attachment_total_bytes: Arc::new(AtomicI64::new(cfg.attachment_max_total_bytes)),
             max_chat_history_total: Arc::new(AtomicI64::new(cfg.chat_history_max_total)),
+            chat_appends: Arc::new(AtomicUsize::new(0)),
         })
     }
 

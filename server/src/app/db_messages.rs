@@ -3,7 +3,7 @@
 //! verify `username` membership in `dm_threads` — zero staff override.
 
 use super::db_support::chat_history_row;
-use super::{ChatHistoryRow, Db, StoreError, CHAT_HISTORY_RETENTION_MS, CHAT_HISTORY_SELECT};
+use super::{ChatHistoryRow, Db, StoreError, CHAT_HISTORY_RETENTION_MS};
 use crate::persistence::SPACE_ID;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -227,37 +227,66 @@ impl Db {
                 .into_iter()
                 .map(|row| Ok((row.text(0)?, row.i64(1)?)))
                 .collect::<Result<_, StoreError>>()?;
-            let last_sql = format!(
-                "{CHAT_HISTORY_SELECT}
-                 WHERE h.space_id = ? AND h.channel = 'dm' AND h.room_id = ? AND h.ts >= ?
-                 ORDER BY h.ts DESC, h.id DESC LIMIT 1"
+            if keys.is_empty() {
+                return Ok(Vec::new());
+            }
+            let placeholders = std::iter::repeat_n("?", keys.len())
+                .collect::<Vec<_>>()
+                .join(",");
+            let members_sql = format!(
+                "SELECT thread_key, username FROM dm_threads
+                 WHERE space_id = ? AND thread_key IN ({placeholders})
+                 ORDER BY thread_key ASC, username ASC"
             );
+            let mut member_params: Vec<super::db_sql::SqlVal> =
+                Vec::with_capacity(keys.len() + 1);
+            member_params.push(SPACE_ID.into());
+            for (thread_key, _) in &keys {
+                member_params.push(thread_key.clone().into());
+            }
+            let member_rows = session.fetch_all(&members_sql, &member_params).await?;
+            let mut members_by_thread: std::collections::HashMap<String, Vec<String>> =
+                std::collections::HashMap::with_capacity(keys.len());
+            for row in member_rows {
+                members_by_thread
+                    .entry(row.text(0)?)
+                    .or_default()
+                    .push(row.text(1)?);
+            }
+            // Fetch the latest retained message for all visible threads in one
+            // query (portable window function across SQLite, PostgreSQL, MySQL).
+            let last_sql = format!(
+                "SELECT id, channel, room_id, message_id, ts, name, hue, text, username, edited_ts,
+                        att_id, att_mime, att_width, att_height, att_size, reply_to
+                 FROM (
+                     SELECT h.id, h.channel, h.room_id, h.message_id, h.ts, h.name, h.hue, h.text,
+                            h.username, h.edited_ts, a.id AS att_id, a.mime AS att_mime,
+                            a.width AS att_width, a.height AS att_height, a.size AS att_size,
+                            h.reply_to,
+                            ROW_NUMBER() OVER (PARTITION BY h.room_id ORDER BY h.ts DESC, h.id DESC) AS rn
+                     FROM chat_history h
+                     LEFT JOIN attachments a ON a.space_id = h.space_id AND a.id = h.attachment_id
+                     WHERE h.space_id = ? AND h.channel = 'dm' AND h.room_id IN ({placeholders}) AND h.ts >= ?
+                 ) ranked
+                 WHERE rn = 1"
+            );
+            let mut last_params: Vec<super::db_sql::SqlVal> = Vec::with_capacity(keys.len() + 2);
+            last_params.push(SPACE_ID.into());
+            for (thread_key, _) in &keys {
+                last_params.push(thread_key.clone().into());
+            }
+            last_params.push(cutoff.into());
+            let last_rows = session.fetch_all(&last_sql, &last_params).await?;
+            let mut last_by_thread: std::collections::HashMap<String, ChatHistoryRow> =
+                std::collections::HashMap::with_capacity(last_rows.len());
+            for row in &last_rows {
+                let msg = chat_history_row(row)?;
+                last_by_thread.insert(msg.room.clone(), msg);
+            }
             let mut out = Vec::with_capacity(keys.len());
             for (thread_key, created_at) in keys {
-                let member_rows = session
-                    .fetch_all(
-                        "SELECT username FROM dm_threads WHERE space_id = ? AND thread_key = ? ORDER BY username",
-                        &[SPACE_ID.into(), thread_key.clone().into()],
-                    )
-                    .await?;
-                let members: Vec<String> = member_rows
-                    .into_iter()
-                    .map(|row| row.text(0))
-                    .collect::<Result<_, _>>()?;
-                let last_row = session
-                    .fetch_optional(
-                        &last_sql,
-                        &[
-                            SPACE_ID.into(),
-                            thread_key.clone().into(),
-                            cutoff.into(),
-                        ],
-                    )
-                    .await?;
-                let last: Option<ChatHistoryRow> = last_row
-                    .as_ref()
-                    .map(chat_history_row)
-                    .transpose()?;
+                let members = members_by_thread.remove(&thread_key).unwrap_or_default();
+                let last = last_by_thread.remove(&thread_key);
                 out.push(summary_from_rows(thread_key, created_at, members, last));
             }
             out.sort_by(|a, b| {

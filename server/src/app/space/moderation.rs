@@ -178,6 +178,13 @@ impl SpaceInner {
     }
 
     pub(super) fn roles_payload(&self) -> RolesPayload {
+        self.roles_payload_with(&HashMap::new())
+    }
+
+    pub(super) fn roles_payload_with(
+        &self,
+        preloaded: &HashMap<String, (String, String)>,
+    ) -> RolesPayload {
         let mut rows: Vec<RoleWire> = self
             .moderators
             .iter()
@@ -190,6 +197,13 @@ impl SpaceInner {
                             hue: p.hue.clone(),
                         };
                     }
+                }
+                if let Some((name, hue)) = preloaded.get(username) {
+                    return RoleWire {
+                        username: username.clone(),
+                        name: name.clone(),
+                        hue: hue.clone(),
+                    };
                 }
                 match self.db.get_account(username) {
                     Ok(Some(acct)) => RoleWire {
@@ -237,6 +251,9 @@ impl SpaceInner {
             }
         }
         self.restrictions.retain(|_, row| !row.is_empty());
+        if !changed.is_empty() {
+            self.sfu_dirty = true;
+        }
         for username in changed {
             self.refresh_moderation(&username, now);
         }
@@ -293,6 +310,7 @@ impl SpaceInner {
                         return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_SAVE_ROLE));
                     }
                     self.moderators.insert(target.clone());
+                    self.snapshot_dirty = true;
                     for p in self.participants.values_mut() {
                         if p.username == target {
                             p.is_moderator = true;
@@ -325,6 +343,7 @@ impl SpaceInner {
                     return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_REVOKE_ROLE));
                 }
                 self.moderators.remove(&target);
+                self.snapshot_dirty = true;
                 for p in self.participants.values_mut() {
                     if p.username == target {
                         p.is_moderator = false;
@@ -802,5 +821,22 @@ impl SpaceInner {
         }
         self.push_bans(&id);
         Ok(())
+    }
+}
+
+impl SpaceHandle {
+    /// Preload offline moderator display names and hues outside `Mutex<SpaceInner>`.
+    pub(super) fn preload_offline_mod_profiles(&self) -> HashMap<String, (String, String)> {
+        let snap = self.snapshot.read().unwrap();
+        let mut out = HashMap::new();
+        for username in &snap.moderators {
+            if snap.online_usernames.contains(username) {
+                continue;
+            }
+            if let Ok(Some(acct)) = self.db.get_account(username) {
+                out.insert(username.clone(), (acct.display_name, acct.hue));
+            }
+        }
+        out
     }
 }

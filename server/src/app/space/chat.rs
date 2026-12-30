@@ -1193,16 +1193,42 @@ impl SpaceInner {
             thread_key,
         }
     }
-
-    /// On join, push the participant's persisted `Messages` inbox summary
-    /// (World Chat `Everyone` is no longer used; Region RAM catch-up pages are pushed
-    /// by `push_scope_diffs`).
-    pub(super) fn push_recent_history(&mut self, session_id: &str) {
-        let _ = self.handle_dm_threads(session_id.to_string());
-    }
 }
 
 impl SpaceHandle {
+    /// Preload a non-guest joiner's DM inbox summary outside `Mutex<SpaceInner>`.
+    pub(super) fn preload_join_dm_threads(
+        &self,
+        session: &Session,
+    ) -> Option<protocol::DmThreadsPayload> {
+        if session.is_guest() {
+            return None;
+        }
+        let ts_ms = wall_ms().min(i64::MAX as u64) as i64;
+        match self.db.list_dm_threads(&session.username, ts_ms) {
+            Ok(summaries) => Some(protocol::DmThreadsPayload {
+                threads: summaries
+                    .into_iter()
+                    .map(|t| protocol::DmThreadWire {
+                        thread_key: t.thread_key,
+                        is_group: t.is_group,
+                        members: t.members,
+                        last_text: t.last_text,
+                        last_who: t.last_who,
+                        last_username: t.last_username,
+                        last_hue: t.last_hue,
+                        last_ts: t.last_ts,
+                        last_has_attachment: t.last_has_attachment,
+                    })
+                    .collect(),
+            }),
+            Err(e) => {
+                tracing::warn!(err = %e, "join dm threads preload failed");
+                None
+            }
+        }
+    }
+
     /// Store a validated RAM-only image for an upcoming `Here` note.
     pub fn store_ephemeral_attachment(
         &self,

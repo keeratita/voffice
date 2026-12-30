@@ -683,6 +683,34 @@ fn touch_throttled(space: &crate::space::SpaceHandle, sid: &str, last_touch: &mu
     }
 }
 
+fn default_wire_version() -> u8 {
+    protocol::VERSION
+}
+
+#[derive(serde::Deserialize)]
+struct WireMoveFrame<'a> {
+    #[serde(default = "default_wire_version")]
+    v: u8,
+    #[serde(borrow)]
+    t: std::borrow::Cow<'a, str>,
+    x: f64,
+    y: f64,
+    #[serde(default, borrow)]
+    dir: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    run: bool,
+    #[serde(default, borrow)]
+    seat: std::borrow::Cow<'a, str>,
+}
+
+fn try_decode_move_fast(raw: &[u8]) -> Option<WireMoveFrame<'_>> {
+    if raw.len() > 256 || !raw.windows(6).any(|w| w == b"\"move\"") {
+        return None;
+    }
+    let wm: WireMoveFrame<'_> = serde_json::from_slice(raw).ok()?;
+    (wm.t == "move" && wm.v == protocol::VERSION).then_some(wm)
+}
+
 /// Handle one parsed/parsing JSON frame. Returns `false` when a response write
 /// failed or timed out so the pump can tear the socket down promptly.
 async fn handle_inbound_json(
@@ -703,6 +731,10 @@ async fn handle_inbound_json(
             false,
         )
         .await;
+    }
+    if let Some(m) = try_decode_move_fast(raw) {
+        space.handle_move_direct(sid, m.x, m.y, &m.dir, m.run, &m.seat);
+        return true;
     }
     match protocol::Frame::parse(raw) {
         // Valid frames refresh liveness inside `handle`;
@@ -1672,5 +1704,33 @@ mod tests {
         assert_eq!(state.space.participant_count(), 1);
         let _ = ws2.close(None).await;
         server.abort();
+    }
+
+    #[test]
+    fn move_fast_decoder_borrows_plain_frames_and_defers_edge_cases() {
+        let plain =
+            br#"{"v":1,"t":"move","x":123.5,"y":456.25,"dir":"right","run":true,"seat":""}"#;
+        let m = try_decode_move_fast(plain).expect("plain move decodes");
+        assert_eq!(m.x, 123.5);
+        assert_eq!(m.y, 456.25);
+        assert_eq!(m.dir, "right");
+        assert!(matches!(m.dir, std::borrow::Cow::Borrowed(_)));
+        assert!(m.run);
+        assert!(m.seat.is_empty());
+
+        let defaults = br#"{"t":"move","x":1,"y":2,"extra":true}"#;
+        let m = try_decode_move_fast(defaults).expect("defaults + extra fields accepted");
+        assert_eq!(m.v, protocol::VERSION);
+        assert_eq!(m.dir, "");
+
+        let escaped = br#"{"v":1,"t":"move","x":1,"y":2,"dir":"ri\u0067ht"}"#;
+        let m = try_decode_move_fast(escaped).expect("escaped dir accepted");
+        assert_eq!(m.dir, "right");
+
+        let wrong_v = br#"{"v":2,"t":"move","x":1,"y":2}"#;
+        assert!(try_decode_move_fast(wrong_v).is_none());
+
+        let chat = br#"{"v":1,"t":"chat","kind":"nearby","text":"move"}"#;
+        assert!(try_decode_move_fast(chat).is_none());
     }
 }

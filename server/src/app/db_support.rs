@@ -97,10 +97,11 @@ pub(super) async fn apply_chat_retention_and_caps(
     room: &str,
     now_ms: i64,
     max_total: i64,
+    force_dependent_cleanup: bool,
 ) -> Result<Vec<String>, StoreError> {
     let space = crate::persistence::SPACE_ID;
     // Retention: rows strictly older than (now - 30d) are purged.
-    session
+    let expired = session
         .execute(
             "DELETE FROM chat_history WHERE space_id = ? AND ts < ?",
             &[
@@ -108,9 +109,9 @@ pub(super) async fn apply_chat_retention_and_caps(
                 now_ms.saturating_sub(CHAT_HISTORY_RETENTION_MS).into(),
             ],
         )
-        .await?;
+        .await? as usize;
     // Per-thread row cap: keep the newest 300 in this channel/room.
-    trim_oldest(
+    let room_trimmed = trim_oldest(
         session,
         "chat_history",
         "AND space_id = ? AND channel = ? AND room_id = ?",
@@ -119,7 +120,7 @@ pub(super) async fn apply_chat_retention_and_caps(
     )
     .await?;
     // Configurable global disk-ceiling quota across all threads.
-    trim_oldest(
+    let global_trimmed = trim_oldest(
         session,
         "chat_history",
         "AND space_id = ?",
@@ -127,7 +128,11 @@ pub(super) async fn apply_chat_retention_and_caps(
         max_total,
     )
     .await?;
-    cleanup_chat_dependents(session, now_ms).await
+    if force_dependent_cleanup || expired + room_trimmed + global_trimmed > 0 {
+        cleanup_chat_dependents(session, now_ms).await
+    } else {
+        Ok(Vec::new())
+    }
 }
 
 pub(super) async fn delete_retained_chat_history(

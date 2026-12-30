@@ -7,78 +7,74 @@ impl SpaceInner {
         // Incremental spatial-grid update: only pairs involving moved/joined
         // participants are reevaluated; unchanged pairs keep their link and
         // hysteresis state. Dense u64 pairs avoid per-pair string allocation.
-        let moved_sessions: Vec<String> = self.moved_ids.drain().collect();
-        if moved_sessions.is_empty() {
+        if self.moved_ids.is_empty() {
             return;
         }
-        // A spatial huddle zone can drift without changing the link graph;
-        // scope diffs are rebuilt only when a link or a held zone changed.
         let mut zone_drift = false;
-        for id in &moved_sessions {
-            let (Some(p), Some(prev)) =
-                (self.participants.get(id), self.voice_zones.get(id).copied())
-            else {
+        let mut moved_floor_uids: HashSet<u64> = HashSet::new();
+        let mut removed_uids: HashSet<u64> = HashSet::new();
+        let has_links = !self.links.is_empty();
+        for id in self.moved_ids.drain() {
+            let Some(p) = self.participants.get(&id) else {
                 continue;
             };
-            if zone_for(p.x, p.y, Some(prev)) != prev {
-                zone_drift = true;
-                break;
+            if !zone_drift {
+                if let Some(prev) = self.voice_zones.get(&id).copied() {
+                    if zone_for(p.x, p.y, Some(prev)) != prev {
+                        zone_drift = true;
+                    }
+                }
+            }
+            if self.map.region_of(p.x, p.y).is_none() {
+                moved_floor_uids.insert(p.uid);
+            } else if has_links {
+                removed_uids.insert(p.uid);
             }
         }
-        let moved_uids: HashSet<u64> = moved_sessions
-            .iter()
-            .filter_map(|id| self.participants.get(id).map(|p| p.uid))
-            .collect();
-        // Remove links for identities that left the floor (entered a region
-        // or vanished) — their floor pairs no longer exist.
-        let floor_uids: HashSet<u64> = self
-            .participants
-            .values()
-            .filter(|p| self.map.region_of(p.x, p.y).is_none())
-            .map(|p| p.uid)
-            .collect();
         let mut changed = false;
-        let mut remove_uids: HashSet<u64> = HashSet::new();
-        for uid in &moved_uids {
-            if !floor_uids.contains(uid) {
-                remove_uids.insert(*uid);
-            }
+        if !removed_uids.is_empty() {
+            self.links.retain(|(a, b)| {
+                let drop = removed_uids.contains(a) || removed_uids.contains(b);
+                if drop {
+                    changed = true;
+                    false
+                } else {
+                    true
+                }
+            });
         }
-        // Also purge links whose endpoint is gone (drop_participant already
-        // removes them, but joined/moved transitions are centralized here).
-        self.links.retain(|(a, b)| {
-            let drop = remove_uids.contains(a)
-                || remove_uids.contains(b)
-                || !floor_uids.contains(a)
-                || !floor_uids.contains(b);
-            if drop {
-                changed = true;
-                false
-            } else {
-                true
+        // When every mover is inside a Region, no floor link grid needs to be built.
+        if moved_floor_uids.is_empty() {
+            if changed || zone_drift {
+                self.scopes_dirty = true;
             }
-        });
+            return;
+        }
 
-        let positions: Vec<(u64, f64, f64)> = self
-            .participants
-            .values()
-            .filter(|p| floor_uids.contains(&p.uid))
-            .map(|p| (p.uid, p.x, p.y))
-            .collect();
+        const CONNECT_R_SQ: f64 = CONNECT_R * CONNECT_R;
+        const DROP_R_SQ: f64 = DROP_R * DROP_R;
+        let mut positions: Vec<(u64, f64, f64)> = Vec::with_capacity(self.participants.len());
+        let mut moved_indices: Vec<usize> = Vec::with_capacity(moved_floor_uids.len());
         let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
-        for (i, (_, x, y)) in positions.iter().enumerate() {
-            let cell = (
-                (*x / LINK_GRID_CELL).floor() as i32,
-                (*y / LINK_GRID_CELL).floor() as i32,
-            );
-            grid.entry(cell).or_default().push(i);
-        }
-        for (i, (auid, ax, ay)) in positions.iter().enumerate() {
-            if !moved_uids.contains(auid) {
+        for p in self.participants.values() {
+            if self.map.region_of(p.x, p.y).is_some() {
                 continue;
             }
-            let cx = (*ax / LINK_GRID_CELL).floor() as i32;
-            let cy = (*ay / LINK_GRID_CELL).floor() as i32;
+            let idx = positions.len();
+            positions.push((p.uid, p.x, p.y));
+            if moved_floor_uids.contains(&p.uid) {
+                moved_indices.push(idx);
+            }
+            let cell = (
+                (p.x / LINK_GRID_CELL).floor() as i32,
+                (p.y / LINK_GRID_CELL).floor() as i32,
+            );
+            grid.entry(cell).or_default().push(idx);
+        }
+        for i in moved_indices {
+            let (auid, ax, ay) = positions[i];
+            let cx = (ax / LINK_GRID_CELL).floor() as i32;
+            let cy = (ay / LINK_GRID_CELL).floor() as i32;
             for dy in -2..=2 {
                 for dx in -2..=2 {
                     if let Some(bucket) = grid.get(&(cx + dx, cy + dy)) {
@@ -86,18 +82,24 @@ impl SpaceInner {
                             if j == i {
                                 continue;
                             }
-                            let (buid, bx, by) = &positions[j];
-                            if moved_uids.contains(buid) && j < i {
+                            let (buid, bx, by) = positions[j];
+                            if moved_floor_uids.contains(&buid) && j < i {
                                 continue; // pair of two movers handled once
                             }
-                            let d = (ax - bx).hypot(ay - by);
+                            let pdx = ax - bx;
+                            let pdy = ay - by;
+                            let d_sq = pdx * pdx + pdy * pdy;
                             let pair = if auid < buid {
-                                (*auid, *buid)
+                                (auid, buid)
                             } else {
-                                (*buid, *auid)
+                                (buid, auid)
                             };
                             let existed = self.links.contains(&pair);
-                            let active = if existed { d < DROP_R } else { d < CONNECT_R };
+                            let active = if existed {
+                                d_sq < DROP_R_SQ
+                            } else {
+                                d_sq < CONNECT_R_SQ
+                            };
                             if active && !existed {
                                 self.links.insert(pair);
                                 changed = true;

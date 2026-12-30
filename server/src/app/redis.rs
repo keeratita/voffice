@@ -454,11 +454,14 @@ fn read_line<R: BufRead>(reader: &mut R) -> Result<String, RedisFailure> {
     }
 }
 
-/// Cloneable synchronous Redis client with one auto-reconnecting connection.
+const MAX_IDLE_CONNS: usize = 8;
+
+/// Cloneable synchronous Redis client backed by a small bounded idle pool so
+/// concurrent requests do not serialize socket I/O behind one mutex.
 #[derive(Clone)]
 pub struct RedisClient {
     endpoint: Endpoint,
-    conn: Arc<Mutex<Option<RedisConn>>>,
+    idle: Arc<Mutex<Vec<RedisConn>>>,
     /// Short circuit-breaker window after a transport failure so optional
     /// Redis degradation never stalls every auth request on reconnect timeouts.
     down_until: Arc<Mutex<Option<Instant>>>,
@@ -484,7 +487,7 @@ impl RedisClient {
         let endpoint = parse_endpoint(&settings.url).map_err(StoreError::Load)?;
         let client = Self {
             endpoint,
-            conn: Arc::new(Mutex::new(None)),
+            idle: Arc::new(Mutex::new(Vec::new())),
             down_until: Arc::new(Mutex::new(None)),
             last_command_error_log: Arc::new(Mutex::new(None)),
             prefix: settings.prefix.clone(),
@@ -507,7 +510,7 @@ impl RedisClient {
                 password: None,
                 db: 0,
             },
-            conn: Arc::new(Mutex::new(None)),
+            idle: Arc::new(Mutex::new(Vec::new())),
             down_until: Arc::new(Mutex::new(None)),
             last_command_error_log: Arc::new(Mutex::new(None)),
             prefix: format!("{prefix}:"),
@@ -592,42 +595,43 @@ impl RedisClient {
         if self.is_circuit_open() {
             return Err(StoreError::Db("redis temporarily unavailable".into()));
         }
-        let mut guard = self
-            .conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Re-check after queueing behind the single connection so concurrent
-        // waiters fail fast once one request has tripped the breaker.
-        if self.is_circuit_open() {
-            return Err(StoreError::Db("redis temporarily unavailable".into()));
-        }
         for attempt in 0..2 {
-            if guard.is_none() {
+            let mut conn = {
+                let mut pool = self
+                    .idle
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                pool.pop()
+            };
+            if conn.is_none() {
+                if self.is_circuit_open() {
+                    return Err(StoreError::Db("redis temporarily unavailable".into()));
+                }
                 match RedisConn::connect(&self.endpoint) {
-                    Ok(conn) => *guard = Some(conn),
+                    Ok(fresh) => conn = Some(fresh),
                     Err(err) => {
-                        *guard = None;
                         self.mark_down(&err);
                         return Err(StoreError::Db(format!("redis connect: {err}")));
                     }
                 }
             }
-            match guard.as_mut().expect("connected").command(args) {
+            let mut conn = conn.expect("connected");
+            match conn.command(args) {
                 Ok(RedisReply::Error(err)) => {
+                    self.return_conn(conn);
                     self.mark_up();
                     self.note_command_error(&err);
                     return Err(StoreError::Db(format!("redis error: {err}")));
                 }
                 Ok(reply) => {
+                    self.return_conn(conn);
                     self.mark_up();
                     return Ok(reply);
                 }
                 Err(err) if attempt == 0 => {
-                    *guard = None;
-                    let _ = err; // retry once on a fresh connection
+                    let _ = err; // drop broken socket and retry once on a fresh connection
                 }
                 Err(err) => {
-                    *guard = None;
                     self.mark_down(&err);
                     return Err(StoreError::Db(format!("redis request: {err}")));
                 }
@@ -637,6 +641,16 @@ impl RedisClient {
         Err(StoreError::Db(
             "redis request failed after reconnect".into(),
         ))
+    }
+
+    fn return_conn(&self, conn: RedisConn) {
+        let mut pool = self
+            .idle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if pool.len() < MAX_IDLE_CONNS {
+            pool.push(conn);
+        }
     }
 
     pub fn ping(&self) -> Result<(), StoreError> {

@@ -14,7 +14,6 @@ import {
   fetchMetrics,
   INVITE,
   metricWindow,
-  postJson,
   ROOT,
   startServer,
   summarize,
@@ -117,14 +116,23 @@ async function main(): Promise<void> {
         Array.from({ length: Math.min(batch, clients - base) }, async (_, offset) => {
           const i = base + offset;
           const username = `soak${String(i).padStart(4, "0")}`;
-          const res = await postJson(server.baseUrl, "/signup", {
-            invite: INVITE,
-            username,
-            password: "Soak-pass-123",
-            displayName: `Soak ${i}`,
+          // Signup throttles per source IP (10/10s); use distinct synthetic
+          // X-Forwarded-For hops like soak40.ts (loopback harness only).
+          const response = await fetch(`${server.baseUrl}/signup`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": `10.78.${Math.floor(i / 250)}.${(i % 250) + 1}`,
+            },
+            body: JSON.stringify({
+              invite: INVITE,
+              username,
+              password: "Soak-pass-123",
+              displayName: `Soak ${i}`,
+            }),
           });
-          if (res.status !== 200) throw new Error(`signup ${username}: ${res.status}`);
-          const cookie = cookiePair(res.cookie);
+          if (response.status !== 200) throw new Error(`signup ${username}: ${response.status}`);
+          const cookie = cookiePair(response.headers.get("set-cookie") ?? undefined);
           if (!cookie) throw new Error(`signup ${username}: no cookie`);
           return { username, cookie };
         })

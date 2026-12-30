@@ -534,6 +534,12 @@ impl Db {
         let max_total = self
             .max_chat_history_total
             .load(std::sync::atomic::Ordering::Relaxed);
+        let append_seq = self
+            .chat_appends
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // Sweep orphaned uploads/reactions periodically even when no chat row
+        // expired or trimmed, avoiding full NOT EXISTS scans on every insert.
+        let force_dependent_cleanup = append_seq.is_multiple_of(64);
         let cap_channel = row.channel.clone();
         let cap_room = row.room.clone();
         let (inserted, swept) = self.write(move |session| async move {
@@ -620,9 +626,15 @@ impl Db {
                     )
                     .await?;
             }
-            let swept =
-                apply_chat_retention_and_caps(&session, &cap_channel, &cap_room, now_ms, max_total)
-                    .await?;
+            let swept = apply_chat_retention_and_caps(
+                &session,
+                &cap_channel,
+                &cap_room,
+                now_ms,
+                max_total,
+                force_dependent_cleanup,
+            )
+            .await?;
             Ok((true, swept))
         })?;
         if inserted {

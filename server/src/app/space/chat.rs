@@ -1193,13 +1193,6 @@ impl SpaceInner {
             thread_key,
         }
     }
-
-    /// On join, push the participant's persisted `Messages` inbox summary
-    /// (World Chat `Everyone` is no longer used; Region RAM catch-up pages are pushed
-    /// by `push_scope_diffs`).
-    pub(super) fn push_recent_history(&mut self, session_id: &str) {
-        let _ = self.handle_dm_threads(session_id.to_string());
-    }
 }
 
 impl SpaceHandle {

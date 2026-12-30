@@ -178,6 +178,13 @@ impl SpaceInner {
     }
 
     pub(super) fn roles_payload(&self) -> RolesPayload {
+        self.roles_payload_with(&HashMap::new())
+    }
+
+    pub(super) fn roles_payload_with(
+        &self,
+        preloaded: &HashMap<String, (String, String)>,
+    ) -> RolesPayload {
         let mut rows: Vec<RoleWire> = self
             .moderators
             .iter()
@@ -190,6 +197,13 @@ impl SpaceInner {
                             hue: p.hue.clone(),
                         };
                     }
+                }
+                if let Some((name, hue)) = preloaded.get(username) {
+                    return RoleWire {
+                        username: username.clone(),
+                        name: name.clone(),
+                        hue: hue.clone(),
+                    };
                 }
                 match self.db.get_account(username) {
                     Ok(Some(acct)) => RoleWire {
@@ -296,6 +310,7 @@ impl SpaceInner {
                         return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_SAVE_ROLE));
                     }
                     self.moderators.insert(target.clone());
+                    self.snapshot_dirty = true;
                     for p in self.participants.values_mut() {
                         if p.username == target {
                             p.is_moderator = true;
@@ -328,6 +343,7 @@ impl SpaceInner {
                     return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_REVOKE_ROLE));
                 }
                 self.moderators.remove(&target);
+                self.snapshot_dirty = true;
                 for p in self.participants.values_mut() {
                     if p.username == target {
                         p.is_moderator = false;

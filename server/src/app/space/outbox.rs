@@ -583,4 +583,5 @@ pub(super) struct SpaceSnapshot {
     pub(super) occupancy: HashMap<String, usize>,
     pub(super) banned: HashSet<String>,
     pub(super) online_usernames: HashSet<String>,
+    pub(super) moderators: Vec<String>,
 }

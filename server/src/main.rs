@@ -69,6 +69,26 @@ fn embedded_bytes(data: std::borrow::Cow<'static, [u8]>) -> axum::body::Bytes {
     }
 }
 
+fn static_cache_control(served_name: &str) -> &'static str {
+    if served_name == "index.html" || served_name.ends_with("manifest.json") {
+        return "no-cache";
+    }
+    // Root-level Angular build outputs carry content hashes (e.g. main-HASH.js).
+    if !served_name.contains('/') {
+        if let Some(stem) = served_name
+            .strip_suffix(".js")
+            .or_else(|| served_name.strip_suffix(".css"))
+        {
+            if let Some((_, hash)) = stem.rsplit_once('-') {
+                if hash.len() >= 8 && hash.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                    return "public, max-age=31536000, immutable";
+                }
+            }
+        }
+    }
+    "public, max-age=3600"
+}
+
 async fn static_file(path: Option<axum::extract::Path<String>>) -> impl IntoResponse {
     let name = match path {
         Some(p) => p.0.trim_start_matches('/').to_string(),
@@ -98,6 +118,14 @@ async fn static_file(path: Option<axum::extract::Path<String>>) -> impl IntoResp
                     }),
                 ),
                 (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (
+                    axum::http::header::CACHE_CONTROL,
+                    static_cache_control(if served_name == "index.html" && name != "index.html" {
+                        "index.html"
+                    } else {
+                        &name
+                    }),
+                ),
             ],
             embedded_bytes(f.data),
         )
@@ -122,6 +150,7 @@ async fn font_file(axum::extract::Path(path): axum::extract::Path<String>) -> im
             [
                 (axum::http::header::CONTENT_TYPE, content_type(&path)),
                 (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (axum::http::header::CACHE_CONTROL, "public, max-age=604800"),
             ],
             embedded_bytes(f.data),
         )
@@ -165,7 +194,11 @@ async fn readyz(State(state): State<AppState>) -> impl IntoResponse {
 }
 
 fn app(state: AppState) -> Router {
-    Router::new()
+    let probes = Router::new()
+        .route("/healthz", get(healthz))
+        .route("/readyz", get(readyz))
+        .route("/metrics", get(metricsz));
+    let traced = Router::new()
         .route("/", get(static_file))
         .route("/assets/{*path}", get(static_file))
         .route("/fonts/{*path}", get(font_file))
@@ -183,9 +216,6 @@ fn app(state: AppState) -> Router {
         .route_layer(axum::extract::DefaultBodyLimit::max(
             voffice_server::maps::MAX_SPEC_BYTES + 8192,
         ))
-        .route("/healthz", get(healthz))
-        .route("/readyz", get(readyz))
-        .route("/metrics", get(metricsz))
         .route("/signout", post(auth::signout))
         .route("/signup", post(auth::signup_http))
         .route("/login", post(auth::login_http))
@@ -237,12 +267,14 @@ fn app(state: AppState) -> Router {
                 ws::ws_guard,
             )),
         )
+        .layer(TraceLayer::new_for_http())
+        .fallback(static_fallback);
+    traced
+        .merge(probes)
         .route_layer(axum::middleware::from_fn(
             voffice_server::http_gzip::api_gzip,
         ))
         .route_layer(axum::middleware::from_fn(referrer_policy))
-        .layer(TraceLayer::new_for_http())
-        .fallback(static_fallback)
         .with_state(state)
 }
 

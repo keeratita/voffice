@@ -257,6 +257,27 @@ fn font_assets_get_browser_friendly_content_types() {
     assert_eq!(content_type("TA 8 bit.ttf"), "font/ttf");
 }
 
+#[test]
+fn static_cache_control_marks_hashed_chunks_immutable_and_html_no_cache() {
+    assert_eq!(static_cache_control("index.html"), "no-cache");
+    assert_eq!(
+        static_cache_control("assets/baked/manifest.json"),
+        "no-cache"
+    );
+    assert_eq!(
+        static_cache_control("main-762HUN4Q.js"),
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(
+        static_cache_control("styles-UDTSX5DY.css"),
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(
+        static_cache_control("assets/sprites/desk.png"),
+        "public, max-age=3600"
+    );
+}
+
 #[tokio::test]
 async fn static_index_is_served() {
     let req = axum::http::Request::builder()

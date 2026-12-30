@@ -12,11 +12,25 @@ impl SpaceInner {
         let m: MovePayload = frame
             .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOVE))?;
+        self.handle_move_fields(id, m.x, m.y, &m.dir, m.run, &m.seat, now)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn handle_move_fields(
+        &mut self,
+        id: &str,
+        x: f64,
+        y: f64,
+        dir: &str,
+        run: bool,
+        seat_raw: &str,
+        now: u64,
+    ) -> Result<(), ErrorPayload> {
         // Validate an optional seat reference before rate/position work so
         // a seat-only change survives move-rate coalescing and invalid seat ids
         // never strand a local seated pose (typed resync + authoritative
         // presence seat back to the client).
-        let seat_req = m.seat.trim();
+        let seat_req = seat_raw.trim();
         if seat_req.len() > SEAT_ID_MAX
             || seat_req
                 .bytes()
@@ -30,13 +44,13 @@ impl SpaceInner {
                 self.invalid_seat_resync(id);
                 return Ok(());
             };
-            if !m.x.is_finite() || !m.y.is_finite() {
+            if !x.is_finite() || !y.is_finite() {
                 self.resync(id);
                 return Ok(());
             }
-            let near = (m.x - seat.sx)
-                .hypot(m.y - seat.sy)
-                .min((m.x - seat.stand_x).hypot(m.y - seat.stand_y));
+            let near = (x - seat.sx)
+                .hypot(y - seat.sy)
+                .min((x - seat.stand_x).hypot(y - seat.stand_y));
             if near > SEAT_PROXIMITY_R {
                 self.invalid_seat_resync(id);
                 return Ok(());
@@ -61,15 +75,11 @@ impl SpaceInner {
             }
             return Ok(());
         }
-        if !m.x.is_finite()
-            || !m.y.is_finite()
-            || !self.map.in_bounds(m.x, m.y)
-            || self.blocked(m.x, m.y)
-        {
+        if !x.is_finite() || !y.is_finite() || !self.map.in_bounds(x, y) || self.blocked(x, y) {
             self.resync(id);
             return Ok(());
         }
-        let new_region = self.map.region_of(m.x, m.y);
+        let new_region = self.map.region_of(x, y);
         let new_region_id = new_region.map(|r| r.id.as_str());
         let (px, py, last_at, move_budget, is_guest) = {
             let p = self.participants.get(id).unwrap();
@@ -86,7 +96,7 @@ impl SpaceInner {
             }
             (p.x, p.y, p.last_move_at, p.move_budget, p.is_guest)
         };
-        let dist = (m.x - px).hypot(m.y - py);
+        let dist = (x - px).hypot(y - py);
         let mut next_budget = move_budget;
         if dist > 0.0 {
             let dt = now.saturating_sub(last_at).max(1) as f64;
@@ -97,7 +107,7 @@ impl SpaceInner {
             if dist > TELEPORT_PX || dist > elapsed_allowance.max(MOVE_FRAME_STEP_MAX_PX) {
                 tracing::debug!(
                     sid = %mask_name(&self.pepper, id),
-                    from_x = px, from_y = py, to_x = m.x, to_y = m.y,
+                    from_x = px, from_y = py, to_x = x, to_y = y,
                     dist, dt, speed = dist / dt,
                     "move rejected (teleport or speed)"
                 );
@@ -113,7 +123,7 @@ impl SpaceInner {
             if dist > available {
                 tracing::debug!(
                     sid = %mask_name(&self.pepper, id),
-                    from_x = px, from_y = py, to_x = m.x, to_y = m.y,
+                    from_x = px, from_y = py, to_x = x, to_y = y,
                     dist, dt, available,
                     "move rejected (speed budget)"
                 );
@@ -124,10 +134,10 @@ impl SpaceInner {
             // Swept collision: endpoint-only checks let a crafted client hop
             // across a thin wall. Domain helper samples every <=5px (< collider
             // radius/2) along the segment so no wall slab/corner can be tunneled.
-            if swept_blocked(px, py, m.x, m.y, SWEEP_STEP, |sx, sy| self.blocked(sx, sy)) {
+            if swept_blocked(px, py, x, y, SWEEP_STEP, |sx, sy| self.blocked(sx, sy)) {
                 tracing::debug!(
                     sid = %mask_name(&self.pepper, id),
-                    from_x = px, from_y = py, to_x = m.x, to_y = m.y,
+                    from_x = px, from_y = py, to_x = x, to_y = y,
                     "move rejected (swept wall)"
                 );
                 self.resync(id);
@@ -172,12 +182,13 @@ impl SpaceInner {
         }
         {
             let p = self.participants.get_mut(id).unwrap();
-            p.x = m.x;
-            p.y = m.y;
-            if m.dir == "left" || m.dir == "right" {
-                p.dir = m.dir;
+            p.x = x;
+            p.y = y;
+            if (dir == "left" || dir == "right") && p.dir != dir {
+                p.dir.clear();
+                p.dir.push_str(dir);
             }
-            p.run = m.run;
+            p.run = run;
             if seat_changed {
                 p.seat.clear();
                 p.seat.push_str(seat_req);
@@ -193,9 +204,9 @@ impl SpaceInner {
             p.dirty = true;
             if !is_guest {
                 if let Some(pos) = self.last_positions.get_mut(&p.username) {
-                    *pos = (m.x, m.y);
+                    *pos = (x, y);
                 } else {
-                    self.last_positions.insert(p.username.clone(), (m.x, m.y));
+                    self.last_positions.insert(p.username.clone(), (x, y));
                 }
             }
         }

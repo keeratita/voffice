@@ -6,140 +6,140 @@
   "updateCommand": "node scripts/preview_digests.mjs --update",
   "files": {
     "stack-decor-1x.png": {
-      "sha256": "be0dafcaab0623661b40c7931f3c9a483c08e8a79e584221b5cef32cde59e8db",
-      "bytes": 65286,
+      "sha256": "cee2b4233d43def88fc19543f12aee0ba37a90bbdec6c1ee62ef5a86b6ed375f",
+      "bytes": 65662,
       "width": 1180,
       "height": 820
     },
     "stack-decor-2x.png": {
-      "sha256": "0004aea6b5b9639d8829c750bae2dba17ea2e85c17322d12e6bdf1b640d5f438",
-      "bytes": 128314,
+      "sha256": "d1646ad389e6c0e98e87789353d0ac03e5c6f0d011ab5ef446ba9129b423a05d",
+      "bytes": 133568,
       "width": 2360,
       "height": 1640
     },
     "stack-map-1x.png": {
-      "sha256": "9ebd26655b16e9344f13f3b722899616441b6cfaa6662586cf22cf3a32b5ca8b",
-      "bytes": 495439,
+      "sha256": "35528e5efe939ee4ef321156abf1f935def903ca4511a73df3744752bf8c1469",
+      "bytes": 518127,
       "width": 2576,
       "height": 1449
     },
     "stack-map-booth-3x.png": {
-      "sha256": "3c10cbfeb028eefdaa24a5536cafcba2d11383f114d316bd76dd397f29bf6a49",
-      "bytes": 19967,
+      "sha256": "54ac772bb5aaaaa0a2a621fbc4478771dd24a95158b8f01204c5a2b5a326f26a",
+      "bytes": 21191,
       "width": 705,
       "height": 678
     },
     "stack-map-coffee-communal-2x.png": {
-      "sha256": "2056c9b4f36f7cd97c1674709c4218243d1461f269de951dab86aa51834f68f0",
-      "bytes": 38891,
+      "sha256": "193fca7069aed313ebd3b140f1089fd1c6533e8635db9b68678d61abeca3379b",
+      "bytes": 39377,
       "width": 1600,
       "height": 600
     },
     "stack-map-coffee-counter-3x.png": {
-      "sha256": "3dc2f5c30893da059c707192d5ce160fac58604f33a049602df6e7d84ae83c67",
-      "bytes": 90119,
+      "sha256": "bb249f7b9ada1e0bb014b3dc1966100f99b6a726f75aa929fecd7a73b985e166",
+      "bytes": 93802,
       "width": 2376,
       "height": 1140
     },
     "stack-map-coffee-lounge-2x.png": {
-      "sha256": "c7ca76f068202331d253d07c82fe0c6e79c6ebf0d250d9aba06381afbe69a2d8",
-      "bytes": 53837,
+      "sha256": "78316cb4cf72d0cf8797f99054802ff44eb0cb1760e774f026f78dd5effdad82",
+      "bytes": 55259,
       "width": 1640,
       "height": 740
     },
     "stack-map-coffee-upper-2x.png": {
-      "sha256": "015e403b723cbe3ce79aa5893da18653527cc10bb59272118eefd0759166ed07",
-      "bytes": 41626,
+      "sha256": "6640d1f04a7d58aa1ec956a48708ccea9afcc7445232c91f66f87b644888c0e3",
+      "bytes": 42392,
       "width": 1550,
       "height": 640
     },
     "stack-map-door-2x.png": {
-      "sha256": "c0a2e3fd256504eba80b2c332c198c9629c4797b918b68283b151d1b4d16b923",
-      "bytes": 57519,
+      "sha256": "2ce72de6f694afe7cffb5b3d64b8686e80ad42b71dd015ebab067c2bada48c23",
+      "bytes": 59426,
       "width": 1720,
       "height": 700
     },
     "stack-map-large-2x.png": {
-      "sha256": "08d1f7062c7c09967b06a89893a6fae7b57d192f9b5b4450f722f3413cb6a20e",
-      "bytes": 37833,
+      "sha256": "f5547f59dc347cdd239bc4c0d6a5aa57a9e8ce74969d89fb7d050eb52a768ac5",
+      "bytes": 39782,
       "width": 1220,
       "height": 776
     },
     "stack-map-lobby-2x.png": {
-      "sha256": "6e327510402f01e2e84fbb20fd259d3362fee44687af0f3acebd51a19f5f2f7f",
-      "bytes": 28104,
+      "sha256": "36edf4e6f3c90ab744d7bbe61b0efacca02b769928bed095d6590f290239a47a",
+      "bytes": 28457,
       "width": 960,
       "height": 720
     },
     "stack-map-meeting-2x.png": {
-      "sha256": "2cbf30cdd3bfbe517149b96f98bd0c0dcd415b81014e094a1e077b49cc39ca78",
-      "bytes": 17603,
+      "sha256": "430f1c7b65302ecdd6c361f235dfcccab2f395988733e4e591fdf8cb3af511f6",
+      "bytes": 18608,
       "width": 660,
       "height": 564
     },
     "stack-map-meetings-core-2x.png": {
-      "sha256": "4e980fd66e3178c58c3b4e0e0ee49eb6713bd49b31728b119e8fafd1f90eef9d",
-      "bytes": 65471,
+      "sha256": "b1116f7f5de4c40a1a77a723a5a41f821d5f8f6088f83e64fab2f36f9107c973",
+      "bytes": 68710,
       "width": 1300,
       "height": 1028
     },
     "stack-map-north-commons-2x.png": {
-      "sha256": "4368efb0b03d44f18bb58de08db9ed5db4b7b4b4c42ae80321993252eec8a2ff",
-      "bytes": 37694,
+      "sha256": "4750bd82d2f19c557e5cb6f16dc34e4c4cc69e11b7034326373da165f174e625",
+      "bytes": 38193,
       "width": 1210,
       "height": 700
     },
     "stack-map-office-approach-2x.png": {
-      "sha256": "44f441fa8cb428c79a6f501cbaed9a954b5030a247d25125e103ca0a10ed6fa4",
-      "bytes": 52857,
+      "sha256": "c9e911eb0c54200f5e8bab0ade201d5bee21ec98ea11c12a5843eb283056fb05",
+      "bytes": 56731,
       "width": 1520,
       "height": 720
     },
     "stack-map-office-central-2x.png": {
-      "sha256": "f20e5d8db5928662ee5d19a50a90309e541e6d5a567e6a0522fb75215dafa5d3",
-      "bytes": 51299,
+      "sha256": "053ee71604e4dd66321211609c4a4838b1035e27fd9521ff65b25f0d82207b9a",
+      "bytes": 52169,
       "width": 1280,
       "height": 720
     },
     "stack-map-office-high-tables-2x.png": {
-      "sha256": "152245ab04e88f309e9356be731b5bdcf26c4eaec891df8f6b7045ec7d571f2c",
-      "bytes": 31736,
+      "sha256": "e514365f39261eec4c14e7d2b64b7cc9413b02d1e26c60bec51c4e41d74544b6",
+      "bytes": 33117,
       "width": 1000,
       "height": 660
     },
     "stack-map-office-south-lounge-2x.png": {
-      "sha256": "82097359745ce6b6aa4726bfbebe229455974262eb873a5ddd77cfa91d2f3e27",
-      "bytes": 32712,
+      "sha256": "cc1b26ad3684a1f85b4ae406bc9c2c755f2fd2131fa8e1a3922b48cf568f734a",
+      "bytes": 36140,
       "width": 1040,
       "height": 710
     },
     "stack-map-office-south-street-2x.png": {
-      "sha256": "9f219482a0fe62557ba54eee589c94cb05f61a8cd48d8c1b771cfaf60f5b65cc",
-      "bytes": 84395,
+      "sha256": "79b929d8b11798cf1271ddf07be5221c377c77d2b15e2727c62bdcea7f0f3c28",
+      "bytes": 92984,
       "width": 2700,
       "height": 800
     },
     "stack-map-pod-3x.png": {
-      "sha256": "271187e2772008b95ec8d2518ce9c4ef8237732ed61069792c3a239d1177c456",
-      "bytes": 15092,
+      "sha256": "8266810029c85c14acd54456a24ac90e24571128c371af9f48a8f330ddd36ecc",
+      "bytes": 15852,
       "width": 615,
       "height": 585
     },
     "stack-map-pod-bank-east-2x.png": {
-      "sha256": "8013a35a7ad47aeb98d03b60d1e8d7d894af3a764137b539d2d5501123032403",
-      "bytes": 88739,
+      "sha256": "0826268f1748a56d87b7d0403cf5ff1e0af60be71dccaea63bea8b046e247321",
+      "bytes": 95593,
       "width": 1070,
       "height": 1440
     },
     "stack-map-pod-bank-west-2x.png": {
-      "sha256": "f95b311d5658b891fa8d230bb4b049503da83cda26998477a8dbe9010105be60",
-      "bytes": 88975,
+      "sha256": "8703c4db8aebaf8f42a0ae411517b9126578c4e9ff70256adb05a404fdeb6e53",
+      "bytes": 95638,
       "width": 1070,
       "height": 1440
     },
     "stack-map-pods-2x.png": {
-      "sha256": "1ef84dae91c896972a211aeff4edd736bbc28fa267fc4a5d34d51bbc891959a4",
-      "bytes": 23768,
+      "sha256": "86dc12bc91460a2d27bb072ee5d9de117841fc12ce9b7e9cda0938735e1ece90",
+      "bytes": 24981,
       "width": 480,
       "height": 740
     }

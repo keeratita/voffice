@@ -197,8 +197,27 @@ function buildSofaVolume(w: number, l: number, ramp: Ramp): BuiltVolume {
     box(b, 2, 3, 10, w - 3, 10, 23, ramp.main);
     box(b, 2, 3, 10, w - 3, 5, 24, ramp.front);
     box(b, 3, 3, 24, w - 4, 9, 25, ramp.hi);
-    box(b, 4, 4, 26, w - 5, 8, 26, ramp.hi);
-    // Centre backrest seam and four subtle tufted button pips (office-example2 inspired).
+    box(b, 5, 4, 26, w - 6, 8, 26, ramp.hi);
+    // Upholstered rear shell (y=3): wood/brass lower apron rail, framed twin
+    // back panels with vertical side piping, centre seam and lumbar tuck.
+    box(b, 2, 3, 3, w - 3, 4, 5, "woodDark");
+    box(b, 3, 3, 4, w - 4, 3, 4, "woodFront");
+    box(b, 4, 3, 3, w - 5, 3, 3, "brass");
+    box(b, 2, 3, 6, w - 3, 3, 23, ramp.front);
+    box(b, 2, 3, 10, w - 3, 3, 10, ramp.dark); // lower lumbar seam
+    box(b, 6, 3, 11, mid - 3, 3, 21, ramp.main);
+    box(b, mid + 2, 3, 11, w - 7, 3, 21, ramp.main);
+    box(b, mid - 1, 3, 6, mid, 3, 24, ramp.dark); // rear centre split seam
+    box(b, 5, 3, 6, 5, 3, 23, ramp.dark); // left arm/back seam
+    box(b, w - 6, 3, 6, w - 6, 3, 23, ramp.dark); // right arm/back seam
+    box(b, 4, 3, 22, w - 5, 3, 22, ramp.dark); // upper welt shadow
+    box(b, 4, 3, 23, w - 5, 3, 23, ramp.hi); // upper welt highlight
+    // Rear stitched button pips on each back panel for north-facing views.
+    for (const bx of [Math.floor(mid / 2), mid + Math.floor(mid / 2) - 1] as const) {
+      box(b, bx, 3, 16, bx + 1, 3, 17, ramp.dark);
+      box(b, bx, 3, 18, bx + 1, 3, 18, ramp.hi);
+    }
+    // Centre backrest seam and four subtle tufted button pips on the front.
     box(b, mid - 1, 4, 12, mid, 10, 25, ramp.front);
     for (const bx of [16, 32, w - 33, w - 17] as const) {
       box(b, bx, 10, 18, bx + 1, 10, 19, ramp.dark);
@@ -227,7 +246,21 @@ function buildArmchair(w: number, l: number, ramp: Ramp): BuiltVolume {
     box(b, 2, 3, 10, w - 3, 9, 20, ramp.main);
     box(b, 2, 3, 10, w - 3, 5, 21, ramp.front);
     box(b, 3, 3, 21, w - 4, 8, 22, ramp.hi);
-    box(b, 4, 4, 23, w - 5, 7, 23, ramp.hi);
+    box(b, 5, 4, 23, w - 6, 7, 23, ramp.hi);
+    // Upholstered rear shell (y=3): wood/brass lower apron rail, side piping,
+    // inset lumbar cushion panel and upper welt crest.
+    box(b, 2, 3, 3, w - 3, 4, 5, "woodDark");
+    box(b, 3, 3, 4, w - 4, 3, 4, "woodFront");
+    box(b, 4, 3, 3, w - 5, 3, 3, "brass");
+    box(b, 2, 3, 6, w - 3, 3, 20, ramp.front);
+    box(b, 2, 3, 9, w - 3, 3, 9, ramp.dark);
+    box(b, 7, 3, 10, w - 8, 3, 18, ramp.main);
+    box(b, 6, 3, 6, 6, 3, 20, ramp.dark);
+    box(b, w - 7, 3, 6, w - 7, 3, 20, ramp.dark);
+    box(b, 5, 3, 19, w - 6, 3, 19, ramp.dark);
+    box(b, 5, 3, 20, w - 6, 3, 20, ramp.hi);
+    const rmid = Math.floor(w / 2);
+    box(b, rmid - 1, 3, 10, rmid, 3, 18, ramp.dark); // crisp vertical stitch
     for (const bx of [12, w - 14] as const) {
       box(b, bx, 9, 16, bx + 1, 9, 17, ramp.dark);
       box(b, bx, 9, 18, bx + 1, 9, 18, ramp.hi);
@@ -432,6 +465,16 @@ function buildMonitor(): BuiltVolume {
     box(b, 10, 2, 5, 13, 5, 6, "metal");
     box(b, 0, 0, 5, 23, 3, 17, "ink");
     box(b, 1, 1, 6, 22, 3, 16, "inkDark");
+    // Rear casing (y=0): bevelled dark panel, vents, VESA collar & emblem.
+    box(b, 2, 0, 16, 21, 0, 16, "metalDark");
+    box(b, 2, 0, 6, 21, 0, 6, "metalDark");
+    box(b, 2, 0, 7, 21, 0, 15, "coffeeDark");
+    box(b, 4, 0, 14, 9, 0, 14, "inkDark");
+    box(b, 14, 0, 14, 19, 0, 14, "inkDark");
+    box(b, 11, 0, 13, 12, 0, 13, "metalHi");
+    box(b, 9, 0, 7, 14, 0, 10, "metalDark");
+    box(b, 10, 0, 8, 13, 0, 9, "metal");
+    box(b, 11, 0, 5, 12, 0, 6, "inkDark");
     box(b, 2, 3, 7, 21, 3, 15, "screen");
     // Spreadsheet-style window content (front plane y=3).
     box(b, 3, 3, 14, 20, 3, 15, "screenGlow", true);
@@ -453,6 +496,16 @@ function buildMonitorWide(): BuiltVolume {
     box(b, 15, 3, 2, 18, 5, 4, "metalDark");
     box(b, 15, 2, 4, 18, 5, 5, "metal");
     box(b, 0, 0, 5, 33, 2, 16, "ink");
+    // Rear casing (y=0): brushed bezel lips, split vents, VESA hub & emblem.
+    box(b, 2, 0, 15, 31, 0, 15, "metalDark");
+    box(b, 2, 0, 6, 31, 0, 6, "metalDark");
+    box(b, 2, 0, 7, 31, 0, 14, "coffeeDark");
+    box(b, 5, 0, 13, 12, 0, 13, "inkDark");
+    box(b, 21, 0, 13, 28, 0, 13, "inkDark");
+    box(b, 16, 0, 12, 17, 0, 12, "metalHi");
+    box(b, 14, 0, 7, 19, 0, 10, "metalDark");
+    box(b, 15, 0, 8, 18, 0, 9, "metal");
+    box(b, 16, 0, 5, 17, 0, 6, "inkDark");
     box(b, 1, 2, 6, 32, 2, 15, "screen");
     // Editor pane left, chart/widget pane right.
     box(b, 2, 2, 14, 18, 2, 5, "blueDark");
@@ -482,6 +535,13 @@ function buildMonitorDual(): BuiltVolume {
     box(b, 17, 4, 7, 26, 5, 8, "metal");
     // Left screen.
     box(b, 0, 0, 4, 20, 2, 17, "ink");
+    box(b, 2, 0, 16, 18, 0, 16, "metalDark");
+    box(b, 2, 0, 5, 18, 0, 5, "metalDark");
+    box(b, 2, 0, 6, 18, 0, 15, "coffeeDark");
+    box(b, 4, 0, 14, 16, 0, 14, "inkDark");
+    box(b, 9, 0, 12, 11, 0, 12, "metalHi");
+    box(b, 8, 0, 7, 12, 0, 10, "metalDark");
+    box(b, 9, 0, 8, 11, 0, 9, "metal");
     box(b, 1, 2, 5, 19, 2, 16, "screen");
     box(b, 2, 2, 15, 18, 2, 16, "blueDark");
     box(b, 3, 2, 15, 9, 2, 15, "screenGlow", true);
@@ -491,6 +551,13 @@ function buildMonitorDual(): BuiltVolume {
     box(b, 3, 2, 7, 18, 2, 7, "blueFront");
     // Right screen (slightly taller).
     box(b, 23, 0, 5, 43, 3, 18, "ink");
+    box(b, 25, 0, 17, 41, 0, 17, "metalDark");
+    box(b, 25, 0, 6, 41, 0, 6, "metalDark");
+    box(b, 25, 0, 7, 41, 0, 16, "coffeeDark");
+    box(b, 27, 0, 15, 39, 0, 15, "inkDark");
+    box(b, 32, 0, 13, 34, 0, 13, "metalHi");
+    box(b, 31, 0, 8, 35, 0, 11, "metalDark");
+    box(b, 32, 0, 9, 34, 0, 10, "metal");
     box(b, 24, 3, 6, 42, 3, 17, "screen");
     box(b, 25, 3, 16, 41, 3, 17, "screenGlow", true);
     box(b, 25, 3, 14, 34, 3, 14, "blueDark");
@@ -511,6 +578,16 @@ function buildAllInOne(): BuiltVolume {
     box(b, 11, 3, 2, 16, 5, 4, "metalDark");
     box(b, 11, 2, 4, 16, 5, 5, "metal");
     box(b, 0, 0, 5, 27, 2, 21, "metal");
+    // Rear brushed shell (y=0): top sheen, exhaust slit, emblem, hinge & I/O.
+    box(b, 2, 0, 20, 25, 0, 20, "metalHi");
+    box(b, 8, 0, 19, 19, 0, 19, "metalDark");
+    box(b, 2, 0, 6, 25, 0, 6, "metalDark");
+    box(b, 12, 0, 14, 15, 0, 16, "paper");
+    box(b, 13, 0, 15, 14, 0, 15, "metalHi");
+    box(b, 11, 0, 7, 16, 0, 10, "metalDark");
+    box(b, 12, 0, 8, 15, 0, 9, "ink");
+    box(b, 5, 0, 7, 8, 0, 7, "ink");
+    box(b, 20, 0, 7, 22, 0, 7, "ink");
     box(b, 1, 2, 6, 26, 2, 20, "ink");
     box(b, 2, 2, 7, 25, 2, 19, "screen");
     // Dashboard screen content.
@@ -526,7 +603,7 @@ function buildAllInOne(): BuiltVolume {
     box(b, 3, 2, 5, 24, 2, 6, "metalHi");
     box(b, 5, 2, 5, 6, 2, 5, "ink");
     box(b, 8, 2, 5, 9, 2, 5, "ink");
-    box(b, 20, 2, 5, 21, 2, 5, "amber", true);
+    box(b, 20, 2, 5, 21, 2, 5, "amber");
     box(b, 13, 2, 20, 14, 2, 20, "sageHi", true);
   });
 }
@@ -613,67 +690,102 @@ function buildMug(): BuiltVolume {
 }
 
 function buildPaper(): BuiltVolume {
+  // Stacked desk sheets (16×10×2) with slight offset edge, coral header tab
+  // and crisp ruled lines.
   return model(16, 10, 2, (b) => {
-    box(b, 0, 0, 0, 15, 9, 1, "board");
-    box(b, 3, 2, 1, 11, 3, 1, BLUE.front);
-    box(b, 3, 5, 1, 9, 6, 1, BLUE.front);
+    box(b, 0, 1, 0, 14, 9, 0, "boardShade");
+    box(b, 1, 0, 0, 15, 8, 1, "paper");
+    box(b, 2, 1, 1, 5, 2, 1, "coralFront");
+    box(b, 7, 1, 1, 13, 1, 1, "blueFront");
+    box(b, 2, 4, 1, 13, 4, 1, "metal");
+    box(b, 2, 6, 1, 10, 6, 1, "metal");
   });
 }
 
 function buildLaptop(): BuiltVolume {
-  // Graphite 2-in-1 laptop (28×16×12): open upright screen on a dark metal
-  // hinge, raised key grid, centred trackpad and code-view display.
-  return model(28, 16, 12, (b) => {
-    // Lower deck with dark rim and pale work surface.
-    box(b, 1, 5, 0, 26, 14, 1, "inkDark");
-    box(b, 2, 6, 1, 25, 13, 1, "board");
-    // Raised key bed with gutter gaps + centred trackpad.
-    box(b, 3, 7, 2, 23, 10, 2, "ink");
-    for (const y of [7, 8, 9, 10] as const) {
-      for (let x = 4; x <= 22; x += 2) {
-        if (y === 10 && x >= 9 && x <= 17) continue;
-        box(b, x, y, 2, x, y, 2, y === 7 && x === 4 ? "blueHi" : "boardShade");
-      }
+  // Graphite 14" workstation laptop (footprint 28×16, body 22×12×14):
+  // slim 2-voxel lid so the top edge stays razor-thin under oblique camera,
+  // crisp separated key rows with wide spacebar, and recessed trackpad.
+  return model(28, 16, 14, (b) => {
+    // Slim deck (x=3..24, y=4..13, z=0..1), flush with the lid width.
+    box(b, 3, 4, 0, 24, 13, 0, "inkDark");
+    box(b, 3, 4, 1, 24, 12, 1, "metal");
+    box(b, 3, 13, 1, 24, 13, 1, "metalDark");
+    box(b, 12, 13, 1, 15, 13, 1, "inkDark"); // thumb opening notch
+    // Keyboard well (dark gutter separates row 1 y=6 from row 2 y=9 under 0.68 squash).
+    box(b, 4, 5, 1, 23, 9, 1, "ink");
+    for (let x = 5; x <= 21; x += 2) {
+      box(b, x, 6, 1, x, 6, 1, x === 5 ? "coralHi" : "boardShade");
     }
-    box(b, 8, 10, 2, 17, 10, 2, "board");
-    box(b, 11, 11, 1, 16, 13, 1, "boardShade");
-    // Hinge and upright lid; display front plane y=4.
-    box(b, 4, 4, 2, 23, 5, 2, "metalDark");
-    box(b, 1, 0, 2, 26, 4, 11, "inkDark");
-    box(b, 2, 4, 3, 25, 4, 10, "ink");
-    box(b, 3, 4, 4, 24, 4, 9, "screen");
-    box(b, 4, 4, 8, 23, 4, 9, "screenGlow", true);
-    box(b, 4, 4, 6, 13, 4, 6, "blueHi");
-    box(b, 16, 4, 5, 22, 4, 7, "coralHi");
-    box(b, 5, 4, 4, 22, 4, 4, "blueFront");
-    box(b, 13, 4, 10, 14, 4, 10, "sageHi", true);
+    for (const x of [5, 7, 19, 21] as const) {
+      box(b, x, 9, 1, x, 9, 1, x === 21 ? "blueHi" : "boardShade");
+    }
+    box(b, 9, 9, 1, 17, 9, 1, "board"); // spacebar
+    // Subtle recessed glass trackpad on clean palm rest.
+    box(b, 10, 11, 1, 17, 12, 1, "board");
+    box(b, 11, 11, 1, 16, 12, 1, "paper");
+    // Hinge strip bridging deck and lid.
+    box(b, 5, 3, 1, 22, 4, 1, "inkDark");
+    // Thin 2-voxel lid (y=2 rear shell, y=3 front display) with 18×9 screen.
+    box(b, 3, 2, 2, 24, 3, 13, "inkDark");
+    // Brushed rear lid face (y=2).
+    box(b, 4, 2, 3, 23, 2, 12, "ink");
+    box(b, 4, 2, 12, 23, 2, 12, "metalDark"); // top bevel sheen
+    box(b, 4, 2, 3, 23, 2, 3, "metalDark"); // bottom hinge lip
+    box(b, 13, 2, 7, 14, 2, 9, "metal"); // minimal centred lid emblem
+    // Front display face (y=3): slim 1px bezel and crisp code-editor UI.
+    box(b, 4, 3, 2, 23, 3, 12, "ink");
+    box(b, 5, 3, 3, 22, 3, 11, "screen");
+    box(b, 5, 3, 11, 22, 3, 11, "blueDark"); // window chrome bar
+    box(b, 6, 3, 11, 6, 3, 11, "coralHi");
+    box(b, 8, 3, 11, 8, 3, 11, "amberHi");
+    box(b, 10, 3, 11, 10, 3, 11, "sageHi");
+    box(b, 5, 3, 4, 8, 3, 10, "blueDark"); // sidebar
+    box(b, 10, 3, 9, 20, 3, 9, "screenGlow", true);
+    box(b, 10, 3, 7, 16, 3, 7, "blueHi");
+    box(b, 18, 3, 5, 21, 3, 7, "coralHi");
+    box(b, 10, 3, 5, 16, 3, 5, "screenGlow", true);
+    box(b, 5, 3, 3, 22, 3, 3, "blueFront"); // status bar
   });
 }
 
 function buildLaptopAir(): BuiltVolume {
-  // Light silver ultrabook (28×15×11): thin open lid, airy blue screen,
-  // low-profile key rows and a wide glass trackpad.
-  return model(28, 15, 11, (b) => {
-    box(b, 1, 4, 0, 26, 13, 1, "metal");
-    box(b, 0, 5, 0, 1, 12, 1, "metalDark");
-    box(b, 1, 7, 1, 25, 10, 1, "metalDark");
-    for (const y of [7, 8, 9] as const) {
-      for (let x = 3; x <= 22; x += 2) {
-        if (y === 9 && x >= 9 && x <= 17) continue;
-        box(b, x, y, 1, x, y, 1, "board");
-      }
+  // Silver 13" ultrabook (footprint 28×15, body 20×11×13):
+  // slim 2-voxel anodized lid eliminates the chunky top slab, with spaced
+  // key rows, flush silver deck and an airy 16×8 dashboard screen.
+  return model(28, 15, 13, (b) => {
+    // Flush anodized deck (x=4..23, y=4..12, z=0..1).
+    box(b, 4, 4, 0, 23, 12, 0, "metalDark");
+    box(b, 4, 4, 1, 23, 11, 1, "metal");
+    box(b, 4, 12, 1, 23, 12, 1, "metalDark");
+    box(b, 12, 12, 1, 15, 12, 1, "ink"); // front thumb notch
+    // Keyboard well (row 1 y=6 separated cleanly from row 2 y=9).
+    box(b, 5, 5, 1, 22, 9, 1, "inkDark");
+    for (const x of [6, 8, 10, 12, 15, 17, 19, 21] as const) {
+      box(b, x, 6, 1, x, 6, 1, x === 6 ? "blueHi" : "board");
     }
-    box(b, 8, 9, 1, 18, 9, 1, "boardShade");
-    box(b, 10, 12, 1, 17, 12, 1, "boardShade");
-    box(b, 3, 4, 2, 22, 4, 2, "metalDark");
-    box(b, 0, 0, 2, 27, 4, 10, "metalDark");
-    box(b, 1, 4, 3, 26, 4, 9, "ink");
-    box(b, 2, 4, 4, 25, 4, 8, "blueDark");
-    box(b, 3, 4, 7, 24, 4, 8, "blue");
-    box(b, 5, 4, 6, 15, 4, 7, "screenGlow", true);
-    box(b, 18, 4, 5, 24, 4, 6, "blueHi");
-    box(b, 4, 4, 4, 24, 4, 4, "blueFront");
-    box(b, 13, 4, 9, 14, 4, 9, "coralHi", true);
+    for (const x of [6, 8, 19, 21] as const) {
+      box(b, x, 9, 1, x, 9, 1, "board");
+    }
+    box(b, 10, 9, 1, 17, 9, 1, "boardShade"); // spacebar
+    // Flush palm-rest trackpad.
+    box(b, 10, 10, 1, 17, 11, 1, "boardShade");
+    box(b, 11, 10, 1, 16, 11, 1, "board");
+    // Hinge seam bridging deck and lid.
+    box(b, 6, 3, 1, 21, 4, 1, "ink");
+    // Slim 2-voxel silver lid (y=2 anodized rear, y=3 front bezel/screen).
+    box(b, 4, 2, 2, 23, 2, 12, "metal");
+    box(b, 5, 2, 12, 22, 2, 12, "board"); // top bevel highlight
+    box(b, 5, 2, 2, 22, 2, 2, "ink"); // hinge shadow groove
+    box(b, 13, 2, 6, 14, 2, 8, "board"); // minimal lid emblem
+    // Front display face (y=3): thin silver rim, dark bezel & 16×8 dashboard.
+    box(b, 4, 3, 2, 23, 3, 12, "metal");
+    box(b, 5, 3, 3, 22, 3, 11, "ink");
+    box(b, 6, 3, 4, 21, 3, 10, "blueDark");
+    box(b, 6, 3, 9, 21, 3, 10, "blue"); // airy header band
+    box(b, 7, 3, 6, 14, 3, 8, "screenGlow", true); // primary content pane
+    box(b, 16, 3, 5, 20, 3, 8, "blueHi"); // side card
+    box(b, 6, 3, 4, 21, 3, 4, "blueFront"); // dock strip
   });
 }
 
@@ -765,18 +877,56 @@ function buildFlowerVase(): BuiltVolume {
 }
 
 function buildChair(ramp: Ramp = CORAL): BuiltVolume {
+  // Upholstered meeting/desk chair (28×26×24): brass legs + rear spine bracket,
+  // cushioned seat pan, framed lumbar backrest panel on both front & rear
+  // faces, rounded crest corners and anchored slim armrests.
   return model(28, 26, 24, (b) => {
     addFeet(b, 28, 26, 5, "brass", 3, 4);
-    box(b, 3, 4, 6, 24, 21, 10, ramp.main);
-    box(b, 3, 4, 11, 24, 21, 11, ramp.hi);
-    // Thin backrest (2 voxels deep) on the rear/northand side for yaw 0.
-    box(b, 5, 3, 12, 22, 4, 22, ramp.hi);
-    box(b, 5, 4, 13, 22, 4, 21, ramp.main);
-    box(b, 5, 3, 23, 22, 4, 23, ramp.front);
-    box(b, 5, 4, 12, 22, 4, 12, ramp.front);
-    // Slim arm rails.
-    box(b, 2, 6, 14, 4, 12, 16, ramp.front);
-    box(b, 23, 6, 14, 25, 12, 16, ramp.front);
+    // Under-seat brass cross-bar and rear vertical spine joining seat to back.
+    box(b, 6, 5, 5, 21, 5, 6, "woodDark");
+    box(b, 11, 3, 6, 16, 4, 12, "brass");
+    box(b, 12, 3, 6, 15, 3, 12, "woodDark");
+    // Seat pan with dark lower apron rail and softly bevelled cushion crown.
+    box(b, 3, 4, 6, 24, 21, 7, ramp.dark);
+    box(b, 3, 4, 8, 24, 21, 10, ramp.main);
+    box(b, 4, 5, 11, 23, 20, 11, ramp.hi);
+    box(b, 3, 21, 9, 24, 21, 10, ramp.front);
+    // Rounded backrest shell (y=3..4, yaw 0 rear = north).
+    box(b, 5, 3, 12, 22, 4, 22, ramp.dark);
+    box(b, 6, 3, 23, 21, 4, 23, ramp.front); // chamfered top crest
+    // Front backrest face (y=4): padded lumbar cushion + upper roll.
+    box(b, 6, 4, 13, 21, 4, 21, ramp.main);
+    box(b, 7, 4, 18, 20, 4, 22, ramp.hi);
+    box(b, 13, 4, 14, 14, 4, 19, ramp.dark); // subtle vertical stitch
+    // Rear backrest face (y=3): framed shell, inset lumbar panel, centre seam
+    // and top highlight welt so north-facing chairs read crafted, not blocky.
+    box(b, 6, 3, 13, 21, 3, 21, ramp.front);
+    box(b, 7, 3, 14, 20, 3, 20, ramp.main);
+    box(b, 6, 3, 16, 21, 3, 16, ramp.dark); // horizontal lumbar stitch
+    box(b, 13, 3, 13, 14, 3, 21, ramp.dark); // vertical spine stitch
+    box(b, 7, 3, 21, 20, 3, 21, ramp.hi); // crisp top crest roll
+    box(b, 12, 3, 12, 15, 3, 12, "brass"); // mounting plate lip
+    // Sculpted walnut armrests anchored into the backrest shoulder and onto
+    // slim brass front posts seated flush with the seat frame.
+    for (const isLeft of [true, false] as const) {
+      const x0 = isLeft ? 2 : 23;
+      const x1 = isLeft ? 4 : 25;
+      const px0 = isLeft ? 3 : 23;
+      const px1 = isLeft ? 4 : 24;
+      const bx0 = isLeft ? 4 : 22;
+      const bx1 = isLeft ? 5 : 23;
+      // Rear joint bridging flush into the backrest side edge.
+      box(b, px0, 4, 10, px1, 5, 15, "woodDark");
+      box(b, bx0, 4, 14, bx1, 5, 16, "woodDark");
+      // Front slim brass riser anchored on the seat rail.
+      box(b, px0, 14, 9, px1, 15, 14, "brass");
+      box(b, px0, 15, 10, px1, 15, 13, "brassDark");
+      // Continuous rounded walnut rail with warm top cap and chamfered nose.
+      box(b, x0, 4, 15, x1, 15, 15, "woodDark");
+      box(b, x0, 4, 16, x1, 15, 16, "woodFront");
+      box(b, px0, 5, 16, px1, 14, 16, "wood");
+      box(b, px0, 16, 15, px1, 16, 16, "woodFront");
+    }
   });
 }
 

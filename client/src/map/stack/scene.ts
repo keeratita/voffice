@@ -8,7 +8,7 @@
 // backdrop is composited underneath only where the stage is transparent.
 
 import { PLY2D, type BuiltVolume, type PlyScene, type SceneEntity, type Stage } from "./vendor/ply2d";
-import { cacheFor } from "./cache";
+import { cacheFor, tabletopCacheFor } from "./cache";
 import {
   assertIntegerScale,
   clonePixelBuffer,
@@ -38,6 +38,8 @@ export interface StackPlaceOptions {
   radius?: number;
   /** Optional explicit bake-stage size override (rare; large set pieces). */
   cacheSize?: number;
+  /** Lift exposed bottom-edge outline depth so tabletop props stay framed above their support. */
+  liftBottomOutline?: boolean;
 }
 
 export interface StackPickHit {
@@ -142,9 +144,12 @@ export function createStackScene(
     sy: number,
     placeOpts: StackPlaceOptions = {}
   ): SceneEntity => {
+    const cacheOpts = placeOpts.cacheSize ? { size: placeOpts.cacheSize } : undefined;
     return ply.add({
       id,
-      cache: cacheFor(volume, placeOpts.cacheSize ? { size: placeOpts.cacheSize } : undefined),
+      cache: placeOpts.liftBottomOutline
+        ? tabletopCacheFor(volume, cacheOpts)
+        : cacheFor(volume, cacheOpts),
       x: sx - width / 2,
       y: (sy - height / 2) / STACK_SQUASH,
       z: placeOpts.z ?? 0,

@@ -127,6 +127,7 @@ function buildKitchenSink(): { scene: StackScene; backdrop: PixelBuffer } {
     const item = KIT[itemKey];
     scene.place(item.id, item.volume, supportX + dx, supportY + dy, {
       z: tabletopZ(support),
+      liftBottomOutline: true,
     });
     placed.add(item.id);
   };

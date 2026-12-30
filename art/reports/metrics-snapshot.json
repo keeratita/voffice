@@ -827,13 +827,13 @@
     "height": 1449,
     "opaquePixels": 3732624,
     "partialAlpha": 0,
-    "distinctColors": 250
+    "distinctColors": 251
   },
   "previewDigests": {
     "file": "art/reports/preview-digests.json",
     "schema": "voffice-preview-digests/1",
     "count": 23,
-    "sha256": "0d4932963e84e5a8323599665e4096b5fdfd545309018e1ce6b24d0977d7360e"
+    "sha256": "c105fee4e5d6a21e0bb5f0ac302d0102539871d22966194c95a520e60a3631f8"
   },
   "goldenTotals": {
     "rooms": 43,
@@ -855,9 +855,9 @@
   "performance": {
     "sourceFile": "art/reports/preview-metrics.json",
     "schema": "voffice-preview-metrics/1",
-    "measuredAt": "2026-12-25T13:23:31.205Z",
+    "measuredAt": "2026-12-30T02:26:35.887Z",
     "environment": {
-      "node": "v26.15.1",
+      "node": "v26.12.1",
       "platform": "darwin"
     },
     "reportedAs": "informational timing/cache ranges — not exact contract gates",
@@ -867,7 +867,7 @@
       "opaquePixels": 5760000,
       "transparentPixels": 0,
       "partialAlpha": 0,
-      "distinctColors": 252,
+      "distinctColors": 253,
       "sceneProps": 542,
       "wallFixtures": 43,
       "seats": 149,
@@ -881,52 +881,52 @@
     },
     "timingsMs": {
       "backdropPaint": {
-        "cold": 24.5,
+        "cold": 21.9,
         "warm": {
           "runs": [
-            18.1,
-            19,
-            19.6,
-            20.1,
-            20.2
+            11,
+            11.6,
+            12.7,
+            13.3,
+            14.1
           ],
-          "median": 19.6,
+          "median": 12.7,
           "range": [
-            18.1,
-            20.2
+            11,
+            14.1
           ]
         }
       },
       "kitRender": {
-        "cold": 27.1,
-        "warm": 2.1
+        "cold": 27.5,
+        "warm": 1.7
       },
       "compose": {
         "runs": [
-          109.9,
-          21.8,
-          20.5
+          125.5,
+          13.7,
+          14.3
         ],
-        "median": 21.8,
+        "median": 14.3,
         "range": [
-          20.5,
-          109.9
+          13.7,
+          125.5
         ]
       },
       "mapRender": {
-        "cold": 24,
+        "cold": 20.5,
         "warm": {
           "runs": [
-            9.9,
-            8.7,
-            9.4,
-            7.7,
-            8.4
+            6.8,
+            6.5,
+            5.4,
+            5.4,
+            5.6
           ],
-          "median": 8.7,
+          "median": 5.6,
           "range": [
-            7.7,
-            9.9
+            5.4,
+            6.8
           ]
         }
       }

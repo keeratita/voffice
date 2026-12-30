@@ -537,7 +537,12 @@ export function composeStackMap(
     } else if (prop.lift !== 0) {
       throw new Error(`ground prop ${prop.id} has unexpected lift ${prop.lift}`);
     }
-    scene.place(prop.id, chosen.volume, prop.x, prop.y, { z, yaw: prop.yaw, radius: 8 });
+    scene.place(prop.id, chosen.volume, prop.x, prop.y, {
+      z,
+      yaw: prop.yaw,
+      radius: 8,
+      liftBottomOutline: prop.surface === "tabletop",
+    });
     props.push({
       prop,
       modelId: chosen.modelId,

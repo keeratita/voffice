@@ -870,12 +870,33 @@ export function breadBasketVolume(): BuiltVolume {
 }
 
 export function notebookVolume(): BuiltVolume {
+  // Bound Moleskine-style notebook (14×12×2): stitched spine on the left,
+  // cream page block visible on the right/bottom edges, small cover label
+  // plate, right-edge elastic strap and bookmark ribbon tail.
   return model(14, 12, 2, (b) => {
-    box(b, 0, 1, 0, 13, 10, 1, "boardShade");
-    box(b, 1, 0, 0, 12, 11, 1, "coralFront");
-    box(b, 2, 2, 0, 11, 9, 0, "paper");
-    box(b, 3, 3, 1, 10, 3, 1, "paper");
-    box(b, 5, 1, 1, 5, 11, 1, "amberHi"); // elastic band
+    // Cream page block core slightly inset beneath the hardcover.
+    box(b, 1, 1, 0, 12, 10, 0, "boardShade");
+    box(b, 2, 1, 0, 12, 11, 0, "paper");
+    // Hardcover top/back wraps cleanly around the page block.
+    box(b, 0, 0, 0, 11, 10, 1, "coralFront");
+    box(b, 1, 0, 1, 11, 10, 1, "coral");
+    // Stitched leather spine along left edge.
+    box(b, 0, 0, 0, 1, 10, 1, "coralDark");
+    box(b, 1, 2, 1, 1, 2, 1, "boardShade");
+    box(b, 1, 5, 1, 1, 5, 1, "boardShade");
+    box(b, 1, 8, 1, 1, 8, 1, "boardShade");
+    // Front edge cream pages peek (south face y=10..11, east face x=12).
+    box(b, 2, 10, 0, 12, 10, 0, "board");
+    box(b, 2, 11, 0, 11, 11, 0, "paper");
+    box(b, 12, 1, 0, 12, 10, 0, "paper");
+    // Subtle cover title label plate.
+    box(b, 3, 2, 1, 7, 5, 1, "board");
+    box(b, 4, 3, 1, 6, 3, 1, "ink");
+    box(b, 4, 4, 1, 5, 4, 1, "metal");
+    // Right-side elastic closure band + peeking bottom bookmark ribbon.
+    box(b, 9, 0, 1, 9, 10, 1, "amberHi");
+    box(b, 9, 10, 0, 9, 10, 1, "amber");
+    box(b, 5, 11, 0, 5, 11, 1, "amber");
   });
 }
 

@@ -4,9 +4,14 @@
 
 pub mod accounts;
 pub mod db;
+pub mod ephemeral_store;
+pub mod event_bus;
 pub mod limits;
 pub mod persistence;
+pub mod ports;
 pub mod redis;
+pub mod redis_async;
 pub mod session;
 pub mod sfu;
 pub mod space;
+pub mod whisper_store;

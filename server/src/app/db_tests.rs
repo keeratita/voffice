@@ -85,7 +85,7 @@ fn migrations_and_settings_are_durable() {
             rows.into_iter().map(|row| row.i64(0)).collect()
         })
         .unwrap();
-    assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     db.audit("root", "ban", "alice", "reason").unwrap();
     let audit = db.recent_audit(10).unwrap();
     assert_eq!(audit.len(), 1);

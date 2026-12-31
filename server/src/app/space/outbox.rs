@@ -20,10 +20,14 @@ use crate::map::MapDoc;
 use crate::metrics::{Metrics, MetricsKey};
 use crate::protocol::{self, FrameKind};
 
-/// Largest participant count whose full-world resync fits the frame cap while
-/// reserving headroom for adjacent protected frames (welcome/roles/moderation/
-/// scope/error) emitted alongside it.
-pub const MAX_DELIVERABLE_PARTICIPANTS: usize = OUTBOX_CAP - 16;
+/// Maximum participant count supported via chunked `roster-snapshot` delivery.
+/// Legacy clients without `roster-snapshot` continue receiving per-mover
+/// `presence` frames bounded by `OUTBOX_CAP`.
+pub const MAX_DELIVERABLE_PARTICIPANTS: usize = 2048;
+/// Legacy per-frame resync ceiling (used only when a client did not negotiate
+/// `roster-snapshot`).
+#[allow(dead_code)]
+pub const MAX_LEGACY_RESYNC_PARTICIPANTS: usize = OUTBOX_CAP - 16;
 
 #[derive(Debug)]
 struct OutFrameInner {
@@ -133,6 +137,9 @@ pub(super) fn priority_for_kind(kind: FrameKind) -> OutPriority {
         | FrameKind::ModAction
         | FrameKind::Moderation
         | FrameKind::SfuGrant
+        | FrameKind::RosterSnapshot
+        | FrameKind::Draining
+        | FrameKind::Hb
         | FrameKind::Error => OutPriority::Protected,
         FrameKind::Join
         | FrameKind::Move
@@ -192,6 +199,10 @@ pub(super) struct QueuedFrame {
 #[derive(Debug, Default)]
 struct OutboxQueue {
     queue: VecDeque<QueuedFrame>,
+    /// Latest-wins movement pose lane: overwriting an entry for the same `uid`
+    /// prevents stalled sockets from accumulating stale `pose-bin` backlogs.
+    poses: HashMap<u64, crate::protocol::PoseDeltaPayload>,
+    pose_bin_mode: bool,
     bytes: usize,
     closed: bool,
     close_info: Option<(u16, &'static str)>,
@@ -418,6 +429,34 @@ impl SessionOutbox {
         true
     }
 
+    /// Coalesce a movement-only pose into the latest-wins lane; overwriting an
+    /// un-flushed pose for the same `uid` drops the stale sample immediately
+    /// without consuming FIFO queue slots or triggering resync storms.
+    pub(super) fn enqueue_pose(&self, pose: crate::protocol::PoseDeltaPayload, binary: bool) {
+        let notify;
+        let coalesced;
+        {
+            let mut q = self
+                .inner
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if q.closed {
+                return;
+            }
+            q.pose_bin_mode = binary;
+            notify = q.queue.is_empty() && q.poses.is_empty();
+            coalesced = q.poses.insert(pose.u, pose).is_some();
+        }
+        if coalesced {
+            Metrics::bump(&self.inner.metrics, &MetricsKey::OutboxPosesCoalesced);
+        }
+        if notify {
+            self.inner.needs_notify.store(true, Ordering::Release);
+            self.inner.any_notify.store(true, Ordering::Release);
+        }
+    }
+
     pub(super) fn take_pending_notify(&self) -> bool {
         self.inner.needs_notify.swap(false, Ordering::AcqRel)
     }
@@ -443,20 +482,37 @@ impl SessionOutbox {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if q.closed {
             q.queue.clear();
+            q.poses.clear();
             q.bytes = 0;
             self.inner.resync_deferred.store(false, Ordering::Release);
             return None;
         }
-        if q.queue.is_empty() {
+        if q.queue.is_empty() && q.poses.is_empty() {
             // Keep any deferral flag until a non-empty drain proves space
             // actually became available; otherwise an impossible snapshot
             // would be rebuilt on every wake.
             return Some(Vec::new());
         }
         q.bytes = 0;
-        let mut events = Vec::with_capacity(q.queue.len());
+        let mut events = Vec::with_capacity(q.queue.len() + usize::from(!q.poses.is_empty()));
         while let Some(item) = q.queue.pop_front() {
             events.push(item.frame);
+        }
+        if !q.poses.is_empty() {
+            let poses: Vec<crate::protocol::PoseDeltaPayload> =
+                q.poses.drain().map(|(_, p)| p).collect();
+            let binary = q.pose_bin_mode;
+            for chunk in poses.chunks(protocol::MAX_POSE_BATCH_POSES) {
+                if binary {
+                    if let Some(bin) = protocol::encode_pose_batch_bin(chunk) {
+                        events.push(OutEvent::Binary(Arc::from(bin)));
+                        continue;
+                    }
+                }
+                let raw = protocol::encode_pose_batch_json(chunk);
+                let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
+                events.push(OutEvent::frame(text));
+            }
         }
         self.inner.resync_deferred.store(false, Ordering::Release);
         Some(events)
@@ -471,6 +527,7 @@ impl SessionOutbox {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             q.closed = true;
             q.queue.clear();
+            q.poses.clear();
             q.bytes = 0;
         }
         self.inner.resync_deferred.store(false, Ordering::Release);
@@ -486,6 +543,7 @@ impl SessionOutbox {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             q.closed = true;
             q.queue.clear();
+            q.poses.clear();
             q.bytes = 0;
             q.close_info.get_or_insert((code, reason));
         }
@@ -586,6 +644,7 @@ pub(super) struct SpaceSnapshot {
     pub(super) map: Arc<MapDoc>,
     pub(super) known_desks: Option<Arc<HashSet<String>>>,
     pub(super) occupancy: HashMap<String, usize>,
+    pub(super) user_regions: HashMap<String, String>,
     pub(super) banned: HashSet<String>,
     pub(super) online_usernames: HashSet<String>,
     pub(super) moderators: Vec<String>,

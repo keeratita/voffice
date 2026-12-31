@@ -27,10 +27,16 @@ use crate::space::SpaceHandle;
 #[derive(Clone)]
 pub struct AppState {
     pub cfg: Arc<Config>,
+    pub space_id: crate::app::ports::SpaceId,
     pub sessions: Store,
     pub accounts: AccountStore,
     pub ready: ReadyFlag,
     pub space: Arc<SpaceHandle>,
+    pub blobs: Arc<dyn crate::app::ports::BlobStore>,
+    pub ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore,
+    pub bus: Arc<dyn crate::app::ports::EventBus>,
+    /// Broadcasts graceful shutdown drain so WS tasks emit `draining` + `1012`.
+    pub drain: tokio::sync::watch::Sender<bool>,
     /// Infra-owned HTTP map response cache (kept out of the Space actor).
     pub map_cache: Arc<crate::maps::MapResponseCache>,
     pub uptime: std::time::Instant,
@@ -704,8 +710,10 @@ mod tests {
         let cfg = cfg();
         let space = space(&cfg);
         space.seed_ban("gone");
+        let (drain, _) = tokio::sync::watch::channel(false);
         AppState {
             cfg: cfg.clone(),
+            space_id: space.space_id.clone(),
             sessions: Store::new(),
             accounts: {
                 let accounts = AccountStore::load(&cfg.data_dir).unwrap();
@@ -713,6 +721,10 @@ mod tests {
                 accounts
             },
             ready: ReadyFlag::new(true),
+            blobs: Arc::new(crate::blob::LocalFsBlobStore::new(&cfg.data_dir)),
+            ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
+            bus: space.event_bus(),
+            drain,
             space,
             map_cache: Arc::new(crate::maps::MapResponseCache::default()),
             uptime: std::time::Instant::now(),
@@ -1266,11 +1278,17 @@ mod tests {
             vec![],
             db,
         ));
+        let (drain, _) = tokio::sync::watch::channel(false);
         let st = AppState {
-            cfg,
+            cfg: cfg.clone(),
+            space_id: space.space_id.clone(),
             sessions,
             accounts,
             ready: ReadyFlag::new(true),
+            blobs: Arc::new(crate::blob::LocalFsBlobStore::new(&cfg.data_dir)),
+            ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
+            bus: space.event_bus(),
+            drain,
             space,
             map_cache: Arc::new(crate::maps::MapResponseCache::default()),
             uptime: std::time::Instant::now(),

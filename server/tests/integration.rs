@@ -4428,6 +4428,15 @@ async fn version_mismatch_and_garbage_parse_errors() {
             FrameKind::PodDecorSync => {
                 let _: protocol::PodDecorSyncPayload = f.payload().unwrap();
             }
+            FrameKind::RosterSnapshot => {
+                let _: protocol::RosterSnapshotPayload = f.payload().unwrap();
+            }
+            FrameKind::Draining => {
+                let _: protocol::DrainingPayload = f.payload().unwrap();
+            }
+            FrameKind::Hb => {
+                let _: protocol::HbPayload = f.payload().unwrap();
+            }
         }
     }
 }

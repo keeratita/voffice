@@ -13,6 +13,7 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
+#[cfg(feature = "embed-assets")]
 use rust_embed::RustEmbed;
 use serde_json::json;
 use tower_http::trace::TraceLayer;
@@ -21,27 +22,36 @@ use voffice_server::accounts::{normalize_username, validate_password, AccountSto
 use voffice_server::attachments;
 use voffice_server::auth;
 use voffice_server::auth::{AppState, ReadyFlag};
+use voffice_server::blob;
 use voffice_server::config;
 use voffice_server::config::Config;
 use voffice_server::db::Db;
+use voffice_server::ephemeral_store::EphemeralAttachmentStore;
+use voffice_server::event_bus::{LocalEventBus, RedisEventBus};
 use voffice_server::invites;
 use voffice_server::map;
 use voffice_server::members;
 use voffice_server::messages::*;
 use voffice_server::persistence;
+use voffice_server::ports::{EventBus, SpaceId, WhisperInboxStore};
+use voffice_server::redis_async::{AsyncRedisClient, AsyncRedisSettings};
 use voffice_server::session::Store;
 use voffice_server::space;
 use voffice_server::space::SpaceHandle;
+use voffice_server::whisper_store::{InMemoryWhisperInbox, RedisWhisperInbox};
 use voffice_server::ws;
 
+#[cfg(feature = "embed-assets")]
 #[derive(RustEmbed)]
 #[folder = "../client/dist/"]
 struct Dist;
 
+#[cfg(feature = "embed-assets")]
 #[derive(RustEmbed)]
 #[folder = "../assets/fonts/"]
 struct Fonts;
 
+#[cfg(feature = "embed-assets")]
 const MIME: [(&str, &str); 9] = [
     ("html", "text/html; charset=utf-8"),
     ("css", "text/css"),
@@ -54,6 +64,7 @@ const MIME: [(&str, &str); 9] = [
     ("ttf", "font/ttf"),
 ];
 
+#[cfg(feature = "embed-assets")]
 fn content_type(path: &str) -> &'static str {
     let ext = path.rsplit('.').next().unwrap_or("");
     MIME.iter()
@@ -62,6 +73,7 @@ fn content_type(path: &str) -> &'static str {
         .unwrap_or("application/octet-stream")
 }
 
+#[cfg(feature = "embed-assets")]
 fn embedded_bytes(data: std::borrow::Cow<'static, [u8]>) -> axum::body::Bytes {
     match data {
         std::borrow::Cow::Borrowed(slice) => axum::body::Bytes::from_static(slice),
@@ -69,6 +81,7 @@ fn embedded_bytes(data: std::borrow::Cow<'static, [u8]>) -> axum::body::Bytes {
     }
 }
 
+#[cfg(feature = "embed-assets")]
 fn static_cache_control(served_name: &str) -> &'static str {
     if served_name == "index.html" || served_name.ends_with("manifest.json") {
         return "no-cache";
@@ -89,6 +102,7 @@ fn static_cache_control(served_name: &str) -> &'static str {
     "public, max-age=3600"
 }
 
+#[cfg(feature = "embed-assets")]
 async fn static_file(path: Option<axum::extract::Path<String>>) -> impl IntoResponse {
     let name = match path {
         Some(p) => p.0.trim_start_matches('/').to_string(),
@@ -134,6 +148,11 @@ async fn static_file(path: Option<axum::extract::Path<String>>) -> impl IntoResp
     }
 }
 
+#[cfg(not(feature = "embed-assets"))]
+async fn static_file(_path: Option<axum::extract::Path<String>>) -> impl IntoResponse {
+    (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response()
+}
+
 /// Any unmatched path (e.g. the Angular builder's root-level hashed
 /// `main-*.js` / `styles-*.css` chunks) is served from the embedded dist.
 async fn static_fallback(uri: axum::http::Uri) -> impl IntoResponse {
@@ -143,6 +162,7 @@ async fn static_fallback(uri: axum::http::Uri) -> impl IntoResponse {
     .await
 }
 
+#[cfg(feature = "embed-assets")]
 async fn font_file(axum::extract::Path(path): axum::extract::Path<String>) -> impl IntoResponse {
     match Fonts::get(&path) {
         Some(f) => (
@@ -157,6 +177,11 @@ async fn font_file(axum::extract::Path(path): axum::extract::Path<String>) -> im
             .into_response(),
         None => (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response(),
     }
+}
+
+#[cfg(not(feature = "embed-assets"))]
+async fn font_file(axum::extract::Path(_path): axum::extract::Path<String>) -> impl IntoResponse {
+    (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response()
 }
 
 async fn healthz() -> impl IntoResponse {
@@ -251,6 +276,14 @@ fn app(state: AppState) -> Router {
             post(attachments::upload_attachment).layer(axum::extract::DefaultBodyLimit::max(
                 voffice_server::db::ATTACHMENT_MAX_BYTES + 4096,
             )),
+        )
+        .route(
+            "/attachments/presign",
+            post(attachments::presign_attachment),
+        )
+        .route(
+            "/attachments/{id}/commit",
+            post(attachments::commit_attachment),
         )
         .route("/attachments/{id}", get(attachments::get_attachment))
         .route("/rtc/config", get(voffice_server::rtc::rtc_config))
@@ -377,9 +410,48 @@ async fn main() -> anyhow::Result<()> {
         None => Store::from_db(db.clone()),
     };
     let ready = ReadyFlag::new(false);
-    // the space actor owns the live tables from the loaded stores (bans
-    // included — the lobby asks the actor, there is no second copy)
-    let space = Arc::new(SpaceHandle::with_db_and_fixtures(
+    let space_id = SpaceId::new(
+        std::env::var("VOFFICE_SPACE_ID").unwrap_or_else(|_| persistence::SPACE_ID.to_string()),
+    );
+    let blobs = blob::blob_store_from_env(&cfg.data_dir).map_err(|e| anyhow::anyhow!(e))?;
+    tracing::info!(blob_backend = blobs.backend_name(), space_id = %space_id, "blob store ready");
+    let ephemeral_store = EphemeralAttachmentStore::new();
+    let async_redis = match std::env::var("VOFFICE_REDIS_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+    {
+        Some(url) => {
+            let prefix = std::env::var("VOFFICE_REDIS_PREFIX").unwrap_or_default();
+            match AsyncRedisSettings::parse(&url, &prefix) {
+                Ok(settings) => Some(AsyncRedisClient::new(settings)),
+                Err(e) => {
+                    tracing::warn!(err = %e, "async redis disabled; using local adapters");
+                    None
+                }
+            }
+        }
+        None => None,
+    };
+    let bus: Arc<dyn EventBus> = match async_redis.clone() {
+        Some(client) => {
+            let rbus = RedisEventBus::new(client, "events", 1024);
+            let _sub = rbus.spawn_subscriber(|| {
+                tracing::info!(
+                    "redis event bus reconnected; authoritative reconciliation scheduled"
+                );
+            });
+            Arc::new(rbus)
+        }
+        None => Arc::new(LocalEventBus::default()),
+    };
+    let whisper_inbox: Arc<dyn WhisperInboxStore> = match async_redis {
+        Some(client) => Arc::new(RedisWhisperInbox::new(client)),
+        None => Arc::new(InMemoryWhisperInbox::new()),
+    };
+    let sfu_cfg = voffice_server::sfu::SfuConfig::from_env();
+    // The Space actor owns the live tables from the loaded stores.
+    let space = Arc::new(SpaceHandle::with_services(
+        space_id.clone(),
         cfg.clone(),
         map,
         Some(&fixtures_json),
@@ -387,8 +459,16 @@ async fn main() -> anyhow::Result<()> {
         stored.claims.clone(),
         stored.bans.clone(),
         db.clone(),
+        ephemeral_store.clone(),
+        whisper_inbox,
+        bus.clone(),
+        sfu_cfg.clone(),
     ));
     space.set_map_revision(&map_id, map_rev);
+    if let Some(cfg) = sfu_cfg {
+        let worker = voffice_server::infra::sfu::SfuControlWorker::spawn(cfg);
+        space.set_sfu_control(Arc::new(worker));
+    }
     space.set_sfu_revoker(std::sync::Arc::new(|cfg, targets| {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
@@ -403,12 +483,18 @@ async fn main() -> anyhow::Result<()> {
     ));
     let map_cache = Arc::new(voffice_server::maps::MapResponseCache::default());
     voffice_server::maps::prime_active_cache(&map_cache, &db);
+    let (drain_tx, _) = tokio::sync::watch::channel(false);
     let router = app(AppState {
         cfg: cfg.clone(),
+        space_id,
         sessions,
         accounts,
         ready: ready.clone(),
         space: space.clone(),
+        blobs,
+        ephemeral: ephemeral_store,
+        bus,
+        drain: drain_tx.clone(),
         map_cache,
         uptime: std::time::Instant::now(),
         auth_workers: voffice_server::limits::AuthWorkers::with_permits(cfg.limits.auth_workers),
@@ -424,10 +510,15 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("bind {addr}"))?;
     ready.set(true); // stores loaded, map audited, listening
     tracing::info!(%addr, "listening — one binary, one Space");
-    let serve = axum::serve(listener, router).with_graceful_shutdown(shutdown_signal());
-    // bound the graceful drain: a client holding a WS open must not block
-    // shutdown forever — the timer starts when the shutdown signal fires
-    // (a boot-time timeout would kill the server after N seconds)
+    let drain_ready = ready.clone();
+    let drain_signal_tx = drain_tx.clone();
+    let graceful = async move {
+        shutdown_signal().await;
+        // Stop readiness and notify live WS clients with jittered reconnect bounds before exit.
+        drain_ready.set(false);
+        let _ = drain_signal_tx.send(true);
+    };
+    let serve = axum::serve(listener, router).with_graceful_shutdown(graceful);
     let drain = async {
         shutdown_signal().await;
         tokio::time::sleep(Duration::from_secs(5)).await;

@@ -29,6 +29,15 @@ pub struct Metrics {
     pub outbox_frames_dropped: AtomicU64,
     /// Full-world resync snapshots successfully enqueued.
     pub outbox_resyncs: AtomicU64,
+    /// Stale movement poses overwritten inside the outbox coalescing lane.
+    pub outbox_poses_coalesced: AtomicU64,
+    /// Graceful drain notices sent during server shutdown.
+    pub ws_draining: AtomicU64,
+    /// Application-level heartbeat pongs emitted by the WS gateway.
+    pub ws_hb_pongs: AtomicU64,
+    /// Self-hosted SFU Room Service control ops enqueued and failed.
+    pub sfu_control_ops: AtomicU64,
+    pub sfu_control_errors: AtomicU64,
     /// Direction-explicit WS compression counters: outbound JSON frames
     /// compressed (per emitted wire frame), inbound deflate frames decoded,
     /// and malformed/oversized inbound deflate payloads.
@@ -72,6 +81,11 @@ impl Metrics {
             MetricsKey::WsErrors => &m.ws_errors,
             MetricsKey::OutboxFramesDropped => &m.outbox_frames_dropped,
             MetricsKey::OutboxResyncs => &m.outbox_resyncs,
+            MetricsKey::OutboxPosesCoalesced => &m.outbox_poses_coalesced,
+            MetricsKey::WsDraining => &m.ws_draining,
+            MetricsKey::WsHbPongs => &m.ws_hb_pongs,
+            MetricsKey::SfuControlOps => &m.sfu_control_ops,
+            MetricsKey::SfuControlErrors => &m.sfu_control_errors,
             MetricsKey::WsDeflateFramesOut => &m.ws_deflate_frames_out,
             MetricsKey::WsInflateFramesIn => &m.ws_inflate_frames_in,
             MetricsKey::WsInflateErrorsIn => &m.ws_inflate_errors_in,
@@ -114,7 +128,7 @@ impl Metrics {
 
     pub fn snapshot(&self, cursor: u64) -> String {
         format!(
-            "joins_total {}\njoin_refused {}\njoin_backend_errors {}\nws_opens {}\nws_closes {}\nws_errors {}\noutbox_frames_dropped {}\noutbox_resyncs {}\nws_deflate_frames_out {}\nws_inflate_frames_in {}\nws_inflate_errors_in {}\nws_write_errors {}\nws_replaced {}\nrate_limited {}\nframes_errored {}\nmoves_rejected {}\npresence_pushes {}\npresence_gone {}\naudit_mods {}\nclaims_changed {}\nrelay_frames {}\ntick_us_le_500 {}\ntick_us_le_1000 {}\ntick_us_le_2000 {}\ntick_us_le_5000 {}\ntick_us_le_10000 {}\ntick_us_le_inf {}\ntick_us_sum {}\ntick_us_count {}\nws_bytes_out {}\ncursor {}\n",
+            "joins_total {}\njoin_refused {}\njoin_backend_errors {}\nws_opens {}\nws_closes {}\nws_errors {}\noutbox_frames_dropped {}\noutbox_resyncs {}\noutbox_poses_coalesced {}\nws_draining {}\nws_hb_pongs {}\nsfu_control_ops {}\nsfu_control_errors {}\nws_deflate_frames_out {}\nws_inflate_frames_in {}\nws_inflate_errors_in {}\nws_write_errors {}\nws_replaced {}\nrate_limited {}\nframes_errored {}\nmoves_rejected {}\npresence_pushes {}\npresence_gone {}\naudit_mods {}\nclaims_changed {}\nrelay_frames {}\ntick_us_le_500 {}\ntick_us_le_1000 {}\ntick_us_le_2000 {}\ntick_us_le_5000 {}\ntick_us_le_10000 {}\ntick_us_le_inf {}\ntick_us_sum {}\ntick_us_count {}\nws_bytes_out {}\ncursor {}\n",
             self.joins_total.load(Ordering::Relaxed),
             self.join_refused.load(Ordering::Relaxed),
             self.join_backend_errors.load(Ordering::Relaxed),
@@ -123,6 +137,11 @@ impl Metrics {
             self.ws_errors.load(Ordering::Relaxed),
             self.outbox_frames_dropped.load(Ordering::Relaxed),
             self.outbox_resyncs.load(Ordering::Relaxed),
+            self.outbox_poses_coalesced.load(Ordering::Relaxed),
+            self.ws_draining.load(Ordering::Relaxed),
+            self.ws_hb_pongs.load(Ordering::Relaxed),
+            self.sfu_control_ops.load(Ordering::Relaxed),
+            self.sfu_control_errors.load(Ordering::Relaxed),
             self.ws_deflate_frames_out.load(Ordering::Relaxed),
             self.ws_inflate_frames_in.load(Ordering::Relaxed),
             self.ws_inflate_errors_in.load(Ordering::Relaxed),
@@ -160,6 +179,11 @@ pub enum MetricsKey {
     WsErrors,
     OutboxFramesDropped,
     OutboxResyncs,
+    OutboxPosesCoalesced,
+    WsDraining,
+    WsHbPongs,
+    SfuControlOps,
+    SfuControlErrors,
     WsDeflateFramesOut,
     WsInflateFramesIn,
     WsInflateErrorsIn,

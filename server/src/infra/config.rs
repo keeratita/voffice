@@ -592,7 +592,7 @@ mod tests {
     fn scale_limits_parse_and_clamp_from_env() {
         let _g = lock_env();
         clear();
-        std::env::set_var("VOFFICE_MAX_PARTICIPANTS", "500"); // clamped to outbox resync cap
+        std::env::set_var("VOFFICE_MAX_PARTICIPANTS", "5000"); // clamped to outbox resync cap
         std::env::set_var("VOFFICE_MAX_WS_CONNECTIONS", "1024");
         std::env::set_var("VOFFICE_AUTH_WORKERS", "99"); // clamped to 16
         std::env::set_var("VOFFICE_DB_READ_POOL", "0"); // clamped to 1

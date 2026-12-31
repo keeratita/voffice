@@ -10,6 +10,10 @@ publish = false
 edition = "2021"
 description = "vOffice server — single binary: static client, invitation-gated accounts, presence WebSocket, media signaling, moderation and persistence"
 
+[features]
+default = ["embed-assets"]
+embed-assets = ["dep:rust-embed"]
+
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["full"] }
@@ -27,7 +31,7 @@ sha1 = "0.10"
 hmac = "0.12"
 argon2 = "0.5"
 base64 = "0.22"
-rust-embed = "8"
+rust-embed = { version = "8", optional = true }
 url = "2"
 mime = "0.3"
 thiserror = "1"

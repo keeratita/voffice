@@ -102,6 +102,138 @@ impl Db {
         })
     }
 
+    /// Incremental claim upsert safe across concurrent multi-Space / multi-node writers.
+    pub fn upsert_claim(&self, row: ClaimRow) -> Result<(), StoreError> {
+        if let Some(err) = self.take_injected_failure() {
+            return Err(err);
+        }
+        self.write(move |session| async move {
+            let existing = session
+                .fetch_optional(
+                    "SELECT COUNT(*) FROM claims WHERE space_id = ? AND region_id = ?",
+                    &[row.space_id.clone().into(), row.region_id.clone().into()],
+                )
+                .await?
+                .map(|r| r.i64(0))
+                .transpose()?
+                .unwrap_or(0);
+            if existing > 0 {
+                session
+                    .execute(
+                        "UPDATE claims SET username = ?, name = ?, hue = ?, claimed_at = ?, locked = ?
+                         WHERE space_id = ? AND region_id = ?",
+                        &[
+                            row.username.into(),
+                            row.name.into(),
+                            row.hue.into(),
+                            (row.claimed_at as i64).into(),
+                            i64::from(row.locked).into(),
+                            row.space_id.into(),
+                            row.region_id.into(),
+                        ],
+                    )
+                    .await?;
+            } else {
+                session
+                    .execute(
+                        "INSERT INTO claims (space_id, region_id, username, name, hue, claimed_at, locked)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        &[
+                            row.space_id.into(),
+                            row.region_id.into(),
+                            row.username.into(),
+                            row.name.into(),
+                            row.hue.into(),
+                            (row.claimed_at as i64).into(),
+                            i64::from(row.locked).into(),
+                        ],
+                    )
+                    .await?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn delete_claim(&self, space_id: &str, region_id: &str) -> Result<(), StoreError> {
+        if let Some(err) = self.take_injected_failure() {
+            return Err(err);
+        }
+        let space_id = space_id.to_string();
+        let region_id = region_id.to_string();
+        self.write(move |session| async move {
+            session
+                .execute(
+                    "DELETE FROM claims WHERE space_id = ? AND region_id = ?",
+                    &[space_id.into(), region_id.into()],
+                )
+                .await?;
+            Ok(())
+        })
+    }
+
+    /// Incremental ban upsert safe across concurrent multi-Space / multi-node writers.
+    pub fn upsert_ban(&self, row: BanRow) -> Result<(), StoreError> {
+        if let Some(err) = self.take_injected_failure() {
+            return Err(err);
+        }
+        self.write(move |session| async move {
+            let existing = session
+                .fetch_optional(
+                    "SELECT COUNT(*) FROM bans WHERE space_id = ? AND username = ?",
+                    &[row.space_id.clone().into(), row.username.clone().into()],
+                )
+                .await?
+                .map(|r| r.i64(0))
+                .transpose()?
+                .unwrap_or(0);
+            if existing > 0 {
+                session
+                    .execute(
+                        "UPDATE bans SET name = ?, hue = ?, banned_at = ? WHERE space_id = ? AND username = ?",
+                        &[
+                            row.name.into(),
+                            row.hue.into(),
+                            (row.banned_at as i64).into(),
+                            row.space_id.into(),
+                            row.username.into(),
+                        ],
+                    )
+                    .await?;
+            } else {
+                session
+                    .execute(
+                        "INSERT INTO bans (space_id, username, name, hue, banned_at) VALUES (?, ?, ?, ?, ?)",
+                        &[
+                            row.space_id.into(),
+                            row.username.into(),
+                            row.name.into(),
+                            row.hue.into(),
+                            (row.banned_at as i64).into(),
+                        ],
+                    )
+                    .await?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn delete_ban(&self, space_id: &str, username: &str) -> Result<(), StoreError> {
+        if let Some(err) = self.take_injected_failure() {
+            return Err(err);
+        }
+        let space_id = space_id.to_string();
+        let username = username.to_string();
+        self.write(move |session| async move {
+            session
+                .execute(
+                    "DELETE FROM bans WHERE space_id = ? AND username = ?",
+                    &[space_id.into(), username.into()],
+                )
+                .await?;
+            Ok(())
+        })
+    }
+
     pub fn replace_bans(&self, rows: Vec<BanRow>) -> Result<(), StoreError> {
         if let Some(err) = self.take_injected_failure() {
             return Err(err);

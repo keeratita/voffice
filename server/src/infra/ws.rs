@@ -124,11 +124,20 @@ pub struct WsSessionCookie(String);
 
 /// Runs before the upgrade extractor: origin → 403, session → 401. A valid
 /// session is stashed in the request for the handler.
+/// Reject new upgrades while the server is draining for graceful restart.
 pub async fn ws_guard(
     State(state): State<AppState>,
     mut req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> Response {
+    if *state.drain.borrow() {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [(axum::http::header::RETRY_AFTER, "2")],
+            MSG_HTTP_SERVER_BUSY,
+        )
+            .into_response();
+    }
     let origin = req
         .headers()
         .get(axum::http::header::ORIGIN)
@@ -258,6 +267,10 @@ async fn handle_socket(
                                     && j.capabilities
                                         .iter()
                                         .any(|cap| cap == protocol::POSE_BIN_CAPABILITY),
+                                roster_snapshot: j
+                                    .capabilities
+                                    .iter()
+                                    .any(|cap| cap == protocol::ROSTER_SNAPSHOT_CAPABILITY),
                             };
                             supports_ws_deflate = j
                                 .capabilities
@@ -374,14 +387,145 @@ async fn handle_socket(
         "joined the space"
     );
 
-    // Session-to-actor pump loop.
+    // Split read and write halves onto independent tasks so slow TCP flushes
+    // never stall inbound frames, protocol pongs, app heartbeats, or teardown.
+    let (mut sink, mut stream) = ws.split();
     let outbox = attachment.outbox().clone();
+    let (ctrl_tx, mut ctrl_rx) = tokio::sync::mpsc::channel::<WriterControl>(64);
+    let (writer_done_tx, mut writer_done_rx) =
+        tokio::sync::watch::channel::<Option<&'static str>>(None);
+    let (writer_stop_tx, mut writer_stop_rx) =
+        tokio::sync::watch::channel::<Option<(Option<(u16, &'static str)>, bool)>>(None);
+    let writer_space = space.clone();
+    let writer_sid = sid.clone();
+    let writer_outbox = outbox.clone();
+    let writer_task = tokio::spawn(async move {
+        let mut exit: &'static str = "writer-stopped";
+        let mut close_info: Option<(u16, &'static str)> = None;
+        loop {
+            while let Ok(cmd) = ctrl_rx.try_recv() {
+                match cmd {
+                    WriterControl::Message(msg) => {
+                        if send_sink_with_timeout(&mut sink, msg).await.is_err() {
+                            record_ws_write_error(&writer_space, &writer_sid, "ctrl");
+                            exit = "write-error";
+                            let _ = writer_done_tx.send(Some(exit));
+                            return (exit, false);
+                        }
+                    }
+                    WriterControl::Close(info) => {
+                        close_info = info;
+                        let ok = close_sink(&mut sink, close_info).await;
+                        if !ok {
+                            record_ws_write_error(&writer_space, &writer_sid, "close");
+                        }
+                        exit = if close_info.is_some() {
+                            "closed-by-control"
+                        } else {
+                            "peer-close"
+                        };
+                        let _ = writer_done_tx.send(Some(exit));
+                        return (exit, ok);
+                    }
+                }
+            }
+            match tokio::time::timeout(
+                WS_WRITE_TIMEOUT,
+                flush_sink(
+                    &mut sink,
+                    &writer_space,
+                    &writer_outbox,
+                    &writer_sid,
+                    supports_ws_deflate,
+                ),
+            )
+            .await
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(FlushError::Closed)) => {
+                    close_info = writer_outbox.close_info();
+                    exit = if close_info.is_some() {
+                        "replaced"
+                    } else {
+                        "outbox-closed"
+                    };
+                    break;
+                }
+                Ok(Err(FlushError::Write(stage))) => {
+                    record_ws_write_error(&writer_space, &writer_sid, stage);
+                    exit = "write-error";
+                    let _ = writer_done_tx.send(Some(exit));
+                    return (exit, false);
+                }
+                Err(_) => {
+                    record_ws_write_error(&writer_space, &writer_sid, "flush-timeout");
+                    exit = "flush-timeout";
+                    let _ = writer_done_tx.send(Some(exit));
+                    return (exit, false);
+                }
+            }
+            tokio::select! {
+                biased;
+                changed = writer_stop_rx.changed() => {
+                    if changed.is_ok() {
+                        let stop_payload = *writer_stop_rx.borrow();
+                        if let Some((info, emit_draining)) = stop_payload {
+                            if emit_draining {
+                                let draining = protocol::Frame::json(
+                                    FrameKind::Draining,
+                                    &protocol::DrainingPayload {
+                                        reconnect_min_ms: 500,
+                                        reconnect_max_ms: 5_000,
+                                        reason: "restart".into(),
+                                    },
+                                );
+                                let _ = send_sink_with_timeout(&mut sink, Message::Text(draining.into())).await;
+                            }
+                            close_info = info;
+                        }
+                    }
+                    break;
+                }
+                maybe_cmd = ctrl_rx.recv() => {
+                    let Some(cmd) = maybe_cmd else { break; };
+                    match cmd {
+                        WriterControl::Message(msg) => {
+                            if send_sink_with_timeout(&mut sink, msg).await.is_err() {
+                                record_ws_write_error(&writer_space, &writer_sid, "ctrl");
+                                exit = "write-error";
+                                let _ = writer_done_tx.send(Some(exit));
+                                return (exit, false);
+                            }
+                        }
+                        WriterControl::Close(info) => {
+                            close_info = info;
+                            break;
+                        }
+                    }
+                }
+                _ = writer_outbox.notified() => {}
+            }
+        }
+        let ok = close_sink(&mut sink, close_info).await;
+        if !ok {
+            record_ws_write_error(&writer_space, &writer_sid, "close");
+        }
+        let _ = writer_done_tx.send(Some(exit));
+        (exit, ok)
+    });
+
+    // Reader task: O(1) token buckets, direct `hb` pong, instant EventBus revocation,
+    // non-blocking fallback session revalidation, and graceful drain notice.
+    let mut frame_bucket = TokenBucket::new(FRAME_BURST as f64, FRAME_WINDOW);
+    let mut inflate_bucket = InflateBudget::new(INFLATE_BYTE_BURST, INFLATE_BYTE_WINDOW);
     let mut ping = tokio::time::interval(Duration::from_millis(PING_MS));
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut frame_times: VecDeque<Instant> = VecDeque::new();
-    let mut inflate_window: VecDeque<(Instant, usize)> = VecDeque::new();
     let mut last_control_touch = Instant::now();
+    let mut drain_rx = state.drain.subscribe();
+    let mut bus_rx = state.bus.subscribe();
+    let username = session.username.clone();
     let mut close_info: Option<(u16, &'static str)> = None;
+    let mut emit_draining = false;
     let exit_reason: &'static str;
     let mut peer_close_code = 0_u16;
     loop {
@@ -390,32 +534,12 @@ async fn handle_socket(
             exit_reason = "replaced";
             break;
         }
-        match tokio::time::timeout(
-            WS_WRITE_TIMEOUT,
-            flush(&mut ws, &space, &attachment, supports_ws_deflate),
-        )
-        .await
-        {
-            Ok(Ok(())) => {}
-            Ok(Err(FlushError::Closed)) => {
-                close_info = attachment.outbox().close_info();
-                exit_reason = if close_info.is_some() {
-                    "replaced"
-                } else {
-                    "outbox-closed"
-                };
-                break;
-            }
-            Ok(Err(FlushError::Write(stage))) => {
-                record_ws_write_error(&space, &sid, stage);
-                exit_reason = "write-error";
-                break;
-            }
-            Err(_) => {
-                record_ws_write_error(&space, &sid, "flush-timeout");
-                exit_reason = "flush-timeout";
-                break;
-            }
+        if *drain_rx.borrow() {
+            Metrics::bump(&space.metrics, &MetricsKey::WsDraining);
+            emit_draining = true;
+            close_info = Some((protocol::WS_CLOSE_RESTART, "restart"));
+            exit_reason = "server-restart";
+            break;
         }
         tokio::select! {
             changed = attachment.replaced_changed() => {
@@ -427,63 +551,98 @@ async fn handle_socket(
                 }
                 break;
             }
-            _ = outbox.notified() => {
-                // Next loop iteration drains and flushes immediately.
+            _ = drain_rx.changed() => {
+                if *drain_rx.borrow() {
+                    Metrics::bump(&space.metrics, &MetricsKey::WsDraining);
+                    emit_draining = true;
+                    close_info = Some((protocol::WS_CLOSE_RESTART, "restart"));
+                    exit_reason = "server-restart";
+                    break;
+                }
             }
-            msg = ws.next() => {
+            bus_ev = bus_rx.recv() => {
+                match bus_ev {
+                    Ok(crate::app::ports::SpaceEvent::UserSessionsRevoked { username: target })
+                        if target == username =>
+                    {
+                        exit_reason = "session-revoked-event";
+                        break;
+                    }
+                    Ok(crate::app::ports::SpaceEvent::BanChanged {
+                        username: target,
+                        banned: true,
+                        ..
+                    }) if target == username => {
+                        exit_reason = "banned-event";
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            done = writer_done_rx.changed() => {
+                if done.is_ok() {
+                    exit_reason = writer_done_rx.borrow().unwrap_or("writer-exited");
+                } else {
+                    exit_reason = "writer-exited";
+                }
+                break;
+            }
+            msg = stream.next() => {
                 let Some(msg) = msg else {
                     exit_reason = "peer-closed";
                     break;
                 };
                 match msg {
                     Ok(Message::Text(text)) => {
-                        if !allow_inbound_frame(&mut frame_times, &space.metrics) {
+                        if !frame_bucket.try_take(1.0) {
+                            Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
                             continue;
                         }
-                        if !handle_inbound_json(
-                            &mut ws,
+                        if handle_hb_fast(&ctrl_tx, &space, &attachment, text.as_bytes(), &mut last_control_touch) {
+                            continue;
+                        }
+                        if !handle_inbound_json_split(
+                            &ctrl_tx,
                             &space,
                             &attachment,
                             text.as_bytes(),
                             &mut last_control_touch,
-                        )
-                        .await
-                        {
-                            record_ws_write_error(&space, &sid, "error-frame");
-                            exit_reason = "error-frame-write-error";
+                        ) {
+                            exit_reason = "writer-full-or-closed";
                             break;
                         }
                     }
                     Ok(Message::Binary(data)) => {
-                        if !allow_inbound_frame(&mut frame_times, &space.metrics) {
+                        if !frame_bucket.try_take(1.0) {
+                            Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
                             continue;
                         }
                         if data.first().copied() == Some(protocol::BIN_OPCODE_DEFLATE_JSON) {
-                            let remaining = inflate_budget_remaining(&mut inflate_window);
+                            let remaining = inflate_bucket.available();
                             if remaining == 0 {
                                 Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
                                 continue;
                             }
-                            let outcome: InflateOutcome = inflate_json_bounded(
-                                &data[1..],
-                                remaining.min(protocol::MAX_FRAME_BYTES),
-                            );
-                            // Charge produced bytes even on failure to cap work spent on malformed or bomb payloads.
-                            record_inflated_work(&mut inflate_window, outcome.produced);
+                            let limit = remaining.min(protocol::MAX_FRAME_BYTES);
+                            let outcome: InflateOutcome = inflate_json_bounded(&data[1..], limit);
+                            let bucket_exhausted =
+                                outcome.error == Some(InflateError::LimitExceeded)
+                                    && remaining <= protocol::MAX_FRAME_BYTES;
+                            inflate_bucket.consume(outcome.produced, bucket_exhausted);
                             match outcome.data {
                                 Some(raw) => {
                                     Metrics::bump(&space.metrics, &MetricsKey::WsInflateFramesIn);
-                                    if !handle_inbound_json(
-                                        &mut ws,
+                                    if handle_hb_fast(&ctrl_tx, &space, &attachment, &raw, &mut last_control_touch) {
+                                        continue;
+                                    }
+                                    if !handle_inbound_json_split(
+                                        &ctrl_tx,
                                         &space,
                                         &attachment,
                                         &raw,
                                         &mut last_control_touch,
-                                    )
-                                    .await
-                                    {
-                                        record_ws_write_error(&space, &sid, "error-frame");
-                                        exit_reason = "error-frame-write-error";
+                                    ) {
+                                        exit_reason = "writer-full-or-closed";
                                         break;
                                     }
                                 }
@@ -491,36 +650,19 @@ async fn handle_socket(
                                     touch_throttled(&attachment, &mut last_control_touch);
                                     let malformed = outcome.error != Some(InflateError::LimitExceeded);
                                     if malformed {
-                                        if !send_error_frame(
-                                            &mut ws,
-                                            &space,
-                                            ERR_BAD_FRAME,
-                                            MSG_BAD_FRAME_GARBAGE_FRAME,
-                                            true,
-                                        )
-                                        .await
-                                        {
-                                            record_ws_write_error(&space, &sid, "error-frame");
-                                            exit_reason = "error-frame-write-error";
+                                        record_inbound_error(&space, true);
+                                        if ctrl_tx.try_send(WriterControl::Message(Message::Text(
+                                            err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME).into(),
+                                        ))).is_err() {
+                                            exit_reason = "writer-full-or-closed";
                                             break;
                                         }
                                     } else {
                                         Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
-                                        if send_with_timeout(
-                                            &mut ws,
-                                            Message::Text(
-                                                err_frame(
-                                                    ERR_RATE_LIMITED,
-                                                    MSG_RATE_LIMITED_TRANSPORT,
-                                                )
-                                                .into(),
-                                            ),
-                                        )
-                                        .await
-                                        .is_err()
-                                        {
-                                            record_ws_write_error(&space, &sid, "error-frame");
-                                            exit_reason = "error-frame-write-error";
+                                        if ctrl_tx.try_send(WriterControl::Message(Message::Text(
+                                            err_frame(ERR_RATE_LIMITED, MSG_RATE_LIMITED_TRANSPORT).into(),
+                                        ))).is_err() {
+                                            exit_reason = "writer-full-or-closed";
                                             break;
                                         }
                                     }
@@ -531,18 +673,16 @@ async fn handle_socket(
                         }
                     }
                     Ok(Message::Ping(p)) => {
-                        if !allow_inbound_frame(&mut frame_times, &space.metrics) {
+                        if !frame_bucket.try_take(1.0) {
+                            Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
                             continue;
                         }
                         touch_throttled(&attachment, &mut last_control_touch);
-                        if send_with_timeout(&mut ws, Message::Pong(p)).await.is_err() {
-                            record_ws_write_error(&space, &sid, "pong");
-                            exit_reason = "pong-write-error";
-                            break;
-                        }
+                        let _ = ctrl_tx.try_send(WriterControl::Message(Message::Pong(p)));
                     }
                     Ok(Message::Pong(_)) => {
-                        if !allow_inbound_frame(&mut frame_times, &space.metrics) {
+                        if !frame_bucket.try_take(1.0) {
+                            Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
                             continue;
                         }
                         touch_throttled(&attachment, &mut last_control_touch);
@@ -560,15 +700,17 @@ async fn handle_socket(
                 }
             }
             _ = ping.tick() => {
-                if state.sessions.get(&session_cookie).is_none() {
+                // Revalidate off the async worker thread (fallback if an EventBus notice dropped).
+                let sessions = state.sessions.clone();
+                let cookie = session_cookie.clone();
+                let valid = tokio::task::spawn_blocking(move || sessions.get(&cookie).is_some())
+                    .await
+                    .unwrap_or(false);
+                if !valid {
                     exit_reason = "session-expired-or-revoked";
                     break;
                 }
-                if send_with_timeout(&mut ws, Message::Ping(Vec::new().into()))
-                    .await
-                    .is_err()
-                {
-                    record_ws_write_error(&space, &sid, "ping");
+                if ctrl_tx.try_send(WriterControl::Message(Message::Ping(Vec::new().into()))).is_err() {
                     exit_reason = "ping-write-error";
                     break;
                 }
@@ -576,11 +718,9 @@ async fn handle_socket(
         }
     }
     attachment.detach();
+    let _ = writer_stop_tx.send(Some((close_info, emit_draining)));
+    let close_ok = writer_task.await.map(|(_, ok)| ok).unwrap_or(false);
     Metrics::bump(&space.metrics, &MetricsKey::WsCloses);
-    let close_ok = close_socket(&mut ws, close_info).await;
-    if !close_ok {
-        record_ws_write_error(&space, &sid, "close");
-    }
     tracing::info!(
         sid = %crate::session::mask_name(&state.cfg.session_secret, &sid),
         reason = exit_reason,
@@ -590,6 +730,256 @@ async fn handle_socket(
     );
 }
 
+enum WriterControl {
+    Message(Message),
+    #[allow(dead_code)]
+    Close(Option<(u16, &'static str)>),
+}
+
+/// O(1) allocation-free token bucket replacing per-frame `VecDeque<Instant>` scans.
+struct TokenBucket {
+    capacity: f64,
+    tokens: f64,
+    refill_per_sec: f64,
+    last: Instant,
+}
+
+impl TokenBucket {
+    fn new(capacity: f64, window: Duration) -> Self {
+        let secs = window.as_secs_f64().max(0.001);
+        Self {
+            capacity,
+            tokens: capacity,
+            refill_per_sec: capacity / secs,
+            last: Instant::now(),
+        }
+    }
+
+    fn refill(&mut self) {
+        let now = Instant::now();
+        let dt = now.duration_since(self.last).as_secs_f64();
+        self.last = now;
+        self.tokens = (self.tokens + dt * self.refill_per_sec).min(self.capacity);
+    }
+
+    fn try_take(&mut self, cost: f64) -> bool {
+        self.refill();
+        if self.tokens >= cost {
+            self.tokens -= cost;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// O(1) allocation-free byte budget for inbound deflate work. Uses smooth token
+/// refill during normal traffic and holds the budget at zero for one full
+/// window once exhausted so tiny frames cannot slip through milliseconds later.
+struct InflateBudget {
+    bucket: TokenBucket,
+    window: Duration,
+    exhausted_until: Option<Instant>,
+}
+
+impl InflateBudget {
+    fn new(capacity: usize, window: Duration) -> Self {
+        Self {
+            bucket: TokenBucket::new(capacity as f64, window),
+            window,
+            exhausted_until: None,
+        }
+    }
+
+    fn available(&mut self) -> usize {
+        if let Some(until) = self.exhausted_until {
+            if Instant::now() < until {
+                return 0;
+            }
+            self.exhausted_until = None;
+        }
+        self.bucket.refill();
+        self.bucket.tokens.max(0.0).floor() as usize
+    }
+
+    fn consume(&mut self, amount: usize, exhausted: bool) {
+        self.bucket.refill();
+        self.bucket.tokens = if exhausted {
+            0.0
+        } else {
+            (self.bucket.tokens - amount as f64).max(0.0)
+        };
+        if self.bucket.tokens < 1.0 {
+            self.bucket.tokens = 0.0;
+            self.exhausted_until = Some(Instant::now() + self.window);
+        }
+    }
+}
+
+/// Fast-path handler for application-level `hb` keepalive frames (bypasses actor lock).
+fn handle_hb_fast(
+    ctrl_tx: &tokio::sync::mpsc::Sender<WriterControl>,
+    space: &crate::space::SpaceHandle,
+    attachment: &crate::space::WsAttachment,
+    raw: &[u8],
+    last_control_touch: &mut Instant,
+) -> bool {
+    if raw.len() > 128 || !raw.windows(4).any(|w| w == b"\"hb\"") {
+        return false;
+    }
+    let Ok(frame) = protocol::Frame::parse(raw) else {
+        return false;
+    };
+    if frame.kind != FrameKind::Hb {
+        return false;
+    }
+    touch_throttled(attachment, last_control_touch);
+    if let Ok(hb) = frame.into_payload::<protocol::HbPayload>() {
+        if !hb.pong {
+            let reply = protocol::Frame::json(
+                FrameKind::Hb,
+                &protocol::HbPayload {
+                    ts: hb.ts,
+                    pong: true,
+                },
+            );
+            Metrics::bump(&space.metrics, &MetricsKey::WsHbPongs);
+            let _ = ctrl_tx.try_send(WriterControl::Message(Message::Text(reply.into())));
+        }
+    }
+    true
+}
+
+fn handle_inbound_json_split(
+    ctrl_tx: &tokio::sync::mpsc::Sender<WriterControl>,
+    space: &crate::space::SpaceHandle,
+    attachment: &crate::space::WsAttachment,
+    raw: &[u8],
+    last_control_touch: &mut Instant,
+) -> bool {
+    match protocol::Frame::parse_inbound_fast(raw) {
+        Ok(inbound) => {
+            attachment.handle_inbound(inbound);
+            true
+        }
+        Err(protocol::FrameError::TooLarge) => {
+            touch_throttled(attachment, last_control_touch);
+            record_inbound_error(space, false);
+            ctrl_tx
+                .try_send(WriterControl::Message(Message::Text(
+                    err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_FRAME_TOO_LARGE).into(),
+                )))
+                .is_ok()
+        }
+        Err(protocol::FrameError::UnknownVersion(_)) => {
+            touch_throttled(attachment, last_control_touch);
+            record_inbound_error(space, false);
+            ctrl_tx
+                .try_send(WriterControl::Message(Message::Text(
+                    err_frame(ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION).into(),
+                )))
+                .is_ok()
+        }
+        Err(protocol::FrameError::BadFrame) => {
+            touch_throttled(attachment, last_control_touch);
+            record_inbound_error(space, false);
+            ctrl_tx
+                .try_send(WriterControl::Message(Message::Text(
+                    err_frame(ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME).into(),
+                )))
+                .is_ok()
+        }
+    }
+}
+
+async fn send_sink_with_timeout(
+    sink: &mut futures_util::stream::SplitSink<WebSocket, Message>,
+    msg: Message,
+) -> Result<(), ()> {
+    match tokio::time::timeout(WS_WRITE_TIMEOUT, sink.send(msg)).await {
+        Ok(Ok(())) => Ok(()),
+        _ => Err(()),
+    }
+}
+
+async fn close_sink(
+    sink: &mut futures_util::stream::SplitSink<WebSocket, Message>,
+    close_info: Option<(u16, &'static str)>,
+) -> bool {
+    match tokio::time::timeout(WS_WRITE_TIMEOUT, async {
+        if let Some((code, reason)) = close_info {
+            sink.send(Message::Close(Some(axum::extract::ws::CloseFrame {
+                code,
+                reason: reason.into(),
+            })))
+            .await?;
+        }
+        sink.close().await?;
+        Ok::<(), axum::Error>(())
+    })
+    .await
+    {
+        Ok(Ok(())) => true,
+        Ok(Err(_)) | Err(_) => false,
+    }
+}
+
+async fn flush_sink(
+    sink: &mut futures_util::stream::SplitSink<WebSocket, Message>,
+    space: &crate::space::SpaceHandle,
+    outbox: &crate::space::SessionOutbox,
+    session_id: &str,
+    supports_ws_deflate: bool,
+) -> Result<(), FlushError> {
+    let Some(events) = space.drain_outbox(outbox, session_id) else {
+        return Err(FlushError::Closed);
+    };
+    if events.is_empty() {
+        return Ok(());
+    }
+    let mut bytes_out = 0u64;
+    for ev in events {
+        match ev {
+            OutEvent::Frame(text) => {
+                if supports_ws_deflate && text.len() >= protocol::WS_DEFLATE_MIN_BYTES {
+                    if let Some(compressed) = text.deflated_with(deflate_json_frame) {
+                        Metrics::bump(&space.metrics, &MetricsKey::WsDeflateFramesOut);
+                        bytes_out += compressed.len() as u64;
+                        let bytes = axum::body::Bytes::from_owner(compressed);
+                        if sink.feed(Message::Binary(bytes)).await.is_err() {
+                            return Err(FlushError::Write("feed-deflated"));
+                        }
+                        continue;
+                    }
+                }
+                bytes_out += text.len() as u64;
+                let utf8 =
+                    axum::extract::ws::Utf8Bytes::try_from(axum::body::Bytes::from_owner(text))
+                        .expect("serialized frame JSON is valid UTF-8");
+                if sink.feed(Message::Text(utf8)).await.is_err() {
+                    return Err(FlushError::Write("feed-text"));
+                }
+            }
+            OutEvent::Binary(data) => {
+                bytes_out += data.len() as u64;
+                let bytes = axum::body::Bytes::from_owner(data);
+                if sink.feed(Message::Binary(bytes)).await.is_err() {
+                    return Err(FlushError::Write("feed-binary"));
+                }
+            }
+        }
+    }
+    if sink.flush().await.is_err() {
+        return Err(FlushError::Write("flush"));
+    }
+    space
+        .metrics
+        .ws_bytes_out
+        .fetch_add(bytes_out, Ordering::Relaxed);
+    Ok(())
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
 fn allow_inbound_frame(frame_times: &mut VecDeque<Instant>, metrics: &Arc<Metrics>) -> bool {
     let now = Instant::now();
     while frame_times
@@ -606,6 +996,7 @@ fn allow_inbound_frame(frame_times: &mut VecDeque<Instant>, metrics: &Arc<Metric
     true
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 fn inflate_budget_remaining(window: &mut VecDeque<(Instant, usize)>) -> usize {
     let now = Instant::now();
     while window
@@ -618,6 +1009,7 @@ fn inflate_budget_remaining(window: &mut VecDeque<(Instant, usize)>) -> usize {
     INFLATE_BYTE_BURST.saturating_sub(used)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 fn record_inflated_work(window: &mut VecDeque<(Instant, usize)>, produced: usize) {
     if produced > 0 {
         window.push_back((Instant::now(), produced));
@@ -634,6 +1026,7 @@ fn touch_throttled(attachment: &crate::space::WsAttachment, last_touch: &mut Ins
 /// Handle one JSON frame through the contract crate's zero-DOM fast decoder.
 /// Returns `false` when a response write failed or timed out so the pump can
 /// tear the socket down promptly.
+#[allow(dead_code)]
 async fn handle_inbound_json(
     ws: &mut WebSocket,
     space: &crate::space::SpaceHandle,
@@ -709,6 +1102,7 @@ enum FlushError {
 /// UTF-8 frames outside the Space actor lock when the client negotiated
 /// `ws-deflate`. Fan-out frames share one lazy compressed payload across all
 /// capable recipients.
+#[allow(dead_code)]
 async fn flush(
     ws: &mut WebSocket,
     space: &crate::space::SpaceHandle,
@@ -948,11 +1342,17 @@ mod tests {
             vec![],
             db.clone(),
         ));
+        let (drain, _) = tokio::sync::watch::channel(false);
         crate::auth::AppState {
             cfg: cfg.clone(),
+            space_id: space.space_id.clone(),
             sessions,
             accounts: crate::accounts::AccountStore::from_db(db),
             ready: crate::auth::ReadyFlag::new(true),
+            blobs: Arc::new(crate::blob::LocalFsBlobStore::new(&cfg.data_dir)),
+            ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
+            bus: space.event_bus(),
+            drain,
             space,
             map_cache: Arc::new(crate::maps::MapResponseCache::default()),
             uptime: std::time::Instant::now(),
@@ -1052,6 +1452,7 @@ mod tests {
                         y: 466.0,
                         dir: "right".into(),
                         capabilities: vec![],
+                        resume: None,
                     },
                 )
                 .into(),
@@ -1128,6 +1529,7 @@ mod tests {
                             protocol::POSE_BIN_CAPABILITY.into(),
                             protocol::WS_DEFLATE_CAPABILITY.into(),
                         ],
+                        resume: None,
                     },
                 )
                 .into(),
@@ -1248,6 +1650,7 @@ mod tests {
                             protocol::POSE_BATCH_CAPABILITY.into(),
                             protocol::WS_DEFLATE_CAPABILITY.into(),
                         ],
+                        resume: None,
                     },
                 )
                 .into(),
@@ -1418,6 +1821,7 @@ mod tests {
                         y: 466.0,
                         dir: "right".into(),
                         capabilities: capabilities.into_iter().map(str::to_string).collect(),
+                        resume: None,
                     },
                 )
                 .into(),

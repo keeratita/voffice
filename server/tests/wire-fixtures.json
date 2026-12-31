@@ -754,6 +754,44 @@
       "v": 1
     },
     {
+      "chunk": 0,
+      "complete": true,
+      "peers": [
+        {
+          "dir": "right",
+          "hue": "hsl(140,55%,45%)",
+          "id": "p_2",
+          "name": "Lee",
+          "uid": 2,
+          "x": 540.0,
+          "y": 218.0
+        }
+      ],
+      "seq": 1,
+      "t": "roster-snapshot",
+      "totalChunks": 1,
+      "v": 1
+    },
+    {
+      "reason": "restart",
+      "reconnectMaxMs": 5000,
+      "reconnectMinMs": 500,
+      "t": "draining",
+      "v": 1
+    },
+    {
+      "pong": false,
+      "t": "hb",
+      "ts": 1700000000000,
+      "v": 1
+    },
+    {
+      "pong": true,
+      "t": "hb",
+      "ts": 1700000000000,
+      "v": 1
+    },
+    {
       "code": "forbidden",
       "message": "not an admin",
       "t": "error",

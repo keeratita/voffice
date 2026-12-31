@@ -68,9 +68,11 @@ Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
    open floor) and **Messages** (direct and group conversations), plus **Whispers** via a
    colleague directory. Reactions, edits, deletes, reply quotes, mentions, search and image
    attachments are supported with per-channel retention rules.
-5. **Screen sharing** — presets (Data saver, Balanced, Sharp), one presenter per scope,
-   request/hand-over flow, a floating local preview and a viewer stage with zoom, pan,
-   fullscreen and Picture-in-Picture.
+5. **Screen sharing** — 1-click sharing with presets (Data saver, Balanced, Sharp), one
+   presenter per scope, request/hand-over flow, a unified floating presenter bar above the
+   dock with a sleek toggleable live self-preview thumbnail, and an Auto-Spotlight viewer
+   stage that collapses with one click or Escape into a docked live mini video tile (plus
+   zoom/pan, fullscreen and Picture-in-Picture).
 6. **Pods and moderation** — claim one Home pod, lock/knock/admit/revoke guests, use room
    moderation from the owner drawer; staff use the Filing Cabinet for roles, invites, bans,
    mutes, communication timeouts and room timeouts.

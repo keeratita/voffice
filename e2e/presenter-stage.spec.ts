@@ -1,7 +1,8 @@
-// Browser gate: presenter stage usability — presenter name + audience hint,
-// Fit/Actual, fullscreen entry/Escape exit, minimize/restore preserving the
-// live video stream, keyboard focus/a11y state, local Stop/Replace controls,
-// clean stop teardown and second-presenter conflict rollback + feedback.
+// Browser gate: Gather-style presenter stage usability — 1-click sharing,
+// Auto-Spotlight theater view, Fit/zoom ladder, fullscreen entry/Escape exit,
+// minimize to live clickable mini video tile preserving the live stream,
+// unified bottom presenter bar Switch/Stop controls, and Option B takeover
+// request/decline flow.
 
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { loginViaUi, signupViaApi, startTestServer, type TestServer } from "./server.ts";
@@ -29,7 +30,7 @@ async function enterOffice(
   return { page, errors, close: () => context.close() };
 }
 
-test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and conflict rollback", async ({
+test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop and takeover decline", async ({
   browser,
 }) => {
   const suffix = Math.floor(Math.random() * 900000);
@@ -58,15 +59,15 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
         )
         .toBeGreaterThanOrEqual(1);
     }
-    await expect(a.page.locator("#shareBtn")).toHaveAttribute("aria-disabled", "false");
-    await expect(b.page.locator("#shareBtn")).toHaveAttribute("aria-disabled", "false");
+    await expect(a.page.locator("#dockShareBtn")).toHaveAttribute("aria-disabled", "false");
+    await expect(b.page.locator("#dockShareBtn")).toHaveAttribute("aria-disabled", "false");
 
-    // A shares via the self-card button → pre-share popover → primary CTA.
-    await a.page.click("#shareBtn");
-    await expect(a.page.locator("#shareStartPopover")).toBeVisible();
-    await expect(a.page.locator("#shareStartPrimary")).toHaveText("Start sharing");
-    await a.page.click("#shareStartPrimary");
+    // A starts sharing in 1 click → unified bottom presenter bar + sleek live preview.
+    await a.page.click("#dockShareBtn");
+    await expect(a.page.locator("#shareStartPopover")).toHaveCount(0);
     await expect(a.page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "true");
+    await expect(a.page.locator("#presenterPill")).toBeVisible();
+    await expect(a.page.locator("#dockShareAudienceBtn")).toContainText("1 watching");
     await expect(a.page.locator("#sharePreview")).toBeVisible();
     await expect(a.page.locator("#sharePreviewAudience")).toContainText(
       "Visible to 1 in West Lounge"
@@ -82,14 +83,16 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
       )
       .toBe(true);
 
-    // B receives the presenter stage with name, label and who-can-see hint.
+    // B auto-opens in Spotlight theater view with presenter name & audience pill.
     const stage = b.page.locator("#presenterStage");
     await expect(stage).toBeVisible({ timeout: 20_000 });
     await expect(stage).toHaveAttribute("aria-hidden", "false");
     await expect(stage).toHaveAttribute("aria-label", "Screen share");
+    await expect(stage).toHaveClass(/is-focused/);
+    await expect(b.page.locator("body")).toHaveClass(/is-stage-focus/);
     await expect(b.page.locator("#presenterName")).toHaveText("Voice A");
     await expect(b.page.locator("#presenterLabel")).toHaveText("Voice A is sharing their screen");
-    await expect(b.page.locator("#presenterAudience")).toHaveText("Visible to 1 in West Lounge");
+    await expect(b.page.locator("#presenterAudience")).toContainText("1 watching · West Lounge");
     await expect(stage).toHaveAttribute("data-minimized", "false");
     await expect(stage).toHaveAttribute("data-zoom", "fit");
     await expect(b.page.locator("#presenterFit")).toHaveAttribute("aria-pressed", "true");
@@ -145,17 +148,7 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
       )
     ).toBe("");
 
-    // Focus View toggles body.is-stage-focus and Escape unwinds Focus before
-    // fullscreen/minimize.
-    await b.page.click("#presenterFocusToggle");
-    await expect(b.page.locator("body")).toHaveClass(/is-stage-focus/);
-    await expect(b.page.locator("#presenterStage")).toHaveClass(/is-focused/);
-    await expect(b.page.locator("#presenterFocusToggle")).toHaveText("Map view");
-    await b.page.keyboard.press("Escape");
-    await expect(b.page.locator("body")).not.toHaveClass(/is-stage-focus/);
-    await expect(stage).not.toHaveClass(/is-minimized/);
-
-    // Fullscreen entry (user gesture), state + Escape exits without minimizing.
+    // Fullscreen entry (user gesture), state + Escape exits back to Spotlight.
     await b.page.click("#presenterFullscreen");
     await expect
       .poll(() => b.page.evaluate(() => document.fullscreenElement?.id ?? null))
@@ -185,23 +178,26 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
       () => (document.getElementById("presenterVideo") as HTMLVideoElement).currentTime
     );
 
-    // Keyboard: focus Minimize + Enter; restore button gets focus, video halts.
+    // Keyboard: focus Map (#presenterMinimize) + Enter → live mini video tile.
     await b.page.locator("#presenterMinimize").focus();
     await b.page.keyboard.press("Enter");
     await expect(stage).toHaveClass(/is-minimized/);
+    await expect(stage).toHaveClass(/is-mini-tile/);
     await expect(stage).toHaveAttribute("data-minimized", "true");
     await expect(b.page.locator("#presenterRestore")).toBeVisible();
     await expect(b.page.locator("#presenterRestore")).toBeFocused();
     await expect(b.page.locator("#presenterMinimize")).toHaveCount(0);
-    await expect(b.page.locator("#presenterFocusToggle")).toHaveCount(0);
     await b.page.waitForTimeout(300);
     const minimized = await b.page.evaluate(() => {
       const v = document.getElementById("presenterVideo") as HTMLVideoElement;
       const w = window as unknown as Record<string, unknown>;
+      const rect = v.getBoundingClientRect();
       return {
         sameNode: v === w["__presenterVideoNode"],
         sameStream: v.srcObject === w["__presenterStream"],
         width: v.videoWidth,
+        renderedW: rect.width,
+        renderedH: rect.height,
         currentTime: v.currentTime,
         paused: v.paused,
         viewportHidden: document.getElementById("presenterViewport")?.getAttribute("aria-hidden"),
@@ -210,14 +206,16 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
     expect(minimized.sameNode).toBe(true);
     expect(minimized.sameStream).toBe(true);
     expect(minimized.width).toBeGreaterThan(0);
+    expect(minimized.renderedW).toBeGreaterThan(150);
+    expect(minimized.renderedH).toBeGreaterThan(80);
     expect(minimized.paused).toBe(false);
     expect(minimized.currentTime).toBeGreaterThan(beforeMinTime);
-    expect(minimized.viewportHidden).toBe("true");
+    expect(minimized.viewportHidden).toBe("false");
 
-    // Keyboard: Restore + Enter → expanded again, focus returned to Minimize,
-    // same stream still flowing.
-    await b.page.keyboard.press("Enter");
+    // Clicking the live mini video tile directly expands straight back to Spotlight.
+    await b.page.click("#presenterViewport");
     await expect(stage).not.toHaveClass(/is-minimized/);
+    await expect(stage).toHaveClass(/is-focused/);
     await expect(stage).toHaveAttribute("data-minimized", "false");
     await expect(b.page.locator("#presenterMinimize")).toBeFocused();
     const restored = await b.page.evaluate(() => {
@@ -232,12 +230,12 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
     expect(restored).toEqual({ sameNode: true, sameStream: true, width: expect.any(Number) });
     expect(restored.width).toBeGreaterThan(0);
 
-    // A's Replace swaps local capture on the live share; B still receives video.
+    // A's Switch button in the unified presenter bar swaps capture seamlessly.
     await a.page.evaluate(() => {
       const v = document.getElementById("sharePreviewVideo") as HTMLVideoElement;
       (window as unknown as Record<string, unknown>)["__preReplaceStream"] = v.srcObject;
     });
-    await a.page.click("#shareReplace");
+    await a.page.click("#dockShareReplaceBtn");
     await expect(a.page.locator("#toasts")).toContainText("Screen share replaced");
     await expect
       .poll(
@@ -262,9 +260,10 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
       )
       .toBe(true);
 
-    // Explicit local Stop sharing cleans both the preview and remote stage.
-    await a.page.click("#shareStop");
+    // Explicit Stop sharing cleans both the preview, dock bar and remote stage.
+    await a.page.click("#dockShareStopBtn");
     await expect(a.page.locator("#sharePreview")).toHaveClass(/is-hidden/);
+    await expect(a.page.locator("#presenterPill")).toHaveCount(0);
     await expect(a.page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "false");
     await expect(stage).toHaveClass(/is-hidden/);
     await expect(stage).toHaveAttribute("aria-hidden", "true");
@@ -286,24 +285,22 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
       )
       .toBe(false);
 
-    // Request-to-present (Option B): B shares via popover; A sees B's stage
-    // and A's share popover asks the current presenter instead of hijacking.
+    // Request-to-present (Option B): B shares in 1 click; A sees B's Spotlight
+    // stage and clicking Take over asks B instead of hijacking.
     const stageOnA = a.page.locator("#presenterStage");
-    await b.page.click("#shareBtn");
-    await expect(b.page.locator("#shareStartPopover")).toBeVisible();
-    await b.page.click("#shareStartPrimary");
+    await b.page.click("#dockShareBtn");
     await expect(stageOnA).toBeVisible({ timeout: 20_000 });
     await expect(stageOnA).toHaveAttribute("data-minimized", "false");
     await expect(stageOnA).toHaveAttribute("aria-hidden", "false");
     await expect(a.page.locator("#presenterName")).toHaveText("Voice B");
     await expect(b.page.locator("#sharePreview")).toBeVisible();
-    await a.page.click("#shareBtn");
+    await a.page.click("#dockShareBtn");
     await expect(a.page.locator("#shareStartPopover")).toBeVisible();
     await expect(a.page.locator("#shareStartPrimary")).toHaveText("Ask to take over");
     await a.page.click("#shareStartPrimary");
     await expect(a.page.locator("#sharePreview")).toHaveClass(/is-hidden/);
     await expect(a.page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "false");
-    await expect(a.page.locator("#shareRequestPending")).toBeVisible();
+    await expect(a.page.locator("#dockSharePending")).toBeVisible();
     await expect(a.page.locator("#toasts")).toContainText("Asked the presenter to let you share");
     await expect
       .poll(() =>
@@ -316,22 +313,22 @@ test("presenter stage fullscreen, fit/actual, minimize/restore, stop/replace and
       )
       .toBe(false);
 
-    // B (presenting) gets A's prompt in the share preview and declines it.
-    const promptRow = b.page.locator("#shareRequests .share-request-row");
+    // B (presenting) gets A's prompt right above the dock and declines it.
+    const promptRow = b.page.locator("#dockShareRequests .dock-banner-row");
     await expect(promptRow).toBeVisible({ timeout: 10_000 });
     await expect(promptRow).toContainText("Voice A");
-    await b.page.locator("#shareRequests .share-deny").click();
-    await expect(b.page.locator("#shareRequests")).toHaveCount(0);
+    await promptRow.getByRole("button", { name: /Decline/ }).click();
+    await expect(b.page.locator("#dockShareRequests")).toHaveCount(0);
     await expect(a.page.locator("#toasts")).toContainText("Your screen-share request was declined");
-    await expect(a.page.locator("#shareRequestPending")).toHaveCount(0);
-    await expect(a.page.locator("#shareRequestApproved")).toHaveCount(0);
+    await expect(a.page.locator("#dockSharePending")).toHaveCount(0);
+    await expect(a.page.locator("#dockShareApproved")).toHaveCount(0);
     // The active presenter's stage is untouched on A and B keeps sharing.
     await expect(stageOnA).toBeVisible();
     await expect(b.page.locator("#sharePreview")).toBeVisible();
     await expect(b.page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "true");
 
     // B stops; A's viewer stage tears down cleanly too.
-    await b.page.click("#shareBtn");
+    await b.page.click("#dockShareStopBtn");
     await expect(b.page.locator("#sharePreview")).toHaveClass(/is-hidden/);
     await expect(stageOnA).toHaveClass(/is-hidden/);
     await expect

@@ -5,39 +5,82 @@
   aria-label="Screen share"
   [class.is-hidden]="!bridge.visible()"
   [class.is-minimized]="minimized()"
-  [class.is-focused]="focusMode()"
+  [class.is-mini-tile]="liveMiniTile()"
+  [class.is-pip]="pipActive()"
+  [class.is-focused]="focusMode() && !minimized()"
   [class.is-zoomed]="isZoomed()"
   [class.is-fullscreen]="fullscreen()"
   [attr.aria-hidden]="bridge.visible() ? 'false' : 'true'"
   [attr.aria-describedby]="bridge.visible() ? 'presenterLabel presenterAudience' : null"
   [attr.data-minimized]="minimized() ? 'true' : 'false'"
   [attr.data-zoom]="zoomLevel()"
-  [attr.data-focus]="focusMode() ? 'true' : 'false'"
+  [attr.data-focus]="focusMode() && !minimized() ? 'true' : 'false'"
   [attr.data-fullscreen]="fullscreen() ? 'true' : 'false'"
 >
+  <span id="presenterLabel" class="presenter-label">{{ bridge.label() }}</span>
+
   <div class="presenter-head">
     <div class="presenter-meta">
       <div class="presenter-title">
         <span class="live-dot" aria-hidden="true"></span>
-        <span id="presenterName" class="presenter-name">{{ presenterName() }}</span>
-        <span class="presenter-state">is sharing their screen</span>
-        @if (!minimized() && canDragPan()) {
-          <span class="presenter-pan-hint">Drag to pan</span>
+        @if (minimized() && pipActive()) {
+          <span id="presenterPipState" class="presenter-pip-label">
+            Popped out · <span id="presenterName" class="presenter-name">{{ presenterName() }}</span>
+          </span>
+        } @else {
+          <span id="presenterName" class="presenter-name">{{ presenterName() }}</span>
+          @if (!minimized()) {
+            <span class="presenter-state">is sharing</span>
+          }
         }
       </div>
-      <div id="presenterAudience" class="presenter-audience" role="status" aria-live="polite">
-        {{ audienceHint() }}
-      </div>
-      @if (viewers().length > 0) {
-        <div id="presenterViewers" class="presenter-viewers" role="list" aria-label="People watching">
-          <span class="presenter-viewers-label">Watching:</span>
-          @for (name of viewers(); track $index) {
-            <span class="presenter-viewer" role="listitem">{{ name }}</span>
+      @if (!minimized()) {
+        <div class="presenter-audience-wrap">
+          @if (hasViewerList() && audienceHint()) {
+            <button
+              #audienceButton
+              id="presenterAudience"
+              class="presenter-audience-btn"
+              type="button"
+              [attr.aria-expanded]="viewersOpen() ? 'true' : 'false'"
+              aria-controls="presenterViewers"
+              [attr.title]="audienceHint()"
+              (click)="toggleViewers()"
+            >
+              <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1.5 8s2.5-4 6.5-4 6.5 4 6.5 4-2.5 4-6.5 4-6.5-4-6.5-4z" />
+                <circle cx="8" cy="8" r="1.8" />
+              </svg>
+              <span>{{ audienceBadge() }}</span>
+            </button>
+          } @else {
+            <span id="presenterAudience" class="presenter-audience" role="status" aria-live="polite">
+              {{ audienceHint() }}
+            </span>
+          }
+          @if (viewersOpen() && hasViewerList()) {
+            <div
+              id="presenterViewers"
+              class="presenter-viewers-pop"
+              role="dialog"
+              aria-label="People watching"
+            >
+              <div class="presenter-viewers-head">{{ audienceHint() }}</div>
+              <div class="presenter-viewers" role="list" aria-label="People watching">
+                @for (name of viewers(); track $index) {
+                  <span class="presenter-viewer" role="listitem">{{ name }}</span>
+                }
+              </div>
+            </div>
           }
         </div>
+      } @else {
+        <span id="presenterAudience" class="presenter-label" role="status" aria-live="polite">
+          {{ audienceHint() }}
+        </span>
       }
-      <span id="presenterLabel" class="presenter-label">{{ bridge.label() }}</span>
     </div>
+
     <div
       id="presenterControls"
       class="presenter-controls"
@@ -45,43 +88,128 @@
       aria-label="Presenter controls"
     >
       @if (minimized()) {
-        @if (pipActive()) {
-          <span id="presenterPipState" class="presenter-label">
-            Popped out · {{ presenterName() }}
-          </span>
-        }
         <button
           #restoreButton
           id="presenterRestore"
-          class="presenter-ctl"
+          class="presenter-ctl presenter-ctl-primary"
           type="button"
+          [attr.aria-label]="pipActive() ? 'Return shared screen from picture-in-picture' : 'Expand shared screen'"
           (click)="onRestoreClick()"
         >
-          {{ pipActive() ? "Return" : "Restore" }}
+          <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" />
+          </svg>
+          <span>{{ pipActive() ? "Return" : "Expand" }}</span>
         </button>
       } @else {
+        @if (pipSupported()) {
+          <button
+            id="presenterPopOut"
+            class="presenter-ctl"
+            type="button"
+            [attr.aria-pressed]="pipActive() ? 'true' : 'false'"
+            aria-label="Pop out shared screen in picture-in-picture"
+            title="Pop out in picture-in-picture"
+            (click)="popOut()"
+          >
+            <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
+              <rect x="7.5" y="7.25" width="5" height="4" rx="1" fill="currentColor" stroke="none" />
+            </svg>
+            <span class="presenter-ctl-text">Pop out</span>
+          </button>
+        }
+        <button
+          id="presenterFullscreen"
+          class="presenter-ctl"
+          type="button"
+          [attr.aria-pressed]="fullscreen() ? 'true' : 'false'"
+          [attr.aria-label]="fullscreenLabel()"
+          [attr.aria-disabled]="!fullscreenSupported() ? 'true' : 'false'"
+          [attr.title]="fullscreenSupported() ? fullscreenLabel() : 'Full screen is unavailable in this browser'"
+          [disabled]="!fullscreenSupported()"
+          (click)="toggleFullscreen()"
+        >
+          @if (fullscreen()) {
+            <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 2.5v3.5H2.5M10 2.5v3.5h3.5M6 13.5V10H2.5M10 13.5V10h3.5" />
+            </svg>
+          } @else {
+            <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10" />
+            </svg>
+          }
+          <span class="presenter-ctl-text">{{ fullscreen() ? "Exit" : "Full screen" }}</span>
+        </button>
         <button
           #minimizeButton
           id="presenterMinimize"
-          class="presenter-ctl"
+          class="presenter-ctl presenter-ctl-map"
           type="button"
-          title="Minimize without stopping the stream"
+          aria-label="Minimize to map view"
+          title="Back to map (Esc)"
           (click)="minimize()"
         >
-          Minimize
+          <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1.75 3.75 5.75 2.25l4.5 1.5 4-1.5v10l-4 1.5-4.5-1.5-4 1.5z" />
+            <path d="M5.75 2.25v10M10.25 3.75v10" />
+          </svg>
+          <span>Map</span>
         </button>
-        <button
-          #focusToggle
-          id="presenterFocusToggle"
-          class="presenter-ctl presenter-focus-toggle"
-          type="button"
-          [class.active]="focusMode()"
-          [attr.aria-pressed]="focusMode() ? 'true' : 'false'"
-          [attr.aria-label]="focusMode() ? 'Switch back to Map view' : 'Focus on the presenter stage'"
-          (click)="toggleFocusMode()"
-        >
-          {{ focusLabel() }}
-        </button>
+      }
+    </div>
+  </div>
+
+  <div class="presenter-stage-body">
+    <div
+      #viewport
+      id="presenterViewport"
+      class="presenter-viewport"
+      [class.is-fit]="zoomLevel() === 'fit' || minimized()"
+      [class.is-zoomed]="isZoomed()"
+      [class.is-mini-clickable]="liveMiniTile()"
+      [class.dragging]="dragging()"
+      [attr.aria-hidden]="viewportHidden() ? 'true' : 'false'"
+      [attr.inert]="viewportHidden() ? '' : null"
+      [attr.title]="liveMiniTile() ? 'Click to expand shared screen' : null"
+      (click)="onViewportClick()"
+      (wheel)="onViewportWheel($event)"
+      (pointerdown)="onViewportPointerDown($event)"
+      (pointermove)="onViewportPointerMove($event)"
+      (pointerup)="onViewportPointerUp($event)"
+      (pointercancel)="onViewportPointerUp($event)"
+    >
+      <video
+        #presenterVideo
+        id="presenterVideo"
+        muted
+        autoplay
+        playsinline
+        aria-label="Live screen share"
+        (loadedmetadata)="onVideoMetadata($event)"
+        (dblclick)="onVideoDoubleClick()"
+        (enterpictureinpicture)="onEnterPip()"
+        (leavepictureinpicture)="onLeavePip()"
+        (webkitpresentationmodechanged)="onWebkitPresentationChange()"
+        [style.width]="videoWidthStyle()"
+        [style.height.px]="scaledHeight()"
+      ></video>
+      @if (liveMiniTile()) {
+        <div class="presenter-mini-hover" aria-hidden="true">
+          <span class="presenter-mini-hover-pill">
+            <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" />
+            </svg>
+          </span>
+        </div>
+      }
+    </div>
+
+    @if (!minimized()) {
+      <div class="presenter-zoom-dock" [class.is-zoomed]="isZoomed()">
+        @if (canDragPan()) {
+          <span class="presenter-pan-hint">Drag to pan</span>
+        }
         <div class="presenter-size presenter-zoom" role="group" aria-label="Video zoom">
           <button
             id="presenterFit"
@@ -117,63 +245,7 @@
             +
           </button>
         </div>
-        @if (pipSupported()) {
-          <button
-            id="presenterPopOut"
-            class="presenter-ctl"
-            type="button"
-            [attr.aria-pressed]="pipActive() ? 'true' : 'false'"
-            aria-label="Pop out shared screen in picture-in-picture"
-            title="Watch the share in a floating window"
-            (click)="popOut()"
-          >
-            Pop out
-          </button>
-        }
-        <button
-          id="presenterFullscreen"
-          class="presenter-ctl"
-          type="button"
-          [attr.aria-pressed]="fullscreen() ? 'true' : 'false'"
-          [attr.aria-label]="fullscreenLabel()"
-          [attr.aria-disabled]="!fullscreenSupported() ? 'true' : 'false'"
-          [attr.title]="fullscreenSupported() ? fullscreenLabel() : 'Full screen is unavailable in this browser'"
-          [disabled]="!fullscreenSupported()"
-          (click)="toggleFullscreen()"
-        >
-          {{ fullscreen() ? "Exit full screen" : "Full screen" }}
-        </button>
-      }
-    </div>
-  </div>
-  <div
-    #viewport
-    id="presenterViewport"
-    class="presenter-viewport"
-    [class.is-fit]="zoomLevel() === 'fit'"
-    [class.is-zoomed]="isZoomed()"
-    [class.dragging]="dragging()"
-    [attr.aria-hidden]="minimized() ? 'true' : 'false'"
-    [attr.inert]="minimized() ? '' : null"
-    (pointerdown)="onViewportPointerDown($event)"
-    (pointermove)="onViewportPointerMove($event)"
-    (pointerup)="onViewportPointerUp($event)"
-    (pointercancel)="onViewportPointerUp($event)"
-  >
-    <video
-      #presenterVideo
-      id="presenterVideo"
-      muted
-      autoplay
-      playsinline
-      aria-label="Live screen share"
-      (loadedmetadata)="onVideoMetadata($event)"
-      (dblclick)="onVideoDoubleClick()"
-      (enterpictureinpicture)="onEnterPip()"
-      (leavepictureinpicture)="onLeavePip()"
-      (webkitpresentationmodechanged)="onWebkitPresentationChange()"
-      [style.width]="videoWidthStyle()"
-      [style.height.px]="scaledHeight()"
-    ></video>
+      </div>
+    }
   </div>
 </section>

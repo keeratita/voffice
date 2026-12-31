@@ -75,12 +75,12 @@ import { baristaSpecsFromFixtures } from "../map/stack/baristas";
 import { OfficeDoorLayer } from "./office-doors";
 import { SelfLocator } from "./self-locator";
 import {
-  drawLinkTreeOverlay,
+  drawConversationHaloOverlay,
   drawRunDustOverlay,
   drawTargetMarkerOverlay,
-  makeLinkTreeCache,
+  makeConversationHaloCache,
   makeOverlayScratch,
-  type LinkTreeCache,
+  type ConversationHaloCache,
   type OverlayScratch,
 } from "./office-scene-overlays";
 import { LAZY_WORLD_KEYS, mergeWorldImages } from "../art/officeAssets";
@@ -256,7 +256,7 @@ export class OfficeScene {
   private camX = 0;
   private camY = 0;
   private zoomSettle = 0;
-  private readonly linkCache: LinkTreeCache = makeLinkTreeCache();
+  private readonly haloCache: ConversationHaloCache = makeConversationHaloCache();
   private readonly dustScratch: OverlayScratch = makeOverlayScratch();
   private readonly overlayViewport = { width: 0, height: 0, margin: 96 };
   private readonly screenScratch = { x: 0, y: 0 };
@@ -282,7 +282,6 @@ export class OfficeScene {
   };
   private readonly plaquePlacement = { x: 0, y: 0, viewport: this.overlayViewport };
   private readonly tagPlacement = { x: 0, y: 0, viewport: this.overlayViewport };
-  private readonly ringPlacement = { x: 0, y: 0, viewport: this.overlayViewport };
   private reducedMotion = false;
   private motionMql: MediaQueryList | null = null;
   private motionListener: ((event: MediaQueryListEvent) => void) | null = null;
@@ -1177,10 +1176,6 @@ export class OfficeScene {
     tag.style.setProperty("--glow", hexToGlow(hueHex));
     this.tagsLayer.appendChild(tag);
 
-    const ring = document.createElement("div");
-    ring.className = "connect-ring";
-    ring.style.setProperty("--hue", hueHex);
-    this.tagsLayer.appendChild(ring);
     const badges = tag.querySelectorAll<HTMLElement>(".badge");
 
     const isLocal = id === this.hud.state.meId;
@@ -1259,7 +1254,6 @@ export class OfficeScene {
       ctx: tex.ctx,
       imageData: tex.imageData,
       tag,
-      ring,
       micBadge: badges[0],
       shareBadge: badges[1],
       wireDir: "right",
@@ -1278,7 +1272,6 @@ export class OfficeScene {
       share: false,
       culled: false,
       dirtyWhileCulled: false,
-      ringSize: 0,
     };
     this.avatars.set(id, view);
     if (remote) this.remoteInterp.seed(id, x, y);
@@ -1415,9 +1408,7 @@ export class OfficeScene {
     if (!view) return;
     view.sprite.destroy();
     view.tag.remove();
-    view.ring.remove();
     this.overlayPool.remove(`tag:${id}`);
-    this.overlayPool.remove(`ring:${id}`);
     this.viewStore.remove(id);
     this.remoteInterp.remove(id);
     this.avatars.delete(id);
@@ -1467,11 +1458,10 @@ export class OfficeScene {
       this.cam.width,
       this.cam.height
     );
-    // Project DOM overlays after every camera write/clamp so tags, rings and
+    // Project DOM overlays after every camera write/clamp so tags and
     // plaques match the exact transform CanvasStage will draw this frame.
     updateAvatarTagOverlays(
       this.overviewMode,
-      this.cam.zoom,
       this.cam.width,
       this.cam.height,
       this.avatars,
@@ -1479,7 +1469,6 @@ export class OfficeScene {
       this.overlayViewport,
       this.screenScratch,
       this.tagPlacement,
-      this.ringPlacement,
       this
     );
     this.plaques = updateRegionPlaques(
@@ -1508,12 +1497,13 @@ export class OfficeScene {
       this.propZ,
       this.dustScratch
     );
-    drawLinkTreeOverlay(
+    drawConversationHaloOverlay(
       this.linkGfx,
       this.hud.state,
-      this.regions,
+      this.avatars,
+      this.overviewMode,
       this.time.now,
-      this.linkCache,
+      this.haloCache,
       this.reducedMotion
     );
     this.drawRegionBorder();
@@ -2099,15 +2089,19 @@ export class OfficeScene {
     this.wallRowCache.clear();
     this.dustScratch.wallRows.clear();
     this.dustScratch.spans.length = 0;
-    this.linkCache.fingerprint = "";
-    this.linkCache.edges.length = 0;
-    this.linkCache.points.length = 0;
+    this.haloCache.points.length = 0;
+    this.haloCache.visited.length = 0;
+    this.haloCache.queue.length = 0;
+    this.haloCache.clusters.length = 0;
+    this.haloCache.centroids.length = 0;
+    this.haloCache.edges.length = 0;
+    this.haloCache.clusterCount = 0;
+    this.haloCache.edgeCount = 0;
     this.overview?.destroy();
     this.plaques = null;
     for (const view of this.avatars.values()) {
       view.sprite.destroy();
       view.tag.remove();
-      view.ring.remove();
     }
     this.avatars.clear();
     this.controller = null;

@@ -46,7 +46,6 @@ export function setAvatarHueView(view: CharacterView, hue: string): void {
   const hueHex = hslToHex(hue);
   view.tag.style.setProperty("--hue", hueHex);
   view.tag.style.setProperty("--glow", hexToGlow(hueHex));
-  view.ring.style.setProperty("--hue", hueHex);
   const dot = view.tag.querySelector(".dot") as HTMLElement | null;
   if (dot) dot.style.background = hueHex;
 }
@@ -84,7 +83,6 @@ export function setAvatarNameView(view: CharacterView, name: string): void {
 export function setPeerInCallView(view: CharacterView, inCall: boolean, viaRegion: boolean): void {
   view.tag.classList.toggle("in-call", inCall);
   view.tag.classList.toggle("via-region", viaRegion);
-  view.ring.classList.toggle("on", inCall);
 }
 
 export function updateSelfLocatorOverlay(
@@ -106,7 +104,6 @@ export function updateSelfLocatorOverlay(
 
 export function updateAvatarTagOverlays(
   overviewMode: boolean,
-  zoom: number,
   scaleWidth: number,
   scaleHeight: number,
   avatars: Map<string, CharacterView>,
@@ -114,31 +111,17 @@ export function updateAvatarTagOverlays(
   viewport: OverlayViewport,
   scratch: ScreenScratch,
   tagPlacement: OverlayPlacement,
-  ringPlacement: OverlayPlacement,
   coords: OverlayCoordinateSource
 ): void {
   if (overviewMode) return; // hidden tags layer; no transform churn
-  const ringSize = `${64 * zoom}px`;
   viewport.width = scaleWidth;
   viewport.height = scaleHeight;
   for (const view of avatars.values()) {
     const spec = view.spec;
-    const pose = view.pose;
     const head = coords.worldToScreen(spec.left + CHAR_W / 2, spec.top, scratch);
     tagPlacement.x = head.x;
     tagPlacement.y = head.y - TAG_GAP;
     pool.update(`tag:${view.id}`, view.tag, tagPlacement);
-    const feetX = pose.seated ? pose.seated.sx : pose.x;
-    const feetY = pose.seated ? pose.seated.sy : pose.y;
-    const feet = coords.worldToScreen(feetX, feetY, scratch);
-    ringPlacement.x = feet.x;
-    ringPlacement.y = feet.y;
-    pool.update(`ring:${view.id}`, view.ring, ringPlacement);
-    if (view.ringSize !== zoom) {
-      view.ringSize = zoom;
-      view.ring.style.width = ringSize;
-      view.ring.style.height = ringSize;
-    }
   }
 }
 

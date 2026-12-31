@@ -90,12 +90,15 @@ controls belong to the self-card voice panel.
 
 **Screen share** — Broadcast of a presenter's display (optional tab/system audio) to their
 current voice scope. Exactly one presenter per scope. Presets persist per device: Data
-saver, Balanced (default), Sharp. A local preview floats near the roster; viewers see the
-presenter stage.
+saver, Balanced (default), Sharp. Sharing starts in one click with a unified floating
+presenter bar above the bottom dock and a toggleable live self-preview; viewers open in the
+Spotlight presenter stage.
 
-**Presenter stage** — Viewer panel for a remote share with audience counts, viewer list,
-Fit/zoom/pan, fullscreen, minimize/restore and viewer-only Picture-in-Picture. Escape unwinds
-nested overlays in order..
+**Presenter stage** — Viewer panel for a remote share that auto-opens in a spacious
+Spotlight view (reflowing beside Chat when open) and collapses with one click or Escape into
+a docked live mini video tile. Includes a watchers popover, Fit/zoom/pan (plus Ctrl/Cmd+wheel
+zoom), fullscreen and viewer-only Picture-in-Picture. Escape unwinds nested overlays in
+order.
 
 **Share request** — Permission handshake used when someone wants to take over while a
 presenter is live: pending requests are bounded, the presenter approves/declines, and an

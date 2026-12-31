@@ -65,6 +65,15 @@
                   ×
                 </button>
               </div>
+              @if (canExpandSelectedScreen()) {
+                <button
+                  type="button"
+                  class="group-pop-btn group-pop-primary"
+                  (click)="viewSelectedScreen()"
+                >
+                  View shared screen
+                </button>
+              }
               <button
                 type="button"
                 class="group-pop-btn"

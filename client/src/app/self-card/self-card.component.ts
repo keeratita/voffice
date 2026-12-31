@@ -375,9 +375,16 @@ export class SelfCardComponent {
       this.closeSharePopover(false);
       return;
     }
+    // 1-click immediate share when idle; open confirmation popover only when
+    // asking another presenter to hand over or when Mini mode is open.
+    if (this.bridge.activePresenterName() || this.mini.open()) {
+      this.voiceRosterOpen.set(false);
+      this.shareTriggerId = "shareBtn";
+      this.bridge.setShareStartPopoverOpen(true);
+      return;
+    }
     this.voiceRosterOpen.set(false);
-    this.shareTriggerId = "shareBtn";
-    this.bridge.setShareStartPopoverOpen(true);
+    this.bridge.requestShare();
   }
 
   closeSharePopover(focusButton = false): void {
@@ -405,7 +412,11 @@ export class SelfCardComponent {
     afterNextRender(
       () => {
         if (this.bridge.shareLive() && this.bridge.sharePreviewCollapsed()) {
-          document.getElementById("sharePreviewExpand")?.focus();
+          const target = this.isCompactViewport()
+            ? document.getElementById("sharePreviewExpand")
+            : (document.getElementById("dockSharePreviewBtn") ??
+              document.getElementById("sharePreviewExpand"));
+          target?.focus();
         }
       },
       { injector: this.injector }

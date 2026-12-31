@@ -5,6 +5,25 @@
 const OP_FILL_RECT = 1;
 const OP_STROKE_RECT = 2;
 const OP_LINE_BETWEEN = 3;
+const OP_HALO_PILL = 4;
+
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number
+): void {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 
 function colorKey(hex: number, alpha: number): number {
   const rgb = hex & 0xffffff;
@@ -112,6 +131,17 @@ export class CanvasGraphics {
     return this;
   }
 
+  /**
+   * Draw a Gather-style glowing dashed rounded-pill floor halo.
+   * Packed into parallel numeric arrays to keep the 60 Hz frame path allocation-free.
+   * `keys` holds the packed pulse intensity (0..1000); `widths` holds dash offset in px.
+   */
+  haloPill(x: number, y: number, w: number, h: number, pulse = 1, dashOffset = 0): this {
+    const packedPulse = Math.round(Math.max(0, Math.min(1, pulse)) * 1000);
+    this.push(OP_HALO_PILL, x, y, w, h, packedPulse, dashOffset);
+    return this;
+  }
+
   private css(key: number): string {
     let cached = this.colorCache.get(key);
     if (cached === undefined) {
@@ -152,6 +182,31 @@ export class CanvasGraphics {
       if (inLinePath) {
         ctx.stroke();
         inLinePath = false;
+      }
+      if (op === OP_HALO_PILL) {
+        const x = this.ax[i]!;
+        const y = this.ay[i]!;
+        const w = this.bx[i]!;
+        const h = this.by[i]!;
+        const radius = Math.min(w / 2, h / 2, 26);
+        const pulse = key / 1000;
+        const dashOffset = this.widths[i]!;
+        ctx.save();
+        // Faint interior floor tint + smooth glowing dashed emerald perimeter.
+        traceRoundedRect(ctx, x, y, w, h, radius);
+        ctx.fillStyle = `rgba(42, 232, 92, ${(0.075 * pulse).toFixed(3)})`;
+        ctx.fill();
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.shadowColor = `rgba(38, 224, 90, ${(0.75 * pulse).toFixed(3)})`;
+        ctx.shadowBlur = 10;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = -dashOffset;
+        ctx.strokeStyle = `rgba(30, 230, 82, ${(0.88 + 0.12 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 2.75;
+        ctx.stroke();
+        ctx.restore();
+        continue;
       }
       if (op === OP_FILL_RECT) {
         if (key !== lastFill) {

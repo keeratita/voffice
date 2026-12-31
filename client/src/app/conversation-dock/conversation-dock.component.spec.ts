@@ -215,4 +215,72 @@ describe("ConversationDockComponent", () => {
     expect(miniOpens).toBe(1);
     expect(fixture.nativeElement.querySelector("#dockStatusPopover")).toBeNull();
   });
+
+  it("drives Gather-style presenter bar controls (audience, audio, switch, live quality, pin, preview, stop) and banners", async () => {
+    const handlers = {
+      share: vi.fn(),
+      replaceShare: vi.fn(),
+      toggleShareAudio: vi.fn(),
+      setShareQuality: vi.fn((q) => selfBridge.setShareQuality(q)),
+      setSharePinMovement: vi.fn((p) => selfBridge.setSharePinMovement(p)),
+      cancelShareRequest: vi.fn(() => selfBridge.setShareRequestPending(false)),
+    };
+    selfBridge.register(handlers);
+    const fixture = TestBed.createComponent(ConversationDockComponent);
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Pending & approved takeover banners above the dock.
+    selfBridge.setActivePresenterName("Maya");
+    selfBridge.setShareRequestPending(true);
+    await fixture.whenStable();
+    expect(root.querySelector("#dockSharePending")?.textContent).toContain(
+      "Waiting for Maya to hand over"
+    );
+    (root.querySelector("#dockCancelShareRequest") as HTMLButtonElement).click();
+    expect(handlers.cancelShareRequest).toHaveBeenCalledTimes(1);
+
+    selfBridge.setShareRequestApproved(true);
+    selfBridge.setShareGrantSecondsLeft(75);
+    await fixture.whenStable();
+    const approved = root.querySelector("#dockShareApproved") as HTMLElement;
+    expect(approved.textContent).toContain("Your turn to share");
+    expect(approved.textContent).toContain("1:15");
+    (approved.querySelector(".primary") as HTMLButtonElement).click();
+    expect(handlers.share).toHaveBeenCalledTimes(1);
+
+    // Active presenter bar with live audience popover, audio, switch, quality, pin, preview, stop.
+    selfBridge.setShareRequestApproved(false);
+    selfBridge.setMediaState(true, true, true);
+    selfBridge.setShareAudio(true, false);
+    selfBridge.setShareAudience(2, "West Lounge", ["Alex", "Lee"]);
+    await fixture.whenStable();
+
+    (root.querySelector("#dockShareAudienceBtn") as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const audPop = root.querySelector("#dockShareAudiencePopover") as HTMLElement;
+    expect(audPop).toBeTruthy();
+    expect(audPop.textContent).toContain("Visible to 2 in West Lounge");
+    expect(audPop.textContent).toContain("Alex");
+    expect(audPop.textContent).toContain("Lee");
+
+    (root.querySelector("#dockShareQualityBtn") as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(root.querySelector("#dockPresenterQualityPopover")).toBeTruthy();
+    (root.querySelector("#dockLiveQuality-sharp") as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(handlers.setShareQuality).toHaveBeenCalledWith("sharp");
+    expect(root.querySelector("#dockShareQualityBtn")?.textContent).toContain("1080p");
+
+    (root.querySelector("#dockShareAudioBtn") as HTMLButtonElement).click();
+    (root.querySelector("#dockShareReplaceBtn") as HTMLButtonElement).click();
+    (root.querySelector("#dockSharePinBtn") as HTMLButtonElement).click();
+    (root.querySelector("#dockSharePreviewBtn") as HTMLButtonElement).click();
+    (root.querySelector("#dockShareStopBtn") as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(handlers.toggleShareAudio).toHaveBeenCalledTimes(1);
+    expect(handlers.replaceShare).toHaveBeenCalledTimes(1);
+    expect(handlers.setSharePinMovement).toHaveBeenCalledWith(true);
+    expect(selfBridge.sharePreviewCollapsed()).toBe(true);
+    expect(handlers.share).toHaveBeenCalledTimes(2);
+  });
 });

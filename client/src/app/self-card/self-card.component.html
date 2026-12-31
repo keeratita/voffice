@@ -138,7 +138,7 @@
     </button>
   </div>
   @if (bridge.shareRequestPending()) {
-    <div id="shareRequestPending" class="share-request-note" role="status" aria-live="polite">
+    <div id="shareRequestPending" class="share-request-note share-mobile-only" role="status" aria-live="polite">
       <span>{{ shareLabel() }}</span>
       <button
         id="cancelShareRequest"
@@ -149,7 +149,7 @@
       >Cancel</button>
     </div>
   } @else if (bridge.shareRequestApproved()) {
-    <div id="shareRequestApproved" class="share-request-note approved" role="status" aria-live="polite">
+    <div id="shareRequestApproved" class="share-request-note approved share-mobile-only" role="status" aria-live="polite">
       Approved to present — click the Share button to start.
     </div>
   }
@@ -162,7 +162,9 @@
       (keydown)="onSharePopoverKeydown($event)"
     >
       <div class="voice-roster-head">
-        <span class="voice-roster-title">Share your screen</span>
+        <span class="voice-roster-title">
+          {{ bridge.activePresenterName() ? `${shareHolderName()} is sharing` : "Share your screen" }}
+        </span>
         <span id="shareStartAudience" class="voice-roster-count">{{ preShareAudienceLabel() }}</span>
       </div>
       <div id="shareStartQuality" class="share-quality" role="group" aria-label="Screen-share quality">
@@ -207,15 +209,34 @@
     [class.is-collapsed]="bridge.sharePreviewCollapsed()"
     [attr.aria-hidden]="!sharePreviewVisible()"
   >
-    <video
-      id="sharePreviewVideo"
-      class="share-preview-video"
-      [class.is-hidden]="bridge.sharePreviewCollapsed()"
-      muted
-      autoplay
-      playsinline
-      aria-label="Your screen preview"
-    ></video>
+    <div class="share-preview-frame" [class.is-hidden]="bridge.sharePreviewCollapsed()">
+      <video
+        id="sharePreviewVideo"
+        class="share-preview-video"
+        muted
+        autoplay
+        playsinline
+        aria-label="Your screen preview"
+      ></video>
+      <div class="share-preview-overlay">
+        <span class="share-preview-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="sharePreviewLabel">Your screen</span>
+        </span>
+        <button
+          id="sharePreviewCollapse"
+          class="icon-btn share-preview-collapse"
+          type="button"
+          aria-label="Hide screen preview"
+          title="Hide preview"
+          (click)="collapsePreview()"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </button>
+      </div>
+    </div>
     @if (bridge.sharePreviewCollapsed()) {
       <div id="sharePreviewCollapsedBar" class="share-preview-collapsed-bar" role="group" aria-label="Collapsed screen share">
         <span class="live-dot" aria-hidden="true"></span>
@@ -235,62 +256,18 @@
       </div>
     } @else {
       <div class="share-preview-head">
-        <div class="share-preview-head-meta">
-          <span class="share-preview-title-row">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span id="sharePreviewLabel">Your screen</span>
-          </span>
-          <span id="sharePreviewAudience" class="share-preview-audience" role="status" aria-live="polite">{{ shareAudienceLabel() }}</span>
-        </div>
-        <button
-          id="sharePreviewCollapse"
-          class="icon-btn share-preview-collapse"
-          type="button"
-          aria-label="Collapse screen preview"
-          title="Collapse preview"
-          (click)="collapsePreview()"
-        >▾</button>
-      </div>
-      @if (bridge.shareAudienceNames().length > 0) {
-        <div id="shareAudienceNames" class="share-audience-names" role="list" aria-label="People watching your screen">
-          <span class="share-audience-label">Watching:</span>
-          @for (name of bridge.shareAudienceNames(); track $index) {
-            <span class="share-viewer" role="listitem">{{ name }}</span>
-          }
-        </div>
-      }
-      <div class="share-preview-audio">
-        <button
-          id="shareAudioToggle"
-          class="cbtn share-action share-audio-toggle"
-          type="button"
-          [class.muted]="bridge.shareAudioMuted()"
-          [attr.aria-label]="shareAudioLabel()"
-          [attr.title]="shareAudioLabel()"
-          [attr.aria-pressed]="bridge.shareAudioMuted() ? 'true' : 'false'"
-          [attr.aria-disabled]="!bridge.shareHasAudio() ? 'true' : 'false'"
-          [disabled]="!bridge.shareHasAudio()"
-          (click)="bridge.requestToggleShareAudio()"
-        >
-          {{ shareAudioLabel() }}
-        </button>
-      </div>
-      <div id="shareQuality" class="share-quality" role="group" aria-label="Screen-share quality">
-        <span class="share-quality-label">Quality</span>
-        @for (preset of shareQualityPresets; track preset.id) {
-          <button
-            class="share-quality-btn"
-            type="button"
-            [id]="`shareQuality-${preset.id}`"
-            [class.active]="bridge.shareQuality() === preset.id"
-            [attr.aria-pressed]="bridge.shareQuality() === preset.id ? 'true' : 'false'"
-            [attr.title]="preset.description"
-            [attr.aria-label]="`${preset.label} screen-share quality`"
-            (click)="onShareQuality(preset.id)"
-          >{{ preset.label }}</button>
-        }
+        <span id="sharePreviewAudience" class="share-preview-audience" role="status" aria-live="polite">{{ shareAudienceLabel() }}</span>
       </div>
       <div class="share-preview-actions">
+        <button
+          id="shareReplace"
+          class="cbtn share-action"
+          type="button"
+          aria-label="Replace the shared screen"
+          (click)="bridge.requestReplaceShare()"
+        >
+          Switch
+        </button>
         <button
           id="shareStop"
           class="cbtn share-action"
@@ -300,49 +277,83 @@
         >
           Stop sharing
         </button>
-        <button
-          id="shareReplace"
-          class="cbtn share-action"
-          type="button"
-          aria-label="Replace the shared screen"
-          (click)="bridge.requestReplaceShare()"
-        >
-          Replace
-        </button>
-        <button
-          id="sharePinMovement"
-          class="cbtn share-action share-pin-toggle"
-          type="button"
-          [class.active]="bridge.sharePinMovement()"
-          [attr.aria-pressed]="bridge.sharePinMovement() ? 'true' : 'false'"
-          aria-label="Pin movement while sharing"
-          title="Pin movement while sharing — stay in this region"
-          (click)="onToggleSharePin()"
-        >Pin movement while sharing</button>
       </div>
-      @if (bridge.shareRequests().length > 0) {
-        <div id="shareRequests" class="share-requests" role="group" aria-label="People asking to present">
-          <div class="share-requests-title">Asking to present</div>
-          @for (req of bridge.shareRequests(); track req.id) {
-            <div class="share-request-row" [attr.data-requester]="req.id">
-              <span class="share-request-dot" [style.background]="req.hue" aria-hidden="true"></span>
-              <span class="share-request-name">{{ req.name }} wants to present</span>
-              <button
-                class="share-approve"
-                type="button"
-                [attr.aria-label]="`Hand over to ${req.name}`"
-                (click)="onRespondShareRequest(req.id, true)"
-              >Hand over</button>
-              <button
-                class="share-deny"
-                type="button"
-                [attr.aria-label]="`Decline ${req.name}'s request to present`"
-                (click)="onRespondShareRequest(req.id, false)"
-              >Decline</button>
-            </div>
+      <div class="share-preview-mobile-controls">
+        @if (bridge.shareAudienceNames().length > 0) {
+          <div id="shareAudienceNames" class="share-audience-names" role="list" aria-label="People watching your screen">
+            <span class="share-audience-label">Watching:</span>
+            @for (name of bridge.shareAudienceNames(); track $index) {
+              <span class="share-viewer" role="listitem">{{ name }}</span>
+            }
+          </div>
+        }
+        <div class="share-preview-audio">
+          <button
+            id="shareAudioToggle"
+            class="cbtn share-action share-audio-toggle"
+            type="button"
+            [class.muted]="bridge.shareAudioMuted()"
+            [attr.aria-label]="shareAudioLabel()"
+            [attr.title]="shareAudioLabel()"
+            [attr.aria-pressed]="bridge.shareAudioMuted() ? 'true' : 'false'"
+            [attr.aria-disabled]="!bridge.shareHasAudio() ? 'true' : 'false'"
+            [disabled]="!bridge.shareHasAudio()"
+            (click)="bridge.requestToggleShareAudio()"
+          >
+            {{ shareAudioLabel() }}
+          </button>
+        </div>
+        <div id="shareQuality" class="share-quality" role="group" aria-label="Screen-share quality">
+          <span class="share-quality-label">Quality</span>
+          @for (preset of shareQualityPresets; track preset.id) {
+            <button
+              class="share-quality-btn"
+              type="button"
+              [id]="`shareQuality-${preset.id}`"
+              [class.active]="bridge.shareQuality() === preset.id"
+              [attr.aria-pressed]="bridge.shareQuality() === preset.id ? 'true' : 'false'"
+              [attr.title]="preset.description"
+              [attr.aria-label]="`${preset.label} screen-share quality`"
+              (click)="onShareQuality(preset.id)"
+            >{{ preset.label }}</button>
           }
         </div>
-      }
+        <div class="share-preview-pin-row">
+          <button
+            id="sharePinMovement"
+            class="cbtn share-action share-pin-toggle"
+            type="button"
+            [class.active]="bridge.sharePinMovement()"
+            [attr.aria-pressed]="bridge.sharePinMovement() ? 'true' : 'false'"
+            aria-label="Pin movement while sharing"
+            title="Pin movement while sharing — stay in this region"
+            (click)="onToggleSharePin()"
+          >Pin movement while sharing</button>
+        </div>
+        @if (bridge.shareRequests().length > 0) {
+          <div id="shareRequests" class="share-requests" role="group" aria-label="People asking to present">
+            <div class="share-requests-title">Asking to present</div>
+            @for (req of bridge.shareRequests(); track req.id) {
+              <div class="share-request-row" [attr.data-requester]="req.id">
+                <span class="share-request-dot" [style.background]="req.hue" aria-hidden="true"></span>
+                <span class="share-request-name">{{ req.name }} wants to present</span>
+                <button
+                  class="share-approve"
+                  type="button"
+                  [attr.aria-label]="`Hand over to ${req.name}`"
+                  (click)="onRespondShareRequest(req.id, true)"
+                >Hand over</button>
+                <button
+                  class="share-deny"
+                  type="button"
+                  [attr.aria-label]="`Decline ${req.name}'s request to present`"
+                  (click)="onRespondShareRequest(req.id, false)"
+                >Decline</button>
+              </div>
+            }
+          </div>
+        }
+      </div>
     }
   </div>
   <section

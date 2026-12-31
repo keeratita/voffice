@@ -1,7 +1,7 @@
 // Avatar tag / plaque / off-screen-locator DOM projection helpers extracted
-// from `office-scene.ts` (module-size ratchet ARCH-01). All functions write to
-// caller-owned reusable placement/scratch objects so the per-frame Scene
-// update path allocates nothing after warm-up.
+// from `office-scene.ts`. All functions write to caller-owned reusable
+// placement/scratch objects so the per-frame update path allocates nothing
+// after warm-up.
 
 import type { Region } from "../map";
 import { hslToHex, hexToGlow } from "../colors";

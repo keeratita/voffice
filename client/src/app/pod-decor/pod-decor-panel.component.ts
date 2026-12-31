@@ -439,6 +439,7 @@ export class PodDecorPanelComponent {
     return this.allCards().filter((card) => cardMatchesQuery(card, query));
   });
 
+  // Single derived capacity snapshot shared by tab badges, card guards, and the inspector.
   readonly capacity = computed(() =>
     computePodDecorCapacity(this.bridge.doc(), this.bridge.baseDeskId(), this.bridge.supports())
   );

@@ -1,4 +1,4 @@
-// Remote audio playback sinks (MEDIA-1): WebRTC negotiates audio tracks but
+// Remote audio playback sinks: WebRTC negotiates audio tracks but
 // they must be attached to an actual playback element or the room is silent.
 // One autoplaying sink per remote peer, cleaned up on teardown/scope-leave/
 // closeAll/sign-out.

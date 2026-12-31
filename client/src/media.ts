@@ -586,9 +586,8 @@ export class MeshTransport implements MediaTransport {
         this.conn.sendRelay("ice", id, "", JSON.stringify(e.candidate));
       }
     };
-    // Remote media sinks (MEDIA-1): WebRTC's ontrack is the ONLY path that
-    // delivers actual remote audio/video; RTP arrival without this leaves the
-    // product silent and screen-shares invisible.
+    // Remote media sinks: WebRTC's ontrack is the only path that delivers
+    // remote audio/video; RTP arrival without it stays silent and invisible.
     pc.ontrack = (event: RTCTrackEvent) => {
       if (event.track.kind === "audio") {
         const stream: unknown = streamForTrack({ streams: event.streams, track: event.track });
@@ -1362,7 +1361,7 @@ export class MediaController {
     return ok;
   }
 
-  // --- push-to-talk ------------------------------------------------------
+  // Push-to-talk.
   setPushToTalk(enabled: boolean): void {
     this.preferences.pttEnabled = enabled;
     if (enabled) {
@@ -1424,7 +1423,7 @@ export class MediaController {
     }
   }
 
-  // --- devices / preferences --------------------------------------------
+  // Devices / preferences.
   async listAudioDevices(): Promise<MediaDeviceInfo[]> {
     try {
       if (!navigator.mediaDevices?.enumerateDevices) return [];
@@ -1538,7 +1537,7 @@ export class MediaController {
     return typeof t.sfuActive === "function" ? t.sfuActive() : false;
   }
 
-  // --- transport delegation ---------------------------------------------
+  // Transport delegation.
   async dial(id: string): Promise<void> {
     await this.transport.dial(id);
   }

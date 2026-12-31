@@ -311,7 +311,7 @@ export function presentPixelBuffer(
 
 /**
  * Present a native PixelBuffer as a fresh 1× Canvas2D texture source (no
- * smoothing, no scaling). The browser stack map uses this for Phaser canvas
+ * smoothing, no scaling). The browser stack map uses this for Canvas2D
  * textures; tests guard on a 2D context being available.
  */
 export function pixelBufferToCanvas(buffer: PixelBuffer): HTMLCanvasElement {

@@ -905,7 +905,7 @@ export class EditorShellComponent {
     if (ov.height !== h) ov.height = h;
   }
 
-  // --- catalog & tool option handlers (Angular template) ------------------
+  // Catalog and tool option handlers (Angular template).
   chooseTool(tool: EditorTool): void {
     this.tool.set(tool);
     if (tool === "select") this.drag = null;
@@ -1163,7 +1163,7 @@ export class EditorShellComponent {
     this.launcher.close();
   }
 
-  // --- pointer / canvas coords --------------------------------------------
+  // Pointer / canvas coordinates.
   private pointFromEvent(e: PointerEvent): MapPoint | null {
     const ov = this.overlayCanvas()?.nativeElement;
     if (!ov) return null;
@@ -1684,7 +1684,7 @@ export class EditorShellComponent {
     return ok;
   }
 
-  // --- keyboard shortcuts --------------------------------------------------
+  // Keyboard shortcuts.
   private handleKeyDown(event: KeyboardEvent): void {
     if (event.key === "Escape" && (this.preparing() || this.error())) {
       event.preventDefault();
@@ -1828,7 +1828,7 @@ export class EditorShellComponent {
     }
   }
 
-  // --- templates ------------------------------------------------------
+  // Templates.
   stampTemplate(templateId: string): void {
     if (!this.store) return;
     const id = EDITOR_TEMPLATES.some((t) => t.id === templateId)
@@ -1875,7 +1875,7 @@ export class EditorShellComponent {
     this.editorStatus.set(EDITOR_STATUS.stampedTemplate(roomId));
   }
 
-  // --- walktest ------------------------------------------------------------
+  // Walktest.
   toggleWalktest(): void {
     if (this.walktest()) {
       this.stopWalktest();
@@ -1979,7 +1979,7 @@ export class EditorShellComponent {
     if (this.walktest()) this.walkRaf = requestAnimationFrame((t) => this.walkTick(t));
   }
 
-  // --- server validate / publish / export ---------------------------------
+  // Server validate / publish / export.
   async validateRemote(): Promise<void> {
     if (!this.store || this.publishing()) return;
     this.publishing.set(true);
@@ -2160,7 +2160,7 @@ export class EditorShellComponent {
     this.bumpTick();
   }
 
-  // --- overlay drawing -----------------------------------------------------
+  // Overlay drawing.
   private drawOverlay(): void {
     const ov = this.overlayCanvas()?.nativeElement;
     if (!ov) return;

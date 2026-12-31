@@ -1,5 +1,5 @@
-// Framework-free, DOM-free 2D viewport camera reproducing Phaser BaseCamera's
-// origin, rounding, bounds clamping and world<->screen transform contracts.
+// Framework-free, DOM-free 2D viewport camera with centered-origin (0.5, 0.5)
+// clamping, rounding, and world<->screen transform helpers.
 // Zero allocations on the per-frame hot path.
 
 export interface CameraBounds {
@@ -66,7 +66,7 @@ export class ViewportCamera {
     this.useBounds = false;
   }
 
-  /** Matches Phaser BaseCamera.clampX for originX = 0.5 across all zooms. */
+  /** Clamp scrollX around the centered origin (originX = 0.5) across all zooms. */
   clampX(sx: number): number {
     if (!this.useBounds) return sx;
     const dw = this.width / this.zoom;
@@ -75,7 +75,7 @@ export class ViewportCamera {
     return Math.max(bx, Math.min(maxX, sx));
   }
 
-  /** Matches Phaser BaseCamera.clampY for originY = 0.5 across all zooms. */
+  /** Clamp scrollY around the centered origin (originY = 0.5) across all zooms. */
   clampY(sy: number): number {
     if (!this.useBounds) return sy;
     const dh = this.height / this.zoom;

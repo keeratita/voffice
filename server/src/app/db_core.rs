@@ -243,7 +243,7 @@ impl Db {
         })
     }
 
-    // --- invites ---------------------------------------------------------
+    // Invites.
 
     /// Seed/update the standalone env invitation (unlimited legacy-compatible
     /// invite). Admin-minted invites use `create_invite`.
@@ -446,7 +446,7 @@ impl Db {
         })
     }
 
-    // --- audit -----------------------------------------------------------
+    // Audit.
 
     pub fn audit(
         &self,

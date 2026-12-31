@@ -1,4 +1,4 @@
-//! Extracted SpaceInner methods (chat) — see space.rs (module-size ratchet ARCH-01).
+//! `SpaceInner` chat, reactions, ephemeral Region sessions, and history search.
 
 use super::*;
 use crate::db::{is_valid_dm_thread_key, AttachmentMeta, StoredAttachment};
@@ -941,8 +941,8 @@ impl SpaceInner {
         Ok(())
     }
 
-    /// Search retained Everywhen/Region history (bounded results, newest
-    /// first). Nearby and whispers are never retained/searchable server-side.
+    /// Search persisted DM thread history (bounded results, newest first).
+    /// Nearby, Region, and Everyone channels are not retained or searchable.
     pub(super) fn handle_chat_search(
         &mut self,
         id: String,
@@ -1038,8 +1038,8 @@ impl SpaceInner {
         Ok(())
     }
 
-    /// world-chat history is no longer used; Region stays RAM-only
-    /// and DM threads use `dm-history` with strict member ACL checks.
+    /// World-chat history is disabled; Region stays RAM-only and DM threads use
+    /// `dm-history` with strict member ACL checks.
     pub(super) fn handle_history(
         &mut self,
         id: String,

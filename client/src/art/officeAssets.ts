@@ -130,8 +130,8 @@ export function browserCriticalLoaders(): OfficeCriticalLoaders {
     if (!res.ok) throw new Error(MAP_ASSET_ERRORS.loadFailed(label, res.status, url));
     return (await res.json()) as T;
   };
-  // Boot map loading goes through the single MapRepository seam (
-  // ME-06); versioned live updates reuse the same cache/validation pathway.
+  // Boot map loading goes through MapRepository; versioned live updates reuse
+  // the same cache and validation pathway.
   const mapRepository = new MapRepository(OFFICE_MAP_URL);
   return {
     loadMap: async () => {
@@ -259,7 +259,7 @@ export async function loadCriticalOfficeAssets(
   return { doc, fixtures, worldImages, characterAtlas, timingsMs };
 }
 
-/* -------------------------- lazy asset schedule -------------------------- */
+// Lazy asset schedule.
 
 export type LazyStage = "contextual" | "deferred";
 export type LazyStageState = "pending" | "ready" | "failed";
@@ -284,9 +284,8 @@ export interface LazyScheduleOptions {
   timers?: TimerHooks;
 }
 
-/** Per-stage timeout for lazy world assets: a hung image request must fail
- * the stage (partial status + retry) rather than leaving the office pending
- * with aria-busy forever (MEDIA-2). */
+/** Per-stage timeout for lazy world assets so a hung image request fails the
+ * stage (partial status + retry) instead of leaving aria-busy stuck forever. */
 export function withLazyTimeout<T>(
   promise: Promise<T>,
   ms: number,
@@ -379,7 +378,7 @@ export function startOfficeLazyAssets(
   });
 }
 
-/* ----------------------------- fallback UI ------------------------------- */
+// Fallback UI.
 
 export interface BootFallbackElements {
   overlay: HTMLElement;

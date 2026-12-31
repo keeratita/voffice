@@ -1,4 +1,4 @@
-// Shared scene contracts/helpers extracted from the Phaser host scene.
+// Shared scene contracts and helpers extracted from `office-scene.ts`.
 
 import type { CanvasSprite } from "./canvas-stage";
 import { packToken } from "../map/stack";

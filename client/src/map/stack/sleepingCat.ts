@@ -75,7 +75,7 @@ function blitAscii(
   }
 }
 
-/* ---------------------------- tail pose library -------------------------- */
+// Tail pose library.
 // All tail poses bridge directly onto the cat's upper-right back/rump outline
 // (lx ∈ [+2..+4], ly ∈ [-6..-5]) and curl into the open floor band above her
 // back (clear of the food bowl at lx >= +7, ly >= -4).
@@ -168,7 +168,7 @@ const TAILS = {
   stretch: { ox: 1, oy: -15, rows: TAIL_STRETCH },
 } as const satisfies Record<string, TailSpec>;
 
-/* ---------------------------- head yawn library -------------------------- */
+// Head yawn library.
 // The static head spans lx ∈ [-12..-3], ly ∈ [-10..-4] (ear tips at (-10,-10)
 // and (-5,-10); ear interiors at (-10,-8) and (-5,-8); face across -11..-4).
 // Every pose uses ox = -12, width 10 so columns c=0..9 map to lx=-12..-3 and

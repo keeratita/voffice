@@ -1,13 +1,9 @@
-//! Single authoritative server error catalog: validation copy, all wire/HTTP
-//! error codes and every server-emitted error message.
-//!
-//! Change a code or message here and the WS/HTTP surfaces pick it up via the
-//! `ERR_*` / `MSG_*` constants below. Wire code strings remain sourced from
-//! the contract enum; all codes
-//! are listed once in `ALL_WIRE_ERROR_CODES` so drift is test-covered. The
-//! client maps errors by `code` (and only inspects `message` for a handful of
-//! stable protocol discriminators), so code/message pairs are additive wire
-//! contract and must not change casually.
+//! Authoritative server message and error-code catalog: WS/HTTP `ERR_*` and
+//! `MSG_*` wire constants (codes sourced from `WireErrorCode` and checked
+//! against `ALL_WIRE_ERROR_CODES`), plus module-scoped copy for `map_compiler`,
+//! `config`, `redis`, `reset_delivery`, `sfu`, `cli`, `db`, `map`, `accounts`,
+//! and `bookings`. Keep wire code/message pairs additive; clients map by `code`
+//! and inspect a small set of `message` discriminators.
 
 use voffice_contract::{ErrorPayload, WireErrorCode as Code};
 
@@ -31,7 +27,7 @@ pub fn layout_spec_too_large_message(max_bytes: usize) -> String {
     format!("layout spec exceeds {max_bytes} bytes")
 }
 
-// --- validation messages (shown to the user) ----
+// Validation messages (shown to the user).
 pub const MSG_USERNAME_RULES: &str = "username must be 3–15 chars: letters, digits, . _ -";
 pub const MSG_PASSWORD_SHORT: &str = "password too short (min 8 chars)";
 pub const MSG_PASSWORD_LONG: &str = "password too long (max 128 chars)";
@@ -40,8 +36,7 @@ pub const MSG_NAME_REQUIRED: &str = "name required";
 pub const MSG_NAME_TOO_LONG: &str = "name too long (max 15 glyphs)";
 pub const MSG_NAME_CHARS: &str = "name contains characters that aren't allowed";
 
-// --- wire/HTTP error codes (the `error` field — the client maps these) ----
-// Derived from the contract enum: no stringly duplicated list.
+// Wire/HTTP error codes derived from the contract enum (no duplicate strings).
 pub const ERR_INVITE_INVALID: &str = Code::InviteInvalid.as_str();
 pub const ERR_BAD_USERNAME: &str = Code::BadUsername.as_str();
 pub const ERR_BAD_PASSWORD: &str = Code::BadPassword.as_str();
@@ -127,7 +122,7 @@ pub const ERR_UNKNOWN_SESSION: &str = Code::UnknownSession.as_str();
 pub const ERR_UNKNOWN_TARGET: &str = Code::UnknownTarget.as_str();
 pub const ERR_JOIN_REQUIRED: &str = Code::JoinRequired.as_str();
 
-/// Every catalogued code, checked against `WireErrorCode:ALL` in unit tests.
+/// Every catalogued code, checked against `WireErrorCode::ALL` in unit tests.
 pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
     ERR_INVITE_INVALID,
     ERR_BAD_USERNAME,
@@ -215,7 +210,7 @@ pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
     ERR_JOIN_REQUIRED,
 ];
 
-// --- server error messages (WS `message` / HTTP JSON `message`) ----
+// Server error messages (WS `message` / HTTP JSON `message`).
 pub const MSG_ALREADY_ALLOWED: &str = "you're already allowed into this pod";
 pub const MSG_ALREADY_PRESENTING: &str = "you are already sharing";
 pub const MSG_ATTACHMENT_INVALID_EMPTY: &str = "empty image";

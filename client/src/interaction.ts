@@ -137,7 +137,7 @@ export function cancelSitGlide(glide: SitGlide): SitGlideStep {
   };
 }
 
-/* ----------------------------- zone cues --------------------------------- */
+// Zone cues.
 
 export interface ZoneObservation {
   readonly from: string | null;
@@ -190,7 +190,7 @@ export class ZoneCueModel {
   }
 }
 
-/* ---------------------------- seat targets ------------------------------- */
+// Seat targets.
 
 export interface SeatHoverObservation {
   changed: boolean;

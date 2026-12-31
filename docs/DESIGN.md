@@ -36,6 +36,10 @@ state over decorative noise.
   at the bottom for the Character customizer and chat ledger.
 - **Filing Cabinet** — staff modal with People, Banned and Invites tabs, role-sanction chips
   and guarded moderation actions.
+- **Home pod decorator** — lazy-loaded right-hand folio rail (bottom sheet on compact
+  viewports) for claimed pods: Room, Floor, Wall and Desk tabs, theme filter chips (All,
+  Everyday, Christmas, Halloween, CNY, Cozy), drag-to-pod or click-to-arm placement, and an
+  anchored object popover with style, color, rotation and Reset position controls.
 - **Map Editor** — Keeper-only lazy workspace for the active map: palette-locked editing,
   validate/publish, diagnostics and walktest.
 - **Mini mode** — compact Document Picture-in-Picture presence and voice controls with
@@ -73,9 +77,11 @@ Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
    dock with a sleek toggleable live self-preview thumbnail, and an Auto-Spotlight viewer
    stage that collapses with one click or Escape into a docked live mini video tile (plus
    zoom/pan, fullscreen and Picture-in-Picture).
-6. **Pods and moderation** — claim one Home pod, lock/knock/admit/revoke guests, use room
-   moderation from the owner drawer; staff use the Filing Cabinet for roles, invites, bans,
-   mutes, communication timeouts and room timeouts.
+6. **Pods and moderation** — claim one Home pod, lock/knock/admit/revoke guests, decorate it
+   live (drag catalog cards straight onto floor, wall or desk surfaces, filter seasonal/cozy
+   packs, and move the base desk or hide/replace the base chair while keeping doorways and
+   seats reachable), and use room moderation from the owner drawer; staff use the Filing
+   Cabinet for roles, invites, bans, mutes, communication timeouts and room timeouts.
 7. **Failure and recovery** — reconnect state, offline chat pause, explicit retry of failed
    sends, non-blocking placeholders for lazy assets, and typed refusal toasts. Control focus
    stays recoverable and inputs are never trapped by the canvas.

@@ -1,6 +1,6 @@
 // Private-pod lock/knock/guest controller extracted from
-// `office-ui-controller.ts` (module-size ratchet ARCH-01). Imperative status
-// bridge state for claimed pods stays here; Angular owns the status chrome.
+// `office-ui-controller.ts`. Imperative status bridge state for claimed pods
+// stays here; Angular owns the status chrome.
 
 import { statusBridge } from "../app/status-bridge";
 import { chatBridge } from "../app/chat-bridge";

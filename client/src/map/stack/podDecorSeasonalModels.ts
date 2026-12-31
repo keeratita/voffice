@@ -20,7 +20,7 @@ function cached(
   return built;
 }
 
-/* ----------------------------- Christmas --------------------------------- */
+// Christmas models.
 
 function buildChristmasTree(variant: string | undefined): BuiltVolume {
   const snowy = variant === "snowy";
@@ -219,7 +219,7 @@ function buildMiniChristmasTree(): BuiltVolume {
   });
 }
 
-/* ----------------------------- Halloween --------------------------------- */
+// Halloween models.
 
 function buildJackOLanternFloor(variant: string | undefined): BuiltVolume {
   const spooky = variant === "spooky";
@@ -365,7 +365,7 @@ function buildCandyBowl(): BuiltVolume {
   });
 }
 
-/* ------------------------- Chinese New Year ------------------------------ */
+// Chinese New Year models.
 
 function buildMandarinTree(): BuiltVolume {
   return model(24, 20, 38, (b) => {
@@ -501,7 +501,7 @@ function buildIncenseBurner(): BuiltVolume {
   });
 }
 
-/* -------------------------- Cozy & Wall ---------------------------------- */
+// Cozy models.
 
 function buildPaperLanternLamp(): BuiltVolume {
   return model(18, 16, 34, (b) => {

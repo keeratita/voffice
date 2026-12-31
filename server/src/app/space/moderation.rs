@@ -1,4 +1,4 @@
-//! Extracted SpaceInner methods (moderation) — see space.rs (module-size ratchet ARCH-01).
+//! `SpaceInner` moderation, roles, timeouts, and ban handling.
 
 use super::*;
 

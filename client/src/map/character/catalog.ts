@@ -405,7 +405,7 @@ export function paletteSwatchRgb(
   return palette.ramp[g.swatchIndex] ?? palette.ramp[0] ?? null;
 }
 
-/* ------------------------ compact style encoding ------------------------- */
+// Compact style encoding.
 
 // Legacy `c1` field packing order (LSB → high): 43 bits total.
 const LEGACY_LOOK_FIELDS: Array<{
@@ -432,7 +432,7 @@ const LEGACY_LOOK_FIELDS: Array<{
   { field: "hat", bits: 3, kind: "palette", group: "hat" },
 ];
 
-// Current `c2` field packing order (LSB → high): 54 bits total (BigInt-safe).
+// Current `c2` field packing order (LSB -> high): 54 bits via BigInt to avoid 32-bit truncation.
 const LOOK_FIELDS: Array<{
   field: keyof CharacterLook;
   bits: number;
@@ -525,6 +525,7 @@ export function tryDecodeCharacterStyle(
     return null;
   }
   const fields = style.startsWith(CHARACTER_STYLE_LEGACY_PREFIX) ? LEGACY_LOOK_FIELDS : LOOK_FIELDS;
+  // Both `c1` and `c2` share a 2-character prefix length.
   const digits = style.slice(CHARACTER_STYLE_PREFIX.length);
   const packed = parseBase36BigInt(digits);
   if (packed === null || packed < 0n) return null;
@@ -569,7 +570,7 @@ export function characterLookKey(
   return encodeCharacterStyle(lookRaw, catalog);
 }
 
-/* --------------------------- layer resolution ---------------------------- */
+// Layer resolution.
 
 export function headLayerBase(
   look: CharacterLook,

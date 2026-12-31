@@ -1,4 +1,4 @@
-//! Extracted SpaceInner methods (share) — see space.rs (module-size ratchet ARCH-01).
+//! `SpaceInner` screen-share requests, grants, and presenter hand-over.
 
 use super::*;
 
@@ -267,11 +267,10 @@ impl SpaceInner {
                     self.notify_share_prompted(&req.prompted, &closed);
                     return Ok(());
                 }
-                // Option B hand-over: approval mints a single-use grant while
-                // the approving presenter stays live. The swap happens when
-                // the requester actually starts sharing (handle_media_state),
-                // so cancelling the OS picker never blacks out the stage and
-                // no third party can hijack the unfilled slot in between.
+                // Approval mints a single-use grant while the current presenter
+                // stays live. The swap happens when the requester starts
+                // sharing (`handle_media_state`), so cancelling the OS picker
+                // never blacks out the stage or opens the slot to a third party.
                 self.share_requests.remove(&r.target);
                 let competing: Vec<(String, ShareRequestRow)> = self
                     .share_requests
@@ -404,10 +403,9 @@ impl SpaceInner {
                     .count();
                 (count, self.has_valid_share_grant(&id, now), peers)
             };
-            // Single presenter per voice scope: check the no-grant conflict
-            // FIRST so a direct second share always gets the actionable
-            // hand-over error. A pending approved grant permits an atomic
-            // swap-on-start (the previous presenter stops below).
+            // Check the no-grant conflict before the capacity cap so a direct
+            // second share receives the takeover prompt. An approved grant
+            // swaps out the active presenter(s) below.
             if !granted && other_presenters > 0 {
                 return Err(err(ERR_PRESENTER_TAKEN, MSG_PRESENTER_TAKEN_TAKEOVER));
             }

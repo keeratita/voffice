@@ -263,7 +263,7 @@ export function buildAllCatalogCards(
   const cards: CatalogCard[] = [];
   const entries = Object.entries(POD_DECOR_CATALOG.objects);
 
-  // Wall objects in curated order
+  // Hide wall whiteboards in pods with a north doorway that splits the wall band.
   const wallEntries = entries
     .filter(([id, entry]) => entry.category === "wall" && !(id === "whiteboard" && hasNorthDoor))
     .sort(([aId, a], [bId, b]) => {
@@ -315,6 +315,7 @@ export function buildAllCatalogCards(
   return cards;
 }
 
+// Keyed by surface kind + object id so identical ids across surfaces stay distinct.
 export function cardKey(card: Pick<CatalogCard, "kind" | "object">): string {
   return `${card.kind}:${card.object}`;
 }

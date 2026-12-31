@@ -295,6 +295,7 @@ export function renderSeasonalWallArt(
   return built;
 }
 
+// Clipped to room bounds so wall art never bleeds across shared walls.
 export function paintSeasonalWallArt(target: PixelBuffer, prop: PropFixture, room?: Room): boolean {
   const art = renderSeasonalWallArt(prop.object, prop.variant);
   if (!art) return false;

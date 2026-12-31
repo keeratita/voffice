@@ -1,10 +1,10 @@
-// Framework-free Character view bookkeeping for the Phaser office scene.
+// Framework-free Character view bookkeeping for the Canvas2D office scene.
 //
 // Keeps the hot update path allocation-free after warmup:
 //  - evaluates a pose/input snapshot *before* allocating a render spec;
 //  - pools per-avatar 32x46 packed-pixel scratch buffers;
 //  - fills a reusable shadow-dot sampler instead of allocating arrays per frame.
-// Nothing here imports Angular, Phaser or DOM chrome.
+// Nothing here imports Angular or DOM chrome.
 
 export interface SeatedPoseSample {
   sitX: number;

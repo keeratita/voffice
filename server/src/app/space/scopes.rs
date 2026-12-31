@@ -1,4 +1,4 @@
-//! Extracted SpaceInner methods (scopes) — see space.rs (module-size ratchet ARCH-01).
+//! `SpaceInner` proximity links, voice scopes, and stage transitions.
 
 use super::*;
 
@@ -117,7 +117,7 @@ impl SpaceInner {
         }
     }
 
-    // -- listen-only stage queue / speaker selection ----
+    // Listen-only stage queue / speaker selection.
 
     /// Scope = the *other* participants one is in conversation with (the
     /// member list never contains oneself — the client connects outward).

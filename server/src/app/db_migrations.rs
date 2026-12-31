@@ -1,4 +1,4 @@
-//! Dialect-aware schema migrations: versions 1–11 map 1:1 across
+//! Dialect-aware schema migrations: versions 1–12 map 1:1 across
 //! SQLite, PostgreSQL and MySQL. The original SQLite DDL is preserved verbatim
 //! so existing embedded databases upgrade identically; PostgreSQL/MySQL use
 //! their native key/index types while keeping the same logical schema.
@@ -1128,6 +1128,7 @@ pub(super) async fn migrate(
                 session.execute_raw("BEGIN IMMEDIATE").await?;
             } else {
                 session.execute_raw("BEGIN").await?;
+                // Bound waits on concurrent DDL/transactions before taking the advisory lock.
                 if let Err(err) = session.execute_raw("SET LOCAL lock_timeout = '10s'").await {
                     let _ = session.rollback().await;
                     return Err(StoreError::Load(msg::migration_lock_timeout_setup(&err)));

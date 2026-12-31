@@ -369,7 +369,7 @@ fn room_door_specs(rs: &RoomSpec) -> Vec<DoorSpec> {
         }];
     }
     if rs.door_w > 0.0 && !rs.kind.is_empty() && rs.door.is_none() {
-        // v2 rooms may omit `door` for zero-door architecture.
+        // Rooms may omit `door` for zero-door layouts.
     }
     Vec::new()
 }
@@ -671,7 +671,7 @@ fn compile_spec(
         }
     }
 
-    // --- rooms + room regions ------------------------------------------------
+    // Rooms and room regions.
     let mut rooms: Vec<Room> = Vec::new();
     let mut regions: Vec<Region> = Vec::new();
     let mut room_ids: HashSet<String> = HashSet::new();
@@ -916,7 +916,7 @@ fn compile_spec(
         }
     }
 
-    // --- prop catalog + props/seats/solids ---------------------------------
+    // Prop catalog, props, seats, and solids.
     let catalog = prop_catalog();
     let allowed_accents = &pod_decor_catalog().accent_keys;
     let mut props: Vec<PropOut> = Vec::new();
@@ -1522,7 +1522,7 @@ fn compile_spec(
         }
     }
 
-    // --- map doc + walls/solids + starts/spawn ------------------------------
+    // MapDoc assembly, walls/solids, starts, and spawn.
     let map_doc_pre = MapDoc {
         schema: "voffice-map/3".into(),
         layout_version: Some(3),
@@ -1774,7 +1774,7 @@ fn compile_spec(
     let mut map_doc = map_doc_pre.clone();
     map_doc.solids = solids_rects;
     map_doc.seats = seat_points;
-    // engine safety audit (profile-aware)
+    // Run the shared custom-map geometry audit before emitting fixtures.
     if let Err(e) = map::audit_with(&map_doc, AuditProfile::Custom) {
         push_err(diags, "map_audit", e.to_string(), None, None);
         return Err(diags.clone());

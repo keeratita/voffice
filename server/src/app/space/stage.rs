@@ -1,4 +1,4 @@
-//! Extracted SpaceInner methods (stage) — see space.rs (module-size ratchet ARCH-01).
+//! `SpaceInner` listen-only stage speaker queue and raise-hand actions.
 
 use super::*;
 
@@ -13,6 +13,8 @@ impl SpaceInner {
         speakers.truncate(STAGE_SPEAKERS);
         let mut seen_queue: HashSet<String> = HashSet::new();
         queue.retain(|id| ids.contains(id) && !seen.contains(id) && seen_queue.insert(id.clone()));
+        // Skip speakers who explicitly yielded unless no other member is waiting
+        // to fill the open slot.
         while speakers.len() < STAGE_SPEAKERS {
             let next = queue
                 .first()

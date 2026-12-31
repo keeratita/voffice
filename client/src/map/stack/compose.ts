@@ -96,7 +96,7 @@ export interface ComposedCacheStats {
   cacheMisses: number;
 }
 
-/* ----------------------------- accents ------------------------------------ */
+// Accents.
 
 export function accentForTheme(theme: string): AccentKey {
   const resolved = resolveCarpetTheme(theme);
@@ -278,7 +278,7 @@ export function accentForProp(
   return null;
 }
 
-/* --------------------------- wayfinding art ------------------------------- */
+// Wayfinding art.
 
 /** Baked 32×32 floor decal placements (centre coordinates). Kept clear of
  * furniture SOLIDS; the threshold arch sits on the connecting-door cue mat.
@@ -370,7 +370,7 @@ export function paintWayfindingAndDoorCue(
   }
 }
 
-/* ------------------------------ composition ------------------------------- */
+// Composition.
 
 function requiredModel(objectName: string): KitModel {
   const model = kitByObject(objectName);

@@ -29,8 +29,8 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 
 /// True while a DOM input owns the keyboard. Canvas key handling (movement,
 /// zoom, future shortcuts) must yield while the user is typing — the one
-/// policy that keeps Phaser's window-level key listeners out of the lobby
-/// and chat inputs (`isTyping` guard).
+/// policy that keeps window-level canvas listeners out of the lobby and chat
+/// inputs (`isTyping` guard).
 export function isTyping(): boolean {
   const el = document.activeElement;
   return (

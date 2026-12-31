@@ -576,7 +576,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     ? { west: exterior, east: size.w - exterior, north: exterior, south: size.h - exterior }
     : { west: 0, east: size.w, north: 0, south: size.h };
 
-  // --- rooms ---------------------------------------------------------------
+  // Rooms.
   const rooms = [];
   const regions = [];
   const seenRoomIds = new Set();
@@ -754,7 +754,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     }
   }
 
-  // --- open (wall-less) regions --------------------------------------------
+  // Open (wall-less) regions.
   // Regions are logical membership areas, not necessarily walled rooms: the
   // red-box rectangles inside the open café floor and public lounges live here.
   const seenRegionIds = new Set(seenRoomIds);
@@ -858,7 +858,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
 
   const walls = deriveWallsFromDoc(mapDoc);
 
-  // --- props & seats -------------------------------------------------------
+  // Props and seats.
   const catalog = spec.propCatalog ?? PROP_CATALOG;
   const actors = [];
   const props = [];
@@ -1137,7 +1137,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     facing,
   }));
 
-  // --- collision + nav -----------------------------------------------------
+  // Collision and navigation.
   const collision = [...walls, ...mapDoc.solids];
   const grid = navGrid(collision, size.w, size.h);
   const components = navComponents(grid);
@@ -1145,7 +1145,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   const mainComponent = components[0] ?? [];
   const mainComponentSet = new Set(mainComponent);
 
-  // --- floors --------------------------------------------------------------
+  // Floors.
   const floors = [];
   for (const f of spec.floorZones ?? []) {
     const layer = f.layer ?? 0;
@@ -1183,7 +1183,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   });
   require(zoneFloorOk, MAP_COMPILER_ERRORS.floorZoneEscapesBounds);
 
-  // --- doors ---------------------------------------------------------------
+  // Doors.
   const doors = [];
   const doorsBySide = { north: 0, south: 0, east: 0, west: 0 };
   for (const rt of rooms) {
@@ -1246,7 +1246,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     require(!adjacentRoom, MAP_COMPILER_ERRORS.doorOutsideOverlapsRoom(d.id, adjacentRoom?.id));
   }
 
-  // --- starts --------------------------------------------------------------
+  // Spawn and start positions.
   const starts = [];
   const startDefs = [spec.spawn, ...(spec.starts ?? [])];
   for (const s of startDefs) {
@@ -1272,7 +1272,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       : MAP_COMPILER_ERRORS.needThreeRouteStarts(starts.length)
   );
 
-  // --- seat invariants ------------------------------------------------------
+  // Seat invariants.
   const routes = [];
   for (const seat of seats) {
     require(
@@ -1378,7 +1378,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     MAP_COMPILER_ERRORS.seatsCardinalFacing
   );
 
-  // --- shared walls (rooms sharing one wall slab — no gap between them) ----
+  // Shared walls (rooms sharing one wall slab with no gap).
   const sharedWalls = detectSharedWalls(rooms, wt);
   if (!isCustom && spec.programme?.totals?.sharedWallPairs !== undefined) {
     require(
@@ -1390,7 +1390,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     );
   }
 
-  // --- deterministic output contract --------------------------------------
+  // Deterministic output ordering.
   const seatSitY = {};
   for (const s of seats) seatSitY[s.id] = s.sitY;
 

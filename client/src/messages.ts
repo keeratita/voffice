@@ -107,7 +107,6 @@ export function friendlyChatError(code: string, message: string): string {
   return message ? CHAT_ERRORS.notSent(message) : CHAT_ERRORS.notSentDefault;
 }
 
-// --------------------------------------------------------------------------
 // Mentions: highlight segments, autocomplete range/insertion, recipient
 // matching. Pure helpers shared by the Angular ledger, ChatBridge and tests.
 

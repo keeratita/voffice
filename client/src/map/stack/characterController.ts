@@ -1,5 +1,5 @@
 // Character controller: pure movement / click-to-walk / seating state
-// machine for the layered 2D Character. DOM-, Phaser- and canvas-free so the
+// machine for the layered 2D Character. DOM- and canvas-free so the
 // full interaction flow is unit-testable with the real layout fixtures.
 //
 // Behavioral rules:

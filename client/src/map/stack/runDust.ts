@@ -1,7 +1,7 @@
 // Hard-pixel running smoke/dust puffs for the Gather-bright stack map.
 //
 // Pure simulation + crisp integer-pixel cloud sprites locked to STACK_PALETTE
-// (zero partial-alpha, zero Phaser/DOM imports) so running smoke is both
+// (zero partial-alpha, zero DOM imports) so running smoke is both
 // unit-testable in Node and visually cohesive with the Warm Architect Studio
 // + Espresso Café world on every floor (light oak wood, sand rugs, coloured
 // carpets, and dark café terrazzo).

@@ -174,7 +174,7 @@ export class ShareController {
       this.host.toast(SHARE_MESSAGES.requestDeclined, PALETTE.brass);
       return;
     }
-    // Option B hand-over: the requester started with their grant; the server
+    // Hand-over: the requester started with their grant; the server
     // already stopped us atomically, so release local capture + explain.
     const name = ev.name || SHARE_MESSAGES.colleagueLowerFallback;
     if (st.shareLive) {

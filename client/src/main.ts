@@ -308,8 +308,8 @@ class Boot {
       },
     });
 
-    // Angular lobby owns auth and session restore; legacy HUD takes over once
-    // the profile lands.
+    // Angular lobby owns auth and session restore; office UI controller takes
+    // over once the profile lands.
     lobbyBridge.register((profile) => {
       this.hud.enterOffice(
         profile.name,
@@ -323,7 +323,7 @@ class Boot {
       this.hud.restoreSession(profile);
     });
 
-    // --- mount the Canvas2D stage ----
+    // Mount the Canvas2D stage.
     const worldEl = document.getElementById("world");
     if (!worldEl) {
       return {
@@ -369,7 +369,7 @@ class Boot {
     // Session restore: App calls SessionService.restore and routes
     // a valid HttpOnly cookie profile through lobbyBridge.registerRestore above.
 
-    // --- lazy contextual/deferred world assets (non-blocking) ----
+    // Lazy contextual/deferred world assets (non-blocking).
     const lazyT0 = performance.now();
     void startOfficeLazyAssets(
       {

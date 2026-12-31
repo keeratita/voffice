@@ -1,4 +1,4 @@
-// Screen-share presenter surface (MEDIA-1): remote viewers get a real
+// Screen-share presenter surface: remote viewers get a real
 // `<video>` panel and the local sharer gets a muted preview of their own
 // stream instead of the old static "your screen" label.
 

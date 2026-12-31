@@ -828,7 +828,8 @@ pub(super) fn wait_recv<T>(rx: &Receiver<T>) -> Result<T, StoreError> {
 }
 
 /// Bounded wait for an ordinary DB request (30 s) so a stalled backend
-/// cannot park callers indefinitely.
+/// cannot park callers indefinitely. `QUEUE_WAIT_TIMED_OUT` guarantees the job
+/// never started; `OPERATION_TIMED_OUT` means it may still commit.
 fn wait_submit_recv<T>(rx: &Receiver<T>, state: &AtomicU8) -> Result<T, StoreError> {
     let wait = || {
         rx.recv_timeout(Duration::from_secs(30))

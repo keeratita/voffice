@@ -107,8 +107,9 @@ impl SpaceInner {
         if !any_pending {
             return;
         }
-        // Phase 1: snapshot lightweight recipient views once (no per-tick
-        // String clones or duplicate region_of lookups).
+        // Snapshot recipient views once while holding immutable participant
+        // borrows so the fan-out pass avoids string clones and duplicate
+        // region_of lookups.
         let mut any_legacy = false;
         let mut recipients: Vec<PresenceRecipient<'_>> =
             Vec::with_capacity(self.participants.len());
@@ -327,7 +328,8 @@ impl SpaceInner {
         self.presence_bin_pool = bin_pool;
         self.presence_bin_scratch = bin_scratch;
 
-        // Phase 2: apply dirty flags now that immutable borrows are released.
+        // Mutate dirty flags only after the immutable snapshot borrows drop so
+        // every recipient evaluates against the same tick snapshot.
         for p in self.participants.values_mut() {
             if let Some(sig) = state_updates.get(&p.uid) {
                 p.dirty = false;

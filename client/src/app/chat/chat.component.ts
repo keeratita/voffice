@@ -862,7 +862,7 @@ export class ChatComponent {
     this.hiddenNewCount.set(0);
   }
 
-  // ---- ledger search ----
+  // Ledger search.
   onToggleSearch(): void {
     if (this.bridge.searchOpen()) {
       this.onCloseSearch();
@@ -932,7 +932,7 @@ export class ChatComponent {
     }
   }
 
-  // ---- note edit / delete / reactions ----
+  // Note edit / delete / reactions.
   beginEdit(note: LabeledNote): void {
     if (!note.me || note.status !== "sent") return;
     this.reactionPickerFor.set(null);
@@ -1060,7 +1060,7 @@ export class ChatComponent {
     this.focusNoteControl(note.id, ".reaction-add");
   }
 
-  // ---- Messages inbox, quote-reply, hover menu & `/` quick chat ----
+  // Messages inbox, quote-reply, hover menu and `/` quick chat.
   onOpenNewDm(): void {
     this.newDmOpen.set(true);
     this.bridge.requestDirectoryRefresh();
@@ -1148,7 +1148,7 @@ export class ChatComponent {
     }
   }
 
-  // ---- image attachments ----
+  // Image attachments.
   attachmentUrl(id: string): string {
     return chatAttachmentUrl(id);
   }
@@ -1223,7 +1223,7 @@ export class ChatComponent {
     this.focusInboxOnRender();
   }
 
-  // --- whisper recipient picker ----
+  // Whisper recipient picker.
   onSearchInput(event: Event): void {
     const target = event.target as HTMLInputElement | null;
     this.pickerQuery.set(target?.value ?? "");

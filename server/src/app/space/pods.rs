@@ -1,4 +1,4 @@
-//! Extracted SpaceInner methods (pods) — see space.rs (module-size ratchet ARCH-01).
+//! `SpaceInner` pod claims, locks, knocks, and guest admission.
 
 use super::*;
 

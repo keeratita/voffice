@@ -175,7 +175,7 @@ function asDoorSide(value: string): DoorSide | null {
     : null;
 }
 
-/* ------------------------------ baked tiles ------------------------------- */
+// Baked tiles.
 
 export function paintWoodFloor(buffer: PixelBuffer, images: WorldBakedImages, rect: Rect): void {
   const tile = requireWorldImage(images, "wood");
@@ -361,7 +361,7 @@ export function paintFloorFixture(
   }
 }
 
-/* ----------------------------- wall facades --------------------------------- */
+// Wall facades.
 
 function blitPanelRow(
   dst: PixelBuffer,
@@ -771,7 +771,7 @@ export function paintOuterFrameWalls(
   paintSideWallBand(buffer, inner.maxX, inner.minY, height, "east");
 }
 
-/* ---------------------- fixtures, decals, shadows -------------------------- */
+// Fixtures, decals and shadows.
 
 /** Draw a baked wall fixture inside its fixture rect, clamped to its room. */
 export function paintWallFixture(
@@ -882,7 +882,7 @@ export function paintGroundContactShadow(buffer: PixelBuffer, prop: PropFixture)
   }
 }
 
-/* ----------------------------- high-level map ------------------------------ */
+// High-level map.
 
 export interface PaintStackBackdropOptions {
   /** Optional opaque page matte behind the map; omit for transparent margins. */

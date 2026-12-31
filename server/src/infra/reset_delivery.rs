@@ -1,10 +1,8 @@
-//! Tier 2 password-reset delivery: optional unattended
-//! `/forgot-password` out-of-band channel. Delivery is intentionally
-//! operator-targeted (webhook or an operator SMTP mailbox), never sent to an
-//! unverified user-supplied email address — accounts have no verified email
-//! column in v1. Both transports are bounded by a 5 s timeout and every
-//! failure is swallowed by the HTTP layer so `/forgot-password` stays
-//! constant-time and non-enumerating.
+//! Optional unattended `/forgot-password` delivery channel. Delivery is
+//! operator-targeted (webhook or operator SMTP mailbox), never sent to an
+//! unverified user-supplied address because accounts have no verified email
+//! column. Both transports use a 5 s timeout and failures are swallowed by the
+//! HTTP layer so `/forgot-password` stays constant-time and non-enumerating.
 
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -82,7 +80,7 @@ pub fn webhook_token() -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// True when at least one unattended Tier 2 channel is configured.
+/// True when at least one unattended delivery channel is configured.
 pub fn delivery_enabled() -> bool {
     webhook_url().is_some() || SmtpSettings::from_env().is_some()
 }
@@ -161,7 +159,7 @@ async fn send_webhook(
     if let Some(token) = webhook_token() {
         req = req.bearer_auth(token);
     }
-    // `reqwest:Error` can embed the destination URL (which may contain an
+    // `reqwest::Error` can embed the destination URL (which may contain an
     // operator webhook token in its path/query); strip it before the error is
     // logged by the caller.
     let resp = req
@@ -304,6 +302,7 @@ async fn expect(stream: &mut SmtpStream, line: &str, codes: &[u16]) -> Result<()
     }
 }
 
+// Strip control characters (including CR/LF) to prevent SMTP header or command injection.
 fn sanitize_header(value: &str) -> String {
     value
         .chars()
@@ -357,6 +356,7 @@ async fn send_smtp(smtp: &SmtpSettings, username: &str, reset_url: &str) -> Resu
         &sanitize_header(username),
         reset_url,
     );
+    // RFC 5321 dot-stuffing prevents body lines starting with '.' from terminating DATA early.
     for line in body.replace('\r', "").split('\n') {
         let stuffed = if line.starts_with('.') {
             format!(".{line}\r\n")

@@ -447,7 +447,7 @@ export class PodDecorController {
     if (tool) this.selectTool(tool);
   }
 
-  // --- Semantic Home pod mutations -----------------------------------------
+  // Semantic Home pod mutations.
 
   private mutateDraft(mutator: (doc: PodDecorDoc) => boolean | void): boolean {
     if (!this.draftDoc) return false;
@@ -539,6 +539,8 @@ export class PodDecorController {
     });
   }
 
+  // Resolve reads against draftDoc and mutate a clone so commitDoc pushes the
+  // untouched pre-edit snapshot onto undoStack and rejects cleanly on failure.
   private editSelected(
     run: (adapter: SelectionAdapter, next: PodDecorDoc) => SelectionEditResult | null
   ): void {
@@ -688,6 +690,8 @@ export class PodDecorController {
     this.refreshGhost();
   }
 
+  // Re-check both active drag and selection against the latest draftDoc so
+  // server sync, undo, or reset never leaves stale ids alive.
   private reconcileSelection(): void {
     const room = this.currentRoom();
     if (!room || !this.draftDoc) return;
@@ -752,6 +756,8 @@ export class PodDecorController {
   private supportBoundsRect(room: Room, base: PodBaseProps, supportId: string): Wall | null {
     const fixtures = this.host.fixtures();
     if (base.desk && base.desk.id === supportId) {
+      // Shift by h * STACK_LIFT with STACK_SQUASH height so tabletop drops and
+      // hit tests track a moved desk's rendered top face instead of its floor box.
       const pos = baseDeskPosLocal(room, base, this.draftDoc) ?? {
         x: base.desk.x - room.x,
         y: base.desk.y - room.y,
@@ -1180,7 +1186,7 @@ export class PodDecorController {
       return true;
     }
     const base = extractPodBaseProps(room, this.host.fixtures());
-    // Re-evaluate final drop position with grabOffset preserved.
+    // Temporarily restore dragState so the final drop uses the original grabOffset.
     this.dragState = { ...drag };
     const finalEval = this.evaluateDrag(room, base, wx, wy) ?? drag.eval;
     this.dragState = null;
@@ -1352,6 +1358,8 @@ export class PodDecorController {
     if (surface === "floor" && isSolid) {
       const hits = relevantDoorKeepOuts(bounds, localRect, 14);
       const reasonLower = previewReason.toLowerCase();
+      // Fall back to all doorway keep-outs on door/path errors so blocked-path
+      // BFS rejections still highlight the doorway that lost reachability.
       const source =
         hits.length > 0
           ? hits

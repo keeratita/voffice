@@ -19,6 +19,7 @@ const MAX_BULK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ARRAY_LEN: usize = 4096;
 const MAX_DEPTH: usize = 16;
 
+// Atomic prune, cap check, and insert so concurrent instances cannot exceed `cap`.
 const SLIDING_WINDOW_SCRIPT: &str = r#"
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
@@ -37,6 +38,8 @@ redis.call('PEXPIRE', key, window)
 return 1
 "#;
 
+// Skip the write if either epoch changed concurrently; double the index TTL
+// so the user invalidation set outlives cached entries it must delete.
 const SESSION_CACHE_SET_SCRIPT: &str = r#"
 local ttl = tonumber(ARGV[2])
 local ke = redis.call('GET', KEYS[3]) or '0'
@@ -58,6 +61,7 @@ end
 return #keys
 "#;
 
+// Bump the per-session epoch before deleting so an in-flight fill cannot revive it.
 const SESSION_REMOVE_SCRIPT: &str = r#"
 redis.call('INCR', KEYS[1])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -65,6 +69,7 @@ redis.call('DEL', KEYS[2])
 return 1
 "#;
 
+// Bump the per-user epoch before clearing indexed session keys so concurrent fills fail the epoch check.
 const USER_INVALIDATE_SCRIPT: &str = r#"
 local epoch = redis.call('INCR', KEYS[1])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -80,6 +85,8 @@ const SESSION_EPOCHS_SCRIPT: &str = r#"
 return {redis.call('GET', KEYS[1]) or '0', redis.call('GET', KEYS[2]) or '0'}
 "#;
 
+// Fetch entry bytes plus both epochs in one round trip; malformed payloads keep
+// user epoch '0' because signature verification still gates trust.
 const SESSION_CACHE_GET_SCRIPT: &str = r#"
 local v = redis.call('GET', KEYS[1])
 if not v then

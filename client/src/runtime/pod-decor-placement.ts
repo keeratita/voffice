@@ -102,6 +102,7 @@ export function buildToolCandidate(ctx: ToolCandidateContext): ToolCandidate | n
   const fp = PROP_CATALOG[tool.object]?.footprint;
   if (!supportId || !sup || !fp) return null;
   const supH = ctx.supportHeight(base, supportId);
+  // Snap tabletop offsets relative to the elevated top face (STACK_LIFT) on a 2px grid.
   const snapped = gridSnap(lx - sup.x, ly - (sup.y - supH * STACK_LIFT), 2);
   next.tabletop = [
     ...(next.tabletop ?? []),

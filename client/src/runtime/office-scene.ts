@@ -779,7 +779,7 @@ export class OfficeScene {
     this.cam.setBounds(0, 0, this.mapW, this.mapH);
     this.cam.roundPixels = true;
 
-    // --- input ----
+    // Input wiring.
     if (this.canvas) {
       this.inputCtrl = createSceneInput(parentEl, this.canvas, {
         getCanvas: () => this.canvas,
@@ -1131,7 +1131,7 @@ export class OfficeScene {
     this.canvas?.classList.add("pannable");
   }
 
-  // --- Character views ----
+  // Character views.
 
   private makeCharacterCanvas(): {
     canvas: HTMLCanvasElement;
@@ -1415,7 +1415,7 @@ export class OfficeScene {
   }
 
 
-  // --- per-frame world updates ----
+  // Per-frame world updates.
   update(_time: number, delta: number): void {
     const t0 = performance.now();
     this.frameCount++;
@@ -1425,7 +1425,7 @@ export class OfficeScene {
     this.remoteWalkAdvance(dt);
     this.advanceRemoteInterpolation();
     if (this.runningHome) {
-      // QA-1: the run-home jog is interruptible by any movement key; the
+      // The run-home jog is interruptible by any movement key; the
       // controller takes over on the next frame instead of ignoring input.
       const typing = isTyping();
       const inp = this.inputCtrl?.input;
@@ -1615,7 +1615,7 @@ export class OfficeScene {
     }
   }
 
-  // --- click-to-walk / seating / pick / tooltip ----
+  // Click-to-walk, seating, pick and tooltip.
 
   private handleWorldClick(wx: number, wy: number, p: CanvasPointerEvent): void {
     if (this.podDecorInput?.onClick(wx, wy)) return;
@@ -1820,7 +1820,7 @@ export class OfficeScene {
     }
   }
 
-  // --- run-home ----
+  // Run-home.
   runHomeTo(rt: Room): boolean {
     const spot = homeSpot(this.walls, rt);
     return this.startRunHome(spot.x, spot.y);
@@ -2135,7 +2135,7 @@ export class OfficeScene {
     });
   }
 
-  // --- debug / inspection surface (smoke scripts) ----
+  // Debug / inspection surface for smoke scripts.
 
   auditMap() {
     return readAuditMap(this.mapFrame);

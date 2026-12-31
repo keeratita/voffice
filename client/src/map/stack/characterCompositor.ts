@@ -7,7 +7,7 @@
 //
 // Every pixel stays a packed opaque/transparent 32-bit value: no blending, no
 // fractional alpha. The compositor is DOM/Canvas-free; presentation and the
-// Phaser/stack scene consume its PixelBuffers.
+// Canvas2D stack scene consume its PixelBuffers.
 
 import {
   CHARACTER_COMPOSED_FRAME_COUNT,
@@ -184,6 +184,7 @@ export function recolorMapFor(
     if (!palette) {
       throw new Error(MAP_CHARACTER_ERRORS.unknownGroupPalette(groupName, look[groupName]));
     }
+    // Group keys map index-for-index onto each palette ramp (ordering authored in sheet metadata).
     if (group.keys.length !== palette.ramp.length) {
       throw new Error(
         MAP_CHARACTER_ERRORS.paletteRampMismatch(
@@ -225,7 +226,7 @@ export interface CharacterCacheStats {
 
 /**
  * Look-keyed frame cache. `getFrame(look, localFrame)` sanitizes the look,
- * derives its canonical key (`c1…`) and caches composed frames per look;
+ * derives its canonical key (`c2…`; legacy `c1…` still decodes) and caches composed frames per look;
  * changing any look field selects a different cache entry and recomputes the
  * palette recolour map — equivalent to invalidation on the single
  * `heroFrameCache` without leaking stale cells.
@@ -442,7 +443,7 @@ export class CharacterCompositor {
   }
 }
 
-/* -------------------------- placement / depth ---------------------------- */
+// Placement and depth.
 
 export interface CharacterShadowPose {
   /** Shadow is drawn only while standing. */

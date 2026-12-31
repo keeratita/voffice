@@ -527,7 +527,7 @@ export class OfficeUiController {
     window.addEventListener("keydown", unlockAudio, { once: true });
   }
 
-  // --- screens ----
+  // Screens.
 
   /** Apply a successful Angular account rename to the legacy state, scene,
    * plaques, roster dots and self card. */
@@ -668,7 +668,7 @@ export class OfficeUiController {
     this.zoneCueModel.reset();
   }
 
-  // --- world/state → UI sync ----
+  // World/state to UI sync.
   onChat(note: ChatNote): void {
     this.chatChannel.onChat(note);
   }
@@ -1007,12 +1007,12 @@ export class OfficeUiController {
     }
   }
 
-  // --- chat delegation (Angular app-chat owns the ledger) ----
+  // Chat delegation (Angular app-chat owns the ledger).
   private refreshChatFeed(): void {
     this.chatChannel.refresh();
   }
 
-  // --- self card (Angular app-self-card owns the card; HUD supplies state/actions) ----
+  // Self card (Angular app-self-card owns the card; HUD supplies state/actions).
   private micBusy = false;
   private readonly shareController: ShareController;
   private readonly podController: PodController;
@@ -1187,7 +1187,7 @@ export class OfficeUiController {
     this.syncSelfCard();
   }
 
-  // --- audio settings ----
+  // Audio settings.
   private async openAudioSettings(): Promise<void> {
     const prefs = this.media.preferences;
     audioBridge.show({
@@ -1255,7 +1255,7 @@ export class OfficeUiController {
     this.audioMeterTimer = null;
   }
 
-  // --- voice scope UI ----
+  // Voice scope UI.
   private startSpeakingMonitor(): void {
     this.stopSpeakingMonitor();
     if (typeof setInterval !== "function") return;
@@ -1493,7 +1493,7 @@ export class OfficeUiController {
     if (!ok) this.toast(POD_MESSAGES.noPathHome, PALETTE.brass);
   }
 
-  // --- claims chip (Angular app-office-status owns the chip; HUD routes the action) ----
+  // Claims chip (Angular app-office-status owns the chip; HUD routes the action).
   private toggleClaim(): void {
     const st = this.state;
     const here = this.regionAt(st.meX, st.meY);
@@ -1689,7 +1689,7 @@ export class OfficeUiController {
     this.regionSign();
   }
 
-  // --- plaques (hover-reveal labels + claimed pod names) ----
+  // Plaques (hover-reveal labels and claimed pod names).
   private plaquesPublished = false;
 
   /** Pointer hovered a map region (scene owns the canvas hover projection). */
@@ -1734,7 +1734,7 @@ export class OfficeUiController {
     overlayBridge.setPlaques(views);
   }
 
-  // --- toasts (Angular app-toasts owns the queue) + online dots ----
+  // Toasts (Angular app-toasts owns the queue) and online dots.
   toast(text: string, hue: string): void {
     toastBridge.show(text, hue);
   }
@@ -1799,7 +1799,7 @@ export class OfficeUiController {
     if (cabinetBridge.open()) this.refreshCabinetSnapshot();
   }
 
-  // --- avatar menu ----
+  // Avatar menu.
   private avMenuTarget: string | null = null;
   private avMenuReturnFocus: HTMLElement | null = null;
 
@@ -2079,7 +2079,7 @@ export class OfficeUiController {
     ctrl?.abort();
   }
 
-  // --- admin cabinet (Angular app-cabinet owns the modal; HUD supplies snapshots/actions) ----
+  // Admin cabinet (Angular app-cabinet owns the modal; HUD supplies snapshots/actions).
   private refreshCabinetSnapshot(): void {
     const st = this.state;
     cabinetBridge.setRole(st.isAdmin, st.isModerator);
@@ -2099,7 +2099,7 @@ export class OfficeUiController {
     cabinetBridge.setBans(st.banRows);
   }
 
-  // --- character customizer handoff (Angular app-customizer owns the dialog) ----
+  // Character customizer handoff (Angular app-customizer owns the dialog).
   private saveCustomizerLook(finalLook: CharacterLook): void {
     const style = encodeCharacterStyle(finalLook);
     const st = this.state;
@@ -2119,8 +2119,8 @@ export class OfficeUiController {
     this.toast(OFFICE_TOASTS.characterCustomized, hue);
   }
 
-  // --- presence-driven particle/peer visibility (single owner: scene
-  // toggles both the avatar tag state and the breathing connect ring) ----
+  // Presence-driven peer visibility (single owner: scene toggles both the
+  // avatar tag state and the breathing connect ring).
   setPeerInCall(id: string, inCall: boolean, viaRegion: boolean): void {
     this.scene.setPeerInCall(id, inCall, viaRegion);
   }

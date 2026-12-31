@@ -94,7 +94,15 @@ After map/preview changes, update review digests with
   `httpResource`) plus framework-free Canvas2D modules. Do not introduce Phaser, RxJS,
   Zone.js or the legacy form APIs; keep hot math/path modules under `client/src/world/`.
 - The server is a Rust modular monolith. HTTP/WS errors use the typed codes in
-  `server/messages.rs` / `server/contract`; user-facing error copy stays in the catalog.
+  `server/src/messages.rs` / `server/contract`; all user-facing errors and module-scoped
+  diagnostic, config, CLI, Redis, email, DB, map and booking copy live in
+  `server/src/messages.rs`.
+- On the client, keep user-facing copy, errors, statuses, hints and labels in pure,
+  framework-free `*Messages.ts` / `*-messages.ts` catalogs (never import `@angular/*` in a
+  message module, and keep lazy-chunk catalogs like `editor-messages.ts`,
+  `mini-mode-messages.ts`, `podDecorMessages.ts` and `livekitMessages.ts` isolated from
+  initial-bundle launchers and bridges). `client/src/map/mapMessages.ts` must stay
+  zero-import and Node strip-types safe so `scripts/lib/layout.mjs` can import it directly.
 - All SQL backends share one migration/schema definition; new schema changes must update
   SQLite, PostgreSQL and MySQL together and add tests.
 - Comments should explain technical behaviour and invariants only — no internal task IDs,

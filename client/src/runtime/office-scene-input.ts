@@ -1,6 +1,5 @@
 // Scene pointer, pinch, pan, wheel and keyboard input wiring extracted from
-// `office-scene.ts` so the host scene stays comfortably under the 2,200-line
-// module-size ratchet.
+// `office-scene.ts`.
 
 import { isTyping } from "../dom";
 import { zoomFloor, ZOOM_MAX } from "../zoom";

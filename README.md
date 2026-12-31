@@ -23,7 +23,8 @@ client rendering the world on native Canvas2D.
   rooms, logical Regions, doors, seating and animated environmental details, rendered at
   integer zoom with hard alpha and a locked palette.
 - **Layered Characters** — layered 2D pixel compositor with gender-aware layers, outfits,
-  hair, accessories and baked directional seated poses; looks persist per account.
+  seasonal accessories/palettes (`Winter`, `Spooky`, `Lunar` presets), hair and baked
+  directional seated poses; looks persist per account.
 - **Voice by geography** — join-muted WebRTC mesh cohorts scoped to a Region or an open-floor
   proximity group; large rooms switch to a listen-only stage with a raise-hand speaker queue.
   Optional LiveKit SFU support serves large cohorts while the Rust server stays the policy
@@ -34,9 +35,12 @@ client rendering the world on native Canvas2D.
 - **Chat** — contextual ephemeral **Here** chat (Region / Nearby), persisted **Messages** DMs
   and group DMs, whispers with an offline inbox, mentions, reactions, edits, search, replies
   and bounded image attachments.
-- **Pod workflow** — exclusive Home pod claims, locks, knocks and admitted guests, desk
-  bookings with calendar export, and staff moderation through the Liquid Glass Filing Cabinet
-  (roles, bans, mutes, timeouts, invites, guest passes and reset links).
+- **Pod workflow & decoration** — exclusive Home pod claims, locks, knocks and admitted
+  guests; live pod decorating with drag-to-pod placement, movable base desk/chair, 114
+  everyday, seasonal and cozy objects (Everyday, Christmas, Halloween, CNY, Cozy) with theme
+  filters and up to 8 wall items; desk bookings with calendar export; and staff moderation
+  through the Liquid Glass Filing Cabinet (roles, bans, mutes, timeouts, invites, guest
+  passes and reset links).
 - **Map Editor** — Keeper-only in-browser layout editor with undo/redo, snapping,
   diagnostics, walk test, hard-pixel validation and live publish/hot-reload.
 - **Comfort features** — Mini mode Document PiP controls, Virtual D-pad on touch devices,

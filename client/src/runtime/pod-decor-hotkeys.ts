@@ -30,6 +30,7 @@ export function createPodDecorHotkeys(actions: PodDecorHotkeyActions): (ev: Keyb
       return;
     }
     if (ev.key === "Escape") {
+      // Unwind inner-to-outer: active drag -> placement tool -> selection -> close editor.
       ev.preventDefault();
       if (actions.isDragging()) {
         actions.cancelDrag();
@@ -60,6 +61,7 @@ export function createPodDecorHotkeys(actions: PodDecorHotkeyActions): (ev: Keyb
     }
     if (!actions.hasSelection()) return;
     if (ev.key === "Enter") {
+      // Skip when focus is already inside editor controls that handle Enter themselves.
       const activeEl = typeof document !== "undefined" ? document.activeElement : null;
       if (
         !activeEl ||

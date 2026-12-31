@@ -61,6 +61,8 @@ function nextFacing(current: string | null | undefined): (typeof FACING_ORDER)[n
   return FACING_ORDER[(idx + 1) % FACING_ORDER.length]!;
 }
 
+// Promotion hides the base prop and appends a custom item in one draft step
+// so undo reverts both atomically.
 function promoteBaseWallArt(
   next: PodDecorDoc,
   art: PropFixture,
@@ -237,6 +239,7 @@ export function resolvePodDecorSelection(
           return { changed: true };
         },
         remove: (next) => {
+          // Cascade-remove tabletop items supported by this prop so validation never orphans them.
           next.ground = (next.ground ?? []).filter((g) => g.id !== sel.id);
           next.tabletop = (next.tabletop ?? []).filter((t) => t.support !== sel.id);
           return true;
@@ -372,6 +375,7 @@ export function resolvePodDecorSelection(
         if (!base.desk) return { changed: false };
         const origX = base.desk.x - room.x;
         const origY = base.desk.y - room.y;
+        // Snap displacement relative to the base desk origin so an unmoved desk normalizes to null.
         const delta = gridSnap(lx - origX, ly - origY, 4);
         next.baseDeskPos =
           delta.x === 0 && delta.y === 0 ? null : { x: origX + delta.x, y: origY + delta.y };
@@ -480,6 +484,7 @@ export function resolvePodDecorSelection(
           return { changed: true };
         },
         rotate: (next) => {
+          // Moving or rotating a base chair promotes it into ground[] while hiding the default prop.
           if (!base.chair || doc.hideBaseChair) return { changed: false };
           return promote(
             next,
@@ -624,6 +629,7 @@ export function resolvePodDecorSelection(
           const tp = base.tabletop.find((p) => p.id === sel.id);
           if (!tp || (doc.hiddenBaseProps ?? []).includes(tp.id)) return null;
           const deskH = ctx.supportHeight(doc, base, base.desk.id);
+          // Offset default tabletop props by the base desk displacement so they ride along.
           const deskDx = deskPos.x - (base.desk.x - room.x);
           const deskDy = deskPos.y - (base.desk.y - room.y);
           return ctx.visualRectTabletop(
@@ -641,6 +647,7 @@ export function resolvePodDecorSelection(
           const tp = base.tabletop.find((p) => p.id === sel.id);
           if (!tp || (doc.hiddenBaseProps ?? []).includes(tp.id)) return null;
           const deskH = ctx.supportHeight(doc, base, base.desk.id);
+          // Offset default tabletop props by the base desk displacement so they ride along.
           const deskDx = deskPos.x - (base.desk.x - room.x);
           const deskDy = deskPos.y - (base.desk.y - room.y);
           return { x: tp.x + deskDx, y: tp.y + deskDy - deskH * STACK_LIFT };

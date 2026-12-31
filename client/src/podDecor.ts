@@ -274,6 +274,7 @@ export function podEditableBounds(room: Room): PodDecorBounds {
   const sw = SIDE_WALL_WIDTH;
   const doorKeepOuts: Wall[] = [];
   const northDoorGaps: Array<[number, number]> = [];
+  // Reserve DOOR_KEEP_OUT_DEPTH inside each doorway so solid furniture cannot block entry.
   for (const d of roomDoors(room)) {
     const offset = d.offset ?? 0;
     const cx = room.w / 2 + offset;
@@ -389,6 +390,7 @@ function sameRect(a: Wall, b: Wall): boolean {
   );
 }
 
+// Absent or null baseDeskPos keeps legacy docs anchored to the authored room desk position.
 export function baseDeskPosLocal(
   room: Room,
   base: PodBaseProps,
@@ -457,6 +459,7 @@ export function buildPodDecorSolids(room: Room, decor: PodDecorDoc): Wall[] {
   return out;
 }
 
+// Verify every reachable seat stand point remains connected to a doorway keep-out on the BFS grid.
 function bfsReachable(
   bounds: PodDecorBounds,
   solidsLocal: Wall[],
@@ -670,6 +673,7 @@ export function validatePodDecor(
       h: movedLocal.h,
     };
     if (!sameRect(movedGlobal, base.desk.rect)) {
+      // Allow unchanged pre-existing solids so unrelated edits succeed while a player overlaps one.
       const existed = priorSolidsGlobal.some((p) => sameRect(p, movedGlobal));
       if (
         !existed &&

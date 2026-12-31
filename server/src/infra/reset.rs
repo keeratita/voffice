@@ -1,12 +1,12 @@
 //! Self-service password reset:
-//! Tier 1 (zero-infra): a Keeper mints a 15-minute single-use hashed link
-//!   via `POST /admin/accounts/{username}/reset-token`. Redeeming it updates
-//!   the Argon2id hash and atomically revokes every session + live WebSocket.
-//! Tier 2 (optional unattended delivery) lives in `forgot_password` once an
-//!   operator provides a delivery channel; without one it is disabled.
+//! - Keeper-issued link: `POST /admin/accounts/{username}/reset-token` mints a
+//!   15-minute single-use link; redeeming rotates the Argon2id hash and revokes
+//!   every session and live WebSocket.
+//! - Optional unattended delivery: `forgot_password` stays disabled unless an
+//!   operator configures a delivery channel.
 //!
 //! Plaintext tokens are returned once at mint time and never stored or logged;
-//! only their peppered SHA-256 hash lives in SQLite.
+//! only their peppered SHA-256 hash is persisted in the SQL database.
 
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
@@ -168,7 +168,7 @@ pub struct ForgotPasswordBody {
     pub username: String,
 }
 
-/// Optional Tier 2 self-service reset: returns one enumeration-safe
+/// Optional unattended self-service reset: returns one enumeration-safe
 /// response for existing, missing, invalid and never-existing usernames. Only
 /// configured deployments (webhook or operator SMTP mailbox) accept the
 /// request; per-IP and per-username buckets cap abuse independently.

@@ -1,10 +1,7 @@
-//! The account store: username + password + display name, persisted as
-//! `accounts.json` in DATA_DIR (same atomic temp+rename discipline as
-//! bans/claims). The account is the durable identity — bans and
-//! claims bind to the username, while the display name stays mutable
-//! (rename no longer evades a ban, and a pod survives its owner's rename).
-//! Passwords are argon2id-hashed with a random salt; the hash is the only
-//! secret material ever written to disk.
+//! Account store backed by the SQL `Db` layer. The username is the durable
+//! identity (bans and claims bind to it), while the display name stays mutable
+//! so renames never evade bans or orphan pods. Passwords are argon2id-hashed
+//! with a random salt; only the hash is persisted.
 
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -75,7 +72,7 @@ pub fn default_look_json() -> String {
     "{}".to_string()
 }
 
-/// The account table backed by SQLite via the owning writer thread.
+/// Account table backed by the configured SQL backend via the owning writer thread.
 /// Reads/writes go through `Db`; the Argon2 dummy hash provides constant-cost
 /// timing parity for unknown usernames.
 #[derive(Clone)]

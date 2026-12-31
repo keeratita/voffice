@@ -67,6 +67,7 @@ export function hitTestPodDecorItem(ctx: PodDecorHitTestContext): PodDecorSelect
       });
     }
   }
+  // Track moved base desks so default tabletop props hit-test at their shifted positions.
   const deskPos = baseDeskPosLocal(room, base, doc);
   const deskDx = base.desk && deskPos ? deskPos.x - (base.desk.x - room.x) : 0;
   const deskDy = base.desk && deskPos ? deskPos.y - (base.desk.y - room.y) : 0;
@@ -89,6 +90,7 @@ export function hitTestPodDecorItem(ctx: PodDecorHitTestContext): PodDecorSelect
     }
   }
   if (tabletopCandidates.length > 0) {
+    // Prefer exact bounds over padding, then closest center, then frontmost Y.
     tabletopCandidates.sort((a, b) => {
       const ae = exactHit(a.r) ? 0 : 1;
       const be = exactHit(b.r) ? 0 : 1;

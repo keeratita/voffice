@@ -113,6 +113,8 @@ fn room_doors(room: &Room) -> Vec<(String, f64, f64)> {
     }
 }
 
+/// Keep-out bands extend inward from each doorway so furniture cannot block
+/// entry or eliminate BFS seed cells.
 fn door_keep_outs(room: &Room, bounds: &PodBounds) -> Vec<Wall> {
     let mut out = Vec::new();
     let sw = rules::SIDE_WALL_WIDTH;
@@ -200,6 +202,8 @@ fn oriented_size(spec: &DecorObjectSpec, facing: Option<&str>) -> (f64, f64) {
     }
 }
 
+/// Prefix custom seat IDs with `pd_{region}_{item}-` and truncate to
+/// `SEAT_ID_MAX` so dynamic seats stay disjoint from base map seat IDs.
 fn build_item_seats(
     region_id: &str,
     room: &Room,
@@ -248,6 +252,7 @@ fn bfs_reachable(
     };
     let blocked_cell = |cx: usize, cy: usize| -> bool {
         let (px, py) = cell_center(cx, cy);
+        // 1 px tolerance avoids false negatives when grid centers clip a solid edge.
         solids_local
             .iter()
             .any(|s| circle_overlaps_rect(px, py, COLLIDER - 1.0, s.x, s.y, s.w, s.h))
@@ -522,6 +527,9 @@ pub(super) fn validate_pod_decor(
         fixed_solids_local.push(plant_local);
     }
 
+    // Shifting the base desk projects a removal of `base_desk_global` plus a
+    // dynamic solid at `moved_global` while leaving `base.desk_id` unchanged so
+    // base and custom tabletop props shift with the desk on render.
     if let Some(pos) = decor.base_desk_pos.as_ref() {
         let (Some(base_desk_local), Some(base_desk_global)) =
             (base.desk_rect_local, base.desk_rect_global)
@@ -553,6 +561,8 @@ pub(super) fn validate_pod_decor(
             h: moved_local.h,
         };
         if !same_rect(moved_global, base_desk_global) {
+            // Unchanged solids skip occupant overlap so editing unrelated decor
+            // does not fail while someone stands beside the already-placed desk.
             let is_existing = prior_solids.iter().any(|p| same_rect(*p, moved_global));
             if !is_existing
                 && participants_in_pod.iter().any(|&(px, py)| {
@@ -577,6 +587,8 @@ pub(super) fn validate_pod_decor(
         fixed_solids_local.push(desk);
     }
     let mut placed_supports: HashMap<&str, (f64, f64, usize)> = HashMap::new();
+    // Preserve the base desk ID and dimensions after shifting so tabletop props
+    // referenced by `support == desk_id` stay attached without re-keying.
     if let (Some(desk_id), Some(desk_rect)) = (base.desk_id.as_deref(), base.desk_rect_local) {
         placed_supports.insert(
             desk_id,
@@ -652,6 +664,7 @@ pub(super) fn validate_pod_decor(
                 w: rect.w,
                 h: rect.h,
             };
+            // Same unchanged-solid exemption as the moved base desk above.
             let is_existing = prior_solids.iter().any(|p| same_rect(*p, global));
             if !is_existing
                 && participants_in_pod.iter().any(|&(px, py)| {

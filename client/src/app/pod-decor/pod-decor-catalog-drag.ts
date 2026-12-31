@@ -62,6 +62,7 @@ export class CatalogDragController {
     if (!session.active) {
       const dist = Math.hypot(event.clientX - session.startX, event.clientY - session.startY);
       if (session.pointerType === "touch") {
+        // Cancel touch hold once the finger moves beyond slop so vertical sheet scrolling wins.
         if (dist >= CATALOG_TOUCH_CANCEL_PX) this.clear(false);
         return;
       }
@@ -100,6 +101,7 @@ export class CatalogDragController {
     this.clear(true);
   };
 
+  // Release active drag listeners on blur because pointerup never fires off-window.
   private readonly onWindowBlur = (): void => {
     if (!this.session) return;
     this.clear(true);
@@ -215,6 +217,7 @@ export class CatalogDragController {
     this.session = null;
     this.callbacks.onVisualChange(null);
     if (notifyCancel && wasActive) {
+      // Suppress the synthetic click that can follow an Escape-cancelled drag.
       this.suppressClickUntil = Date.now() + CATALOG_SUPPRESS_CLICK_MS;
       this.callbacks.onCancel();
     }

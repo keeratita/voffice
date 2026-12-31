@@ -253,7 +253,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- circles (pooled by participant id) ----
+    // Circles (pooled by participant id).
     for (const p of state.participants.values()) {
       const pos = targets.get(p.id)!;
       const v = this.circleFor(p);
@@ -274,7 +274,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- name tags: cluster tags per room, solo tags per person ----
+    // Name tags: cluster tags per room, solo tags per person.
     const activeClusters = this.activeClusters;
     const activeSolos = this.activeSolos;
     activeClusters.clear();
@@ -329,7 +329,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- blue region outlines (pooled by region id, scale with zoom) ----
+    // Blue region outlines (pooled by region id, scale with zoom).
     for (const region of regions) {
       const v = this.zoneFor(region.id);
       const sharing = sharingZones.has(region.id);
@@ -354,7 +354,7 @@ export class OverviewLayer {
       v.el.style.display = "";
     }
 
-    // --- amber screen-share badge/dot on every Region with a sharer ----
+    // Amber screen-share badge on every Region with a sharer.
     if (true) {
       const box = 22;
       for (const region of regions) {
@@ -381,7 +381,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- logical Region labels (pooled; all walled + wall-less open Regions) ----
+    // Logical Region labels (pooled; walled + wall-less open Regions).
     for (const region of regions) {
       const v = this.regionLabelFor(region);
       if (!v.measured) {

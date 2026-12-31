@@ -5,7 +5,7 @@ import { appVersion } from "../src/version.ts";
 
 /**
  * Angular CLI wrapper for client build/serve commands. Injects the computed
- * app version (`0.3.1-<commit>`) as the `__VOFFICE_VERSION__` define so the
+ * app version (`0.3.2-<commit>`) as the `__VOFFICE_VERSION__` define so the
  * shipped bundle embeds the exact revision it was built from.
  */
 const ROOT = path.resolve(import.meta.dirname, "../..");

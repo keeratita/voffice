@@ -1,0 +1,1012 @@
+{
+  "schema": "voffice-pod-decor-catalog/1",
+  "floorThemes": [
+    "mint",
+    "coral",
+    "blue",
+    "sage",
+    "amber",
+    "sand"
+  ],
+  "rugPatterns": [
+    "border",
+    "weave",
+    "herringbone"
+  ],
+  "rugMinSize": {
+    "w": 32,
+    "h": 24
+  },
+  "accentKeys": [
+    "coral",
+    "blue",
+    "mint",
+    "sage",
+    "amber",
+    "cream",
+    "rose",
+    "slate",
+    "espresso",
+    "brass",
+    "walnut",
+    "glass",
+    "crimson",
+    "olive",
+    "ochre"
+  ],
+  "plantVariants": [
+    "fig:clay",
+    "fig:blush",
+    "fig:denim",
+    "fig:celadon",
+    "snake:clay",
+    "snake:blush",
+    "snake:denim",
+    "snake:celadon",
+    "fern:clay",
+    "fern:blush",
+    "fern:denim",
+    "fern:celadon",
+    "vine:clay",
+    "vine:blush",
+    "vine:denim",
+    "vine:celadon",
+    "rosette:clay",
+    "rosette:blush",
+    "rosette:denim",
+    "rosette:celadon",
+    "column:clay",
+    "column:blush",
+    "column:denim",
+    "column:celadon",
+    "bloom:clay",
+    "bloom:blush",
+    "bloom:denim",
+    "bloom:celadon",
+    "herb:clay",
+    "herb:blush",
+    "herb:denim",
+    "herb:celadon",
+    "monstera:clay",
+    "monstera:blush",
+    "monstera:denim",
+    "monstera:celadon",
+    "bonsai:clay",
+    "bonsai:blush",
+    "bonsai:denim",
+    "bonsai:celadon",
+    "palm:clay",
+    "palm:blush",
+    "palm:denim",
+    "palm:celadon",
+    "bamboo:clay",
+    "bamboo:blush",
+    "bamboo:denim",
+    "bamboo:celadon",
+    "cactus_ball:clay",
+    "cactus_ball:blush",
+    "cactus_ball:denim",
+    "cactus_ball:celadon",
+    "aloe:clay",
+    "aloe:blush",
+    "aloe:denim",
+    "aloe:celadon",
+    "orchid:clay",
+    "orchid:blush",
+    "orchid:denim",
+    "orchid:celadon",
+    "olive:clay",
+    "olive:blush",
+    "olive:denim",
+    "olive:celadon",
+    "calathea:clay",
+    "calathea:blush",
+    "calathea:denim",
+    "calathea:celadon",
+    "topiary:clay",
+    "topiary:blush",
+    "topiary:denim",
+    "topiary:celadon"
+  ],
+  "objects": {
+    "wall_clock": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 1,
+      "variants": [
+        "morning",
+        "afternoon"
+      ],
+      "defaultVariant": "morning",
+      "label": "Wall clock"
+    },
+    "pinboard": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 1,
+      "variants": [
+        "notes",
+        "mood"
+      ],
+      "defaultVariant": "notes",
+      "label": "Pinboard"
+    },
+    "wall_plaque": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 1,
+      "variants": [
+        "espresso",
+        "all_hands",
+        "focus"
+      ],
+      "defaultVariant": "focus",
+      "label": "Wall plaque"
+    },
+    "framed_print": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 1,
+      "variants": [
+        "blueprint",
+        "botanical",
+        "arches",
+        "still"
+      ],
+      "defaultVariant": "botanical",
+      "label": "Framed print"
+    },
+    "wall_shelf": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 1,
+      "variants": [
+        "jars",
+        "vine"
+      ],
+      "defaultVariant": "vine",
+      "label": "Wall shelf"
+    },
+    "whiteboard": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 1,
+      "variants": [
+        "classic",
+        "plan",
+        "flow",
+        "notes"
+      ],
+      "defaultVariant": "classic",
+      "label": "Whiteboard"
+    },
+    "mug": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "variants": [
+        "diner",
+        "sage",
+        "amber",
+        "coral",
+        "speckle"
+      ],
+      "defaultVariant": "sage",
+      "label": "Mug"
+    },
+    "paper": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "variants": [
+        "report",
+        "ruled",
+        "sketch",
+        "sticky"
+      ],
+      "defaultVariant": "sticky",
+      "label": "Notes"
+    },
+    "flower_vase": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "variants": [
+        "tulip",
+        "daisy",
+        "branch"
+      ],
+      "defaultVariant": "tulip",
+      "label": "Flower vase"
+    },
+    "laptop": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Laptop"
+    },
+    "laptop_air": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Slim laptop"
+    },
+    "notebook": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Notebook"
+    },
+    "book_stack": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Book stack"
+    },
+    "pen_cup": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Pen cup"
+    },
+    "tablet": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Tablet"
+    },
+    "fruit_bowl": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Fruit bowl"
+    },
+    "jar_set": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Jar set"
+    },
+    "desk_bell": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Desk bell"
+    },
+    "serving_tray": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Serving tray"
+    },
+    "monitor": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Monitor"
+    },
+    "monitor_wide": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Ultrawide monitor"
+    },
+    "monitor_dual": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Dual monitors"
+    },
+    "all_in_one": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "All-in-one"
+    },
+    "keyboard": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Keyboard"
+    },
+    "keyboard_compact": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Compact keyboard"
+    },
+    "mouse": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Mouse"
+    },
+    "mouse_slim": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Slim mouse"
+    },
+    "plant_small": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "variants": [
+        "fig:clay",
+        "fig:blush",
+        "fig:denim",
+        "fig:celadon",
+        "snake:clay",
+        "snake:blush",
+        "snake:denim",
+        "snake:celadon",
+        "fern:clay",
+        "fern:blush",
+        "fern:denim",
+        "fern:celadon",
+        "vine:clay",
+        "vine:blush",
+        "vine:denim",
+        "vine:celadon",
+        "rosette:clay",
+        "rosette:blush",
+        "rosette:denim",
+        "rosette:celadon",
+        "column:clay",
+        "column:blush",
+        "column:denim",
+        "column:celadon",
+        "bloom:clay",
+        "bloom:blush",
+        "bloom:denim",
+        "bloom:celadon",
+        "herb:clay",
+        "herb:blush",
+        "herb:denim",
+        "herb:celadon",
+        "monstera:clay",
+        "monstera:blush",
+        "monstera:denim",
+        "monstera:celadon",
+        "bonsai:clay",
+        "bonsai:blush",
+        "bonsai:denim",
+        "bonsai:celadon",
+        "palm:clay",
+        "palm:blush",
+        "palm:denim",
+        "palm:celadon",
+        "bamboo:clay",
+        "bamboo:blush",
+        "bamboo:denim",
+        "bamboo:celadon",
+        "cactus_ball:clay",
+        "cactus_ball:blush",
+        "cactus_ball:denim",
+        "cactus_ball:celadon",
+        "aloe:clay",
+        "aloe:blush",
+        "aloe:denim",
+        "aloe:celadon",
+        "orchid:clay",
+        "orchid:blush",
+        "orchid:denim",
+        "orchid:celadon",
+        "olive:clay",
+        "olive:blush",
+        "olive:denim",
+        "olive:celadon",
+        "calathea:clay",
+        "calathea:blush",
+        "calathea:denim",
+        "calathea:celadon",
+        "topiary:clay",
+        "topiary:blush",
+        "topiary:denim",
+        "topiary:celadon"
+      ],
+      "defaultVariant": "fig:clay",
+      "label": "Small plant"
+    },
+    "plant_large": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "variants": [
+        "fig:clay",
+        "fig:blush",
+        "fig:denim",
+        "fig:celadon",
+        "snake:clay",
+        "snake:blush",
+        "snake:denim",
+        "snake:celadon",
+        "fern:clay",
+        "fern:blush",
+        "fern:denim",
+        "fern:celadon",
+        "vine:clay",
+        "vine:blush",
+        "vine:denim",
+        "vine:celadon",
+        "rosette:clay",
+        "rosette:blush",
+        "rosette:denim",
+        "rosette:celadon",
+        "column:clay",
+        "column:blush",
+        "column:denim",
+        "column:celadon",
+        "bloom:clay",
+        "bloom:blush",
+        "bloom:denim",
+        "bloom:celadon",
+        "herb:clay",
+        "herb:blush",
+        "herb:denim",
+        "herb:celadon",
+        "monstera:clay",
+        "monstera:blush",
+        "monstera:denim",
+        "monstera:celadon",
+        "bonsai:clay",
+        "bonsai:blush",
+        "bonsai:denim",
+        "bonsai:celadon",
+        "palm:clay",
+        "palm:blush",
+        "palm:denim",
+        "palm:celadon",
+        "bamboo:clay",
+        "bamboo:blush",
+        "bamboo:denim",
+        "bamboo:celadon",
+        "cactus_ball:clay",
+        "cactus_ball:blush",
+        "cactus_ball:denim",
+        "cactus_ball:celadon",
+        "aloe:clay",
+        "aloe:blush",
+        "aloe:denim",
+        "aloe:celadon",
+        "orchid:clay",
+        "orchid:blush",
+        "orchid:denim",
+        "orchid:celadon",
+        "olive:clay",
+        "olive:blush",
+        "olive:denim",
+        "olive:celadon",
+        "calathea:clay",
+        "calathea:blush",
+        "calathea:denim",
+        "calathea:celadon",
+        "topiary:clay",
+        "topiary:blush",
+        "topiary:denim",
+        "topiary:celadon"
+      ],
+      "defaultVariant": "snake:celadon",
+      "label": "Large plant"
+    },
+    "floor_lamp": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "variants": [
+        "linen",
+        "sage",
+        "slate"
+      ],
+      "defaultVariant": "linen",
+      "label": "Floor lamp"
+    },
+    "bookshelf": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "variants": [
+        "library",
+        "studio",
+        "pantry",
+        "games"
+      ],
+      "defaultVariant": "studio",
+      "allowsFacing": true,
+      "label": "Bookshelf"
+    },
+    "cabinet": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "variants": [
+        "reception",
+        "study",
+        "tea",
+        "service"
+      ],
+      "defaultVariant": "study",
+      "supportsTabletop": true,
+      "label": "Cabinet"
+    },
+    "bin": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "variants": [
+        "waste",
+        "recycle",
+        "compost"
+      ],
+      "defaultVariant": "waste",
+      "label": "Bin"
+    },
+    "side_table": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "supportsTabletop": true,
+      "label": "Side table"
+    },
+    "parcel_stack": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Parcel stack"
+    },
+    "chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "sage",
+      "allowsFacing": true,
+      "label": "Chair"
+    },
+    "armchair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "coral",
+      "allowsFacing": true,
+      "label": "Armchair"
+    },
+    "stool": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "allowsFacing": true,
+      "label": "Stool"
+    },
+    "sofa": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "blue",
+      "label": "Sofa"
+    },
+    "beanbag": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "coral",
+      "allowsFacing": true,
+      "label": "Beanbag"
+    },
+    "pouf": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "amber",
+      "allowsFacing": true,
+      "label": "Pouf ottoman"
+    },
+    "swivel_chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "slate",
+      "allowsFacing": true,
+      "label": "Swivel chair"
+    },
+    "lounge_chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "olive",
+      "allowsFacing": true,
+      "label": "Lounge chair"
+    },
+    "rocking_chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "cream",
+      "allowsFacing": true,
+      "label": "Rocking chair"
+    },
+    "wingback_chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "crimson",
+      "allowsFacing": true,
+      "label": "Wingback chair"
+    },
+    "bench_wood": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "walnut",
+      "allowsFacing": true,
+      "label": "Wood bench"
+    },
+    "floor_cushion": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "rose",
+      "allowsFacing": true,
+      "label": "Floor cushion"
+    },
+    "director_chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "ochre",
+      "allowsFacing": true,
+      "label": "Director chair"
+    },
+    "club_chair": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "accents": [
+        "coral",
+        "blue",
+        "mint",
+        "sage",
+        "amber",
+        "cream",
+        "rose",
+        "slate",
+        "espresso",
+        "brass",
+        "walnut",
+        "glass",
+        "crimson",
+        "olive",
+        "ochre"
+      ],
+      "defaultAccent": "espresso",
+      "allowsFacing": true,
+      "label": "Club chair"
+    },
+    "desk_lamp": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Desk lamp"
+    },
+    "headphones": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Headphones"
+    },
+    "speaker": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Speaker"
+    },
+    "mic_arm": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Studio mic"
+    },
+    "succulent_mini": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Mini succulent"
+    },
+    "tea_pot": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Teapot"
+    },
+    "candle": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Candle"
+    },
+    "globe": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Desk globe"
+    },
+    "alarm_clock": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Alarm clock"
+    },
+    "calendar": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 1,
+      "label": "Desk calendar"
+    },
+    "mini_fridge": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Mini fridge"
+    },
+    "coat_rack": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Coat rack"
+    },
+    "floor_mirror": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Floor mirror"
+    },
+    "record_player": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Record player"
+    },
+    "air_purifier": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Air purifier"
+    },
+    "guitar_stand": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Guitar stand"
+    },
+    "cat_tree": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Cat tree"
+    },
+    "round_table": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Round table",
+      "supportsTabletop": true
+    },
+    "storage_cube": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Storage cube",
+      "supportsTabletop": true
+    },
+    "drafting_desk": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Drafting desk",
+      "supportsTabletop": true
+    }
+  }
+}

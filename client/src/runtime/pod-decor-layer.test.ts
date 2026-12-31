@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import type { MapDoc } from "../map/types";
+import type { LayoutFixtures } from "../map/stack/layoutFixtures";
+import { composeStackMap } from "../map/stack/compose";
+import { createPixelBuffer, fillRect } from "../map/stack/raster";
+import { packToken } from "../map/stack/palette";
+import { patchPodDecorRect, POD_EMPTY_Z } from "./pod-decor-layer";
+import { emptyPodDecorDoc } from "../podDecor";
+
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+const MAP_DOC = JSON.parse(fs.readFileSync(path.join(ROOT, "maps/office.json"), "utf8")) as MapDoc;
+const FIXTURES = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "maps/layout-fixtures.json"), "utf8")
+) as LayoutFixtures;
+
+function stubImages() {
+  const mk = (w: number, h: number, token: Parameters<typeof packToken>[0]) => {
+    const buf = createPixelBuffer(w, h, 0);
+    fillRect(buf, 0, 0, w, h, packToken(token));
+    return buf;
+  };
+  return {
+    wood: mk(64, 64, "wood"),
+    terrazzo: mk(64, 64, "paper"),
+    carpets: mk(192, 128, "mint"),
+    rugMotifs: mk(192, 64, "sand"),
+    wallPanel: mk(64, 32, "wallFace"),
+    window: mk(36, 22, "blue"),
+    whiteboard: mk(90, 28, "paper"),
+    screen: mk(180, 44, "inkDark"),
+    menuBoard: mk(60, 30, "inkDark"),
+    wallLife: mk(280, 64, "coral"),
+    boardVariants: mk(280, 64, "paper"),
+    signage: mk(96, 64, "amber"),
+  };
+}
+
+describe("patchPodDecorRect", () => {
+  it("patches only the edited pod Room rect and writes depth-aligned propZ", () => {
+    const images = stubImages();
+    const composed = composeStackMap(MAP_DOC, FIXTURES, images, { background: "paperShade" });
+    const frame = composed.render();
+    const beforeOutside = new Uint32Array(frame.data);
+    const propZ = new Float32Array(composed.scene.stage.zBuf);
+    const room = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
+
+    const ok = patchPodDecorRect(
+      {
+        doc: MAP_DOC,
+        fixtures: FIXTURES,
+        images,
+        fullScene: composed.scene,
+        mapFrame: frame,
+        mapCanvas: null,
+        propZ,
+      },
+      "pod1",
+      {
+        ...emptyPodDecorDoc(),
+        floorTheme: "coral",
+        hideBasePlant: true,
+        ground: [{ id: "lamp1", object: "floor_lamp", variant: "linen", x: 28, y: 148 }],
+      }
+    );
+    expect(ok).toBe(true);
+
+    // Every pixel outside pod1's Room rect must stay byte-identical.
+    for (let y = 0; y < frame.height; y++) {
+      const inY = y >= room.y && y < room.y + room.h;
+      for (let x = 0; x < frame.width; x++) {
+        if (inY && x >= room.x && x < room.x + room.w) continue;
+        if (frame.data[y * frame.width + x] !== beforeOutside[y * frame.width + x]) {
+          throw new Error(`bleed outside pod1 room rect at (${x}, ${y})`);
+        }
+      }
+    }
+
+    // Placed lamp pixels inside pod1 must carry finite global camera depth (not empty sentinel).
+    const gx = room.x + 28;
+    const gy = room.y + 148;
+    expect(propZ[gy * frame.width + gx]).toBeGreaterThan(POD_EMPTY_Z + 1e8);
+
+    // Pre-existing pod1 desk monitor remains rendered when pod is decorated.
+    const monitor = FIXTURES.props.find((p) => p.id === "pod1_desk_monitor")!;
+    expect(
+      propZ[Math.round(monitor.y) * frame.width + Math.round(monitor.x)]
+    ).toBeGreaterThan(POD_EMPTY_Z + 1e8);
+  });
+
+  it("keeps each pod's seeded map-default chair accent when baseChairAccent is null", () => {
+    const images = stubImages();
+    const composed = composeStackMap(MAP_DOC, FIXTURES, images, { background: "paperShade" });
+    const before = composed.render();
+    const frame = composed.render();
+    const propZ = new Float32Array(composed.scene.stage.zBuf);
+    const chair = FIXTURES.props.find((p) => p.id === "pod6_chair")!;
+
+    patchPodDecorRect(
+      {
+        doc: MAP_DOC,
+        fixtures: FIXTURES,
+        images,
+        fullScene: composed.scene,
+        mapFrame: frame,
+        mapCanvas: null,
+        propZ,
+      },
+      "pod6",
+      { ...emptyPodDecorDoc(), baseChairAccent: null }
+    );
+
+    const cx = Math.round(chair.x);
+    const cy = Math.round(chair.y - 6);
+    expect(frame.data[cy * frame.width + cx]).toBe(before.data[cy * frame.width + cx]);
+  });
+});

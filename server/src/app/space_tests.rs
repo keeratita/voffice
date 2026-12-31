@@ -928,3 +928,318 @@ fn space_sends_pose_bin_and_deflated_frames_only_to_capable_peers() {
     assert_eq!(relay.from, "p_a");
     assert_eq!(relay.sdp, sdp);
 }
+
+fn pod_member(id: &str, username: &str, is_admin: bool) -> Session {
+    let now = std::time::SystemTime::now();
+    Session {
+        id: id.into(),
+        username: username.into(),
+        name: username.into(),
+        hue: "hsl(20,55%,45%)".into(),
+        is_admin,
+        created: now,
+        expires: now + std::time::Duration::from_secs(3600),
+    }
+}
+
+#[tokio::test]
+async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
+    let h = test_handle();
+    let alice = pod_member("p_alice", "alice", false);
+    let bob = pod_member("p_bob", "bob", false);
+    let keeper = pod_member("p_keeper", "keeper", true);
+    let guest_pass =
+        h.db.create_guest_pass("Guest", "keeper", crate::db::now_secs() + 3600, 1, &[])
+            .unwrap();
+    let mut guest = pod_member("p_guest", "g1", false);
+    guest.username = format!("guest:{}:g1", guest_pass.id);
+
+    // Join inside pod1 walkable center (room x=120..272, y=240..408, northFace=40 -> floor y=280..408).
+    h.join_at(&alice, 10, 184.0, 355.0).unwrap();
+    h.join_at(&bob, 10, 320.0, 355.0).unwrap();
+    h.join_at(&keeper, 10, 340.0, 355.0).unwrap();
+    h.join_at(&guest, 10, 360.0, 355.0).unwrap();
+
+    // Alice claims pod1.
+    h.handle_at(
+        20,
+        "p_alice",
+        crate::protocol::Frame::new(FrameKind::Claim, serde_json::json!({ "region": "pod1" })),
+    );
+    let _ = out_frames(&h, "p_alice");
+    let _ = out_frames(&h, "p_bob");
+    let _ = out_frames(&h, "p_keeper");
+    let _ = out_frames(&h, "p_guest");
+
+    // Verify pod1_plant base solid initially blocks (pod1_plant center is ~252,380).
+    let (plant_x, plant_y) = {
+        let g = h.inner.lock().unwrap();
+        let rect = g.pod_base_info["pod1"].plant_rect_global.unwrap();
+        (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0)
+    };
+    assert!(h.inner.lock().unwrap().blocked(plant_x, plant_y));
+
+    let valid_decor = serde_json::json!({
+        "v": 1,
+        "floorTheme": "sage",
+        "rug": { "pattern": "border", "theme": "coral", "x": 16, "y": 96, "w": 80, "h": 56 },
+        "baseChairAccent": "coral",
+        "basePlantVariant": "snake:celadon",
+        "hideBaseWallArt": true,
+        "hideBasePlant": true,
+        "wall": [{ "id": "w1", "object": "framed_print", "variant": "botanical", "x": 18, "y": 6 }],
+        "tabletop": [{ "id": "t1", "object": "mug", "variant": "sage", "support": "pod1_desk", "dx": -14, "dy": 2 }],
+        "ground": [
+            { "id": "lamp1", "object": "floor_lamp", "variant": "linen", "x": 28, "y": 148 },
+            { "id": "arm1", "object": "armchair", "accent": "amber", "facing": "east", "x": 28, "y": 112 }
+        ]
+    });
+
+    // Non-owner, Keeper, and Guest are all refused (no Keeper override in v1).
+    for sid in ["p_bob", "p_keeper", "p_guest"] {
+        h.handle_at(
+            30,
+            sid,
+            crate::protocol::Frame::new(
+                FrameKind::PodDecorSet,
+                serde_json::json!({ "region": "pod1", "expectedRev": 0, "decor": valid_decor }),
+            ),
+        );
+        let frames = out_frames(&h, sid);
+        assert!(
+            frames.iter().any(|f| f.kind == FrameKind::Error),
+            "{sid} must be rejected"
+        );
+    }
+
+    // Owner commits live update (rev 0 -> 1).
+    h.handle_at(
+        40,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorSet,
+            serde_json::json!({ "region": "pod1", "expectedRev": 0, "decor": valid_decor }),
+        ),
+    );
+    let bob_frames = out_frames(&h, "p_bob");
+    let pushed = bob_frames
+        .iter()
+        .find(|f| f.kind == FrameKind::PodDecor)
+        .expect("bob receives live pod-decor broadcast");
+    let payload: crate::protocol::PodDecorPayload = pushed.payload().unwrap();
+    assert_eq!(payload.region, "pod1");
+    assert_eq!(payload.rev, 1);
+    assert!(payload.decor.is_some());
+
+    // Hidden pod1_plant no longer collides; placed lamp1 (local 28,148 -> global 148,388) collides.
+    {
+        let g = h.inner.lock().unwrap();
+        assert!(
+            !g.blocked(plant_x, plant_y),
+            "hidden base plant must not collide"
+        );
+        assert!(g.blocked(148.0, 388.0), "placed lamp must collide");
+    }
+
+    // Late joiner receives sparse pod-decor-sync.
+    let cara = pod_member("p_cara", "cara", false);
+    h.join_at(&cara, 50, 380.0, 355.0).unwrap();
+    let cara_frames = out_frames(&h, "p_cara");
+    let sync = cara_frames
+        .iter()
+        .find(|f| f.kind == FrameKind::PodDecorSync)
+        .expect("late joiner receives pod-decor-sync");
+    let sync_payload: crate::protocol::PodDecorSyncPayload = sync.payload().unwrap();
+    assert_eq!(sync_payload.pods.len(), 1);
+    assert_eq!(sync_payload.pods[0].region, "pod1");
+
+    // Stale expectedRev returns pod_decor_conflict.
+    let _ = out_frames(&h, "p_alice");
+    h.handle_at(
+        60,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorSet,
+            serde_json::json!({ "region": "pod1", "expectedRev": 0, "decor": valid_decor }),
+        ),
+    );
+    let alice_err = out_frames(&h, "p_alice");
+    assert!(alice_err
+        .iter()
+        .any(|f| f.kind == FrameKind::Error
+            && f.extract_str_field("code") == Some("pod_decor_conflict")));
+
+    // Invalid placement: outside room bounds (into south cutaway beyond room.h = 168),
+    // forbidden object (fountain), and NaN.
+    for bad in [
+        serde_json::json!({ "v": 1, "rug": { "pattern": "border", "theme": "coral", "x": 16, "y": 140, "w": 64, "h": 40 } }),
+        serde_json::json!({ "v": 1, "ground": [{ "id": "f1", "object": "fountain", "x": 60, "y": 100 }] }),
+        serde_json::json!({ "v": 1, "ground": [{ "id": "l2", "object": "floor_lamp", "x": 120, "y": 80 }] }),
+    ] {
+        h.handle_at(
+            70,
+            "p_alice",
+            crate::protocol::Frame::new(
+                FrameKind::PodDecorSet,
+                serde_json::json!({ "region": "pod1", "expectedRev": 1, "decor": bad }),
+            ),
+        );
+        let frames = out_frames(&h, "p_alice");
+        assert!(
+            frames.iter().any(|f| f.kind == FrameKind::Error),
+            "invalid payload must fail: {bad}"
+        );
+    }
+
+    // Dynamic seat minted by added armchair accepts Move; removing armchair unseats Alice.
+    let seat_id = "pd_pod1_arm1-seat";
+    assert!(h.inner.lock().unwrap().effective_seat(seat_id).is_some());
+    h.handle_at(
+        80,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::Move,
+            serde_json::json!({ "x": 166.0, "y": 353.0, "dir": "left", "run": false }),
+        ),
+    );
+    h.handle_at(
+        140,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::Move,
+            serde_json::json!({ "x": 148.0, "y": 352.0, "dir": "right", "run": false, "seat": seat_id }),
+        ),
+    );
+    assert_eq!(
+        h.inner.lock().unwrap().participants["p_alice"].seat,
+        seat_id
+    );
+
+    // Move a solid onto Alice -> pod_decor_occupied (use new lamp at Alice's x,y).
+    let occupied_decor = serde_json::json!({
+        "v": 1,
+        "hideBasePlant": true,
+        "ground": [{ "id": "occ", "object": "floor_lamp", "variant": "linen", "x": 28, "y": 112 }]
+    });
+    h.handle_at(
+        160,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorSet,
+            serde_json::json!({ "region": "pod1", "expectedRev": 1, "decor": occupied_decor }),
+        ),
+    );
+    let occ_err = out_frames(&h, "p_alice");
+    assert!(occ_err
+        .iter()
+        .any(|f| f.kind == FrameKind::Error
+            && f.extract_str_field("code") == Some("pod_decor_occupied")));
+
+    // Release pod1 after the 2s claim rate-limit window: decor MUST persist (Gather.town behavior).
+    h.handle_at(
+        2100,
+        "p_alice",
+        crate::protocol::Frame::new(FrameKind::Release, serde_json::json!({ "region": "pod1" })),
+    );
+    assert!(!h.inner.lock().unwrap().claims.contains_key("pod1"));
+    assert!(h.inner.lock().unwrap().pod_decor.contains_key("pod1"));
+
+    // Bob claims pod1 (walk through pod1's east doorway at y=330, clear of jambs 292..356).
+    h.handle_at(
+        2150,
+        "p_bob",
+        crate::protocol::Frame::new(
+            FrameKind::Move,
+            serde_json::json!({ "x": 320.0, "y": 330.0, "dir": "left", "run": false }),
+        ),
+    );
+    for (i, bx) in [300.0, 280.0, 260.0, 240.0, 220.0, 200.0]
+        .into_iter()
+        .enumerate()
+    {
+        h.handle_at(
+            2210 + (i as u64) * 60,
+            "p_bob",
+            crate::protocol::Frame::new(
+                FrameKind::Move,
+                serde_json::json!({ "x": bx, "y": 330.0, "dir": "left", "run": false }),
+            ),
+        );
+    }
+    h.handle_at(
+        2600,
+        "p_bob",
+        crate::protocol::Frame::new(FrameKind::Claim, serde_json::json!({ "region": "pod1" })),
+    );
+    assert_eq!(h.inner.lock().unwrap().claims["pod1"].username, "bob");
+    let no_chair = serde_json::json!({ "v": 1, "floorTheme": "amber" });
+    h.handle_at(
+        2620,
+        "p_bob",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorSet,
+            serde_json::json!({ "region": "pod1", "expectedRev": 1, "decor": no_chair }),
+        ),
+    );
+    assert_eq!(h.inner.lock().unwrap().pod_decor["pod1"].rev, 2);
+    assert!(h.inner.lock().unwrap().participants["p_alice"]
+        .seat
+        .is_empty());
+
+    // Keeper map edit deleting pod1 prunes pod_decor and broadcasts null.
+    h.reload_map(custom_map(), "default", 2);
+    assert!(!h.inner.lock().unwrap().pod_decor.contains_key("pod1"));
+    let _ = h.flush().await;
+}
+
+#[test]
+fn pod8_north_door_rejects_wide_whiteboard_but_allows_flanking_clock() {
+    let h = test_handle();
+    let g = h.inner.lock().unwrap();
+    let room = g.map.rooms.iter().find(|r| r.id == "pod8").unwrap().clone();
+    let base = g.pod_base_info.get("pod8").cloned().unwrap_or_default();
+    drop(g);
+    let wide = serde_json::json!({
+        "v": 1,
+        "wall": [{ "id": "wb1", "object": "whiteboard", "variant": "plan", "x": 10, "y": 2 }]
+    });
+    let wide_doc: crate::protocol::PodDecorDoc = serde_json::from_value(wide).unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &wide_doc).is_err());
+
+    let clock = serde_json::json!({
+        "v": 1,
+        "wall": [{ "id": "ck1", "object": "wall_clock", "variant": "morning", "x": 10, "y": 2 }]
+    });
+    let clock_doc: crate::protocol::PodDecorDoc = serde_json::from_value(clock).unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &clock_doc).is_ok());
+}
+
+#[test]
+fn pod_decor_validates_hidden_base_props() {
+    let h = test_handle();
+    let g = h.inner.lock().unwrap();
+    let room = g.map.rooms.iter().find(|r| r.id == "pod1").unwrap().clone();
+    let base = g.pod_base_info.get("pod1").cloned().unwrap_or_default();
+    drop(g);
+
+    let ok_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hiddenBaseProps": ["pod1_desk_mug"]
+    }))
+    .unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &ok_doc).is_ok());
+
+    let foreign_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hiddenBaseProps": ["pod2_desk_mug"]
+    }))
+    .unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &foreign_doc).is_err());
+
+    let dup_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hiddenBaseProps": ["pod1_desk_mug", "pod1_desk_mug"]
+    }))
+    .unwrap();
+    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &dup_doc).is_err());
+}

@@ -796,8 +796,9 @@ pub async fn publish_map(
         "map published"
     );
     state.map_cache.clear();
-    state.space.reload_map(
+    state.space.reload_map_with_fixtures(
         std::sync::Arc::new(compiled.map_doc),
+        Some(&compiled.fixtures_json),
         &map_id,
         next_rev as u32,
     );

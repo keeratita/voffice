@@ -39,7 +39,7 @@ export interface KitModel {
   readonly volume: BuiltVolume;
 }
 
-type Ramp = { main: StackToken; hi: StackToken; front: StackToken; dark: StackToken };
+export type Ramp = { main: StackToken; hi: StackToken; front: StackToken; dark: StackToken };
 
 const MINT: Ramp = { main: "mint", hi: "mintHi", front: "mintFront", dark: "mintDark" };
 const CORAL: Ramp = { main: "coral", hi: "coralHi", front: "coralFront", dark: "coralDark" };
@@ -176,7 +176,7 @@ function buildWoodTable(w: number, l: number, h: number): BuiltVolume {
   });
 }
 
-function buildSofaVolume(w: number, l: number, ramp: Ramp): BuiltVolume {
+export function buildSofaVolume(w: number, l: number, ramp: Ramp): BuiltVolume {
   const h = 27;
   return model(w, l, h, (b) => {
     addFeet(b, w, l, 3, "brass", 4, 5);
@@ -233,7 +233,7 @@ function buildSofaVolume(w: number, l: number, ramp: Ramp): BuiltVolume {
   });
 }
 
-function buildArmchair(w: number, l: number, ramp: Ramp): BuiltVolume {
+export function buildArmchair(w: number, l: number, ramp: Ramp): BuiltVolume {
   return model(w, l, 24, (b) => {
     addFeet(b, w, l, 2, "brass", 3, 4);
     box(b, 1, 4, 2, w - 2, l - 4, 8, ramp.dark);
@@ -876,7 +876,7 @@ function buildFlowerVase(): BuiltVolume {
   });
 }
 
-function buildChair(ramp: Ramp = CORAL): BuiltVolume {
+export function buildChair(ramp: Ramp = CORAL): BuiltVolume {
   // Upholstered meeting/desk chair (28×26×24): brass legs + rear spine bracket,
   // cushioned seat pan, framed lumbar backrest panel on both front & rear
   // faces, rounded crest corners and anchored slim armrests.

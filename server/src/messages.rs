@@ -107,6 +107,10 @@ pub const ERR_POD_GUEST_LIMIT: &str = Code::PodGuestLimit.as_str();
 pub const ERR_POD_LOCKED: &str = Code::PodLocked.as_str();
 pub const ERR_POD_NOT_OWNED: &str = Code::PodNotOwned.as_str();
 pub const ERR_POD_UNLOCKED: &str = Code::PodUnlocked.as_str();
+pub const ERR_POD_DECOR_INVALID: &str = Code::PodDecorInvalid.as_str();
+pub const ERR_POD_DECOR_CONFLICT: &str = Code::PodDecorConflict.as_str();
+pub const ERR_POD_DECOR_OCCUPIED: &str = Code::PodDecorOccupied.as_str();
+pub const ERR_POD_DECOR_BLOCKED_PATH: &str = Code::PodDecorBlockedPath.as_str();
 pub const ERR_PRESENTER_LIMIT: &str = Code::PresenterLimit.as_str();
 pub const ERR_PRESENTER_TAKEN: &str = Code::PresenterTaken.as_str();
 pub const ERR_REACTION_LIMIT: &str = Code::ReactionLimit.as_str();
@@ -190,6 +194,10 @@ pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
     ERR_POD_LOCKED,
     ERR_POD_NOT_OWNED,
     ERR_POD_UNLOCKED,
+    ERR_POD_DECOR_INVALID,
+    ERR_POD_DECOR_CONFLICT,
+    ERR_POD_DECOR_OCCUPIED,
+    ERR_POD_DECOR_BLOCKED_PATH,
     ERR_PRESENTER_LIMIT,
     ERR_PRESENTER_TAKEN,
     ERR_REACTION_LIMIT,
@@ -251,6 +259,8 @@ pub const MSG_BAD_FRAME_NEARBY_HISTORY_RETAINED: &str = "nearby history is not r
 pub const MSG_BAD_FRAME_NOT_A_POD: &str = "not a pod";
 pub const MSG_BAD_FRAME_POD_GUEST: &str = "pod-guest";
 pub const MSG_BAD_FRAME_POD_LOCK: &str = "pod-lock";
+pub const MSG_BAD_FRAME_POD_DECOR_SET: &str = "pod-decor-set";
+pub const MSG_BAD_FRAME_POD_DECOR_RESET: &str = "pod-decor-reset";
 pub const MSG_BAD_FRAME_POKE: &str = "poke";
 pub const MSG_BAD_FRAME_REACTION: &str = "reaction";
 pub const MSG_BAD_FRAME_REGION_CHAT_RETAINED: &str = "region chat is not retained";
@@ -336,6 +346,13 @@ pub const MSG_POD_LOCKED: &str = "this pod is locked — knock to ask for entry"
 pub const MSG_POD_NOT_OWNED_GUESTS: &str = "only the pod owner can manage guests";
 pub const MSG_POD_NOT_OWNED_LOCK: &str = "only the pod owner can lock or unlock this pod";
 pub const MSG_POD_UNLOCKED: &str = "this pod is not locked";
+pub const MSG_POD_DECOR_BLOCKED_PATH: &str =
+    "keep a clear walking path from the door to the desk and seats";
+pub const MSG_POD_DECOR_CONFLICT: &str = "pod decor changed elsewhere — synced latest layout";
+pub const MSG_POD_DECOR_INVALID: &str = "that decoration can't be placed there";
+pub const MSG_POD_DECOR_NOT_OWNED: &str = "only the pod owner can decorate this pod";
+pub const MSG_POD_DECOR_OCCUPIED: &str = "move people out of that spot first";
+pub const MSG_POD_DECOR_TOO_LARGE: &str = "pod decor payload is too large";
 pub const MSG_PRESENTER_TAKEN_SCOPE: &str = "another presenter is already sharing this scope";
 pub const MSG_PRESENTER_TAKEN_TAKEOVER: &str =
     "another presenter is already sharing — ask to take over";
@@ -346,6 +363,7 @@ pub const MSG_RATE_LIMITED_HISTORY: &str = "history";
 pub const MSG_RATE_LIMITED_KNOCK: &str = "knock";
 pub const MSG_RATE_LIMITED_MODERATION: &str = "moderation";
 pub const MSG_RATE_LIMITED_POD: &str = "pod";
+pub const MSG_RATE_LIMITED_POD_DECOR: &str = "pod-decor";
 pub const MSG_RATE_LIMITED_POKE: &str = "poke";
 pub const MSG_RATE_LIMITED_REACTION: &str = "reaction";
 pub const MSG_RATE_LIMITED_RELAY: &str = "relay";
@@ -465,6 +483,10 @@ mod tests {
         assert_eq!(ERR_POD_LOCKED, "pod_locked");
         assert_eq!(ERR_POD_NOT_OWNED, "pod_not_owned");
         assert_eq!(ERR_POD_UNLOCKED, "pod_unlocked");
+        assert_eq!(ERR_POD_DECOR_INVALID, "pod_decor_invalid");
+        assert_eq!(ERR_POD_DECOR_CONFLICT, "pod_decor_conflict");
+        assert_eq!(ERR_POD_DECOR_OCCUPIED, "pod_decor_occupied");
+        assert_eq!(ERR_POD_DECOR_BLOCKED_PATH, "pod_decor_blocked_path");
         assert_eq!(ERR_PRESENTER_LIMIT, "presenter_limit");
         assert_eq!(ERR_PRESENTER_TAKEN, "presenter_taken");
         assert_eq!(ERR_REACTION_LIMIT, "reaction_limit");

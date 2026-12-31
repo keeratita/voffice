@@ -51,6 +51,7 @@ mod moderation;
 mod movement;
 mod outbox;
 mod persist;
+mod pod_decor;
 mod pods;
 mod scopes;
 mod sfu;
@@ -261,6 +262,8 @@ struct Participant {
     pod_ops: VecDeque<u64>,
     /// Knock frame pace bucket.
     knock_ops: VecDeque<u64>,
+    /// Pod decoration mutation pace bucket.
+    decor_ops: VecDeque<u64>,
     /// Edit/delete, reaction and retained-history search pace buckets.
     edit_ops: VecDeque<u64>,
     reaction_ops: VecDeque<u64>,
@@ -409,6 +412,17 @@ struct SpaceInner {
     /// Locked-pod admitted guest handles per region (RAM per lock
     /// episode; cleared on unlock/release/ban; bounded by POD_GUESTS_MAX).
     admitted: HashMap<String, HashSet<String>>,
+    /// Per-pod base furniture rectangles/anchors extracted from fixtures.json.
+    pod_base_info: HashMap<String, pod_decor::PodBaseInfo>,
+    /// Active per-pod customization overlays (persist across release and ban).
+    pod_decor: HashMap<String, pod_decor::PodDecorState>,
+    /// Flattened custom solid rects and removed base plant rects for `blocked()`.
+    pod_decor_solids: Vec<crate::map::Wall>,
+    pod_decor_removed_solids: Vec<crate::map::Wall>,
+    /// Dynamic sit-able seat anchors minted from placed pod furniture.
+    pod_decor_seats: HashMap<String, crate::map::SeatPoint>,
+    /// Queued pod_decor DB mutations flushed asynchronously outside the lock.
+    pending_pod_decor: Vec<pod_decor::PendingPodDecorWrite>,
     /// Recent public chat notes (bounded by LIVE_CHAT_NOTES_MAX).
     live_notes: HashMap<String, LiveChatNote>,
     live_note_order: VecDeque<(String, u64)>,
@@ -510,7 +524,10 @@ impl SpaceInner {
         };
         let walls = map.derive_collision();
         let wall_grid = crate::map::SpatialGrid::from_walls(map.size.w, map.size.h, &walls);
-        SpaceInner {
+        let pod_base_info = pod_decor::load_initial_fixtures_json(&db)
+            .map(|text| pod_decor::parse_pod_base_info(&map, &text))
+            .unwrap_or_default();
+        let mut inner = SpaceInner {
             walls,
             wall_grid,
             max_participants,
@@ -532,6 +549,12 @@ impl SpaceInner {
             region_arrival: HashMap::new(),
             claims: claim_rows,
             admitted: HashMap::new(),
+            pod_base_info,
+            pod_decor: HashMap::new(),
+            pod_decor_solids: Vec::new(),
+            pod_decor_removed_solids: Vec::new(),
+            pod_decor_seats: HashMap::new(),
+            pending_pod_decor: Vec::new(),
             live_notes: HashMap::new(),
             live_note_order: VecDeque::new(),
             region_sessions: HashMap::new(),
@@ -561,7 +584,9 @@ impl SpaceInner {
             pending_audit: Vec::new(),
             pending_styles: HashMap::new(),
             pending_session_revokes: Vec::new(),
-        }
+        };
+        inner.load_pod_decor_from_db();
+        inner
     }
 
     /// Pick a walkable point inside the guest pass's allowed Region geofence.
@@ -605,7 +630,21 @@ impl SpaceInner {
     }
 
     fn blocked(&self, x: f64, y: f64) -> bool {
-        self.wall_grid.blocked(&self.walls, x, y, COLLIDER)
+        if self.pod_decor_solids.is_empty() && self.pod_decor_removed_solids.is_empty() {
+            return self.wall_grid.blocked(&self.walls, x, y, COLLIDER);
+        }
+        if self.wall_grid.blocked_except(
+            &self.walls,
+            &self.pod_decor_removed_solids,
+            x,
+            y,
+            COLLIDER,
+        ) {
+            return true;
+        }
+        self.pod_decor_solids.iter().any(|w| {
+            crate::domain::collision::circle_overlaps_rect(x, y, COLLIDER, w.x, w.y, w.w, w.h)
+        })
     }
 
     /// Collect outboxes that received at least one frame since the last flush
@@ -760,6 +799,7 @@ impl SpaceInner {
                 status_ops: VecDeque::new(),
                 pod_ops: VecDeque::new(),
                 knock_ops: VecDeque::new(),
+                decor_ops: VecDeque::new(),
                 edit_ops: VecDeque::new(),
                 reaction_ops: VecDeque::new(),
                 search_ops: VecDeque::new(),
@@ -917,6 +957,10 @@ impl SpaceInner {
             FrameKind::PodLock => self.handle_pod_lock(session_id.to_string(), frame, now),
             FrameKind::Knock => self.handle_knock(session_id.to_string(), frame, now),
             FrameKind::PodGuest => self.handle_pod_guest(session_id.to_string(), frame, now),
+            FrameKind::PodDecorSet => self.handle_pod_decor_set(session_id.to_string(), frame, now),
+            FrameKind::PodDecorReset => {
+                self.handle_pod_decor_reset(session_id.to_string(), frame, now)
+            }
             FrameKind::Offer | FrameKind::Answer | FrameKind::Ice => {
                 self.handle_relay(session_id.to_string(), frame, now)
             }
@@ -1304,6 +1348,7 @@ pub struct SpaceHandle {
     bans_write: Arc<persist::WriteGate>,
     audit_write: Arc<persist::WriteGate>,
     style_write: Arc<persist::WriteGate>,
+    pod_decor_write: Arc<persist::WriteGate>,
     ws_sessions: Arc<Mutex<HashMap<String, WsSessionSlot>>>,
     ws_generation: Arc<std::sync::atomic::AtomicU64>,
     /// Injected Room Service revocation adapter (infra hook; None in bare tests).
@@ -1360,6 +1405,7 @@ impl SpaceHandle {
             bans_write: Arc::new(persist::WriteGate::default()),
             audit_write: Arc::new(persist::WriteGate::default()),
             style_write: Arc::new(persist::WriteGate::default()),
+            pod_decor_write: Arc::new(persist::WriteGate::default()),
             ws_sessions: Arc::new(Mutex::new(HashMap::new())),
             ws_generation: Arc::new(std::sync::atomic::AtomicU64::new(0)),
             sfu_revoker: Arc::new(Mutex::new(None)),
@@ -1755,11 +1801,13 @@ impl SpaceHandle {
             .collect();
         let roles_snapshot = g.roles_payload_with(&preloaded_mod_profiles);
         let moderation_snapshot = g.moderation_payload(&session.username, now);
+        let pod_decor_snapshot = g.pod_decor_sync_payload();
         let (self_muted, self_timed_out) = g.presence_flags(&session.username, now);
         if let Some(p) = g.participants.get_mut(&session.id) {
             p.frame(FrameKind::Welcome, &welcome);
             p.frame(FrameKind::Roles, &roles_snapshot);
             p.frame(FrameKind::Moderation, &moderation_snapshot);
+            p.frame(FrameKind::PodDecorSync, &pod_decor_snapshot);
             // Echo the authoritative join/restored coordinate so a returning
             // client snapped to its local spawn (page reload/sign-out login)
             // moves straight to the RAM-restored position (like resync).

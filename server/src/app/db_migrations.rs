@@ -329,6 +329,22 @@ const SQLITE_MIGRATIONS: &[(i64, &str)] = &[
         CREATE INDEX IF NOT EXISTS idx_chat_history_attachment ON chat_history(space_id, attachment_id);
         "#,
     ),
+    (
+        12,
+        r#"
+        -- Per-pod room-relative decoration overlay persisted independently of
+        -- Home pod ownership claims so decor survives release/ban like Gather.town.
+        CREATE TABLE IF NOT EXISTS pod_decor (
+            space_id TEXT NOT NULL,
+            region_id TEXT NOT NULL,
+            updated_by TEXT NOT NULL DEFAULT '',
+            revision INTEGER NOT NULL DEFAULT 1,
+            decor_json TEXT NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (space_id, region_id)
+        );
+        "#,
+    ),
 ];
 
 const POSTGRES_MIGRATIONS: &[(i64, &str)] = &[
@@ -639,6 +655,22 @@ const POSTGRES_MIGRATIONS: &[(i64, &str)] = &[
         CREATE INDEX IF NOT EXISTS idx_chat_history_attachment ON chat_history(space_id, attachment_id);
         "#,
     ),
+    (
+        12,
+        r#"
+        -- Per-pod room-relative decoration overlay persisted independently of
+        -- Home pod ownership claims so decor survives release/ban like Gather.town.
+        CREATE TABLE IF NOT EXISTS pod_decor (
+            space_id TEXT NOT NULL,
+            region_id TEXT NOT NULL,
+            updated_by TEXT NOT NULL DEFAULT '',
+            revision BIGINT NOT NULL DEFAULT 1,
+            decor_json TEXT NOT NULL,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (space_id, region_id)
+        );
+        "#,
+    ),
 ];
 
 const MYSQL_MIGRATIONS: &[(i64, &str)] = &[
@@ -939,6 +971,22 @@ const MYSQL_MIGRATIONS: &[(i64, &str)] = &[
         CREATE INDEX idx_chat_history_attachment ON chat_history(space_id, attachment_id);
         "#,
     ),
+    (
+        12,
+        r#"
+        -- Per-pod room-relative decoration overlay persisted independently of
+        -- Home pod ownership claims so decor survives release/ban like Gather.town.
+        CREATE TABLE IF NOT EXISTS pod_decor (
+            space_id VARCHAR(64) NOT NULL,
+            region_id VARCHAR(64) NOT NULL,
+            updated_by VARCHAR(64) NOT NULL DEFAULT '',
+            revision BIGINT NOT NULL DEFAULT 1,
+            decor_json LONGTEXT NOT NULL,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (space_id, region_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        "#,
+    ),
 ];
 
 pub(super) fn scripts_for(dialect: Dialect) -> &'static [(i64, &'static str)] {
@@ -1198,7 +1246,7 @@ mod tests {
     fn migration_versions_align_across_all_dialects() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::MySql] {
             let versions: Vec<i64> = scripts_for(dialect).iter().map(|(v, _)| *v).collect();
-            assert_eq!(versions, (1..=11).collect::<Vec<_>>());
+            assert_eq!(versions, (1..=12).collect::<Vec<_>>());
         }
     }
 
@@ -1222,6 +1270,31 @@ mod tests {
         ));
         assert!(!mysql_replayable_ddl("Duplicate column name without code"));
         assert!(!mysql_replayable_ddl("syntax error near DROP"));
+    }
+
+    #[test]
+    fn migration_twelve_creates_pod_decor_table_for_all_dialects() {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::MySql] {
+            let v12 = scripts_for(dialect)
+                .iter()
+                .find(|(version, _)| *version == 12)
+                .map(|(_, sql)| *sql)
+                .expect("migration 12 exists");
+            for col in [
+                "pod_decor",
+                "space_id",
+                "region_id",
+                "updated_by",
+                "revision",
+                "decor_json",
+                "updated_at",
+            ] {
+                assert!(
+                    v12.contains(col),
+                    "migration 12 for {dialect:?} misses {col}"
+                );
+            }
+        }
     }
 
     #[test]

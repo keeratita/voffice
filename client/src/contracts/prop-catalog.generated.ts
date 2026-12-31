@@ -29,6 +29,22 @@ gender?: string;
 }
 
 export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
+  "air_purifier": {
+    "footprint": {
+      "h": 16,
+      "w": 16
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "alarm_clock": {
+    "footprint": {
+      "h": 8,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "all_in_one": {
     "footprint": {
       "h": 9,
@@ -114,6 +130,34 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "actor"
   },
+  "beanbag": {
+    "footprint": {
+      "h": 26,
+      "w": 28
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 16,
+        "label": "the beanbag",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 2,
+          "z": 9
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 28,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
   "bench_husky": {
     "actorKind": "husky",
     "label": "Siberian Husky",
@@ -157,6 +201,51 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
         "sitDX": -16,
         "sitR": 18,
         "standDistance": 32,
+        "standMode": "front",
+        "suffix": "right"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "bench_wood": {
+    "footprint": {
+      "h": 20,
+      "w": 48
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "bench",
+        "dx": -11,
+        "dy": 0,
+        "hitR": 18,
+        "label": "the wood bench",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": -11,
+        "sitR": 16,
+        "standDistance": 24,
+        "standMode": "front",
+        "suffix": "left"
+      },
+      {
+        "category": "bench",
+        "dx": 11,
+        "dy": 0,
+        "hitR": 18,
+        "label": "the wood bench",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": 11,
+        "sitR": 16,
+        "standDistance": 24,
         "standMode": "front",
         "suffix": "right"
       }
@@ -229,6 +318,22 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "calendar": {
+    "footprint": {
+      "h": 8,
+      "w": 12
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "candle": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "card_holder": {
     "footprint": {
       "h": 8,
@@ -244,6 +349,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": false,
     "surface": "tabletop"
+  },
+  "cat_tree": {
+    "footprint": {
+      "h": 22,
+      "w": 26
+    },
+    "solid": true,
+    "surface": "ground"
   },
   "chair": {
     "footprint": {
@@ -270,6 +383,42 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       }
     ],
     "solid": false,
+    "surface": "ground"
+  },
+  "club_chair": {
+    "footprint": {
+      "h": 30,
+      "w": 36
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 20,
+        "label": "the club chair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 12
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 30,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "coat_rack": {
+    "footprint": {
+      "h": 16,
+      "w": 16
+    },
+    "solid": true,
     "surface": "ground"
   },
   "coffee_cart": {
@@ -422,6 +571,50 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "desk_lamp": {
+    "footprint": {
+      "h": 12,
+      "w": 14
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "director_chair": {
+    "footprint": {
+      "h": 24,
+      "w": 28
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 16,
+        "label": "the director chair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 26,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "drafting_desk": {
+    "footprint": {
+      "h": 24,
+      "w": 44
+    },
+    "solid": true,
+    "surface": "ground"
+  },
   "ficus_tree": {
     "footprint": {
       "h": 26,
@@ -430,10 +623,46 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "floor_cushion": {
+    "footprint": {
+      "h": 24,
+      "w": 24
+    },
+    "footprintRotates": false,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 16,
+        "label": "the floor cushion",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 2,
+          "z": 5
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 24,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
   "floor_lamp": {
     "footprint": {
       "h": 16,
       "w": 18
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "floor_mirror": {
+    "footprint": {
+      "h": 14,
+      "w": 22
     },
     "solid": true,
     "surface": "ground"
@@ -514,6 +743,30 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "globe": {
+    "footprint": {
+      "h": 12,
+      "w": 12
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "guitar_stand": {
+    "footprint": {
+      "h": 14,
+      "w": 18
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "headphones": {
+    "footprint": {
+      "h": 10,
+      "w": 12
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "high_table": {
     "footprint": {
       "h": 24,
@@ -570,6 +823,34 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "lounge_chair": {
+    "footprint": {
+      "h": 28,
+      "w": 34
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 19,
+        "label": "the lounge chair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 12
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 30,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
   "low_coffee_station": {
     "footprint": {
       "h": 18,
@@ -598,6 +879,22 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "footprint": {
       "h": 16,
       "w": 18
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "mic_arm": {
+    "footprint": {
+      "h": 10,
+      "w": 12
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "mini_fridge": {
+    "footprint": {
+      "h": 20,
+      "w": 24
     },
     "solid": true,
     "surface": "ground"
@@ -722,6 +1019,34 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "pouf": {
+    "footprint": {
+      "h": 22,
+      "w": 22
+    },
+    "footprintRotates": false,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 16,
+        "label": "the pouf ottoman",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 2,
+          "z": 10
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 24,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
   "presentation_screen": {
     "footprint": {
       "h": 44,
@@ -738,6 +1063,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "record_player": {
+    "footprint": {
+      "h": 18,
+      "w": 30
+    },
+    "solid": true,
+    "surface": "ground"
+  },
   "recycling_station": {
     "footprint": {
       "h": 16,
@@ -750,6 +1083,42 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "footprint": {
       "h": 18,
       "w": 28
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "rocking_chair": {
+    "footprint": {
+      "h": 30,
+      "w": 30
+    },
+    "footprintRotates": false,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 17,
+        "label": "the rocking chair",
+        "seatSurface": {
+          "backrest": false,
+          "dy": 2,
+          "z": 12
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 30,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
+  "round_table": {
+    "footprint": {
+      "h": 36,
+      "w": 36
     },
     "solid": true,
     "surface": "ground"
@@ -828,6 +1197,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "actor"
   },
+  "speaker": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "stool": {
     "footprint": {
       "h": 16,
@@ -855,10 +1232,62 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "storage_cube": {
+    "footprint": {
+      "h": 16,
+      "w": 32
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "succulent_mini": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "swivel_chair": {
+    "footprint": {
+      "h": 26,
+      "w": 28
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 16,
+        "label": "the swivel chair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 28,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
+  },
   "tablet": {
     "footprint": {
       "h": 14,
       "w": 22
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "tea_pot": {
+    "footprint": {
+      "h": 10,
+      "w": 12
     },
     "solid": false,
     "surface": "tabletop"
@@ -926,5 +1355,33 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": false,
     "surface": "wall"
+  },
+  "wingback_chair": {
+    "footprint": {
+      "h": 28,
+      "w": 34
+    },
+    "footprintRotates": true,
+    "seats": [
+      {
+        "category": "chair",
+        "dx": 0,
+        "dy": 0,
+        "hitR": 19,
+        "label": "the wingback chair",
+        "seatSurface": {
+          "backrest": true,
+          "dy": 2,
+          "z": 13
+        },
+        "sitDX": 0,
+        "sitR": 16,
+        "standDistance": 30,
+        "standMode": "front",
+        "suffix": "seat"
+      }
+    ],
+    "solid": false,
+    "surface": "ground"
   }
 } as const;

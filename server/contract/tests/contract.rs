@@ -53,3 +53,38 @@ fn error_codes_are_unique_and_match_snake_case() {
         assert!(s.chars().all(|c| c.is_ascii_lowercase() || c == '_'));
     }
 }
+
+#[test]
+fn pod_decor_catalog_aligns_with_prop_catalog_and_excludes_reserved_objects() {
+    let props: serde_json::Value = serde_json::from_str(PROP_CATALOG_JSON).unwrap();
+    let decor: serde_json::Value = serde_json::from_str(POD_DECOR_CATALOG_JSON).unwrap();
+    let objects = decor["objects"].as_object().expect("objects map");
+    assert!(!objects.is_empty());
+    for forbidden in [
+        "desk",
+        "fountain",
+        "long_table",
+        "vending_machine",
+        "barista_boy",
+        "spawn_corgi",
+        "sleeping_cat",
+        "window",
+        "presentation_screen",
+    ] {
+        assert!(
+            !objects.contains_key(forbidden),
+            "{forbidden} must not be decoratable"
+        );
+    }
+    for (id, entry) in objects {
+        let prop = props
+            .get(id)
+            .unwrap_or_else(|| panic!("pod decor object {id} missing from prop_catalog.json"));
+        assert_eq!(
+            entry["surface"], prop["surface"],
+            "surface mismatch for {id}"
+        );
+        assert!(prop["footprint"]["w"].as_f64().unwrap_or(0.0) > 0.0);
+        assert!(prop["footprint"]["h"].as_f64().unwrap_or(0.0) > 0.0);
+    }
+}

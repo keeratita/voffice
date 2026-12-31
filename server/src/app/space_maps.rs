@@ -22,17 +22,33 @@ impl SpaceHandle {
     /// caches, auto-release removed pod claims (audited) and broadcast
     /// `map-update` + refreshed presence/scopes without dropping connections.
     pub fn reload_map(&self, new_map: Arc<MapDoc>, map_id: &str, map_rev: u32) {
+        self.reload_map_with_fixtures(new_map, None, map_id, map_rev);
+    }
+
+    pub fn reload_map_with_fixtures(
+        &self,
+        new_map: Arc<MapDoc>,
+        fixtures_json: Option<&str>,
+        map_id: &str,
+        map_rev: u32,
+    ) {
         let now = now_ms(&self.base);
         let mut g = self.inner.lock().unwrap();
         g.now = now;
         let collision = new_map.derive_collision();
         let wall_grid =
             crate::map::SpatialGrid::from_walls(new_map.size.w, new_map.size.h, &collision);
+        if let Some(fixtures) = fixtures_json {
+            g.pod_base_info = pod_decor::parse_pod_base_info(&new_map, fixtures);
+        } else if let Some(fixtures) = pod_decor::load_initial_fixtures_json(&g.db) {
+            g.pod_base_info = pod_decor::parse_pod_base_info(&new_map, &fixtures);
+        }
         g.map = new_map;
         g.walls = collision;
         g.wall_grid = wall_grid;
         g.map_id = map_id.to_string();
         g.map_rev = map_rev;
+        g.reconcile_pod_decor_for_map();
         let map = g.map.clone();
 
         // Relocate trapped participants / validate seats before mutating rows.

@@ -56,6 +56,16 @@ fn schemas() -> Vec<(&'static str, Value)> {
         ("KnockOutPayload", s!(KnockOutPayload)),
         ("KnockResultPayload", s!(KnockResultPayload)),
         ("PodGuestPayload", s!(PodGuestPayload)),
+        ("PodRugWire", s!(PodRugWire)),
+        ("PodWallItemWire", s!(PodWallItemWire)),
+        ("PodTabletopItemWire", s!(PodTabletopItemWire)),
+        ("PodGroundItemWire", s!(PodGroundItemWire)),
+        ("PodDecorDoc", s!(PodDecorDoc)),
+        ("PodDecorSetPayload", s!(PodDecorSetPayload)),
+        ("PodDecorResetPayload", s!(PodDecorResetPayload)),
+        ("PodDecorPayload", s!(PodDecorPayload)),
+        ("PodDecorEntryWire", s!(PodDecorEntryWire)),
+        ("PodDecorSyncPayload", s!(PodDecorSyncPayload)),
         ("RelayPayload", s!(RelayPayload)),
         ("MediaStatePayload", s!(MediaStatePayload)),
         ("StatusPayload", s!(StatusPayload)),
@@ -432,6 +442,42 @@ fn emit_wire_ts() -> String {
         voffice_contract::limits::POD_KNOCK_RADIUS
     ));
     out.push_str(&format!(
+        "  podDecorMaxGround: {},\n",
+        voffice_contract::limits::POD_DECOR_MAX_GROUND
+    ));
+    out.push_str(&format!(
+        "  podDecorMaxWall: {},\n",
+        voffice_contract::limits::POD_DECOR_MAX_WALL
+    ));
+    out.push_str(&format!(
+        "  podDecorMaxTabletop: {},\n",
+        voffice_contract::limits::POD_DECOR_MAX_TABLETOP
+    ));
+    out.push_str(&format!(
+        "  podDecorMaxDeskItems: {},\n",
+        voffice_contract::limits::POD_DECOR_MAX_DESK_ITEMS
+    ));
+    out.push_str(&format!(
+        "  podDecorMaxSideItems: {},\n",
+        voffice_contract::limits::POD_DECOR_MAX_SIDE_ITEMS
+    ));
+    out.push_str(&format!(
+        "  podDecorMaxBytes: {},\n",
+        voffice_contract::limits::POD_DECOR_MAX_BYTES
+    ));
+    out.push_str(&format!(
+        "  podDecorIdMax: {},\n",
+        voffice_contract::limits::POD_DECOR_ID_MAX
+    ));
+    out.push_str(&format!(
+        "  podDecorWindowMs: {},\n",
+        voffice_contract::limits::POD_DECOR_WINDOW_MS
+    ));
+    out.push_str(&format!(
+        "  podDecorRate: {},\n",
+        voffice_contract::limits::POD_DECOR_RATE
+    ));
+    out.push_str(&format!(
         "  dmGroupMax: {},\n",
         voffice_contract::limits::DM_GROUP_MAX
     ));
@@ -720,6 +766,38 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {pretty}
     )
 }
 
+fn emit_pod_decor_catalog_ts() -> String {
+    let raw = voffice_contract::POD_DECOR_CATALOG_JSON;
+    let value: Value = serde_json::from_str(raw).expect("pod_decor_catalog.json is valid JSON");
+    let pretty = serde_json::to_string_pretty(&value).unwrap();
+    format!(
+        "// GENERATED FILE — do not edit by hand.\n\
+// Source: server/contract/pod_decor_catalog.json; regenerate with `bun run contract:gen`.\n\n\
+export interface PodDecorCatalogEntry {{\n\
+  surface: \"ground\" | \"tabletop\" | \"wall\";\n\
+  category: \"wall\" | \"desk\" | \"furniture\";\n\
+  phase: 1 | 2;\n\
+  label: string;\n\
+  variants?: readonly string[];\n\
+  defaultVariant?: string;\n\
+  accents?: readonly string[];\n\
+  defaultAccent?: string;\n\
+  supportsTabletop?: boolean;\n\
+  allowsFacing?: boolean;\n\
+}}\n\n\
+export interface PodDecorCatalog {{\n\
+  schema: string;\n\
+  floorThemes: readonly string[];\n\
+  rugPatterns: readonly string[];\n\
+  rugMinSize: {{ w: number; h: number }};\n\
+  accentKeys: readonly string[];\n\
+  plantVariants: readonly string[];\n\
+  objects: Readonly<Record<string, PodDecorCatalogEntry>>;\n\
+}}\n\n\
+export const POD_DECOR_CATALOG: PodDecorCatalog = {pretty} as const;\n"
+    )
+}
+
 fn emit_fixtures() -> String {
     let fixture = golden_fixtures();
     serde_json::to_string_pretty(&fixture).unwrap() + "\n"
@@ -849,6 +927,10 @@ fn main() {
         (
             root.join("client/src/contracts/prop-catalog.generated.ts"),
             emit_prop_catalog_ts(),
+        ),
+        (
+            root.join("client/src/contracts/pod-decor.generated.ts"),
+            emit_pod_decor_catalog_ts(),
         ),
     ];
     let mut drift = false;

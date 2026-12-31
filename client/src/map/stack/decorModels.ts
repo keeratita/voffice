@@ -20,8 +20,8 @@ export interface DecorModel {
   readonly volume: BuiltVolume;
 }
 
-type PlantSpecies = "fig" | "snake" | "fern" | "vine" | "rosette" | "column" | "bloom" | "herb";
-type PotGlaze = "clay" | "blush" | "denim" | "celadon";
+export type PlantSpecies = "fig" | "snake" | "fern" | "vine" | "rosette" | "column" | "bloom" | "herb";
+export type PotGlaze = "clay" | "blush" | "denim" | "celadon";
 type Ramp3 = { hi: StackToken; main: StackToken; dark: StackToken; deep: StackToken };
 
 const POT_RAMPS: Record<PotGlaze, Ramp3> = {
@@ -51,7 +51,7 @@ function addFeet(b: RawVolume, w: number, l: number, top: number, token: StackTo
 
 /* -------------------------------- pots ----------------------------------- */
 
-function addPlantPot(b: RawVolume, w: number, _l: number, _potTop: number, glaze: PotGlaze): void {
+export function addPlantPot(b: RawVolume, w: number, _l: number, _potTop: number, glaze: PotGlaze): void {
   const ramp = POT_RAMPS[glaze];
   const large = w === 26;
   if (large) {
@@ -84,12 +84,12 @@ function addPlantPot(b: RawVolume, w: number, _l: number, _potTop: number, glaze
   }
 }
 
-type PlantBox = readonly [number, number, number, number, number, number, StackToken];
+export type PlantBox = readonly [number, number, number, number, number, number, StackToken];
 // PlantBox coords: small-size x0,y0,dz0,x1,y1,dz1,token (dz relative to pot top).
 // For large plants the silhouette scales in x (±1.08 about centre), shifts depth +1
 // and stretches above-pot height ×1.7 while staying inside 26×16×40.
 
-function emitPlantBoxes(b: RawVolume, boxes: readonly PlantBox[], large: boolean): void {
+export function emitPlantBoxes(b: RawVolume, boxes: readonly PlantBox[], large: boolean): void {
   const lim = large ? PLANT_LIMITS.large : PLANT_LIMITS.small;
   const sx = (x: number) => {
     const n = large ? Math.round(12.5 + (x - 9.5) * 1.08) : x;

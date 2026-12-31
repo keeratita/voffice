@@ -160,6 +160,31 @@ export class Nav {
     return { nx, ny, cells };
   }
 
+  /** Recompute walkability cells intersecting `rect` (used after live pod decor updates). */
+  patchRect(walls: Wall[], rect: Wall): void {
+    const gx0 = Math.max(0, Math.floor((rect.x - R) / CS));
+    const gy0 = Math.max(0, Math.floor((rect.y - R) / CS));
+    const gx1 = Math.min(this.nx - 1, Math.ceil((rect.x + rect.w + R) / CS));
+    const gy1 = Math.min(this.ny - 1, Math.ceil((rect.y + rect.h + R) / CS));
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const cx = gx * CS;
+        const cy = gy * CS;
+        let isBlocked = false;
+        for (let i = 0; i < walls.length && !isBlocked; i++) {
+          const wl = walls[i];
+          if (
+            Math.max(wl.x - R, cx) < Math.min(wl.x + wl.w + R, cx + CS) &&
+            Math.max(wl.y - R, cy) < Math.min(wl.y + wl.h + R, cy + CS)
+          ) {
+            isBlocked = true;
+          }
+        }
+        this.cells[gy * this.nx + gx] = isBlocked ? 1 : 0;
+      }
+    }
+  }
+
   private freeAt(gx: number, gy: number): boolean {
     return gx >= 0 && gy >= 0 && gx < this.nx && gy < this.ny && this.cells[gy * this.nx + gx] === 0;
   }

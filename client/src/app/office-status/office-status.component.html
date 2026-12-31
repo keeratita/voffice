@@ -20,6 +20,14 @@
     (click)="onTogglePodLock()"
   >{{ bridge.lockLabel() }}</button>
   <button
+    id="decorateBtn"
+    class="chip-btn decorate-btn"
+    type="button"
+    [class.is-hidden]="!bridge.decorateVisible()"
+    aria-label="Decorate pod"
+    (click)="bridge.requestDecorate()"
+  >Decorate</button>
+  <button
     id="podDrawerBtn"
     class="chip-btn pod-drawer-btn"
     type="button"

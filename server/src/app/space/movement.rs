@@ -40,7 +40,7 @@ impl SpaceInner {
             return Ok(());
         }
         if !seat_req.is_empty() {
-            let Some(seat) = self.map.seat(seat_req) else {
+            let Some(seat) = self.effective_seat(seat_req) else {
                 self.invalid_seat_resync(id);
                 return Ok(());
             };

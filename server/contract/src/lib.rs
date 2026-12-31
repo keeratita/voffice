@@ -14,6 +14,9 @@ pub const MAP_REF: &str = "/maps/office.json";
 /// and the Rust authoritative map compiler. The JSON file is
 /// the single source; `emit-contract` mirrors it to `client/src/contracts/`.
 pub const PROP_CATALOG_JSON: &str = include_str!("../prop_catalog.json");
+/// Canonical allowlist of user-decoratable Home-pod objects, variants, accents
+/// and floor/rug themes. Shared between Rust Space validation and generated TS.
+pub const POD_DECOR_CATALOG_JSON: &str = include_str!("../pod_decor_catalog.json");
 
 /// Transport-level frame bound (bytes): the relay caps (space.rs) are
 /// field-level; this bounds the JSON parse itself so an oversized frame is
@@ -98,6 +101,18 @@ pub enum FrameKind {
     /// C→S owner admits/denies/revokes a guest by durable username.
     #[serde(rename = "pod-guest")]
     PodGuest,
+    /// C→S owner updates their Home pod's live decoration overlay.
+    #[serde(rename = "pod-decor-set")]
+    PodDecorSet,
+    /// C→S owner resets their Home pod's decoration overlay to default.
+    #[serde(rename = "pod-decor-reset")]
+    PodDecorReset,
+    /// S→C authoritative pod decoration update broadcast (null clears to default).
+    #[serde(rename = "pod-decor")]
+    PodDecor,
+    /// S→C sparse snapshot of non-default pod decorations sent after Welcome.
+    #[serde(rename = "pod-decor-sync")]
+    PodDecorSync,
     Offer,
     Answer,
     Ice,
@@ -523,6 +538,154 @@ pub struct PodGuestPayload {
     pub target: String,
     #[serde(default)]
     pub admitted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PodRugWire {
+    pub pattern: String,
+    pub theme: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PodWallItemWire {
+    pub id: String,
+    pub object: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PodTabletopItemWire {
+    pub id: String,
+    pub object: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    pub support: String,
+    pub dx: f64,
+    pub dy: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PodGroundItemWire {
+    pub id: String,
+    pub object: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facing: Option<String>,
+    pub x: f64,
+    pub y: f64,
+}
+
+fn default_pod_decor_v() -> u8 {
+    1
+}
+
+/// Room-relative customization overlay for a single Home pod.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PodDecorDoc {
+    #[serde(default = "default_pod_decor_v")]
+    pub v: u8,
+    #[serde(
+        default,
+        rename = "floorTheme",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub floor_theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rug: Option<PodRugWire>,
+    #[serde(
+        default,
+        rename = "baseChairAccent",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base_chair_accent: Option<String>,
+    #[serde(
+        default,
+        rename = "basePlantVariant",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base_plant_variant: Option<String>,
+    #[serde(default, rename = "hideBaseWallArt")]
+    pub hide_base_wall_art: bool,
+    #[serde(default, rename = "hideBasePlant")]
+    pub hide_base_plant: bool,
+    #[serde(
+        default,
+        rename = "hiddenBaseProps",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub hidden_base_props: Vec<String>,
+    #[serde(default)]
+    pub wall: Vec<PodWallItemWire>,
+    #[serde(default)]
+    pub tabletop: Vec<PodTabletopItemWire>,
+    #[serde(default)]
+    pub ground: Vec<PodGroundItemWire>,
+}
+
+impl Default for PodDecorDoc {
+    fn default() -> Self {
+        Self {
+            v: 1,
+            floor_theme: None,
+            rug: None,
+            base_chair_accent: None,
+            base_plant_variant: None,
+            hide_base_wall_art: false,
+            hide_base_plant: false,
+            hidden_base_props: Vec::new(),
+            wall: Vec::new(),
+            tabletop: Vec::new(),
+            ground: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PodDecorSetPayload {
+    pub region: String,
+    #[serde(rename = "expectedRev")]
+    pub expected_rev: u64,
+    pub decor: PodDecorDoc,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PodDecorResetPayload {
+    pub region: String,
+    #[serde(
+        default,
+        rename = "expectedRev",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub expected_rev: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PodDecorPayload {
+    pub region: String,
+    pub rev: u64,
+    pub decor: Option<PodDecorDoc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PodDecorEntryWire {
+    pub region: String,
+    pub rev: u64,
+    pub decor: PodDecorDoc,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PodDecorSyncPayload {
+    pub pods: Vec<PodDecorEntryWire>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -1392,6 +1555,16 @@ pub mod limits {
     pub const CHAT_TEXT_MAX: usize = 512;
     pub const STATUS_TEXT_MAX: usize = 64;
     pub const POD_KNOCK_RADIUS: u64 = 64;
+    /// Per-pod decoration bounds shared by Rust Space validation and client UI.
+    pub const POD_DECOR_MAX_GROUND: usize = 12;
+    pub const POD_DECOR_MAX_WALL: usize = 6;
+    pub const POD_DECOR_MAX_TABLETOP: usize = 10;
+    pub const POD_DECOR_MAX_DESK_ITEMS: usize = 6;
+    pub const POD_DECOR_MAX_SIDE_ITEMS: usize = 2;
+    pub const POD_DECOR_MAX_BYTES: usize = 8192;
+    pub const POD_DECOR_ID_MAX: usize = 40;
+    pub const POD_DECOR_WINDOW_MS: u64 = 10_000;
+    pub const POD_DECOR_RATE: usize = 15;
     /// Maximum non-self recipients in one group whisper.
     pub const DM_GROUP_MAX: usize = 8;
     /// Boundary image size cap (bytes), accepted max decoded edge (px),
@@ -1490,6 +1663,10 @@ pub enum WireErrorCode {
     PodLocked,
     PodNotOwned,
     PodUnlocked,
+    PodDecorInvalid,
+    PodDecorConflict,
+    PodDecorOccupied,
+    PodDecorBlockedPath,
     PresenterLimit,
     PresenterTaken,
     ReactionLimit,
@@ -1574,6 +1751,10 @@ impl WireErrorCode {
         Self::PodLocked,
         Self::PodNotOwned,
         Self::PodUnlocked,
+        Self::PodDecorInvalid,
+        Self::PodDecorConflict,
+        Self::PodDecorOccupied,
+        Self::PodDecorBlockedPath,
         Self::PresenterLimit,
         Self::PresenterTaken,
         Self::ReactionLimit,
@@ -1658,6 +1839,10 @@ impl WireErrorCode {
             Self::PodLocked => "pod_locked",
             Self::PodNotOwned => "pod_not_owned",
             Self::PodUnlocked => "pod_unlocked",
+            Self::PodDecorInvalid => "pod_decor_invalid",
+            Self::PodDecorConflict => "pod_decor_conflict",
+            Self::PodDecorOccupied => "pod_decor_occupied",
+            Self::PodDecorBlockedPath => "pod_decor_blocked_path",
             Self::PresenterLimit => "presenter_limit",
             Self::PresenterTaken => "presenter_taken",
             Self::ReactionLimit => "reaction_limit",
@@ -1884,6 +2069,30 @@ pub const FRAME_SPECS: &[FrameSpec] = &[
         valid_shapes: &["PodGuestPayload"],
     },
     FrameSpec {
+        kind: FrameKind::PodDecorSet,
+        direction: Direction::ClientToServer,
+        ts_payload: "PodDecorSetPayload",
+        valid_shapes: &["PodDecorSetPayload"],
+    },
+    FrameSpec {
+        kind: FrameKind::PodDecorReset,
+        direction: Direction::ClientToServer,
+        ts_payload: "PodDecorResetPayload",
+        valid_shapes: &["PodDecorResetPayload"],
+    },
+    FrameSpec {
+        kind: FrameKind::PodDecor,
+        direction: Direction::ServerToClient,
+        ts_payload: "PodDecorPayload",
+        valid_shapes: &["PodDecorPayload"],
+    },
+    FrameSpec {
+        kind: FrameKind::PodDecorSync,
+        direction: Direction::ServerToClient,
+        ts_payload: "PodDecorSyncPayload",
+        valid_shapes: &["PodDecorSyncPayload"],
+    },
+    FrameSpec {
         kind: FrameKind::Offer,
         direction: Direction::Bidirectional,
         ts_payload: "RelayPayload",
@@ -2032,6 +2241,10 @@ impl FrameKind {
         Self::KnockOut,
         Self::KnockResult,
         Self::PodGuest,
+        Self::PodDecorSet,
+        Self::PodDecorReset,
+        Self::PodDecor,
+        Self::PodDecorSync,
         Self::Offer,
         Self::Answer,
         Self::Ice,
@@ -2086,6 +2299,10 @@ impl FrameKind {
             Self::KnockOut => "knock-out",
             Self::KnockResult => "knock-result",
             Self::PodGuest => "pod-guest",
+            Self::PodDecorSet => "pod-decor-set",
+            Self::PodDecorReset => "pod-decor-reset",
+            Self::PodDecor => "pod-decor",
+            Self::PodDecorSync => "pod-decor-sync",
             Self::Offer => "offer",
             Self::Answer => "answer",
             Self::Ice => "ice",
@@ -2844,11 +3061,157 @@ pub fn golden_fixtures() -> WireFixture {
             },
         ),
         sample(
+            FrameKind::PodDecorSet,
+            &PodDecorSetPayload {
+                region: "pod1".into(),
+                expected_rev: 0,
+                decor: PodDecorDoc {
+                    v: 1,
+                    floor_theme: Some("sage".into()),
+                    rug: Some(PodRugWire {
+                        pattern: "border".into(),
+                        theme: "coral".into(),
+                        x: 24.0,
+                        y: 68.0,
+                        w: 96.0,
+                        h: 64.0,
+                    }),
+                    base_chair_accent: Some("coral".into()),
+                    base_plant_variant: Some("snake:celadon".into()),
+                    hide_base_wall_art: false,
+                    hide_base_plant: false,
+                    hidden_base_props: Vec::new(),
+                    wall: vec![PodWallItemWire {
+                        id: "w1".into(),
+                        object: "framed_print".into(),
+                        variant: Some("botanical".into()),
+                        x: 20.0,
+                        y: 8.0,
+                    }],
+                    tabletop: vec![PodTabletopItemWire {
+                        id: "t1".into(),
+                        object: "mug".into(),
+                        variant: Some("sage".into()),
+                        support: "pod1_desk".into(),
+                        dx: -16.0,
+                        dy: 2.0,
+                    }],
+                    ground: vec![PodGroundItemWire {
+                        id: "g1".into(),
+                        object: "floor_lamp".into(),
+                        variant: Some("linen".into()),
+                        accent: None,
+                        facing: None,
+                        x: 124.0,
+                        y: 88.0,
+                    }],
+                },
+            },
+        ),
+        sample(
+            FrameKind::PodDecorReset,
+            &PodDecorResetPayload {
+                region: "pod1".into(),
+                expected_rev: Some(1),
+            },
+        ),
+        sample(
+            FrameKind::PodDecor,
+            &PodDecorPayload {
+                region: "pod1".into(),
+                rev: 1,
+                decor: Some(PodDecorDoc::default()),
+            },
+        ),
+        sample(
+            FrameKind::PodDecorSync,
+            &PodDecorSyncPayload {
+                pods: vec![PodDecorEntryWire {
+                    region: "pod1".into(),
+                    rev: 1,
+                    decor: PodDecorDoc::default(),
+                }],
+            },
+        ),
+        sample(
             FrameKind::Error,
             &ErrorPayload {
                 code: "forbidden".into(),
                 message: "not an admin".into(),
                 id: String::new(),
+            },
+        ),
+        sample(
+            FrameKind::PodDecorSet,
+            &PodDecorSetPayload {
+                region: "pod1".into(),
+                expected_rev: 0,
+                decor: PodDecorDoc {
+                    v: 1,
+                    floor_theme: Some("sage".into()),
+                    rug: Some(PodRugWire {
+                        pattern: "border".into(),
+                        theme: "coral".into(),
+                        x: 24.0,
+                        y: 68.0,
+                        w: 96.0,
+                        h: 64.0,
+                    }),
+                    base_chair_accent: Some("coral".into()),
+                    base_plant_variant: Some("snake:celadon".into()),
+                    hide_base_wall_art: false,
+                    hide_base_plant: false,
+                    hidden_base_props: Vec::new(),
+                    wall: vec![PodWallItemWire {
+                        id: "w1".into(),
+                        object: "framed_print".into(),
+                        variant: Some("botanical".into()),
+                        x: 20.0,
+                        y: 8.0,
+                    }],
+                    tabletop: vec![PodTabletopItemWire {
+                        id: "t1".into(),
+                        object: "mug".into(),
+                        variant: Some("sage".into()),
+                        support: "pod1_desk".into(),
+                        dx: -16.0,
+                        dy: 2.0,
+                    }],
+                    ground: vec![PodGroundItemWire {
+                        id: "g1".into(),
+                        object: "floor_lamp".into(),
+                        variant: Some("linen".into()),
+                        accent: None,
+                        facing: None,
+                        x: 124.0,
+                        y: 88.0,
+                    }],
+                },
+            },
+        ),
+        sample(
+            FrameKind::PodDecorReset,
+            &PodDecorResetPayload {
+                region: "pod1".into(),
+                expected_rev: Some(1),
+            },
+        ),
+        sample(
+            FrameKind::PodDecor,
+            &PodDecorPayload {
+                region: "pod1".into(),
+                rev: 1,
+                decor: Some(PodDecorDoc::default()),
+            },
+        ),
+        sample(
+            FrameKind::PodDecorSync,
+            &PodDecorSyncPayload {
+                pods: vec![PodDecorEntryWire {
+                    region: "pod1".into(),
+                    rev: 1,
+                    decor: PodDecorDoc::default(),
+                }],
             },
         ),
         sample(

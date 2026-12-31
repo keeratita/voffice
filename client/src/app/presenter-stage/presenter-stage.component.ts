@@ -213,6 +213,11 @@ export class PresenterStageComponent {
     });
   }
 
+  onVideoDoubleClick(): void {
+    if (this.minimized() || !this.fullscreenSupported()) return;
+    void this.toggleFullscreen();
+  }
+
   onVideoMetadata(event: Event): void {
     const video = event.target as HTMLVideoElement | null;
     if (!video) return;

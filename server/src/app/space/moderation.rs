@@ -532,10 +532,10 @@ impl SpaceInner {
             }
             ModerationAction::RoomTimeout | ModerationAction::RoomClear => {
                 let region = m.region.trim().to_string();
-                if self.map.kind_of(&region) != Some("pod") {
+                if self.world.kind_of(&region) != Some("pod") {
                     return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
                 }
-                if self.map.region(&region).is_none() {
+                if self.world.region(&region).is_none() {
                     return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
                 }
                 let Some(claim) = self.claims.get(&region).cloned() else {
@@ -575,7 +575,7 @@ impl SpaceInner {
                                 .participants
                                 .get(tid)
                                 .map(|p| {
-                                    self.map.region_of(p.x, p.y).map(|r| r.id.as_str())
+                                    self.world.region_of(p.x, p.y).map(|r| r.id.as_str())
                                         == Some(region.as_str())
                                 })
                                 .unwrap_or(false);
@@ -833,7 +833,7 @@ impl SpaceHandle {
             if snap.online_usernames.contains(username) {
                 continue;
             }
-            if let Ok(Some(acct)) = self.db.get_account(username) {
+            if let Ok(Some(acct)) = self.persistence.db().get_account(username) {
                 out.insert(username.clone(), (acct.display_name, acct.hue));
             }
         }

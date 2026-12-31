@@ -165,6 +165,11 @@ fn generated_layout_rules_are_consumed_by_pipeline_derivations() {
     assert!(map.contains("use crate::domain::generated_layout_rules as rules;"));
     assert!(map.contains("rules::DOOR_WIDTHS"));
     assert!(map.contains("rules::north_face_height"));
+    let compiler = fs::read_to_string(root().join("src/infra/map_compiler.rs")).unwrap();
+    assert!(compiler.contains("use crate::domain::generated_layout_rules as rules;"));
+    assert!(!compiler.contains("const SOUTH_CUTAWAY"));
+    assert!(!compiler.contains("const COLLIDER_R"));
+    assert!(!compiler.contains("const R_CLEAR"));
     let voice = fs::read_to_string(root().join("src/domain/voice_policy.rs")).unwrap();
     assert!(voice.contains("generated_layout_rules::VOICE_MAX_SCOPE"));
     // JS layout compiler consumes the generated TS table; Rust `audit-map`

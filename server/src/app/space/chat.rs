@@ -1205,7 +1205,11 @@ impl SpaceHandle {
             return None;
         }
         let ts_ms = wall_ms().min(i64::MAX as u64) as i64;
-        match self.db.list_dm_threads(&session.username, ts_ms) {
+        match self
+            .persistence
+            .db()
+            .list_dm_threads(&session.username, ts_ms)
+        {
             Ok(summaries) => Some(protocol::DmThreadsPayload {
                 threads: summaries
                     .into_iter()

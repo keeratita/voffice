@@ -28,7 +28,6 @@ import { planRunHome, stepRunHome, homeSpot } from "../runhome";
 import { settleDue } from "../app";
 import { isTyping } from "../dom";
 import { overlayBridge } from "../app/overlay-bridge";
-import { podDecorBridge } from "../app/pod-decor/pod-decor-bridge";
 import { hexToGlow, hslToHex } from "../colors";
 import {
   CharacterShadowSampler,
@@ -196,6 +195,7 @@ export class OfficeScene {
   private podDecorInput: {
     onMove(wx: number, wy: number): boolean;
     onClick(wx: number, wy: number): boolean;
+    onWorldImagesUpdated?(): void;
   } | null = null;
   private propsById = new Map<string, { object: string; label?: string }>();
   private images: WorldBakedImages = {};
@@ -430,6 +430,7 @@ export class OfficeScene {
     hooks: {
       onMove(wx: number, wy: number): boolean;
       onClick(wx: number, wy: number): boolean;
+      onWorldImagesUpdated?(): void;
     } | null
   ): void {
     this.podDecorInput = hooks;
@@ -507,7 +508,7 @@ export class OfficeScene {
     if (!merged) return;
     this.seats = merged;
     if (this.controller) {
-      (this.controller as unknown as { ctx: { seats: SeatRegistry } }).ctx.seats = merged;
+      this.controller.setSeats(merged);
       if (this.controller.seated && !merged.byId.has(this.controller.seated.id)) {
         this.controller.standUp();
         this.notifyLocalSeat();
@@ -841,7 +842,7 @@ export class OfficeScene {
   applyWorldImages(incoming: WorldBakedImages): { repaintMs: number; pending: boolean } {
     const t0 = performance.now();
     this.images = mergeWorldImages(this.images, incoming);
-    if (podDecorBridge.open()) podDecorBridge.worldImages.set(this.images);
+    this.podDecorInput?.onWorldImagesUpdated?.();
     this.rebuildStackMap();
     this.lastRepaintMs = performance.now() - t0;
     this.paintLobbyPreview();

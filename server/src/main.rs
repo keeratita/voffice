@@ -368,7 +368,7 @@ async fn main() -> anyhow::Result<()> {
         "stores loaded"
     );
 
-    let (map, map_id, map_rev) = load_boot_map(&cfg, &db)?;
+    let (map, map_id, map_rev, fixtures_json) = load_boot_map(&cfg, &db)?;
 
     let sessions = match redis.as_ref() {
         Some(client) => {
@@ -379,9 +379,10 @@ async fn main() -> anyhow::Result<()> {
     let ready = ReadyFlag::new(false);
     // the space actor owns the live tables from the loaded stores (bans
     // included — the lobby asks the actor, there is no second copy)
-    let space = Arc::new(SpaceHandle::with_db(
+    let space = Arc::new(SpaceHandle::with_db_and_fixtures(
         cfg.clone(),
         map,
+        Some(&fixtures_json),
         sessions.clone(),
         stored.claims.clone(),
         stored.bans.clone(),
@@ -444,7 +445,7 @@ async fn main() -> anyhow::Result<()> {
 
 /// Boot map loader: active SQL-store map row (audited per profile) or
 /// first-boot seed revision 1 from the static `--map`/`maps` files.
-fn load_boot_map(cfg: &Config, db: &Db) -> anyhow::Result<(Arc<map::MapDoc>, String, u32)> {
+fn load_boot_map(cfg: &Config, db: &Db) -> anyhow::Result<(Arc<map::MapDoc>, String, u32, String)> {
     let loaded = {
         if let Some(row) = db.load_active_map()? {
             let doc: map::MapDoc = serde_json::from_str(&row.map_doc_json).map_err(|e| {
@@ -465,7 +466,12 @@ fn load_boot_map(cfg: &Config, db: &Db) -> anyhow::Result<(Arc<map::MapDoc>, Str
                 revision = row.revision,
                 "active map loaded from database"
             );
-            (Arc::new(doc), row.map_id, row.revision as u32)
+            (
+                Arc::new(doc),
+                row.map_id,
+                row.revision as u32,
+                row.fixtures_json,
+            )
         } else {
             let doc = map::load_and_audit(&cfg.map_file)?;
             let map_dir = cfg
@@ -496,14 +502,14 @@ fn load_boot_map(cfg: &Config, db: &Db) -> anyhow::Result<(Arc<map::MapDoc>, Str
                 profile: "voffice-layout-v4".into(),
                 spec_json,
                 map_doc_json,
-                fixtures_json,
+                fixtures_json: fixtures_json.clone(),
                 is_active: true,
                 updated_at: voffice_server::db::now_secs(),
                 updated_by: "seed".into(),
             };
             db.save_active_map(&row)?;
             tracing::info!(r#map = %cfg.map_file.display(), "map geometry audit green (seeded database revision 1)");
-            (Arc::new(doc), "default".into(), 1)
+            (Arc::new(doc), "default".into(), 1, fixtures_json)
         }
     };
     Ok(loaded)

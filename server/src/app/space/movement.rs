@@ -40,7 +40,7 @@ impl SpaceInner {
             return Ok(());
         }
         if !seat_req.is_empty() {
-            let Some(seat) = self.effective_seat(seat_req) else {
+            let Some(seat) = self.world.seat(seat_req) else {
                 self.invalid_seat_resync(id);
                 return Ok(());
             };
@@ -75,11 +75,15 @@ impl SpaceInner {
             }
             return Ok(());
         }
-        if !x.is_finite() || !y.is_finite() || !self.map.in_bounds(x, y) || self.blocked(x, y) {
+        if !x.is_finite()
+            || !y.is_finite()
+            || !self.world.in_bounds(x, y)
+            || self.world.blocked(x, y)
+        {
             self.resync(id);
             return Ok(());
         }
-        let new_region = self.map.region_of(x, y);
+        let new_region = self.world.region_of(x, y);
         let new_region_id = new_region.map(|r| r.id.as_str());
         let (px, py, last_at, move_budget, is_guest) = {
             let p = self.participants.get(id).unwrap();
@@ -134,7 +138,9 @@ impl SpaceInner {
             // Swept collision: endpoint-only checks let a crafted client hop
             // across a thin wall. Domain helper samples every <=5px (< collider
             // radius/2) along the segment so no wall slab/corner can be tunneled.
-            if swept_blocked(px, py, x, y, SWEEP_STEP, |sx, sy| self.blocked(sx, sy)) {
+            if swept_blocked(px, py, x, y, SWEEP_STEP, |sx, sy| {
+                self.world.blocked(sx, sy)
+            }) {
                 tracing::debug!(
                     sid = %mask_name(&self.pepper, id),
                     from_x = px, from_y = py, to_x = x, to_y = y,
@@ -144,7 +150,7 @@ impl SpaceInner {
                 return Ok(());
             }
         }
-        let old_region_id = self.map.region_of(px, py).map(|r| r.id.as_str());
+        let old_region_id = self.world.region_of(px, py).map(|r| r.id.as_str());
         // Locked pod boundary and pod room-timeout entry gates.
         if let Some(new_r) = new_region {
             if new_r.kind == "pod" {
@@ -277,56 +283,5 @@ impl SpaceInner {
             p.frame(FrameKind::Error, &err(ERR_POD_LOCKED, MSG_POD_LOCKED));
             p.frame_with_priority(FrameKind::Presence, &snap, OutPriority::Protected);
         }
-    }
-}
-
-impl SpaceHandle {
-    /// Zero-DOM fast path for validated inbound `move` frames from the WS pump.
-    /// Applies the exact same ban/liveness/movement pipeline as [`Self::handle`].
-    pub fn handle_move_direct(
-        &self,
-        session_id: &str,
-        x: f64,
-        y: f64,
-        dir: &str,
-        run: bool,
-        seat: &str,
-    ) {
-        let now = now_ms(&self.base);
-        let mut g = self.inner.lock().unwrap();
-        g.now = now;
-        let banned = match g.participants.get(session_id) {
-            Some(me) => g.bans.contains_key(&me.username),
-            None => {
-                Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
-                return;
-            }
-        };
-        if banned {
-            Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
-            if let Some(p) = g.participants.get(session_id) {
-                p.frame(FrameKind::Error, &err(ERR_BANNED, MSG_BANNED));
-            }
-            let to_notify = g.take_pending_notifies();
-            drop(g);
-            notify_outboxes(to_notify);
-            return;
-        }
-        if let Some(p) = g.participants.get_mut(session_id) {
-            p.last_seen = now;
-        }
-        if let Err(payload) = g.handle_move_fields(session_id, x, y, dir, run, seat, now) {
-            Metrics::bump(&self.metrics, &MetricsKey::FramesErrored);
-            if let Some(p) = g.participants.get(session_id) {
-                p.frame(FrameKind::Error, &payload);
-            }
-        }
-        if g.snapshot_dirty {
-            self.publish_snapshot(&mut g);
-        }
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
     }
 }

@@ -828,7 +828,14 @@ describe("chat ledger bridge (Angular-owned ledger)", () => {
       channel: "region",
       room: "pod1",
       items: [
-        { id: "r-1", ts: 1_700_000_000_400, name: "Maya", hue: "hue", text: "in the pod" },
+        {
+          kind: "region",
+          id: "r-1",
+          ts: 1_700_000_000_400,
+          name: "Maya",
+          hue: "hue",
+          text: "in the pod",
+        },
       ],
       hasMore: false,
       nextBeforeTs: 0,
@@ -866,6 +873,9 @@ describe("chat ledger bridge (Angular-owned ledger)", () => {
         members: ["alex", "maya"],
         last_text: "recent",
         last_who: "Maya",
+        last_username: "maya",
+        last_hue: "hue",
+        last_has_attachment: false,
         last_ts: 1_700_000_000_200,
       },
     ]);
@@ -876,8 +886,24 @@ describe("chat ledger bridge (Angular-owned ledger)", () => {
       threadKey: "dm:alex:maya",
       members: ["alex", "maya"],
       items: [
-        { id: "w-1", ts: 1_700_000_000_100, name: "Maya", username: "maya", hue: "hue", text: "recent" },
-        { id: "w-2", ts: 1_700_000_000_200, name: "Alex", username: "alex", hue: state.meHue, text: "mine" },
+        {
+          kind: "everyone",
+          id: "w-1",
+          ts: 1_700_000_000_100,
+          name: "Maya",
+          username: "maya",
+          hue: "hue",
+          text: "recent",
+        },
+        {
+          kind: "everyone",
+          id: "w-2",
+          ts: 1_700_000_000_200,
+          name: "Alex",
+          username: "alex",
+          hue: state.meHue,
+          text: "mine",
+        },
       ],
       hasMore: true,
       nextBeforeTs: 1_700_000_000_100,
@@ -2462,6 +2488,7 @@ describe("chat polish HUD wiring", () => {
       members: ["alex", "otheralex"],
       items: [
         {
+          kind: "everyone",
           id: "own-1",
           ts: 1_700_000_000_100,
           name: "Alex",
@@ -2471,6 +2498,7 @@ describe("chat polish HUD wiring", () => {
           edited_ts: 0,
         },
         {
+          kind: "everyone",
           id: "other-1",
           ts: 1_700_000_000_200,
           name: "Alex",
@@ -2569,6 +2597,7 @@ describe("chat polish HUD wiring", () => {
       truncated: true,
       items: [
         {
+          kind: "everyone",
           id: "m-old",
           ts: 1_700_000_000_050,
           name: "Maya",
@@ -2607,7 +2636,7 @@ describe("chat polish HUD wiring", () => {
       room: "",
       query: "hello",
       truncated: false,
-      items: [{ id: "stale", ts: 1, name: "Old", hue: "h", text: "hello stale" }],
+      items: [{ kind: "everyone", id: "stale", ts: 1, name: "Old", hue: "h", text: "hello stale" }],
     });
     expect(chatBridge.searchResults().map((n) => n.id)).toEqual(["m-old"]);
 
@@ -2619,7 +2648,7 @@ describe("chat polish HUD wiring", () => {
       room: "",
       query: "hello",
       truncated: false,
-      items: [{ id: "wrong-tab", ts: 1, name: "Old", hue: "h", text: "hello" }],
+      items: [{ kind: "everyone", id: "wrong-tab", ts: 1, name: "Old", hue: "h", text: "hello" }],
     });
     expect(chatBridge.searchOpen()).toBe(false);
     expect(chatBridge.searchResults()).toEqual([]);
@@ -2682,7 +2711,7 @@ describe("chat polish HUD wiring", () => {
       room: "pod1",
       query: "pod",
       truncated: false,
-      items: [{ id: "wrong-room", ts: 11, name: "Maya", hue: "h", text: "pod other" }],
+      items: [{ kind: "region", id: "wrong-room", ts: 11, name: "Maya", hue: "h", text: "pod other" }],
     });
     expect(chatBridge.searchResults().map((n) => n.id)).toEqual(["r-old"]);
 
@@ -3107,7 +3136,7 @@ describe("presenter depth: share requests, multi-presenter stage, quality, viewe
     hud.onError({ code: "presenter_limit", message: "full" });
     expect(media.setShare).toHaveBeenLastCalledWith(false);
     expect(toast).toHaveBeenLastCalledWith(
-      "Up to 4 people can present at once — someone needs to stop sharing",
+      "Only one person can present at once — someone needs to stop sharing",
       expect.anything()
     );
   });

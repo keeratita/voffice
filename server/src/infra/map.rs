@@ -506,25 +506,52 @@ impl MapDoc {
 
     /// Supercover 16px nav grid over the collision set, inflated by R.
     pub fn nav_grid(&self, rects: &[Wall]) -> (usize, usize, Vec<u8>) {
-        let nx = (self.size.w / CS).ceil() as usize;
-        let ny = (self.size.h / CS).ceil() as usize;
-        let mut cells = vec![0u8; nx * ny];
-        for gy in 0..ny {
-            for gx in 0..nx {
-                let cx = gx as f64 * CS;
-                let cy = gy as f64 * CS;
-                for w in rects {
-                    if (w.x - R).max(cx) < (w.x + w.w + R).min(cx + CS)
-                        && (w.y - R).max(cy) < (w.y + w.h + R).min(cy + CS)
-                    {
-                        cells[gy * nx + gx] = 1;
-                        break;
-                    }
+        nav_grid_for(rects, self.size.w, self.size.h)
+    }
+}
+
+/// Supercover 16px nav grid over a collision set, inflated by `R` (nav clearance).
+pub(crate) fn nav_grid_for(rects: &[Wall], width: f64, height: f64) -> (usize, usize, Vec<u8>) {
+    let nx = (width / CS).ceil() as usize;
+    let ny = (height / CS).ceil() as usize;
+    let mut cells = vec![0u8; nx * ny];
+    for gy in 0..ny {
+        for gx in 0..nx {
+            let cx = gx as f64 * CS;
+            let cy = gy as f64 * CS;
+            for w in rects {
+                if (w.x - R).max(cx) < (w.x + w.w + R).min(cx + CS)
+                    && (w.y - R).max(cy) < (w.y + w.h + R).min(cy + CS)
+                {
+                    cells[gy * nx + gx] = 1;
+                    break;
                 }
             }
         }
-        (nx, ny, cells)
     }
+    (nx, ny, cells)
+}
+
+/// Walkable Room-to-Region `(y, bottom)` bounds shared by `audit_with` and `map_compiler`.
+pub(crate) fn walkable_room_region_bounds(
+    rt: &Room,
+    rooms: &[Room],
+    wt: f64,
+    inner_south: f64,
+) -> (f64, f64) {
+    let shared_below = rooms.iter().find(|b| {
+        b.id != rt.id
+            && (rt.x + rt.w).min(b.x + b.w) > rt.x.max(b.x)
+            && (b.y - (rt.y + rt.h) - wt).abs() <= 1.0
+    });
+    let ry = rt.y + MapDoc::north_face_height(rt);
+    let touches_outer_south = rt.y + rt.h >= inner_south - 1.0;
+    let bottom = match shared_below {
+        Some(b) => b.y + MapDoc::north_face_height(b) - wt,
+        None if touches_outer_south => rt.y + rt.h,
+        None => rt.y + rt.h + rules::SOUTH_CUTAWAY_HEIGHT,
+    };
+    (ry, bottom)
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -743,11 +770,12 @@ pub fn assert_matches_golden(doc: &MapDoc, golden_path: &Path) -> Result<(), Map
     Ok(())
 }
 
-fn one_connected_component(nx: usize, ny: usize, cells: &[u8]) -> (usize, usize) {
-    let total_free = cells.iter().filter(|&&c| c == 0).count();
-    let Some(first) = cells.iter().position(|&c| c == 0) else {
-        return (0, 0);
-    };
+pub(crate) fn nav_flood_fill(
+    nx: usize,
+    ny: usize,
+    cells: &[u8],
+    first: usize,
+) -> (usize, Vec<bool>) {
     let mut seen = vec![false; nx * ny];
     let mut queue = VecDeque::new();
     seen[first] = true;
@@ -770,65 +798,93 @@ fn one_connected_component(nx: usize, ny: usize, cells: &[u8]) -> (usize, usize)
             }
         }
     }
+    (reached, seen)
+}
+
+pub(crate) fn one_connected_component(nx: usize, ny: usize, cells: &[u8]) -> (usize, usize) {
+    let total_free = cells.iter().filter(|&&c| c == 0).count();
+    let Some(first) = cells.iter().position(|&c| c == 0) else {
+        return (0, 0);
+    };
+    let (reached, _) = nav_flood_fill(nx, ny, cells, first);
     (total_free, reached)
 }
 
-fn door_crossing_cells(doc: &MapDoc, rt: &Room, nx: usize, ny: usize, cells: &[u8]) -> usize {
-    let wt = doc.wall_thickness;
-    let (x, y, w, h) = (rt.x, rt.y, rt.w, rt.h);
-    let dw = rt.door_w;
+/// Seat-route goal reachability mirroring the TS compiler's `findRoute` goal-cell
+/// endpoint exemption: a padded-blocked stand cell qualifies when an orthogonal
+/// neighbour is free and reachable.
+pub(crate) fn seat_goal_cell_reachable(
+    cells: &[u8],
+    nx: usize,
+    ny: usize,
+    gx: usize,
+    gy: usize,
+    reached: Option<&[bool]>,
+) -> bool {
+    if gx >= nx || gy >= ny {
+        return false;
+    }
+    let is_free = |x: usize, y: usize| cells[y * nx + x] == 0;
+    let is_reached =
+        |idx: usize| reached.is_none_or(|seen| seen.get(idx).copied().unwrap_or(false));
+    if is_free(gx, gy) {
+        return is_reached(gy * nx + gx);
+    }
+    for (ox, oy) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+        let x = gx as isize + ox;
+        let y = gy as isize + oy;
+        if x < 0 || y < 0 || x >= nx as isize || y >= ny as isize {
+            continue;
+        }
+        let (ux, uy) = (x as usize, y as usize);
+        if is_free(ux, uy) && is_reached(uy * nx + ux) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Count free nav cells intersecting a door gap `[x0, y0, x1, y1]`.
+pub(crate) fn door_crossing_cells_for_gap(
+    side: &str,
+    gap: [f64; 4],
+    nx: usize,
+    ny: usize,
+    cells: &[u8],
+) -> usize {
+    let [x0, y0, x1, y1] = gap;
     let mut count = 0usize;
-    match rt.door.as_str() {
+    match side {
         "south" | "north" => {
-            let cx = x + w / 2.0;
-            let cy = if rt.door == "south" {
-                y + h + wt / 2.0
-            } else {
-                y - wt / 2.0
-            };
+            let cy = (y0 + y1) / 2.0;
             let gy = (cy / CS).floor() as isize;
             if gy < 0 || gy >= ny as isize {
                 return 0;
             }
-            let gx0 = ((cx - dw / 2.0) / CS).floor() as isize;
-            let gx1 = ((cx + dw / 2.0) / CS).floor() as isize;
-            for gx in gx0..=gx1 {
+            for gx in ((x0 / CS).floor() as isize)..=((x1 / CS).floor() as isize) {
                 if gx < 0 || gx >= nx as isize {
                     continue;
                 }
-                let x0 = gx as f64 * CS;
-                let x1 = x0 + CS;
-                if x1 > cx - dw / 2.0
-                    && x0 < cx + dw / 2.0
-                    && cells[gy as usize * nx + gx as usize] == 0
-                {
+                let c0 = gx as f64 * CS;
+                let c1 = c0 + CS;
+                if c1 > x0 && c0 < x1 && cells[gy as usize * nx + gx as usize] == 0 {
                     count += 1;
                 }
             }
         }
         "west" | "east" => {
-            let cy = y + h / 2.0;
-            let cx = if rt.door == "west" {
-                x - wt / 2.0
-            } else {
-                x + w + wt / 2.0
-            };
+            let cx = (x0 + x1) / 2.0;
             let gx = (cx / CS).floor() as isize;
             if gx < 0 || gx >= nx as isize {
                 return 0;
             }
-            let gy0 = ((cy - dw / 2.0) / CS).floor() as isize;
-            let gy1 = ((cy + dw / 2.0) / CS).floor() as isize;
-            for gy in gy0..=gy1 {
+            for gy in ((y0 / CS).floor() as isize)..=((y1 / CS).floor() as isize) {
                 if gy < 0 || gy >= ny as isize {
                     continue;
                 }
-                let y0 = gy as f64 * CS;
-                let y1 = y0 + CS;
-                if y1 > cy - dw / 2.0
-                    && y0 < cy + dw / 2.0
-                    && cells[gy as usize * nx + gx as usize] == 0
-                {
+                let c0 = gy as f64 * CS;
+                let c1 = c0 + CS;
+                if c1 > y0 && c0 < y1 && cells[gy as usize * nx + gx as usize] == 0 {
                     count += 1;
                 }
             }
@@ -836,6 +892,34 @@ fn door_crossing_cells(doc: &MapDoc, rt: &Room, nx: usize, ny: usize, cells: &[u
         _ => {}
     }
     count
+}
+
+fn room_door_gap(wt: f64, rt: &Room, side: &str, width: f64, offset: f64) -> [f64; 4] {
+    let (x, y, w, h) = (rt.x, rt.y, rt.w, rt.h);
+    match side {
+        "south" => {
+            let cx = x + w / 2.0 + offset;
+            [cx - width / 2.0, y + h, cx + width / 2.0, y + h + wt]
+        }
+        "north" => {
+            let cx = x + w / 2.0 + offset;
+            [cx - width / 2.0, y - wt, cx + width / 2.0, y]
+        }
+        "west" => {
+            let cy = y + h / 2.0 + offset;
+            [x - wt, cy - width / 2.0, x, cy + width / 2.0]
+        }
+        "east" => {
+            let cy = y + h / 2.0 + offset;
+            [x + w, cy - width / 2.0, x + w + wt, cy + width / 2.0]
+        }
+        _ => [0.0; 4],
+    }
+}
+
+fn door_crossing_cells(doc: &MapDoc, rt: &Room, nx: usize, ny: usize, cells: &[u8]) -> usize {
+    let gap = room_door_gap(doc.wall_thickness, rt, &rt.door, rt.door_w, 0.0);
+    door_crossing_cells_for_gap(&rt.door, gap, nx, ny, cells)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -862,68 +946,8 @@ fn door_crossing_cells_at(
     ny: usize,
     cells: &[u8],
 ) -> usize {
-    let wt = doc.wall_thickness;
-    let (x, y, w, h) = (rt.x, rt.y, rt.w, rt.h);
-    let dw = dr.width;
-    let mut count = 0usize;
-    match dr.side.as_str() {
-        "south" | "north" => {
-            let cx = x + w / 2.0 + dr.offset;
-            let cy = if dr.side == "south" {
-                y + h + wt / 2.0
-            } else {
-                y - wt / 2.0
-            };
-            let gy = (cy / CS).floor() as isize;
-            if gy < 0 || gy >= ny as isize {
-                return 0;
-            }
-            let gx0 = ((cx - dw / 2.0) / CS).floor() as isize;
-            let gx1 = ((cx + dw / 2.0) / CS).floor() as isize;
-            for gx in gx0..=gx1 {
-                if gx < 0 || gx >= nx as isize {
-                    continue;
-                }
-                let x0 = gx as f64 * CS;
-                let x1 = x0 + CS;
-                if x1 > cx - dw / 2.0
-                    && x0 < cx + dw / 2.0
-                    && cells[gy as usize * nx + gx as usize] == 0
-                {
-                    count += 1;
-                }
-            }
-        }
-        "west" | "east" => {
-            let cy = y + h / 2.0 + dr.offset;
-            let cx = if dr.side == "west" {
-                x - wt / 2.0
-            } else {
-                x + w + wt / 2.0
-            };
-            let gx = (cx / CS).floor() as isize;
-            if gx < 0 || gx >= nx as isize {
-                return 0;
-            }
-            let gy0 = ((cy - dw / 2.0) / CS).floor() as isize;
-            let gy1 = ((cy + dw / 2.0) / CS).floor() as isize;
-            for gy in gy0..=gy1 {
-                if gy < 0 || gy >= ny as isize {
-                    continue;
-                }
-                let y0 = gy as f64 * CS;
-                let y1 = y0 + CS;
-                if y1 > cy - dw / 2.0
-                    && y0 < cy + dw / 2.0
-                    && cells[gy as usize * nx + gx as usize] == 0
-                {
-                    count += 1;
-                }
-            }
-        }
-        _ => {}
-    }
-    count
+    let gap = room_door_gap(doc.wall_thickness, rt, &dr.side, dr.width, dr.offset);
+    door_crossing_cells_for_gap(&dr.side, gap, nx, ny, cells)
 }
 
 /// Layout v2/v3 audit: profile-aware (preset locks counts; custom checks
@@ -1161,19 +1185,8 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
                 let backing = doc.rooms.iter().find(|r| !r.open_area && r.id == rg.id);
                 match backing {
                     Some(rt) => {
-                        let wt = doc.wall_thickness;
-                        let shared_below = doc.rooms.iter().find(|b| {
-                            b.id != rt.id
-                                && (rt.x + rt.w).min(b.x + b.w) > rt.x.max(b.x)
-                                && (b.y - (rt.y + rt.h) - wt).abs() <= 1.0
-                        });
-                        let want_y = rt.y + MapDoc::north_face_height(rt);
-                        let touches_outer_south = rt.y + rt.h >= is_ - 1.0;
-                        let want_bottom = match shared_below {
-                            Some(b) => b.y + MapDoc::north_face_height(b) - wt,
-                            None if touches_outer_south => rt.y + rt.h,
-                            None => rt.y + rt.h + rules::SOUTH_CUTAWAY_HEIGHT,
-                        };
+                        let (want_y, want_bottom) =
+                            walkable_room_region_bounds(rt, &doc.rooms, doc.wall_thickness, is_);
                         let want_h = want_bottom - want_y;
                         check(
                             &format!("region_bounds_match_room_{}", rg.id),
@@ -1545,5 +1558,76 @@ mod tests {
             }
             y += 16.0;
         }
+    }
+
+    fn grid_from_rows(rows: &[&str]) -> (usize, usize, Vec<u8>) {
+        let ny = rows.len();
+        let nx = rows[0].len();
+        let mut cells = Vec::with_capacity(nx * ny);
+        for row in rows {
+            for ch in row.chars() {
+                cells.push(if ch == '#' { 1 } else { 0 });
+            }
+        }
+        (nx, ny, cells)
+    }
+
+    #[test]
+    fn seat_goal_cell_accepts_reachable_free_cell() {
+        let (nx, ny, cells) = grid_from_rows(&["...", "...", "..."]);
+        let (_, seen) = nav_flood_fill(nx, ny, &cells, 0);
+        assert!(seat_goal_cell_reachable(&cells, nx, ny, 2, 2, Some(&seen)));
+        let mut disconnected = vec![false; nx * ny];
+        disconnected[0] = true;
+        assert!(!seat_goal_cell_reachable(
+            &cells,
+            nx,
+            ny,
+            2,
+            2,
+            Some(&disconnected)
+        ));
+    }
+
+    #[test]
+    fn seat_goal_cell_exempts_blocked_stand_cell_next_to_reachable_cell() {
+        let (nx, ny, cells) = grid_from_rows(&["....", ".###", ".###", "####"]);
+        let (_, seen) = nav_flood_fill(nx, ny, &cells, 0);
+        assert!(seat_goal_cell_reachable(&cells, nx, ny, 1, 1, Some(&seen)));
+        let mut diagonal_only = vec![false; nx * ny];
+        diagonal_only[0] = true;
+        assert!(!seat_goal_cell_reachable(
+            &cells,
+            nx,
+            ny,
+            1,
+            1,
+            Some(&diagonal_only)
+        ));
+        let (nx, ny, sealed) = grid_from_rows(&["###", "###", "###"]);
+        assert!(!seat_goal_cell_reachable(
+            &cells,
+            nx,
+            ny,
+            1,
+            1,
+            Some(&diagonal_only)
+        ));
+        assert!(!seat_goal_cell_reachable(
+            &sealed,
+            nx,
+            ny,
+            1,
+            1,
+            Some(&diagonal_only)
+        ));
+        assert!(!seat_goal_cell_reachable(
+            &cells,
+            nx,
+            ny,
+            nx,
+            0,
+            Some(&seen)
+        ));
     }
 }

@@ -318,6 +318,8 @@ export class StatusBridge {
     this.lockRegion.set(null);
     this.lockLocked.set(false);
     this.lockLabel.set("Lock pod");
+    this.decorateVisible.set(false);
+    this.decorateRegion.set(null);
     this.knockTarget.set(null);
     this.knockPending.set(null);
     this.knockRequests.set([]);

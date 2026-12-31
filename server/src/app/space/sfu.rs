@@ -29,11 +29,11 @@ impl SpaceInner {
         }
         // Locked rooms never keep an SFU grant (defense in depth for opt-in
         // locked pods; large rooms cannot be locked).
-        if self.map.kind_of(region) == Some("pod") && self.pod_locked(region) {
+        if self.world.kind_of(region) == Some("pod") && self.pod_locked(region) {
             return false;
         }
         cfg.opt_in(region)
-            || (self.map.kind_of(region) == Some("large") && members > MAX_VOICE_SCOPE)
+            || (self.world.kind_of(region) == Some("large") && members > MAX_VOICE_SCOPE)
     }
 
     /// Logical conversation peers for media/share arbitration. On the SFU

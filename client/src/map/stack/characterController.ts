@@ -177,6 +177,12 @@ export class CharacterController {
     this.dir = opts.dir ?? "S";
   }
 
+  /** Replace the active seat registry (e.g. after live Home pod decoration
+   * adds or removes seating) without mutating controller internals. */
+  setSeats(seats: SeatRegistry): void {
+    this.ctx.seats = seats;
+  }
+
   private reduced(): boolean {
     if (typeof this.reducedOption === "function") return this.reducedOption();
     return !!this.reducedOption;

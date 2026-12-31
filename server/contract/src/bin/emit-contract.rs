@@ -77,6 +77,7 @@ fn schemas() -> Vec<(&'static str, Value)> {
         ("AvatarPayload", s!(AvatarPayload)),
         ("ModPayload", s!(ModPayload)),
         ("BansPayload", s!(BansPayload)),
+        ("BansRequestPayload", s!(BansRequestPayload)),
         ("RolePayload", s!(RolePayload)),
         ("RolesPayload", s!(RolesPayload)),
         ("ModActionPayload", s!(ModActionPayload)),
@@ -541,10 +542,28 @@ fn emit_wire_ts() -> String {
         err_codes.join(", ")
     ));
     out.push_str(&format!(
-        "export type FrameKind = {};\n\n",
+        "export type FrameKind = {};\n",
         FrameKind::ALL
             .iter()
             .map(|k| ts_literal(&Value::String(k.as_str().into())))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    ));
+    out.push_str(&format!(
+        "export type ServerFrameKind = {};\n",
+        FRAME_SPECS
+            .iter()
+            .filter(|s| s.server_payload().is_some())
+            .map(|s| ts_literal(&Value::String(s.kind.as_str().into())))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    ));
+    out.push_str(&format!(
+        "export type ClientFrameKind = {};\n\n",
+        FRAME_SPECS
+            .iter()
+            .filter(|s| s.client_payload().is_some())
+            .map(|s| ts_literal(&Value::String(s.kind.as_str().into())))
             .collect::<Vec<_>>()
             .join(" | ")
     ));
@@ -558,7 +577,55 @@ fn emit_wire_ts() -> String {
         out.push('\n');
     }
 
-    // Frame discriminated union: incoming server payload type per kind.
+    // Directional S→C discriminated union (strictly server-emitted frames).
+    let server_specs: Vec<&FrameSpec> = FRAME_SPECS
+        .iter()
+        .filter(|s| s.server_payload().is_some())
+        .collect();
+    out.push_str("export type ServerFrame =\n");
+    for (i, spec) in server_specs.iter().enumerate() {
+        let sep = if i + 1 == server_specs.len() {
+            ";\n\n"
+        } else {
+            "\n"
+        };
+        out.push_str(&format!(
+            "  | {{ v: number; t: {} }} & {}{}",
+            ts_literal(&Value::String(spec.kind.as_str().into())),
+            spec.server_payload().unwrap(),
+            sep
+        ));
+    }
+
+    // Directional C→S payload map and union (compile-time checked outbound sends).
+    let client_specs: Vec<&FrameSpec> = FRAME_SPECS
+        .iter()
+        .filter(|s| s.client_payload().is_some())
+        .collect();
+    out.push_str("export interface ClientPayloadMap {\n");
+    for spec in &client_specs {
+        out.push_str(&format!(
+            "  {}: {};\n",
+            prop_name(spec.kind.as_str()),
+            spec.client_payload().unwrap()
+        ));
+    }
+    out.push_str("}\n\nexport type ClientFrame =\n");
+    for (i, spec) in client_specs.iter().enumerate() {
+        let sep = if i + 1 == client_specs.len() {
+            ";\n\n"
+        } else {
+            "\n"
+        };
+        out.push_str(&format!(
+            "  | {{ v: number; t: {} }} & {}{}",
+            ts_literal(&Value::String(spec.kind.as_str().into())),
+            spec.client_payload().unwrap(),
+            sep
+        ));
+    }
+
+    // Full discriminated union kept for bidirectional fixture parity tests.
     out.push_str("export type Frame =\n");
     for (i, spec) in FRAME_SPECS.iter().enumerate() {
         let sep = if i + 1 == FRAME_SPECS.len() {
@@ -574,7 +641,7 @@ fn emit_wire_ts() -> String {
         ));
     }
 
-    // Runtime payload schemas + validator data.
+    // Runtime payload schemas + directional/bidirectional validator tables.
     out.push_str("const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {\n");
     let mut emitted_schemas = std::collections::BTreeSet::new();
     for spec in FRAME_SPECS {
@@ -587,6 +654,15 @@ fn emit_wire_ts() -> String {
                 out.push_str(&format!("  {name}: {text},\n"));
             }
         }
+    }
+    out.push_str("};\n\n");
+    out.push_str("const SERVER_FRAME_SHAPES: Record<ServerFrameKind, string> = {\n");
+    for spec in &server_specs {
+        out.push_str(&format!(
+            "  {}: {},\n",
+            ts_literal(&Value::String(spec.kind.as_str().into())),
+            ts_literal(&Value::String(spec.server_payload().unwrap().into()))
+        ));
     }
     out.push_str("};\n\n");
     out.push_str("const FRAME_SHAPES: Record<FrameKind, readonly string[]> = {\n");
@@ -691,16 +767,7 @@ const VALIDATOR_ENGINE: &str = r#"function matchesSchema(
   return true;
 }
 
-export function validateFramePayload(kind: string, payload: unknown): boolean {
-  const shapes = (FRAME_SHAPES as Record<string, readonly string[] | undefined>)[kind];
-  if (!shapes) return false;
-  return shapes.some((type) => {
-    const schema = PAYLOAD_SCHEMAS[type];
-    return !!schema && matchesSchema(payload, schema, schema);
-  });
-}
-
-export function parseFrame(text: string): Frame {
+function parseFrameEnvelope(text: string): { kind: string; frame: Record<string, unknown>; payload: Record<string, unknown> } {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -719,8 +786,46 @@ export function parseFrame(text: string): Frame {
   for (const [key, value] of Object.entries(frame)) {
     if (key !== "v" && key !== "t") payload[key] = value;
   }
-  if (!validateFramePayload(frame["t"] as string, payload)) {
-    throw new Error(`bad_frame: ${frame["t"]} payload`);
+  return { kind: frame["t"], frame, payload };
+}
+
+export function validateServerFramePayload(kind: string, payload: unknown): boolean {
+  const shape = (SERVER_FRAME_SHAPES as Record<string, string | undefined>)[kind];
+  if (!shape) return false;
+  const schema = PAYLOAD_SCHEMAS[shape];
+  return !!schema && matchesSchema(payload, schema, schema);
+}
+
+/** Parse and validate an inbound S→C frame strictly against server-emitted schemas. */
+export function parseServerFrame(text: string): ServerFrame {
+  const { kind, frame, payload } = parseFrameEnvelope(text);
+  if (!validateServerFramePayload(kind, payload)) {
+    throw new Error(`bad_frame: ${kind} payload`);
+  }
+  return frame as unknown as ServerFrame;
+}
+
+/** Serialize an outbound C→S frame with compile-time checked payload shape. */
+export function buildClientFrame<K extends ClientFrameKind>(
+  kind: K,
+  payload: ClientPayloadMap[K]
+): string {
+  return JSON.stringify({ v: VERSION, t: kind, ...payload });
+}
+
+export function validateFramePayload(kind: string, payload: unknown): boolean {
+  const shapes = (FRAME_SHAPES as Record<string, readonly string[] | undefined>)[kind];
+  if (!shapes) return false;
+  return shapes.some((type) => {
+    const schema = PAYLOAD_SCHEMAS[type];
+    return !!schema && matchesSchema(payload, schema, schema);
+  });
+}
+
+export function parseFrame(text: string): Frame {
+  const { kind, frame, payload } = parseFrameEnvelope(text);
+  if (!validateFramePayload(kind, payload)) {
+    throw new Error(`bad_frame: ${kind} payload`);
   }
   return frame as unknown as Frame;
 }

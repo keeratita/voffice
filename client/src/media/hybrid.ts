@@ -1,23 +1,28 @@
-//  HybridMediaTransport: retains the existing MeshTransport for
-// ≤10 peer cohorts (pods/booths/Nearby/small Regions) and routes SFU-backed
-// large/all-hands or opt-in scopes through a self-hosted LiveKit Server
-// sidecar while keeping the exact MediaTransport contract.
+// HybridMediaTransport: retains `MeshTransport` for <=10 peer cohorts
+// (pods/booths/Nearby/small Regions) and routes SFU-backed large/all-hands or
+// opt-in scopes through a self-hosted LiveKit Server sidecar while sharing one
+// `LocalMediaCapture` pipeline symmetrically across both peer transports.
 //
-// The mesh transport keeps owning local capture, preview, device switching and
-// preferences; the SFU backend publishes those same tracks/subscribes to remote
-// tracks. livekit-client is imported dynamically only when a grant arrives so
-// it never enters the initial bundle.
+// `livekit-client` is imported dynamically only when a valid `SfuGrant` arrives
+// so it never enters the initial bundle.
 
 import type { MediaErrorCode, MediaTransport } from "../media";
 import { isUsableSfuGrant } from "../sfu";
 import type { ShareQualityId } from "../sharePrefs";
 import type { SfuGrantPayload } from "../wire";
 import type { AudioSinks } from "./audioSinks";
+import type { LocalMediaCapture, ShareReplacement } from "./localCapture";
 import type { SfuBackend, SfuBackendOptions, SfuLocalMedia } from "./sfuBackend";
 import type { VideoPresenter } from "./videoPresenter";
 
 export interface HybridMeshTransport extends MediaTransport {
-  /** Expose the mesh-owned capture/preview streams for SFU publishing. */
+  /** Peer-only publishing hooks used when `LocalMediaCapture` is shared. */
+  publishMic?(stream: MediaStream | null): Promise<void>;
+  publishShare?(stream: MediaStream | null): Promise<void>;
+  replaceShareOnPeers?(swap: ShareReplacement): Promise<boolean>;
+  detachShareAudioTrack?(track: MediaStreamTrack): void;
+  applyShareSenderBitrate?(quality: ShareQualityId): void;
+  /** Legacy test-double accessors when no `LocalMediaCapture` is supplied. */
   localAudioStream?(): MediaStream | null;
   shareMediaStream?(): MediaStream | null;
   shareQuality?(): ShareQualityId;
@@ -25,6 +30,8 @@ export interface HybridMeshTransport extends MediaTransport {
 
 export interface HybridMediaTransportOptions {
   mesh: HybridMeshTransport;
+  /** Shared local capture pipeline (microphone, display capture, local preview). */
+  capture?: LocalMediaCapture;
   presenter: VideoPresenter;
   audioSinks: AudioSinks;
   playbackFor?: (peerId: string) => { volume: number; muted: boolean } | undefined;
@@ -41,6 +48,7 @@ export interface HybridMediaTransportOptions {
 
 export class HybridMediaTransport implements MediaTransport {
   private readonly mesh: HybridMeshTransport;
+  private readonly capture: LocalMediaCapture | null;
   private readonly presenter: VideoPresenter;
   private readonly audioSinks: AudioSinks;
   private readonly playbackFor?: (peerId: string) => { volume: number; muted: boolean } | undefined;
@@ -54,12 +62,18 @@ export class HybridMediaTransport implements MediaTransport {
 
   constructor(options: HybridMediaTransportOptions) {
     this.mesh = options.mesh;
+    this.capture = options.capture ?? null;
     this.presenter = options.presenter;
     this.audioSinks = options.audioSinks;
     this.playbackFor = options.playbackFor;
     this.events = options.events;
     this.sfuFactory = options.sfuFactory;
     this.resolveName = options.resolveName;
+    if (this.capture) {
+      this.capture.setCallbacks({
+        onShareAudioEnded: (track) => this.handleShareAudioEnded(track),
+      });
+    }
   }
 
   /** True while the active transport path is the SFU backend. */
@@ -82,6 +96,20 @@ export class HybridMediaTransport implements MediaTransport {
       expiresAt: g.expiresAt,
       canPublish: g.canPublish,
     };
+  }
+
+  private handleShareAudioEnded(track: MediaStreamTrack): void {
+    const backend = this.backend;
+    if (backend && this.capture) {
+      void backend
+        .publishScreenShare(this.capture.shareStream, {
+          muted: this.capture.shareAudioMuted(),
+          quality: this.capture.shareQuality(),
+        })
+        .catch(() => {});
+      return;
+    }
+    this.mesh.detachShareAudioTrack?.(track);
   }
 
   private sfuOptions(): SfuBackendOptions {
@@ -109,6 +137,7 @@ export class HybridMediaTransport implements MediaTransport {
   }
 
   private localMedia(): SfuLocalMedia {
+    if (this.capture) return this.capture.sfuLocalMedia();
     const micStream = this.mesh.localAudioStream?.() ?? null;
     const tracks = micStream?.getAudioTracks() ?? [];
     const micEnabled = tracks.some((t) => t.enabled);
@@ -249,10 +278,22 @@ export class HybridMediaTransport implements MediaTransport {
     this.backend = null;
     this.grant = null;
     if (backend) void backend.disconnect().catch(() => {});
+    this.capture?.closeAll();
     this.mesh.closeAll();
   }
 
   async setMic(on: boolean): Promise<boolean> {
+    if (this.capture) {
+      const ok = await this.capture.setMic(on, async (stream) => {
+        if (!this.backend) await this.mesh.publishMic?.(stream);
+      });
+      if (!ok) return false;
+      const backend = this.backend;
+      if (backend) {
+        await backend.publishMicrophone(this.capture.micStream, on && this.capture.micEnabled);
+      }
+      return true;
+    }
     const ok = await this.mesh.setMic(on);
     if (!ok) return false;
     const backend = this.backend;
@@ -265,6 +306,34 @@ export class HybridMediaTransport implements MediaTransport {
   }
 
   async setShare(on: boolean): Promise<boolean> {
+    if (this.capture) {
+      if (on) {
+        const ok = await this.capture.startShare(async (stream) => {
+          if (!this.backend) await this.mesh.publishShare?.(stream);
+        });
+        if (!ok) return false;
+        const backend = this.backend;
+        if (backend) {
+          await backend.publishScreenShare(this.capture.shareStream, {
+            muted: this.capture.shareAudioMuted(),
+            quality: this.capture.shareQuality(),
+          });
+        }
+        return true;
+      }
+      await this.capture.stopShare(async () => {
+        const backend = this.backend;
+        if (backend) {
+          await backend.publishScreenShare(null, {
+            muted: false,
+            quality: this.capture!.shareQuality(),
+          });
+        } else {
+          await this.mesh.publishShare?.(null);
+        }
+      });
+      return true;
+    }
     const ok = await this.mesh.setShare(on);
     if (!ok) return false;
     const backend = this.backend;
@@ -278,9 +347,21 @@ export class HybridMediaTransport implements MediaTransport {
   }
 
   async replaceShare(): Promise<boolean> {
+    if (this.capture) {
+      if (!this.capture.shareStream) return this.setShare(true);
+      return this.capture.replaceShare(async (swap) => {
+        const backend = this.backend;
+        if (backend) {
+          await backend.publishScreenShare(swap.newStream, {
+            muted: swap.audioMuted,
+            quality: this.capture!.shareQuality(),
+          });
+          return true;
+        }
+        return (await this.mesh.replaceShareOnPeers?.(swap)) ?? false;
+      });
+    }
     if (this.backend) {
-      // Capture replacement still happens in the mesh capture owner; then the
-      // SFU backend republishes the new video/audio source tracks.
       const ok = this.mesh.replaceShare
         ? await this.mesh.replaceShare()
         : await this.mesh.setShare(true);
@@ -299,20 +380,30 @@ export class HybridMediaTransport implements MediaTransport {
   }
 
   shareAudioAvailable(): boolean {
-    return this.mesh.shareAudioAvailable?.() ?? false;
+    return this.capture
+      ? this.capture.shareAudioAvailable()
+      : (this.mesh.shareAudioAvailable?.() ?? false);
   }
 
   shareAudioMuted(): boolean {
-    return this.mesh.shareAudioMuted?.() ?? false;
+    return this.capture ? this.capture.shareAudioMuted() : (this.mesh.shareAudioMuted?.() ?? false);
   }
 
   setShareAudioMuted(muted: boolean): boolean {
-    const changed = this.mesh.setShareAudioMuted?.(muted) ?? false;
+    const changed = this.capture
+      ? this.capture.setShareAudioMuted(muted)
+      : (this.mesh.setShareAudioMuted?.(muted) ?? false);
     this.backend?.setShareAudioMuted(muted);
     return changed;
   }
 
   forceMute(): void {
+    if (this.capture) {
+      this.capture.disableMicAndCancelPending();
+      this.backend?.forceMute();
+      void this.setShare(false);
+      return;
+    }
     this.mesh.forceMute();
     this.backend?.forceMute();
   }
@@ -333,6 +424,15 @@ export class HybridMediaTransport implements MediaTransport {
   }
 
   async setAudioDevice(deviceId: string | undefined): Promise<boolean> {
+    if (this.capture) {
+      return this.capture.switchAudioDevice(deviceId, async (stream) => {
+        if (this.backend) {
+          await this.backend.publishMicrophone(stream, this.capture!.micEnabled);
+        } else {
+          await this.mesh.publishMic?.(stream);
+        }
+      });
+    }
     const ok = await this.mesh.setAudioDevice(deviceId);
     if (ok && this.backend) {
       await this.backend.publishMicrophone(
@@ -347,48 +447,43 @@ export class HybridMediaTransport implements MediaTransport {
   }
 
   setPreferredAudioDevice(deviceId: string | undefined): void {
-    this.mesh.setPreferredAudioDevice(deviceId);
+    if (this.capture) this.capture.setPreferredAudioDevice(deviceId);
+    else this.mesh.setPreferredAudioDevice(deviceId);
   }
 
-  setAudioProcessing?(noiseSuppression: boolean, echoCancellation: boolean): void {
-    this.mesh.setAudioProcessing?.(noiseSuppression, echoCancellation);
+  setAudioProcessing(noiseSuppression: boolean, echoCancellation: boolean): void {
+    if (this.capture) this.capture.setAudioProcessing(noiseSuppression, echoCancellation);
+    else this.mesh.setAudioProcessing?.(noiseSuppression, echoCancellation);
   }
 
-  setShareQuality?(quality: ShareQualityId): void {
+  setShareQuality(quality: ShareQualityId): void {
+    if (this.capture) {
+      this.capture.setShareQuality(quality);
+      if (this.backend) this.backend.setShareQuality(quality);
+      else this.mesh.applyShareSenderBitrate?.(quality);
+      return;
+    }
     this.mesh.setShareQuality?.(quality);
     this.backend?.setShareQuality(quality);
   }
 
-  selectPresenter?(peerId: string): void {
+  selectPresenter(peerId: string): void {
     this.mesh.selectPresenter?.(peerId);
     this.backend?.selectPresenter(peerId);
   }
 
-  localAudioStream(): MediaStream | null {
-    return this.mesh.localAudioStream?.() ?? null;
-  }
-
-  shareMediaStream(): MediaStream | null {
-    return this.mesh.shareMediaStream?.() ?? null;
-  }
-
-  shareQuality(): ShareQualityId {
-    return this.mesh.shareQuality?.() ?? "balanced";
-  }
-
   micLevel(): number {
-    return this.mesh.micLevel();
+    return this.capture ? this.capture.micLevel() : this.mesh.micLevel();
   }
 
   peerLevels(): Map<string, number> {
-    const out = new Map(this.mesh.peerLevels());
+    const levels = this.mesh.peerLevels();
     const backend = this.backend;
-    if (backend) {
-      for (const [id, level] of backend.peerLevels()) {
-        if (Number.isFinite(level)) out.set(id, Math.max(0, Math.min(1, level)));
-      }
+    if (!backend) return levels;
+    for (const [id, level] of backend.peerLevels()) {
+      levels.set(id, level);
     }
-    return out;
+    return levels;
   }
 
   async restartIce(peerId: string): Promise<void> {

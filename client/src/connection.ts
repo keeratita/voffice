@@ -5,16 +5,22 @@
 import {
   BIN_OPCODE_DEFLATE_JSON,
   BIN_OPCODE_POSE_BATCH,
-  buildFrame,
+  buildClientFrame,
   LIMITS,
-  parseFrame,
+  parseServerFrame,
   POSE_BATCH_CAPABILITY,
   POSE_BIN_CAPABILITY,
   WS_CLOSE_REPLACED,
   WS_DEFLATE_CAPABILITY,
   WS_DEFLATE_MIN_BYTES,
 } from "./wire";
-import type { Frame, PodDecorDoc, PresenceStatus } from "./wire";
+import type {
+  ClientFrameKind,
+  ClientPayloadMap,
+  PodDecorDoc,
+  PresenceStatus,
+  ServerFrame,
+} from "./wire";
 import type { ClientState } from "./state";
 import { decodePoseBatchBinary, salvagePoseBatchFrame } from "./world/poseBatch";
 
@@ -174,7 +180,7 @@ export function connectionPausedLabel(status: ConnectionStatus): string | null {
 }
 
 export interface WireCallbacks {
-  onFrame(f: Frame): void;
+  onFrame(f: ServerFrame): void;
   onClose(kind: "normal" | "error" | "auth"): void;
   /** Optional status stream (initial connect, live on welcome, retries, offline). */
   onStatus?(status: ConnectionStatus): void;
@@ -367,9 +373,7 @@ export class Connection {
       if (this.deflateSupport.decompress) capabilities.push(WS_DEFLATE_CAPABILITY);
       const sent = this.safeSend(
         ws,
-        JSON.stringify({
-          v: 1,
-          t: "join",
+        buildClientFrame("join", {
           x: this.state.meX,
           y: this.state.meY,
           dir: "right",
@@ -409,7 +413,7 @@ export class Connection {
           const run = () => {
             if (this.ws !== ws) return;
             const poses = decodePoseBatchBinary(bytes, BIN_OPCODE_POSE_BATCH);
-            if (poses) this.deliverFrame({ v: 1, t: "pose-batch", poses } as Frame);
+            if (poses) this.deliverFrame({ v: 1, t: "pose-batch", poses });
             else this.warnDecode("pose-bin");
           };
           if (this.decodeQueue) this.enqueueDecode(ws, run);
@@ -521,7 +525,7 @@ export class Connection {
     this.warnTransport(`decode:${reason}`, `dropped malformed WebSocket frame (${reason})`);
   }
 
-  private deliverFrame(f: Frame): void {
+  private deliverFrame(f: ServerFrame): void {
     try {
       this.cb.onFrame(f);
     } catch (error) {
@@ -568,14 +572,14 @@ export class Connection {
   }
 
   private dispatchText(text: string): void {
-    let f: Frame;
+    let f: ServerFrame;
     try {
-      f = parseFrame(text);
+      f = parseServerFrame(text);
     } catch {
       // Ephemeral pose batches degrade per-entry instead of dropping a
       // whole tick when one alias/coordinate is malformed.
       const poses = salvagePoseBatchFrame(text);
-      if (poses) this.deliverFrame({ v: 1, t: "pose-batch", poses } as Frame);
+      if (poses) this.deliverFrame({ v: 1, t: "pose-batch", poses });
       else this.warnDecode("frame-parse");
       // Other garbage/unknown-version frames never wedge the client.
       return;
@@ -603,6 +607,10 @@ export class Connection {
     void next.finally(() => {
       if (this.ws === ws && this.decodeQueue === next) this.decodeQueue = null;
     });
+  }
+
+  private sendClient<K extends ClientFrameKind>(kind: K, payload: ClientPayloadMap[K]): void {
+    this.sendRaw(buildClientFrame(kind, payload), kind);
   }
 
   send(f: object): void {
@@ -711,11 +719,15 @@ export class Connection {
     this.lastMoveAt = now;
     this.lastSentX = sx;
     this.lastSentY = sy;
-    const payload: Record<string, unknown> = { x: sx, y: sy, dir, run };
     // Seat is included only on explicit sit/stand frames (a missing
     // field is treated by the server as standing for legacy clients).
-    if (seat !== undefined) payload.seat = seat;
-    this.sendRaw(buildFrame("move", payload), "move");
+    this.sendClient("move", {
+      x: sx,
+      y: sy,
+      dir,
+      run,
+      ...(seat !== undefined ? { seat } : {}),
+    });
   }
 
   sendChat(
@@ -725,36 +737,38 @@ export class Connection {
     attachment = "",
     replyTo = ""
   ): void {
-    const payload: Record<string, unknown> = { kind, text };
-    if (id) payload.id = id;
-    if (attachment) payload.attachment = attachment;
-    if (replyTo) payload.reply_to = replyTo;
-    this.sendRaw(buildFrame("chat", payload), "chat");
+    this.sendClient("chat", {
+      kind,
+      text,
+      ...(id ? { id } : {}),
+      ...(attachment ? { attachment } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    });
   }
 
   /** Edit an own sent note (server broadcasts the edited copy). */
   sendChatEdit(id: string, text: string): void {
-    this.sendRaw(buildFrame("chat-edit", { id, text }), "chat-edit");
+    this.sendClient("chat-edit", { id, text });
   }
 
   /** Delete an own sent note (server broadcasts + purges retention). */
   sendChatDelete(id: string): void {
-    this.sendRaw(buildFrame("chat-delete", { id }), "chat-delete");
+    this.sendClient("chat-delete", { id });
   }
 
   /** Raise hand for / cancel / yield the listen-only stage. */
   sendStage(action: "raise" | "cancel" | "yield"): void {
-    this.sendRaw(buildFrame("stage", { action }), "stage");
+    this.sendClient("stage", { action });
   }
 
   /** Request-to-present / cancel / approve / deny a share request. */
   sendShareRequest(action: "request" | "cancel" | "approve" | "deny", target = ""): void {
-    this.sendRaw(buildFrame("share-request", { action, target }), "share-request");
+    this.sendClient("share-request", { action, target });
   }
 
   /** Toggle an allowed emoji reaction on a public note. */
   sendReaction(target: string, emoji: string, add: boolean): void {
-    this.sendRaw(buildFrame("reaction", { target, emoji, add }), "reaction");
+    this.sendClient("reaction", { target, emoji, add });
   }
 
   /** Search retained DM thread history. */
@@ -763,16 +777,13 @@ export class Connection {
     query: string,
     options: { room?: string; limit?: number; threadKey?: string } = {}
   ): void {
-    this.sendRaw(
-      buildFrame("chat-search", {
-        channel,
-        room: options.room ?? "",
-        query,
-        limit: options.limit ?? 0,
-        ...(options.threadKey ? { thread_key: options.threadKey } : {}),
-      }),
-      "chat-search"
-    );
+    this.sendClient("chat-search", {
+      channel,
+      room: options.room ?? "",
+      query,
+      limit: options.limit ?? 0,
+      ...(options.threadKey ? { thread_key: options.threadKey } : {}),
+    });
   }
 
   sendWhisper(
@@ -781,11 +792,13 @@ export class Connection {
     id = "",
     opts: { replyTo?: string; attachment?: string } = {}
   ): void {
-    const payload: Record<string, unknown> = { target, text };
-    if (id) payload.id = id;
-    if (opts.replyTo) payload.reply_to = opts.replyTo;
-    if (opts.attachment) payload.attachment = opts.attachment;
-    this.sendRaw(buildFrame("whisper", payload), "whisper");
+    this.sendClient("whisper", {
+      target,
+      text,
+      ...(id ? { id } : {}),
+      ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
+      ...(opts.attachment ? { attachment: opts.attachment } : {}),
+    });
   }
 
   /** Fan out one group DM to explicit durable handles in a thread. */
@@ -796,7 +809,7 @@ export class Connection {
     groupId = "",
     opts: { replyTo?: string; attachment?: string } = {}
   ): void {
-    const payload: Record<string, unknown> = {
+    this.sendClient("whisper", {
       target: "",
       targets,
       group_id: groupId,
@@ -804,13 +817,12 @@ export class Connection {
       ...(id ? { id } : {}),
       ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
       ...(opts.attachment ? { attachment: opts.attachment } : {}),
-    };
-    this.sendRaw(buildFrame("whisper", payload), "whisper");
+    });
   }
 
   /** Request the signed-in account's persisted DM inbox summary. */
   sendDmThreadsRequest(): void {
-    this.sendRaw(buildFrame("dm-threads", {}), "dm-threads");
+    this.sendClient("dm-threads", {});
   }
 
   /** Request one bounded history page for a DM / Group DM thread. */
@@ -818,27 +830,21 @@ export class Connection {
     threadKey: string,
     options: { beforeTs?: number; beforeSeq?: number; limit?: number } = {}
   ): void {
-    this.sendRaw(
-      buildFrame("dm-history", {
-        thread_key: threadKey,
-        before_ts: options.beforeTs ?? 0,
-        before_seq: options.beforeSeq ?? 0,
-        limit: options.limit ?? 0,
-      }),
-      "dm-history"
-    );
+    this.sendClient("dm-history", {
+      thread_key: threadKey,
+      before_ts: options.beforeTs ?? 0,
+      before_seq: options.beforeSeq ?? 0,
+      limit: options.limit ?? 0,
+    });
   }
 
   /** Ephemeral throttled typing cue inside Here or a DM thread. */
   sendTyping(scope: "region" | "nearby" | "dm", typing: boolean, threadKey = ""): void {
-    this.sendRaw(
-      buildFrame("typing", {
-        scope,
-        ...(threadKey ? { thread_key: threadKey } : {}),
-        typing,
-      }),
-      "typing"
-    );
+    this.sendClient("typing", {
+      scope,
+      ...(threadKey ? { thread_key: threadKey } : {}),
+      typing,
+    });
   }
 
   /** Request a bounded chat history page (Everyone or current Region). */
@@ -846,83 +852,74 @@ export class Connection {
     channel: "everyone" | "region",
     options: { room?: string; beforeTs?: number; beforeSeq?: number; limit?: number } = {}
   ): void {
-    this.sendRaw(
-      buildFrame("history", {
-        channel,
-        room: options.room ?? "",
-        before_ts: options.beforeTs ?? 0,
-        before_seq: options.beforeSeq ?? 0,
-        limit: options.limit ?? 0,
-      }),
-      "history"
-    );
+    this.sendClient("history", {
+      channel,
+      room: options.room ?? "",
+      before_ts: options.beforeTs ?? 0,
+      before_seq: options.beforeSeq ?? 0,
+      limit: options.limit ?? 0,
+    });
   }
 
   sendPoke(target: string): void {
-    this.sendRaw(buildFrame("poke", { target }), "poke");
+    this.sendClient("poke", { target });
   }
 
   sendClaim(region: string): void {
-    this.sendRaw(buildFrame("claim", { region }), "claim");
+    this.sendClient("claim", { region });
   }
 
   sendRelease(region: string): void {
-    this.sendRaw(buildFrame("release", { region }), "release");
+    this.sendClient("release", { region });
   }
 
   /** Lock/unlock a claimed pod (owner, or keeper unlock). */
   sendPodLock(region: string, locked: boolean): void {
-    this.sendRaw(buildFrame("pod-lock", { region, locked }), "pod-lock");
+    this.sendClient("pod-lock", { region, locked });
   }
 
   /** Knock on a nearby locked pod. */
   sendKnock(region: string): void {
-    this.sendRaw(buildFrame("knock", { region }), "knock");
+    this.sendClient("knock", { region });
   }
 
   /** Owner admits/denies/revokes a guest by durable username. */
   sendPodGuest(region: string, target: string, admitted: boolean): void {
-    this.sendRaw(buildFrame("pod-guest", { region, target, admitted }), "pod-guest");
+    this.sendClient("pod-guest", { region, target, admitted });
   }
 
   /** Live-commit a room-relative decoration overlay for the owned Home pod. */
   sendPodDecorSet(region: string, expectedRev: number, decor: PodDecorDoc): void {
-    this.sendRaw(
-      buildFrame("pod-decor-set", { region, expectedRev, decor }),
-      "pod-decor-set"
-    );
+    this.sendClient("pod-decor-set", { region, expectedRev, decor });
   }
 
   /** Owner resets their Home pod decoration overlay back to default. */
   sendPodDecorReset(region: string, expectedRev?: number): void {
-    this.sendRaw(
-      buildFrame("pod-decor-reset", {
-        region,
-        ...(expectedRev !== undefined ? { expectedRev } : {}),
-      }),
-      "pod-decor-reset"
-    );
+    this.sendClient("pod-decor-reset", {
+      region,
+      ...(expectedRev !== undefined ? { expectedRev } : {}),
+    });
   }
 
   sendKick(target: string): void {
-    this.sendRaw(buildFrame("kick", { target }), "kick");
+    this.sendClient("kick", { target });
   }
 
   sendBan(target: string): void {
-    this.sendRaw(buildFrame("ban", { target }), "ban");
+    this.sendClient("ban", { target });
   }
 
   sendUnban(username: string): void {
-    this.sendRaw(buildFrame("unban", { target: username }), "unban");
+    this.sendClient("unban", { target: username });
   }
 
   sendBansRequest(): void {
-    this.sendRaw(buildFrame("bans", {}), "bans");
+    this.sendClient("bans", {});
   }
 
   /** Keeper grants/revokes a durable co-moderator role. */
   sendRoleAction(action: "grant" | "revoke", target: string): void {
-    this.sendRaw(buildFrame("role", { action, target }), "role");
+    this.sendClient("role", { action, target });
   }
 
   /** Staff mute/timeout or host/staff room timeout moderation action. */
@@ -931,15 +928,12 @@ export class Connection {
     target: string,
     opts: { durationS?: number; region?: string } = {}
   ): void {
-    this.sendRaw(
-      buildFrame("mod-action", {
-        action,
-        target,
-        duration_s: opts.durationS ?? 0,
-        region: opts.region ?? "",
-      }),
-      "mod-action"
-    );
+    this.sendClient("mod-action", {
+      action,
+      target,
+      duration_s: opts.durationS ?? 0,
+      region: opts.region ?? "",
+    });
   }
 
   sendRelay(
@@ -948,23 +942,23 @@ export class Connection {
     sdp: string,
     candidate: string
   ): void {
-    this.sendRaw(buildFrame(kind, { target, sdp, candidate }), kind);
+    this.sendClient(kind, { target, sdp, candidate });
   }
 
   /** Our mic/share state rides presence so peers see it. */
   sendMediaState(mic: boolean, share: boolean): void {
-    this.sendRaw(buildFrame("media-state", { mic, share }), "media-state");
+    this.sendClient("media-state", { mic, share });
   }
 
   /** Publish own availability + short status text via presence. */
   sendStatus(status: PresenceStatus, text: string): void {
-    this.sendRaw(buildFrame("status", { status, text }), "status");
+    this.sendClient("status", { status, text });
   }
 
   /** Avatar customization: style + hue ride
    * presence so peers render the new look. */
   sendAvatar(style: string, hue: string): void {
-    this.sendRaw(buildFrame("avatar", { style, hue }), "avatar");
+    this.sendClient("avatar", { style, hue });
   }
 
   close(): void {

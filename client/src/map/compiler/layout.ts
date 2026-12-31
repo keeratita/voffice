@@ -24,6 +24,7 @@ import {
   ROOM_CAPS,
 } from "../../contracts/layout-rules.generated.ts";
 import { PROP_CATALOG } from "../../contracts/prop-catalog.generated.ts";
+import { FACING_VEC, FACING_YAW as FACING, deriveSeatAnchor } from "../seatAnchor.ts";
 
 export {
   CS,
@@ -39,24 +40,6 @@ export const NUMBER_TOLERANCE = 1e-9;
 export function roomNorthFaceHeight(rt) {
   return Math.min(rt.h, rt.northFace ?? NORTH_FACE_HEIGHTS[rt.kind] ?? DEFAULT_NORTH_FACE_HEIGHT);
 }
-
-// ply2d rotZXY maps model front (0, +1) -> (-sin(yaw), +cos(yaw)) on screen
-// (+X east, +Y south): south = 0, north = π, east = -π/2, west = +π/2.
-const FACING = {
-  south: 0,
-  north: Math.PI,
-  east: -Math.PI / 2,
-  west: Math.PI / 2,
-};
-// Voxel ground-plane y compression used by the stack projector (0.68).
-const SEAT_SQUASH = 0.68;
-
-const FACING_VEC = {
-  south: { x: 0, y: 1 },
-  north: { x: 0, y: -1 },
-  east: { x: 1, y: 0 },
-  west: { x: -1, y: 0 },
-};
 
 /** Deterministic JSON with sorted object keys, used for the source hash. */
 export function canonicalJson(value) {
@@ -888,20 +871,6 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     }
     seatIds.add(id);
     const facing = prop.facing ?? "south";
-    const yaw = FACING[facing];
-    const sx = prop.x + (slot.dx ?? 0);
-    const sy = prop.y + (slot.dy ?? 0);
-    // Seat contact anchors are derived from the prop model's actual cushion
-    // top (`seatSurface: {dy, z, backrest}` in the catalog's local south-facing
-    // model space) so different-height seats, backrest presence and rotated
-    // props align consistently:
-    //   local +dy points toward the seat's facing/front after yaw rotation,
-    //   screen x uses ground x directly, screen y is squash-compressed and
-    //   lifted by the cushion top voxel height z, and `backrest` records
-    //   whether backrest voxels rise above z. Legacy slots without a
-    //   seatSurface fall back to sitDX/sitDY.
-    let sitX = prop.x + (slot.sitDX ?? slot.dx ?? 0);
-    let sitY = prop.y + (slot.sitDY ?? -10);
     const surface = slot.seatSurface;
     if (surface) {
       if (!Number.isFinite(surface.dy) || !Number.isFinite(surface.z)) {
@@ -910,40 +879,21 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       if (surface.backrest !== undefined && typeof surface.backrest !== "boolean") {
         errors.push(`prop ${prop.id}: seatSurface.backrest must be a boolean`);
       }
-      const dyLocal = surface.dy ?? 0;
-      sitX += -Math.sin(yaw) * dyLocal;
-      sitY = prop.y + (slot.dy ?? 0) + Math.cos(yaw) * dyLocal * SEAT_SQUASH - surface.z;
     }
-    const sitZ = slot.sitZ ?? (surface ? Math.max(0, surface.z - 12) : 0);
-    const surfaceZ = surface ? surface.z : 12 + sitZ;
-    const hasBackrest = surface && typeof surface.backrest === "boolean" ? surface.backrest : true;
-    const standDistance = slot.standDistance ?? 24;
-    // facing direction on screen plane: yaw 0 = south (+y), π = north (-y),
-    // π/2 = east (+x), +π/2 = west (-x) per ply2d rotZXY. Front-mode stands
-    // in the facing direction; behind-mode stands opposite it.
-    const fv = FACING_VEC[facing];
-    const dir = slot.standMode === "front" ? 1 : -1;
-    const standX = sx + fv.x * dir * standDistance;
-    const standY = sy + fv.y * dir * standDistance;
+    const anchor = deriveSeatAnchor({
+      propX: prop.x,
+      propY: prop.y,
+      facing,
+      slot,
+      rotateSlotOffset: false,
+    });
     seats.push({
       id,
       objectId: prop.id,
       label: prop.label ?? slot.label ?? defLabel(prop.object),
       category: slot.category ?? "chair",
       zone: prop.zone,
-      sx,
-      sy,
-      sitX,
-      sitY,
-      sitZ,
-      surfaceZ,
-      hasBackrest,
-      standX,
-      standY,
-      yaw,
-      facing,
-      hitR: slot.hitR ?? 18,
-      sitR: slot.sitR ?? 15,
+      ...anchor,
     });
   };
 

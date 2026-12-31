@@ -62,6 +62,8 @@ export type WireErrorCode = "invite_invalid" | "bad_username" | "bad_password" |
 export const WIRE_ERROR_CODES: readonly WireErrorCode[] = ["invite_invalid", "bad_username", "bad_password", "bad_name", "username_taken", "signup_failed", "bad_credentials", "banned", "auth_required", "no_account", "too_many_attempts", "unavailable", "space_full", "invalid_move", "rate_limited", "forbidden", "outbox_overflow", "unknown_version", "world_chat_disabled", "already_allowed", "already_presenting", "attachment_invalid", "attachment_not_found", "attachment_storage_full", "attachment_too_large", "attachment_unavailable", "bad_allowed_regions", "bad_duration", "bad_expiry", "bad_frame", "bad_json", "bad_kind", "bad_label", "bad_max_uses", "bad_spec", "bad_target", "bad_target_kind", "beyond_horizon", "booking_conflict", "booking_in_past", "claim_limit", "claim_not_inside", "claim_owned", "forgot_password_disabled", "group_too_large", "guest_pass_invalid", "invalid_seat", "map_not_found", "map_revision_not_found", "muted", "no_offer", "no_one_nearby", "no_presenter", "not_found", "not_in_region", "not_in_scope", "not_in_stage", "not_near_pod", "not_on_open_floor", "owner_offline", "pod_evicted", "pod_guest_limit", "pod_locked", "pod_not_owned", "pod_unlocked", "pod_decor_invalid", "pod_decor_conflict", "pod_decor_occupied", "pod_decor_blocked_path", "presenter_limit", "presenter_taken", "reaction_limit", "reset_token_invalid", "revision_overflow", "room_timeout", "share_request_full", "spec_too_large", "stage_queue_full", "timed_out", "too_long", "undeliverable", "unknown_session", "unknown_target", "join_required"];
 
 export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "error";
+export type ServerFrameKind = "welcome" | "map-update" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search-results" | "history-page" | "dm-threads" | "dm-history-page" | "typing" | "poke" | "claims" | "knock-out" | "knock-result" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "stage" | "share-event" | "bans" | "roles" | "moderation" | "sfu-grant" | "error";
+export type ClientFrameKind = "join" | "move" | "chat" | "whisper" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "history" | "dm-threads" | "dm-history" | "typing" | "poke" | "claim" | "release" | "pod-lock" | "knock" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "mod-action";
 
 export interface AttachmentWire {
   height: number;
@@ -86,6 +88,9 @@ export interface BanWire {
 
 export interface BansPayload {
   rows: BanWire[];
+}
+
+export interface BansRequestPayload {
 }
 
 export interface ChatAckPayload {
@@ -698,6 +703,114 @@ export interface WhisperPayload {
   text: string;
 }
 
+export type ServerFrame =
+  | { v: number; t: "welcome" } & WelcomePayload
+  | { v: number; t: "map-update" } & MapUpdatePayload
+  | { v: number; t: "presence" } & PresencePayload
+  | { v: number; t: "pose-batch" } & PoseBatchPayload
+  | { v: number; t: "scope" } & ScopePayload
+  | { v: number; t: "convo-teardown" } & TeardownPayload
+  | { v: number; t: "chat" } & ChatOutPayload
+  | { v: number; t: "whisper" } & WhisperOutPayload
+  | { v: number; t: "chat-ack" } & ChatAckPayload
+  | { v: number; t: "chat-edit" } & ChatEditOutPayload
+  | { v: number; t: "chat-delete" } & ChatDeleteOutPayload
+  | { v: number; t: "reaction" } & ReactionOutPayload
+  | { v: number; t: "chat-search-results" } & ChatSearchResultsPayload
+  | { v: number; t: "history-page" } & HistoryPagePayload
+  | { v: number; t: "dm-threads" } & DmThreadsPayload
+  | { v: number; t: "dm-history-page" } & DmHistoryPagePayload
+  | { v: number; t: "typing" } & TypingOutPayload
+  | { v: number; t: "poke" } & PokeOutPayload
+  | { v: number; t: "claims" } & ClaimsPayload
+  | { v: number; t: "knock-out" } & KnockOutPayload
+  | { v: number; t: "knock-result" } & KnockResultPayload
+  | { v: number; t: "pod-decor" } & PodDecorPayload
+  | { v: number; t: "pod-decor-sync" } & PodDecorSyncPayload
+  | { v: number; t: "offer" } & RelayPayload
+  | { v: number; t: "answer" } & RelayPayload
+  | { v: number; t: "ice" } & RelayPayload
+  | { v: number; t: "stage" } & StagePayload
+  | { v: number; t: "share-event" } & ShareEventPayload
+  | { v: number; t: "bans" } & BansPayload
+  | { v: number; t: "roles" } & RolesPayload
+  | { v: number; t: "moderation" } & ModerationPayload
+  | { v: number; t: "sfu-grant" } & SfuGrantPayload
+  | { v: number; t: "error" } & ErrorPayload;
+
+export interface ClientPayloadMap {
+  join: JoinPayload;
+  move: MovePayload;
+  chat: ChatPayload;
+  whisper: WhisperPayload;
+  "chat-edit": ChatEditPayload;
+  "chat-delete": ChatDeletePayload;
+  reaction: ReactionPayload;
+  "chat-search": ChatSearchPayload;
+  history: HistoryRequestPayload;
+  "dm-threads": DmThreadsRequestPayload;
+  "dm-history": DmHistoryRequestPayload;
+  typing: TypingPayload;
+  poke: PokePayload;
+  claim: ClaimPayload;
+  release: ClaimPayload;
+  "pod-lock": PodLockPayload;
+  knock: KnockPayload;
+  "pod-guest": PodGuestPayload;
+  "pod-decor-set": PodDecorSetPayload;
+  "pod-decor-reset": PodDecorResetPayload;
+  offer: RelayPayload;
+  answer: RelayPayload;
+  ice: RelayPayload;
+  "media-state": MediaStatePayload;
+  status: StatusPayload;
+  stage: StageActionPayload;
+  "share-request": ShareRequestPayload;
+  avatar: AvatarPayload;
+  kick: ModPayload;
+  ban: ModPayload;
+  unban: ModPayload;
+  bans: BansRequestPayload;
+  role: RolePayload;
+  "mod-action": ModActionPayload;
+}
+
+export type ClientFrame =
+  | { v: number; t: "join" } & JoinPayload
+  | { v: number; t: "move" } & MovePayload
+  | { v: number; t: "chat" } & ChatPayload
+  | { v: number; t: "whisper" } & WhisperPayload
+  | { v: number; t: "chat-edit" } & ChatEditPayload
+  | { v: number; t: "chat-delete" } & ChatDeletePayload
+  | { v: number; t: "reaction" } & ReactionPayload
+  | { v: number; t: "chat-search" } & ChatSearchPayload
+  | { v: number; t: "history" } & HistoryRequestPayload
+  | { v: number; t: "dm-threads" } & DmThreadsRequestPayload
+  | { v: number; t: "dm-history" } & DmHistoryRequestPayload
+  | { v: number; t: "typing" } & TypingPayload
+  | { v: number; t: "poke" } & PokePayload
+  | { v: number; t: "claim" } & ClaimPayload
+  | { v: number; t: "release" } & ClaimPayload
+  | { v: number; t: "pod-lock" } & PodLockPayload
+  | { v: number; t: "knock" } & KnockPayload
+  | { v: number; t: "pod-guest" } & PodGuestPayload
+  | { v: number; t: "pod-decor-set" } & PodDecorSetPayload
+  | { v: number; t: "pod-decor-reset" } & PodDecorResetPayload
+  | { v: number; t: "offer" } & RelayPayload
+  | { v: number; t: "answer" } & RelayPayload
+  | { v: number; t: "ice" } & RelayPayload
+  | { v: number; t: "media-state" } & MediaStatePayload
+  | { v: number; t: "status" } & StatusPayload
+  | { v: number; t: "stage" } & StageActionPayload
+  | { v: number; t: "share-request" } & ShareRequestPayload
+  | { v: number; t: "avatar" } & AvatarPayload
+  | { v: number; t: "kick" } & ModPayload
+  | { v: number; t: "ban" } & ModPayload
+  | { v: number; t: "unban" } & ModPayload
+  | { v: number; t: "bans" } & BansRequestPayload
+  | { v: number; t: "role" } & RolePayload
+  | { v: number; t: "mod-action" } & ModActionPayload;
+
 export type Frame =
   | { v: number; t: "join" } & JoinPayload
   | { v: number; t: "welcome" } & WelcomePayload
@@ -807,12 +920,49 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
   AvatarPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"C→S avatar customization: the participant's chosen model style + hue.\nThe server validates shape (style: non-empty, ≤32 chars, a-z0-9-_; hue\nas `hsl(h,55%,45%)` with h ∈ 0..=360) and broadcasts them on presence.\nThe model set itself is a client rendering capability — unknown keys\nfall back client-side, so the server never needs the registry.","properties":{"hue":{"type":"string"},"style":{"type":"string"}},"required":["style","hue"],"title":"AvatarPayload","type":"object"},
   ModPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"target":{"type":"string"}},"required":["target"],"title":"ModPayload","type":"object"},
   BansPayload: {"$defs":{"BanWire":{"properties":{"bannedAt":{"format":"uint64","minimum":0,"type":"integer"},"hue":{"type":"string"},"name":{"description":"Mutable display label snapshot at ban time.","type":"string"},"username":{"description":"Durable account identity for moderation actions (Unban target).","type":"string"}},"required":["username","name","hue","bannedAt"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"rows":{"items":{"$ref":"#/$defs/BanWire"},"type":"array"}},"required":["rows"],"title":"BansPayload","type":"object"},
+  BansRequestPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"C→S request for the staff ban ledger (empty payload).","title":"BansRequestPayload","type":"object"},
   RolePayload: {"$defs":{"RoleAction":{"description":"Durable co-moderator role actions (C→S `role`, keeper only).","enum":["grant","revoke"],"type":"string"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"action":{"$ref":"#/$defs/RoleAction"},"target":{"description":"Target account's durable username (never a display label).","type":"string"}},"required":["action","target"],"title":"RolePayload","type":"object"},
   RolesPayload: {"$defs":{"RoleWire":{"description":"One co-moderator roster row (S→C `roles`).","properties":{"hue":{"default":"","type":"string"},"name":{"default":"","type":"string"},"username":{"type":"string"}},"required":["username"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"rows":{"items":{"$ref":"#/$defs/RoleWire"},"type":"array"}},"required":["rows"],"title":"RolesPayload","type":"object"},
   ModActionPayload: {"$defs":{"ModerationAction":{"description":"Moderation sanction/lift actions (C→S `mod-action`).","oneOf":[{"enum":["unmute","untimeout"],"type":"string"},{"const":"mute","description":"Server-mute mic/share for an account (staff only).","type":"string"},{"const":"timeout","description":"Timed communications suspension (staff only).","type":"string"},{"const":"room_timeout","description":"Pod owner or staff removes/blocks a member from one claimed pod.","type":"string"},{"const":"room_clear","description":"Lift an active room timeout early.","type":"string"}]}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"action":{"$ref":"#/$defs/ModerationAction"},"duration_s":{"default":0,"description":"Seconds for Timeout/RoomTimeout (validated 1..=MODERATION_TIMEOUT_MAX).","format":"uint64","minimum":0,"type":"integer"},"region":{"default":"","description":"Claimed pod Region id for RoomTimeout/RoomClear.","type":"string"},"target":{"description":"Target account's durable username.","type":"string"}},"required":["action","target"],"title":"ModActionPayload","type":"object"},
   ModerationPayload: {"$defs":{"RoomTimeoutWire":{"description":"One active room timeout in the recipient's own moderation state.","properties":{"region":{"type":"string"},"timeoutMs":{"format":"uint64","minimum":0,"type":"integer"}},"required":["region","timeoutMs"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Authoritative restrictions for the recipient (S→C `moderation`).","properties":{"muted":{"default":false,"type":"boolean"},"roomTimeouts":{"default":[],"description":"Active room-scoped blocks (region + remaining ms).","items":{"$ref":"#/$defs/RoomTimeoutWire"},"type":"array"},"timeoutMs":{"default":0,"description":"Remaining global timeout in ms (0 = none).","format":"uint64","minimum":0,"type":"integer"}},"title":"ModerationPayload","type":"object"},
   SfuGrantPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"S→C short-lived, role-scoped SFU grant (mirrors a LiveKit access\ntoken claim set). `canPublishSources` is strictly microphone + screen\nshare/audio — webcam camera video is permanently excluded.","properties":{"accessToken":{"description":"Signed LiveKit JWT, short-lived; never logged.","type":"string"},"canPublish":{"type":"boolean"},"canPublishSources":{"description":"Explicit publish allow-list (`microphone`, `screen_share`,\n`screen_share_audio`; never `camera`).","items":{"type":"string"},"type":"array"},"canSubscribe":{"type":"boolean"},"expiresAt":{"description":"Unix epoch seconds when the JWT expires.","format":"int64","type":"integer"},"grantId":{"description":"Unique grant id (revocation/bookkeeping correlation; never a secret).","type":"string"},"identity":{"description":"Unique LiveKit participant identity bound to this grant.","type":"string"},"room":{"description":"`(space_id, scope_id)` LiveKit room name.","type":"string"},"scopeId":{"description":"Logical voice scope id (`region:<regionId>`).","type":"string"},"url":{"description":"WebSocket URL of the self-hosted LiveKit Server sidecar.","type":"string"}},"required":["grantId","scopeId","room","identity","url","accessToken","expiresAt","canPublish","canSubscribe","canPublishSources"],"title":"SfuGrantPayload","type":"object"},
   ErrorPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"code":{"type":"string"},"id":{"description":"Correlates chat/whisper rejections with the optimistic pending note's\nstable id; omitted on unrelated errors.","type":"string"},"message":{"type":"string"}},"required":["code","message"],"title":"ErrorPayload","type":"object"},
+};
+
+const SERVER_FRAME_SHAPES: Record<ServerFrameKind, string> = {
+  "welcome": "WelcomePayload",
+  "map-update": "MapUpdatePayload",
+  "presence": "PresencePayload",
+  "pose-batch": "PoseBatchPayload",
+  "scope": "ScopePayload",
+  "convo-teardown": "TeardownPayload",
+  "chat": "ChatOutPayload",
+  "whisper": "WhisperOutPayload",
+  "chat-ack": "ChatAckPayload",
+  "chat-edit": "ChatEditOutPayload",
+  "chat-delete": "ChatDeleteOutPayload",
+  "reaction": "ReactionOutPayload",
+  "chat-search-results": "ChatSearchResultsPayload",
+  "history-page": "HistoryPagePayload",
+  "dm-threads": "DmThreadsPayload",
+  "dm-history-page": "DmHistoryPagePayload",
+  "typing": "TypingOutPayload",
+  "poke": "PokeOutPayload",
+  "claims": "ClaimsPayload",
+  "knock-out": "KnockOutPayload",
+  "knock-result": "KnockResultPayload",
+  "pod-decor": "PodDecorPayload",
+  "pod-decor-sync": "PodDecorSyncPayload",
+  "offer": "RelayPayload",
+  "answer": "RelayPayload",
+  "ice": "RelayPayload",
+  "stage": "StagePayload",
+  "share-event": "ShareEventPayload",
+  "bans": "BansPayload",
+  "roles": "RolesPayload",
+  "moderation": "ModerationPayload",
+  "sfu-grant": "SfuGrantPayload",
+  "error": "ErrorPayload",
 };
 
 const FRAME_SHAPES: Record<FrameKind, readonly string[]> = {
@@ -863,7 +1013,7 @@ const FRAME_SHAPES: Record<FrameKind, readonly string[]> = {
   "kick": ["ModPayload"],
   "ban": ["ModPayload"],
   "unban": ["ModPayload"],
-  "bans": ["BansPayload"],
+  "bans": ["BansPayload", "BansRequestPayload"],
   "role": ["RolePayload"],
   "roles": ["RolesPayload"],
   "mod-action": ["ModActionPayload"],
@@ -947,16 +1097,7 @@ function matchesSchema(
   return true;
 }
 
-export function validateFramePayload(kind: string, payload: unknown): boolean {
-  const shapes = (FRAME_SHAPES as Record<string, readonly string[] | undefined>)[kind];
-  if (!shapes) return false;
-  return shapes.some((type) => {
-    const schema = PAYLOAD_SCHEMAS[type];
-    return !!schema && matchesSchema(payload, schema, schema);
-  });
-}
-
-export function parseFrame(text: string): Frame {
+function parseFrameEnvelope(text: string): { kind: string; frame: Record<string, unknown>; payload: Record<string, unknown> } {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -975,8 +1116,46 @@ export function parseFrame(text: string): Frame {
   for (const [key, value] of Object.entries(frame)) {
     if (key !== "v" && key !== "t") payload[key] = value;
   }
-  if (!validateFramePayload(frame["t"] as string, payload)) {
-    throw new Error(`bad_frame: ${frame["t"]} payload`);
+  return { kind: frame["t"], frame, payload };
+}
+
+export function validateServerFramePayload(kind: string, payload: unknown): boolean {
+  const shape = (SERVER_FRAME_SHAPES as Record<string, string | undefined>)[kind];
+  if (!shape) return false;
+  const schema = PAYLOAD_SCHEMAS[shape];
+  return !!schema && matchesSchema(payload, schema, schema);
+}
+
+/** Parse and validate an inbound S→C frame strictly against server-emitted schemas. */
+export function parseServerFrame(text: string): ServerFrame {
+  const { kind, frame, payload } = parseFrameEnvelope(text);
+  if (!validateServerFramePayload(kind, payload)) {
+    throw new Error(`bad_frame: ${kind} payload`);
+  }
+  return frame as unknown as ServerFrame;
+}
+
+/** Serialize an outbound C→S frame with compile-time checked payload shape. */
+export function buildClientFrame<K extends ClientFrameKind>(
+  kind: K,
+  payload: ClientPayloadMap[K]
+): string {
+  return JSON.stringify({ v: VERSION, t: kind, ...payload });
+}
+
+export function validateFramePayload(kind: string, payload: unknown): boolean {
+  const shapes = (FRAME_SHAPES as Record<string, readonly string[] | undefined>)[kind];
+  if (!shapes) return false;
+  return shapes.some((type) => {
+    const schema = PAYLOAD_SCHEMAS[type];
+    return !!schema && matchesSchema(payload, schema, schema);
+  });
+}
+
+export function parseFrame(text: string): Frame {
+  const { kind, frame, payload } = parseFrameEnvelope(text);
+  if (!validateFramePayload(kind, payload)) {
+    throw new Error(`bad_frame: ${kind} payload`);
   }
   return frame as unknown as Frame;
 }

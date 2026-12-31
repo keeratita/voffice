@@ -120,7 +120,7 @@ impl SpaceInner {
         let mut state_frames: Vec<(u64, OutFrame)> = Vec::new();
 
         for p in self.participants.values() {
-            let region = self.map.region_of(p.x, p.y).map(|r| r.id.as_str());
+            let region = self.world.region_of(p.x, p.y).map(|r| r.id.as_str());
             if !p.supports_pose_batch && !p.supports_pose_bin {
                 any_legacy = true;
             }

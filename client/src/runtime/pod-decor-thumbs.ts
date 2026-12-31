@@ -1,29 +1,29 @@
-// Lazy thumbnail renderer for the pod decoration panel.
+// Runtime thumbnail renderer for the Home pod decoration panel.
 //
-// Reuses the exact baked world atlases and voxel builders used by
-// `pod-decor-layer.ts` so every wall print, carpet, rug, chair accent, plant
-// combo, desk prop, and furniture piece matches its in-world pixels without
-// shipping duplicate PNG assets. Cached in memory as PNG data URLs; safely
-// degrades to `null` when DOM canvas 2D is unavailable (e.g. Node/jsdom tests).
+// Keeps baked world atlases and voxel builders inside `runtime/` so Angular UI
+// consumes an opaque `PodDecorThumbProvider` without importing `WorldBakedImages`,
+// `LayoutFixtures`, or `pod-decor-layer`. Cached in memory as PNG data URLs;
+// safely degrades to `null` when DOM canvas 2D is unavailable.
 
-import { paintRug } from "../../map/stack/backdrop";
-import type { Facing, LayoutFixtures } from "../../map/stack/layoutFixtures";
+import type { PodDecorThumbProvider } from "../app/pod-decor/pod-decor-bridge";
+import { paintRug } from "../map/stack/backdrop";
+import type { Facing, LayoutFixtures } from "../map/stack/layoutFixtures";
 import {
   createPixelBuffer,
   cropPixelBuffer,
   toRgbaBytes,
   type PixelBuffer,
-} from "../../map/stack/raster";
-import { createStackScene, type StackScene } from "../../map/stack/scene";
-import { facingYaw } from "../../map/stack/seats";
+} from "../map/stack/raster";
+import { createStackScene, type StackScene } from "../map/stack/scene";
+import { facingYaw } from "../map/stack/seats";
 import {
   CARPET_TILES,
   resolveCarpetTheme,
   resolveWallArt,
   type RugPattern,
   type WorldBakedImages,
-} from "../../map/stack/worldAssets";
-import { resolveGroundVolume, resolveTabletopVolume } from "../../runtime/pod-decor-layer";
+} from "../map/stack/worldAssets";
+import { resolveGroundVolume, resolveTabletopVolume } from "./pod-decor-layer";
 
 const THUMB_SCENE_W = 128;
 const THUMB_SCENE_H = 160;
@@ -84,17 +84,6 @@ function opaqueBounds(
   }
   if (maxX < minX || maxY < minY) return null;
   return { minX, minY, maxX, maxY };
-}
-
-function titleWord(part: string): string {
-  const clean = part.replace(/_/g, " ").trim();
-  if (!clean) return "";
-  return clean.charAt(0).toUpperCase() + clean.slice(1);
-}
-
-/** Human-readable label for catalog variants (`"fig:clay"` -> `"Fig · Clay"`). */
-export function formatVariantLabel(raw: string): string {
-  return raw.split(":").map(titleWord).filter(Boolean).join(" · ");
 }
 
 export function wallThumb(
@@ -192,4 +181,18 @@ export function voxelThumb(
   const url = pixelBufferToDataUrl(cropped);
   if (url) thumbCache.set(key, url);
   return url;
+}
+
+/** Build a fresh opaque thumbnail provider snapshot backed by the shared cache. */
+export function createPodDecorThumbProvider(
+  images: WorldBakedImages | null,
+  fixtures: LayoutFixtures | null
+): PodDecorThumbProvider {
+  return {
+    wall: (object, variant) => wallThumb(object, variant, images),
+    carpet: (theme) => carpetThumb(theme, images),
+    rug: (pattern, theme) => rugThumb(pattern, theme, images),
+    voxel: (surface, object, variant, accent, facing = "south") =>
+      voxelThumb(surface, object, variant, accent, fixtures, facing),
+  };
 }

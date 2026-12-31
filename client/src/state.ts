@@ -169,6 +169,8 @@ export class ClientState {
 
   // presence-derived: every participant incl. me id
   participants = new Map<string, Participant>();
+  // Last rendered position per remote participant for walk/stand delta motion.
+  lastMotionPos = new Map<string, { x: number; y: number }>();
   // membership derived from the latest scope frames: id → ids in scope
   scopeOf = new Map<string, Set<string>>();
 
@@ -508,6 +510,7 @@ export class ClientState {
   /** Drop live-session state on sign-out; the lobby re-enters clean. */
   resetSession(): void {
     this.participants.clear();
+    this.lastMotionPos.clear();
     this.scopeOf.clear();
     this.claims.clear();
     this.podDecor.clear();

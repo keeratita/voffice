@@ -21,27 +21,19 @@ import {
 } from "../messages";
 import { isDoNotDisturb } from "../presence";
 import type { ChatNote, ClientState, DmThreadState } from "../state";
-import { LIMITS, REACTION_EMOJIS, type AttachmentWire, type ChatReactionWire } from "../wire";
-
-/** Wire shapes (already loosely decoded by app.ts). */
-export interface ChatHistoryWireItem {
-  id?: unknown;
-  ts?: unknown;
-  name?: unknown;
-  hue?: unknown;
-  text?: unknown;
-  username?: unknown;
-  edited_ts?: unknown;
-  reactions?: unknown;
-  attachment?: unknown;
-  reply_to?: unknown;
-  thread_key?: unknown;
-}
+import {
+  LIMITS,
+  REACTION_EMOJIS,
+  type AttachmentWire,
+  type ChatOutPayload,
+  type ChatReactionWire,
+  type DmThreadWire,
+} from "../wire";
 
 export interface ChatHistoryPageInput {
   channel: "everyone" | "region";
   room: string;
-  items: ChatHistoryWireItem[];
+  items: ChatOutPayload[];
   hasMore: boolean;
   nextBeforeTs: number;
   nextBeforeSeq: number;
@@ -50,7 +42,7 @@ export interface ChatHistoryPageInput {
 export interface DmHistoryPageInput {
   threadKey: string;
   members: string[];
-  items: ChatHistoryWireItem[];
+  items: ChatOutPayload[];
   hasMore: boolean;
   nextBeforeTs: number;
   nextBeforeSeq: number;
@@ -85,7 +77,7 @@ export interface ChatSearchResultsInput {
   room: string;
   threadKey?: string;
   query: string;
-  items: ChatHistoryWireItem[];
+  items: ChatOutPayload[];
   truncated: boolean;
 }
 
@@ -227,25 +219,21 @@ export class ChatChannel {
   }
 
   /** Hydrate server-pushed DM thread inbox summaries. */
-  onDmThreads(rawThreads: Array<Record<string, unknown>>): void {
+  onDmThreads(rawThreads: readonly DmThreadWire[]): void {
     const st = this.host.state;
     for (const raw of rawThreads) {
-      if (!raw || typeof raw.thread_key !== "string" || !raw.thread_key) continue;
-      const members = Array.isArray(raw.members)
-        ? raw.members.filter((m): m is string => typeof m === "string" && !!m)
-        : [];
+      if (!raw.thread_key) continue;
+      const members = raw.members.filter((m) => !!m);
       const thread = this.ensureThread(st, raw.thread_key, members);
       thread.isGroup = !!raw.is_group || raw.thread_key.startsWith("group:");
       if (members.length > 0) thread.members = members;
-      thread.lastText = typeof raw.last_text === "string" ? raw.last_text : thread.lastText;
-      thread.lastWho = typeof raw.last_who === "string" ? raw.last_who : thread.lastWho;
-      thread.lastUsername =
-        typeof raw.last_username === "string" ? raw.last_username : thread.lastUsername;
-      thread.lastHue = typeof raw.last_hue === "string" ? raw.last_hue : thread.lastHue;
-      thread.lastTs =
-        typeof raw.last_ts === "number" && Number.isFinite(raw.last_ts)
-          ? Math.max(thread.lastTs, raw.last_ts)
-          : thread.lastTs;
+      thread.lastText = raw.last_text || thread.lastText;
+      thread.lastWho = raw.last_who || thread.lastWho;
+      thread.lastUsername = raw.last_username || thread.lastUsername;
+      thread.lastHue = raw.last_hue || thread.lastHue;
+      thread.lastTs = Number.isFinite(raw.last_ts)
+        ? Math.max(thread.lastTs, raw.last_ts)
+        : thread.lastTs;
       thread.lastHasAttachment = !!raw.last_has_attachment;
     }
     this.syncDmInbox();
@@ -380,19 +368,14 @@ export class ChatChannel {
     if (typing) this.lastTypingSentAt = now;
   }
 
-  private parseWireReactions(raw: unknown): ChatReactionWire[] {
+  private parseWireReactions(raw?: readonly ChatReactionWire[]): ChatReactionWire[] {
     if (!Array.isArray(raw)) return [];
     const palette = REACTION_EMOJIS as readonly string[];
     const out: ChatReactionWire[] = [];
-    for (const item of raw.slice(0, 12)) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-      const r = item as Record<string, unknown>;
-      if (typeof r.emoji !== "string" || !palette.includes(r.emoji)) continue;
+    for (const r of raw.slice(0, 12)) {
+      if (!palette.includes(r.emoji)) continue;
       if (out.some((x) => x.emoji === r.emoji)) continue;
-      const count =
-        typeof r.count === "number" && Number.isFinite(r.count)
-          ? Math.max(0, Math.floor(r.count))
-          : 0;
+      const count = Number.isFinite(r.count) ? Math.max(0, Math.floor(r.count)) : 0;
       if (count <= 0) continue;
       out.push({ emoji: r.emoji, count, mine: !!r.mine });
     }
@@ -401,29 +384,21 @@ export class ChatChannel {
   }
 
   private parseWireNote(
-    raw: ChatHistoryWireItem,
+    raw: ChatOutPayload,
     channel: "everyone" | "region" | "whisper",
     room: string,
     st: ClientState,
     index: number
   ): ChatNote | null {
-    if (
-      !raw ||
-      typeof raw.name !== "string" ||
-      typeof raw.hue !== "string" ||
-      typeof raw.text !== "string"
-    ) {
+    if (!raw || typeof raw.name !== "string" || typeof raw.hue !== "string" || typeof raw.text !== "string") {
       return null;
     }
     const ts = messageTimestamp(raw.ts);
     const id =
-      typeof raw.id === "string" && raw.id.length > 0 && raw.id.length <= 64
+      raw.id && raw.id.length <= 64
         ? raw.id
         : normalizeMessageId(`hist-${ts.toString(36)}-${index}`, "h");
-    const rawUsername =
-      typeof raw.username === "string" && raw.username.length > 0 && raw.username.length <= 64
-        ? raw.username
-        : undefined;
+    const rawUsername = raw.username && raw.username.length <= 64 ? raw.username : undefined;
     const me =
       rawUsername && st.meUsername ? rawUsername === st.meUsername : raw.name === st.meName;
     const note: ChatNote = {
@@ -439,10 +414,9 @@ export class ChatChannel {
     if (rawUsername) note.username = rawUsername;
     if (channel === "region") note.room = room;
     if (channel === "whisper") {
-      note.threadKey =
-        typeof raw.thread_key === "string" && raw.thread_key ? raw.thread_key : room;
+      note.threadKey = raw.thread_key || room;
     }
-    if (typeof raw.reply_to === "string" && raw.reply_to.length > 0 && raw.reply_to.length <= 64) {
+    if (raw.reply_to && raw.reply_to.length <= 64) {
       note.replyTo = raw.reply_to;
     }
     if (typeof raw.edited_ts === "number" && Number.isFinite(raw.edited_ts) && raw.edited_ts > 0) {

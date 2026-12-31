@@ -212,6 +212,7 @@ export class OfficeUiController {
     this.scene.setPodDecorInput?.({
       onMove: (wx, wy) => this.podDecorController.handlePointerMove(wx, wy),
       onClick: (wx, wy) => this.podDecorController.handleWorldClick(wx, wy),
+      onWorldImagesUpdated: () => this.podDecorController.onWorldImagesUpdated(),
     });
 
     customizerBridge.setCompositor(this.characterCompositor);
@@ -678,7 +679,7 @@ export class OfficeUiController {
   }
 
   /** Persisted DM inbox summary snapshot. */
-  onDmThreads(threads: Array<Record<string, unknown>>): void {
+  onDmThreads(threads: Parameters<ChatChannel["onDmThreads"]>[0]): void {
     this.chatChannel.onDmThreads(threads);
   }
 

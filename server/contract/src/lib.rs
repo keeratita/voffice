@@ -8,6 +8,13 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub mod catalog;
+pub use catalog::{
+    derive_seat_anchor, facing_yaw, pod_decor_catalog, prop_catalog, rotate_seat_offset,
+    DecorObjectDef, DecorObjectSpec, DerivedSeat, PodDecorCatalogDef, PropCatalogEntry,
+    PropSeatDef, SeatSurfaceDef, SizeDef, SEAT_SQUASH,
+};
+
 pub const VERSION: u8 = 1;
 pub const MAP_REF: &str = "/maps/office.json";
 /// Canonical declarative prop catalog shared by the TS Map Editor compiler
@@ -193,6 +200,20 @@ impl Frame {
             return Err(FrameError::UnknownVersion(frame.v));
         }
         Ok(frame)
+    }
+
+    /// Zero-DOM inbound decoder that short-circuits validated `move` frames
+    /// directly into [`MoveFast`] while falling back to [`Self::parse`] for
+    /// every other kind. Lives beside [`MovePayload`] so field parity stays
+    /// inside the contract crate.
+    pub fn parse_inbound_fast(bytes: &[u8]) -> Result<FastInbound<'_>, FrameError> {
+        if bytes.len() > MAX_FRAME_BYTES {
+            return Err(FrameError::TooLarge);
+        }
+        if let Some(m) = try_decode_move_fast(bytes) {
+            return Ok(FastInbound::Move(m));
+        }
+        Self::parse(bytes).map(FastInbound::Frame)
     }
 
     pub fn payload<T: for<'de> Deserialize<'de>>(&self) -> Result<T, FrameError> {
@@ -711,6 +732,57 @@ pub struct MovePayload {
     /// stand/seat anchor, then re-broadcasts it on presence.
     #[serde(default)]
     pub seat: String,
+}
+
+/// Borrowed zero-DOM representation of a validated `move` frame payload.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MoveFast<'a> {
+    pub x: f64,
+    pub y: f64,
+    pub dir: std::borrow::Cow<'a, str>,
+    pub run: bool,
+    pub seat: std::borrow::Cow<'a, str>,
+}
+
+/// Parsed inbound client frame with a zero-DOM fast path for `move`.
+#[derive(Debug)]
+pub enum FastInbound<'a> {
+    Move(MoveFast<'a>),
+    Frame(Frame),
+}
+
+fn default_wire_version() -> u8 {
+    VERSION
+}
+
+#[derive(Deserialize)]
+struct WireMoveFrame<'a> {
+    #[serde(default = "default_wire_version")]
+    v: u8,
+    #[serde(borrow)]
+    t: std::borrow::Cow<'a, str>,
+    x: f64,
+    y: f64,
+    #[serde(default, borrow)]
+    dir: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    run: bool,
+    #[serde(default, borrow)]
+    seat: std::borrow::Cow<'a, str>,
+}
+
+fn try_decode_move_fast(raw: &[u8]) -> Option<MoveFast<'_>> {
+    if raw.len() > 256 || !raw.windows(6).any(|w| w == b"\"move\"") {
+        return None;
+    }
+    let wm: WireMoveFrame<'_> = serde_json::from_slice(raw).ok()?;
+    (wm.t == "move" && wm.v == VERSION).then_some(MoveFast {
+        x: wm.x,
+        y: wm.y,
+        dir: wm.dir,
+        run: wm.run,
+        seat: wm.seat,
+    })
 }
 
 /// Additive availability state for presence. Legacy frames omit it
@@ -1448,6 +1520,10 @@ pub struct BansPayload {
     pub rows: Vec<BanWire>,
 }
 
+/// C→S request for the staff ban ledger (empty payload).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct BansRequestPayload {}
+
 /// Durable co-moderator role actions (C→S `role`, keeper only).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -1873,12 +1949,31 @@ pub enum Direction {
 pub struct FrameSpec {
     pub kind: FrameKind,
     pub direction: Direction,
-    /// TypeScript payload type used in the incoming `Frame` union (the shape
-    /// the client consumes / existing app narrows on).
+    /// TypeScript payload type used in the incoming `ServerFrame` / `Frame`
+    /// union (for bidirectional frames, always the S→C payload type).
     pub ts_payload: &'static str,
-    /// Every payload shape accepted by the generated runtime validator
-    /// (bidirectional frames accept both the C→S and S→C payload).
+    /// Every payload shape accepted by the bidirectional fixture validator
+    /// (for bidirectional frames: `[S→C, C→S]` or `[shared]`).
     pub valid_shapes: &'static [&'static str],
+}
+
+impl FrameSpec {
+    /// S→C payload type name if the server can send this frame kind.
+    pub const fn server_payload(&self) -> Option<&'static str> {
+        match self.direction {
+            Direction::ServerToClient | Direction::Bidirectional => Some(self.ts_payload),
+            Direction::ClientToServer => None,
+        }
+    }
+
+    /// C→S payload type name if the client can send this frame kind.
+    pub const fn client_payload(&self) -> Option<&'static str> {
+        match self.direction {
+            Direction::ClientToServer => Some(self.valid_shapes[0]),
+            Direction::Bidirectional => Some(self.valid_shapes[self.valid_shapes.len() - 1]),
+            Direction::ServerToClient => None,
+        }
+    }
 }
 
 pub const FRAME_SPECS: &[FrameSpec] = &[
@@ -2166,9 +2261,9 @@ pub const FRAME_SPECS: &[FrameSpec] = &[
     },
     FrameSpec {
         kind: FrameKind::Bans,
-        direction: Direction::ServerToClient,
+        direction: Direction::Bidirectional,
         ts_payload: "BansPayload",
-        valid_shapes: &["BansPayload"],
+        valid_shapes: &["BansPayload", "BansRequestPayload"],
     },
     FrameSpec {
         kind: FrameKind::Role,

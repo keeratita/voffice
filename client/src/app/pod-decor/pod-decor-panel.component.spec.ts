@@ -1,9 +1,9 @@
 import { TestBed } from "@angular/core/testing";
 import { describe, expect, it, vi } from "vitest";
 import { PodDecorPanelComponent } from "./pod-decor-panel.component";
-import { POD_DECOR_BRIDGE, PodDecorBridge } from "./pod-decor-bridge";
+import { formatVariantLabel, POD_DECOR_BRIDGE, PodDecorBridge } from "./pod-decor-bridge";
 import { emptyPodDecorDoc } from "../../podDecor";
-import { formatVariantLabel, wallThumb } from "./pod-decor-thumbs";
+import { wallThumb } from "../../runtime/pod-decor-thumbs";
 
 describe("PodDecorPanelComponent", () => {
   async function setup() {
@@ -11,6 +11,10 @@ describe("PodDecorPanelComponent", () => {
     bridge.podLabel.set("pod6");
     bridge.doc.set(emptyPodDecorDoc());
     bridge.statusMessage.set("Saved live");
+    const setFloorTheme = vi.fn();
+    const toggleRug = vi.fn();
+    const setRugPattern = vi.fn();
+    const setRugTheme = vi.fn();
     const selectTool = vi.fn();
     const rotateActiveTool = vi.fn();
     const updateSelected = vi.fn();
@@ -22,6 +26,10 @@ describe("PodDecorPanelComponent", () => {
     const resetPod = vi.fn();
     const close = vi.fn();
     bridge.register({
+      setFloorTheme,
+      toggleRug,
+      setRugPattern,
+      setRugTheme,
       selectTool,
       rotateActiveTool,
       updateSelected,
@@ -48,6 +56,10 @@ describe("PodDecorPanelComponent", () => {
       fixture,
       settle,
       bridge,
+      setFloorTheme,
+      toggleRug,
+      setRugPattern,
+      setRugTheme,
       selectTool,
       rotateActiveTool,
       updateSelected,
@@ -368,5 +380,34 @@ describe("PodDecorPanelComponent", () => {
     expect(el.querySelectorAll('button[aria-label^="Mug — "]').length).toBe(5);
     (el.querySelector('button[aria-label="Mug — Amber"]') as HTMLButtonElement).click();
     expect(updateSelected).toHaveBeenLastCalledWith({ variant: "amber" });
+  });
+
+  it("routes carpet and rug inspector controls through semantic bridge commands", async () => {
+    const { fixture, settle, bridge, setFloorTheme, toggleRug, setRugPattern, setRugTheme } =
+      await setup();
+    const el: HTMLElement = fixture.nativeElement;
+
+    (el.querySelector('button[aria-label="Carpet theme — Sage"]') as HTMLButtonElement).click();
+    expect(setFloorTheme).toHaveBeenCalledWith("sage");
+
+    (el.querySelector('button[aria-label="Area rug — Border"]') as HTMLButtonElement).click();
+    expect(toggleRug).toHaveBeenCalledWith("border");
+
+    bridge.doc.set({
+      ...emptyPodDecorDoc(),
+      rug: { pattern: "border", theme: "coral", x: 24, y: 68, w: 80, h: 52 },
+    });
+    bridge.selection.set({ kind: "rug", id: "rug" });
+    await settle();
+
+    (el.querySelector('button[aria-label="Rug pattern — Weave"]') as HTMLButtonElement).click();
+    expect(setRugPattern).toHaveBeenCalledWith("weave");
+
+    (
+      el.querySelector(
+        '.pod-decor-inspector button[aria-label="Rug color — Sage"]'
+      ) as HTMLButtonElement
+    ).click();
+    expect(setRugTheme).toHaveBeenCalledWith("sage");
   });
 });

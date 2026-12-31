@@ -54,25 +54,6 @@ fn auth_member(state: &AppState, headers: &HeaderMap) -> Result<Session, Box<Res
     Ok(session)
 }
 
-fn is_known_desk(db: &Db, target_id: &str) -> Result<bool, crate::persistence::StoreError> {
-    let Some(row) = db.load_active_map()? else {
-        // Boot-from-file tests may not have an active map row; skip catalog
-        // validation there rather than rejecting all bookings.
-        return Ok(true);
-    };
-    let fixtures = serde_json::from_str::<serde_json::Value>(&row.fixtures_json)
-        .map_err(|e| crate::persistence::StoreError::Load(format!("map fixtures: {e}")))?;
-    Ok(fixtures
-        .get("props")
-        .and_then(|v| v.as_array())
-        .is_some_and(|props| {
-            props.iter().any(|p| {
-                p.get("object").and_then(|v| v.as_str()) == Some("desk")
-                    && p.get("id").and_then(|v| v.as_str()) == Some(target_id)
-            })
-        }))
-}
-
 fn booking_json(row: &BookingRow, owner_name: &str, now: i64) -> serde_json::Value {
     json!({
         "id": row.id,
@@ -166,27 +147,10 @@ pub async fn create_booking(
     if body.start_ts > now + BOOKING_HORIZON_SECS {
         return unprocessable(ERR_BEYOND_HORIZON);
     }
-    let db = state.accounts.db().clone();
-    let target_check_db = db.clone();
-    let target_id = target.clone();
-    let known = match tokio::task::spawn_blocking(move || {
-        is_known_desk(&target_check_db, &target_id)
-    })
-    .await
-    {
-        Ok(Ok(known)) => known,
-        Ok(Err(e)) => {
-            tracing::error!(err = %e, "booking desk catalog lookup failed");
-            return unavailable();
-        }
-        Err(e) => {
-            tracing::error!(err = %e, "booking desk catalog task failed");
-            return unavailable();
-        }
-    };
-    if !known {
+    if !state.space.is_known_desk(&target) {
         return unprocessable(ERR_BAD_TARGET);
     }
+    let db = state.accounts.db().clone();
     let username = session.username.clone();
     let created_by = username.clone();
     let target_for_create = target.clone();

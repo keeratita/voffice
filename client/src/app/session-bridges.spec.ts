@@ -9,6 +9,7 @@ import { customizerBridge } from "./customizer-bridge";
 import { editorLauncherBridge } from "./editor-launcher-bridge";
 import { miniModeBridge } from "./mini-mode/mini-mode-bridge";
 import { overlayBridge } from "./overlay-bridge";
+import { podDecorBridge } from "./pod-decor/pod-decor-bridge";
 import { presenterBridge } from "./presenter-bridge";
 import { selfCardBridge } from "./self-card-bridge";
 import { resetAppSession, setAppOfficeVisible } from "./session-bridges";
@@ -120,6 +121,7 @@ describe("session bridge fan-out", () => {
     statusBridge.setOccupancy(2, 5);
     statusBridge.setClaim("Claim Pod 1", true, false);
     statusBridge.setAuthoredLock(true, true, "Unlock pod", "Pod 1");
+    statusBridge.setDecorate(true, "pod1");
     statusBridge.setKnockTarget({ region: "pod1", podName: "Pod 1", ownerName: "Maya" });
     statusBridge.setKnockPending("pod1");
     statusBridge.setKeeperTarget({ region: "pod1", podName: "Pod 1", ownerName: "Maya" });
@@ -134,6 +136,10 @@ describe("session bridge fan-out", () => {
     overlayBridge.setZoomDisabled("out", true);
     overlayBridge.setVoiceRing(true, "#abcdef");
     overlayBridge.setTooltip({ name: "Desk", id: "pod1_desk", left: 1, top: 2 });
+    podDecorBridge.open.set(true);
+    podDecorBridge.region.set("pod1");
+    podDecorBridge.selection.set({ kind: "rug", id: "rug" });
+    podDecorBridge.saving.set(true);
     toastBridge.show("Saved");
     accountBridge.show({ name: "Maya", hue: "h", isAdmin: false });
     miniModeBridge.setOpen(true);
@@ -212,6 +218,8 @@ describe("session bridge fan-out", () => {
     expect(statusBridge.lockLocked()).toBe(false);
     expect(statusBridge.lockRegion()).toBeNull();
     expect(statusBridge.lockLabel()).toBe("Lock pod");
+    expect(statusBridge.decorateVisible()).toBe(false);
+    expect(statusBridge.decorateRegion()).toBeNull();
     expect(statusBridge.knockTarget()).toBeNull();
     expect(statusBridge.knockPending()).toBeNull();
     expect(statusBridge.keeperTarget()).toBeNull();
@@ -229,6 +237,11 @@ describe("session bridge fan-out", () => {
     expect(overlayBridge.voiceRingOn()).toBe(false);
     expect(overlayBridge.voiceRingColor()).toBeNull();
     expect(overlayBridge.tooltip()).toBeNull();
+    expect(podDecorBridge.open()).toBe(false);
+    expect(podDecorBridge.region()).toBeNull();
+    expect(podDecorBridge.selection()).toBeNull();
+    expect(podDecorBridge.saving()).toBe(false);
+    expect(podDecorBridge.thumbs()).toBeNull();
     expect(toastBridge.toasts()).toEqual([]);
     expect(accountBridge.open()).toBe(false);
     expect(accountBridge.profile()).toBeNull();

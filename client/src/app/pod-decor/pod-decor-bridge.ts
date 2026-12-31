@@ -2,6 +2,15 @@ import { InjectionToken, signal } from "@angular/core";
 import { POD_DECOR_LABELS } from "../../podDecorMessages";
 import type { PodDecorDoc } from "../../wire";
 
+/** Share of viewport height reserved for the compact decorator sheet at rest. */
+export const POD_DECOR_SHEET_HALF_FRACTION = 0.64;
+/** Taller resting sheet on short viewports so its controls stay reachable. */
+export const POD_DECOR_SHEET_SHORT_FRACTION = 0.88;
+
+export function podDecorSheetHalfFraction(viewportHeight: number): number {
+  return viewportHeight <= 520 ? POD_DECOR_SHEET_SHORT_FRACTION : POD_DECOR_SHEET_HALF_FRACTION;
+}
+
 export type PodDecorTab = "room" | "floor" | "wall" | "desk";
 export type PodDecorFacing = "north" | "south" | "east" | "west";
 

@@ -108,18 +108,18 @@ function addFeet(
   box(b, right, far, 0, right + s, far + s, top, token);
 }
 
-function buildDeskVolume(w: number, l: number, h: number, tall: boolean): BuiltVolume {
+export function buildDeskVolume(w: number, l: number, h: number, tall: boolean, ramp: Ramp = MINT): BuiltVolume {
   return model(w, l, h, (b) => {
     const legTop = tall ? 11 : 10;
-    addFeet(b, w, l, legTop, MINT.dark, 4, 4);
+    addFeet(b, w, l, legTop, ramp.dark, 4, 4);
     const bodyTop = h - 5;
-    box(b, 2, 4, legTop + 1, w - 3, l - 5, bodyTop, MINT.front);
+    box(b, 2, 4, legTop + 1, w - 3, l - 5, bodyTop, ramp.front);
     // Modesty/drawer apron on the front face.
-    box(b, 8, l - 4, legTop + 2, Math.min(27, w - 10), l - 2, bodyTop - 1, MINT.dark);
+    box(b, 8, l - 4, legTop + 2, Math.min(27, w - 10), l - 2, bodyTop - 1, ramp.dark);
     box(b, 15, l - 4, legTop + 4, 18, l - 2, legTop + 5, "brass");
     // Desktop: surface highlight is the final layer (h - 1).
-    box(b, 1, 1, h - 4, w - 2, l - 2, h - 2, MINT.main);
-    box(b, 1, 1, h - 1, w - 2, l - 2, h - 1, MINT.hi);
+    box(b, 1, 1, h - 4, w - 2, l - 2, h - 2, ramp.main);
+    box(b, 1, 1, h - 1, w - 2, l - 2, h - 1, ramp.hi);
   });
 }
 

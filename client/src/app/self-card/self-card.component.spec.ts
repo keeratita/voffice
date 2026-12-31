@@ -160,6 +160,7 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
       expect(root().querySelector(`#${id}`)).toBeTruthy();
     }
     expect(root().querySelectorAll(".self-actions .tool").length).toBe(FIVE + TWO);
+    expect(root().querySelectorAll(".self-actions > .self-actions-sep").length).toBe(2);
     expect(
       [...root().querySelectorAll<HTMLElement>(".hud-icon")].map((i) => i.dataset.icon)
     ).toEqual(["mic", "share", "run_home", "customize", "account"]);

@@ -527,22 +527,43 @@ export function buildSelectedInspector(
     }
 
     case "baseDesk": {
-      if (!base?.desk) return null;
-      const facing = (doc.baseDeskFacing ?? base.desk.facing ?? "south") as PodDecorFacing;
+      const desk = base?.desk;
+      if (!desk) return null;
+      const facing = (doc.baseDeskFacing ?? desk.facing ?? "south") as PodDecorFacing;
       const moved = !!doc.baseDeskPos;
-      const rotated = !!doc.baseDeskFacing && doc.baseDeskFacing !== (base.desk.facing ?? "south");
-      const customized = moved || rotated;
+      const rotated = !!doc.baseDeskFacing && doc.baseDeskFacing !== (desk.facing ?? "south");
+      const positioned = moved || rotated;
+      const style = doc.baseDeskStyle ?? null;
       return makeInspector({
-        title: base.desk.label,
-        status: customized ? "Custom" : "Default",
+        title: desk.label,
+        status: positioned || style ? "Custom" : "Default",
         surfaceLabel: POD_DECOR_LABELS.surfaces.podDesk,
         thumb:
-          thumbs?.voxel("ground", base.desk.object, base.desk.variant, base.desk.accent, facing) ??
-          null,
+          thumbs?.voxel("ground", desk.object, desk.variant, style ?? desk.accent, facing) ?? null,
         canRotate: true,
         facingLabel: formatVariantLabel(facing),
-        secondaryAction: customized ? "restore" : null,
+        secondaryAction: positioned ? "restore" : null,
         secondaryLabel: POD_DECOR_LABELS.actions.resetPosition,
+        styleLabel: POD_DECOR_LABELS.fields.style,
+        styleOptions: [
+          {
+            id: null,
+            label: POD_DECOR_LABELS.fields.defaultOption,
+            ariaLabel: POD_DECOR_LABELS.aria.styleOption(
+              desk.label,
+              POD_DECOR_LABELS.fields.defaultOption
+            ),
+            active: !style,
+            thumb: thumbs?.voxel("ground", desk.object, desk.variant, undefined, facing) ?? null,
+          },
+          ...POD_DECOR_CATALOG.accentKeys.map((accent) => ({
+            id: accent,
+            label: formatVariantLabel(accent),
+            ariaLabel: POD_DECOR_LABELS.aria.styleOption(desk.label, formatVariantLabel(accent)),
+            active: style === accent,
+            thumb: thumbs?.voxel("ground", desk.object, desk.variant, accent, facing) ?? null,
+          })),
+        ],
       });
     }
 
@@ -903,24 +924,29 @@ export function buildPodInventory(
     const facing = (doc?.baseDeskFacing ?? base.desk.facing ?? "south") as PodDecorFacing;
     const moved = !!doc?.baseDeskPos;
     const rotated = !!doc?.baseDeskFacing && doc.baseDeskFacing !== (base.desk.facing ?? "south");
-    const detail =
-      moved && rotated
-        ? `${POD_DECOR_LABELS.surfaces.moved} · ${POD_DECOR_LABELS.surfaces.rotated}`
-        : moved
-          ? POD_DECOR_LABELS.surfaces.moved
-          : rotated
-            ? POD_DECOR_LABELS.surfaces.rotated
-            : POD_DECOR_LABELS.surfaces.roomDefault;
+    const style = doc?.baseDeskStyle ?? null;
+    const detailParts: string[] = [];
+    if (style) detailParts.push(formatVariantLabel(style));
+    if (moved) detailParts.push(POD_DECOR_LABELS.surfaces.moved);
+    if (rotated) detailParts.push(POD_DECOR_LABELS.surfaces.rotated);
+    const detail = detailParts.length
+      ? detailParts.join(" · ")
+      : POD_DECOR_LABELS.surfaces.roomDefault;
     floorRows.push({
       key: `baseDesk:${base.desk.id}`,
       selection: { kind: "baseDesk", id: base.desk.id },
       label: base.desk.label,
       detail,
-      status: moved || rotated ? "Custom" : "Default",
+      status: detailParts.length > 0 ? "Custom" : "Default",
       surface: "floor",
       thumb:
-        thumbs?.voxel("ground", base.desk.object, base.desk.variant, base.desk.accent, facing) ??
-        null,
+        thumbs?.voxel(
+          "ground",
+          base.desk.object,
+          base.desk.variant,
+          style ?? base.desk.accent,
+          facing
+        ) ?? null,
     });
   }
   if (base?.chair) {

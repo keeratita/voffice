@@ -28,6 +28,7 @@ import {
 import {
   formatVariantLabel,
   POD_DECOR_BRIDGE,
+  podDecorSheetHalfFraction,
   type PodDecorTab,
   type PodDecorThumbProvider,
 } from "./pod-decor-bridge";
@@ -393,7 +394,11 @@ export class PodDecorPanelComponent {
       if (this.bridge.open()) {
         this.bridge.reframeCamera({
           right: matches ? 0 : this.bridge.railCollapsed() ? 0 : RAIL_INSET,
-          bottom: matches ? Math.round((window.innerHeight || 720) * 0.46) : 0,
+          bottom: matches
+            ? Math.round(
+                (window.innerHeight || 720) * podDecorSheetHalfFraction(window.innerHeight || 720)
+              )
+            : 0,
         });
       }
     };
@@ -514,8 +519,7 @@ export class PodDecorPanelComponent {
   });
 
   readonly browseGuidance = computed<string>(() => {
-    if (this.bridge.activeTool()) return "";
-    if (this.bridge.selection()) return POD_DECOR_HINTS.browseSelected;
+    if (this.bridge.activeTool() || this.bridge.selection()) return "";
     if (this.bridge.tab() === "room") return POD_DECOR_HINTS.browseRoom;
     if (this.bridge.tab() === "floor") return POD_DECOR_HINTS.browseFloor;
     if (this.bridge.tab() === "wall") return POD_DECOR_HINTS.browseWall;
@@ -530,7 +534,11 @@ export class PodDecorPanelComponent {
 
   readonly statusText = computed<string>(() => {
     if (this.bridge.saving()) return POD_DECOR_STATUS.saving;
-    return this.bridge.statusMessage() || POD_DECOR_STATUS.ready;
+    const message = this.bridge.statusMessage();
+    // The first-open instruction is carried by the footer guidance; keep the
+    // header line for save state and actionable feedback.
+    if (!message || message === POD_DECOR_STATUS.selectOrEdit) return POD_DECOR_STATUS.ready;
+    return message;
   });
 
   readonly isCustomized = computed(() => isPodDecorCustomized(this.bridge.doc()));
@@ -593,16 +601,6 @@ export class PodDecorPanelComponent {
 
   readonly inventoryCount = computed(() =>
     this.inventory().reduce((sum, group) => sum + group.rows.length, 0)
-  );
-
-  readonly baseRows = computed<readonly PodInventoryRow[]>(() =>
-    this.inventory()
-      .flatMap((group) => group.rows)
-      .filter((row) => row.selection.kind.startsWith("base"))
-  );
-
-  readonly roomDefaultRows = computed<readonly PodInventoryRow[]>(() =>
-    this.baseRows().filter((row) => row.status !== "Hidden")
   );
 
   readonly hiddenRows = computed<readonly PodInventoryRow[]>(() =>
@@ -749,6 +747,29 @@ export class PodDecorPanelComponent {
     this.bridge.setTab(tab);
   }
 
+  onTabKeydown(index: number, event: KeyboardEvent): void {
+    let next = index;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      next = (index + 1) % this.tabs.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      next = (index - 1 + this.tabs.length) % this.tabs.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = this.tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const tab = this.tabs[next];
+    if (!tab) return;
+    this.onTabClick(tab.id);
+    queueMicrotask(() => {
+      if (typeof document === "undefined") return;
+      document.getElementById(`podDecorTab-${tab.id}`)?.focus({ preventScroll: true });
+    });
+  }
+
   onCatalogInput(event: Event): void {
     const input = event.target as HTMLInputElement | null;
     this.catalogQuery.set(input?.value ?? "");
@@ -851,6 +872,11 @@ export class PodDecorPanelComponent {
     this.bridge.toggleRug(pattern);
   }
 
+  setRugOff(): void {
+    const current = this.bridge.doc()?.rug;
+    if (current) this.bridge.toggleRug(current.pattern);
+  }
+
   setRugTheme(theme: string): void {
     this.bridge.setRugTheme(theme);
   }
@@ -889,7 +915,7 @@ export class PodDecorPanelComponent {
   }
 
   onStyleOption(option: InspectorOption): void {
-    if (option.id === null || option.active) return;
+    if (option.active) return;
     this.bridge.updateSelected({ variant: option.id });
   }
 

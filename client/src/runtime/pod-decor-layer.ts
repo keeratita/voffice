@@ -271,7 +271,7 @@ export function patchPodDecorRect(
       facing,
       lp.solid,
       lp.variant,
-      lp.accent
+      decor?.baseDeskStyle ?? lp.accent ?? undefined
     );
   }
   if (base.chair && !decor?.hideBaseChair) {

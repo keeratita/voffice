@@ -1,6 +1,6 @@
 // Shared ghost-overlay state and viewport helpers for the pod decorator.
 
-import { podDecorBridge } from "../app/pod-decor/pod-decor-bridge";
+import { podDecorBridge, podDecorSheetHalfFraction } from "../app/pod-decor/pod-decor-bridge";
 import type { Wall } from "../map/types";
 import { podEditableBounds } from "../podDecor";
 import type { PodDecorDoc } from "../wire";
@@ -33,7 +33,10 @@ export function defaultViewportInsets(): PodDecorViewportInsets {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(pointer: coarse) and (max-height: 520px)").matches;
   if (narrow || coarseLandscape) {
-    return { right: 0, bottom: Math.round(window.innerHeight * 0.46) };
+    return {
+      right: 0,
+      bottom: Math.round(window.innerHeight * podDecorSheetHalfFraction(window.innerHeight)),
+    };
   }
   return { right: podDecorBridge.railCollapsed() ? 0 : 364, bottom: 0 };
 }

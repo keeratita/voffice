@@ -183,6 +183,8 @@ export function isPodDecorCustomized(doc: PodDecorDoc | null | undefined): boole
     doc.hideBasePlant ||
     doc.hideBaseChair ||
     doc.baseDeskPos ||
+    doc.baseDeskFacing ||
+    doc.baseDeskStyle ||
     (doc.hiddenBaseProps?.length ?? 0) > 0 ||
     (doc.wall?.length ?? 0) > 0 ||
     (doc.tabletop?.length ?? 0) > 0 ||
@@ -197,6 +199,7 @@ export function describePodDecorClearSummary(doc: PodDecorDoc | null | undefined
   if (doc.rug) items.push(POD_DECOR_LABELS.clearSummary.areaRug);
   if (doc.baseChairAccent) items.push(POD_DECOR_LABELS.clearSummary.podChairColor);
   if (doc.basePlantVariant) items.push(POD_DECOR_LABELS.clearSummary.basePlantStyle);
+  if (doc.baseDeskStyle) items.push(POD_DECOR_LABELS.clearSummary.podDeskStyle);
   if (doc.baseDeskPos) items.push(POD_DECOR_LABELS.clearSummary.movedPodDesk);
   if (doc.baseDeskFacing) items.push(POD_DECOR_LABELS.clearSummary.rotatedPodDesk);
   const groundCount = doc.ground?.length ?? 0;
@@ -312,6 +315,7 @@ export function emptyPodDecorDoc(): PodDecorDoc {
     hideBaseChair: false,
     baseDeskPos: null,
     baseDeskFacing: null,
+    baseDeskStyle: null,
     hiddenBaseProps: [],
     wall: [],
     tabletop: [],
@@ -331,6 +335,7 @@ export function clonePodDecorDoc(doc: PodDecorDoc): PodDecorDoc {
     hideBaseChair: !!doc.hideBaseChair,
     baseDeskPos: doc.baseDeskPos ? { x: doc.baseDeskPos.x, y: doc.baseDeskPos.y } : null,
     baseDeskFacing: doc.baseDeskFacing ?? null,
+    baseDeskStyle: doc.baseDeskStyle ?? null,
     hiddenBaseProps: [...(doc.hiddenBaseProps ?? [])],
     wall: (doc.wall ?? []).map((w) => ({ ...w })),
     tabletop: (doc.tabletop ?? []).map((t) => ({ ...t })),
@@ -517,6 +522,9 @@ export function validatePodDecor(
   }
   if (doc.baseChairAccent && !POD_DECOR_CATALOG.accentKeys.includes(doc.baseChairAccent)) {
     return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unknownChairAccent };
+  }
+  if (doc.baseDeskStyle && !POD_DECOR_CATALOG.accentKeys.includes(doc.baseDeskStyle)) {
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unknownDeskStyle };
   }
   if (doc.basePlantVariant && !POD_DECOR_CATALOG.plantVariants.includes(doc.basePlantVariant)) {
     return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unknownPlantStyle };

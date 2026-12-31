@@ -612,6 +612,81 @@ describe("PodDecorPanelComponent", () => {
     expect(setRugTheme).toHaveBeenCalledTimes(1);
   });
 
+  it("offers style finishes on the pod desk editor and resets back to Default", async () => {
+    const { fixture, settle, bridge, updateSelected } = await setup();
+    const el: HTMLElement = fixture.nativeElement;
+    bridge.baseProps.set(baseProps());
+    bridge.selection.set({ kind: "baseDesk", id: "pod6_desk" });
+    await settle();
+
+    expect(el.querySelector(".pd-object-title")?.textContent?.trim()).toBe("Pod desk");
+    const walnut = el.querySelector(
+      '#podDecorPopover button[aria-label="Pod desk — Walnut"]'
+    ) as HTMLButtonElement;
+    expect(walnut).not.toBeNull();
+    walnut.click();
+    expect(updateSelected).toHaveBeenLastCalledWith({ variant: "walnut" });
+
+    bridge.doc.set({ ...emptyPodDecorDoc(), baseDeskStyle: "walnut" });
+    await settle();
+    expect(el.querySelector(".pd-object-statusline .pd-badge")?.textContent?.trim()).toBe("Custom");
+    expect(walnut.getAttribute("aria-pressed")).toBe("true");
+    const reset = el.querySelector(
+      '#podDecorPopover button[aria-label="Reset position selected item"]'
+    );
+    expect(reset).toBeNull();
+
+    const fallback = el.querySelector(
+      '#podDecorPopover button[aria-label="Pod desk — Default"]'
+    ) as HTMLButtonElement;
+    expect(fallback.getAttribute("aria-pressed")).toBe("false");
+    fallback.click();
+    expect(updateSelected).toHaveBeenLastCalledWith({ variant: null });
+  });
+
+  it("lets the Room tab switch the area rug off from its Off tile", async () => {
+    const { fixture, settle, bridge, toggleRug } = await setup();
+    const el: HTMLElement = fixture.nativeElement;
+    const off = el.querySelector('button[aria-label="Area rug — Off"]') as HTMLButtonElement;
+    expect(off.getAttribute("aria-pressed")).toBe("true");
+
+    bridge.doc.set({
+      ...emptyPodDecorDoc(),
+      rug: { pattern: "herringbone", theme: "sage", x: 24, y: 68, w: 80, h: 52 },
+    });
+    await settle();
+    expect(off.getAttribute("aria-pressed")).toBe("false");
+    off.click();
+    expect(toggleRug).toHaveBeenCalledWith("herringbone");
+  });
+
+  it("moves between folio tabs with arrow, Home and End keys", async () => {
+    const { fixture, settle, bridge } = await setup();
+    const el: HTMLElement = fixture.nativeElement;
+    const floorTab = el.querySelector("#podDecorTab-floor") as HTMLButtonElement;
+    expect(floorTab.getAttribute("tabindex")).toBe("-1");
+
+    const roomTab = el.querySelector("#podDecorTab-room") as HTMLButtonElement;
+    roomTab.focus();
+    roomTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await settle();
+    expect(bridge.tab()).toBe("floor");
+    expect(floorTab.getAttribute("aria-selected")).toBe("true");
+    expect(floorTab.getAttribute("tabindex")).toBe("0");
+    expect(document.activeElement).toBe(floorTab);
+
+    floorTab.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    await settle();
+    expect(bridge.tab()).toBe("desk");
+    const deskTab = el.querySelector("#podDecorTab-desk") as HTMLButtonElement;
+    expect(document.activeElement).toBe(deskTab);
+
+    deskTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await settle();
+    expect(bridge.tab()).toBe("room");
+    expect(document.activeElement).toBe(roomTab);
+  });
+
   it("lists In this pod by surface, supports row selection, search, hidden restore and starting looks", async () => {
     const { fixture, settle, bridge, selectItem, restoreSelected, applyDoc } = await setup();
     const el: HTMLElement = fixture.nativeElement;

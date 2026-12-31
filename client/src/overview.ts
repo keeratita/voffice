@@ -9,6 +9,7 @@ import type { ClientState, Participant } from "./state";
 import type { Region } from "./map";
 import { regionDisplayName, regionOf } from "./map";
 import { contrastRatio, hexToRgb, hslToHex, PALETTE, rgbToHex } from "./colors";
+import { OVERVIEW_LABELS } from "./connectionMessages";
 
 /** Two-character avatar initials: uppercase first, then slice so expanding
  * Unicode cases (`ß` → `SS`) can never exceed the two-glyph contract. */
@@ -252,7 +253,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- circles (pooled by participant id) ----
+    // Circles (pooled by participant id).
     for (const p of state.participants.values()) {
       const pos = targets.get(p.id)!;
       const v = this.circleFor(p);
@@ -273,7 +274,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- name tags: cluster tags per room, solo tags per person ----
+    // Name tags: cluster tags per room, solo tags per person.
     const activeClusters = this.activeClusters;
     const activeSolos = this.activeSolos;
     activeClusters.clear();
@@ -328,7 +329,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- blue region outlines (pooled by region id, scale with zoom) ----
+    // Blue region outlines (pooled by region id, scale with zoom).
     for (const region of regions) {
       const v = this.zoneFor(region.id);
       const sharing = sharingZones.has(region.id);
@@ -353,7 +354,7 @@ export class OverviewLayer {
       v.el.style.display = "";
     }
 
-    // --- amber screen-share badge/dot on every Region with a sharer ----
+    // Amber screen-share badge on every Region with a sharer.
     if (true) {
       const box = 22;
       for (const region of regions) {
@@ -362,8 +363,8 @@ export class OverviewLayer {
           badge = document.createElement("div");
           badge.className = "ov-share-badge";
           badge.setAttribute("role", "img");
-          badge.setAttribute("aria-label", "Screen share active");
-          badge.title = "Screen share active";
+          badge.setAttribute("aria-label", OVERVIEW_LABELS.screenShareActive);
+          badge.title = OVERVIEW_LABELS.screenShareActive;
           badge.textContent = "▣";
           badge.style.display = "none";
           this.root.appendChild(badge);
@@ -380,7 +381,7 @@ export class OverviewLayer {
       }
     }
 
-    // --- logical Region labels (pooled; all walled + wall-less open Regions) ----
+    // Logical Region labels (pooled; walled + wall-less open Regions).
     for (const region of regions) {
       const v = this.regionLabelFor(region);
       if (!v.measured) {
@@ -484,9 +485,9 @@ export class OverviewLayer {
       v.el.classList.toggle("sharing", v.sharing);
     }
     const aria = isSelf
-      ? `${p.name} (you)${p.share ? ", sharing screen" : ""} — your Character`
-      : `${p.name}${p.share ? ", sharing screen" : ""} — open avatar menu`;
-    const title = p.share ? `${p.name} is sharing their screen` : "";
+      ? OVERVIEW_LABELS.selfAria(p.name, !!p.share)
+      : OVERVIEW_LABELS.peerAria(p.name, !!p.share);
+    const title = p.share ? OVERVIEW_LABELS.sharingScreenTitle(p.name) : "";
     if (v.aria !== aria) {
       v.aria = aria;
       v.el.setAttribute("aria-label", aria);

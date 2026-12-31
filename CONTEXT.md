@@ -38,7 +38,11 @@ within a short radius of a locked door.
 **Home pod decoration** — Live customization of a claimed Home pod's carpet, area rug, wall
 art, desk items, and furniture. Only the current pod owner may edit or reset their pod's
 decor; changes save live and persist separately from the shared Map, while keeping doorways
-clear and every seat reachable.
+clear and every seat reachable. Owners can drag cards straight from the catalog onto the pod
+or click to arm placement, choose across 114 everyday, seasonal and cozy items (Everyday,
+Christmas, Halloween, CNY, Cozy; up to 8 wall items), and reposition the base desk
+(`baseDeskPos`, preserving its fixture ID for bookings and carrying tabletop items with it)
+or hide/replace the base chair (`hideBaseChair`).
 
 **Focus booth** — A small enclosed non-claimable room (capacity 2) used for focused calls;
 its id never matches `pod*`.
@@ -49,9 +53,10 @@ Communal North/South, Reading Nook and Coffee Lounge; its furniture collides and
 has a reachable stand point.
 
 **Character** — The layered 2D pixel sprite worn by an avatar (gender-aware face/hair,
-eyes, top, bottom, shoes, glasses, hat). Four walk directions plus baked directional seated
-poses; runtime recolouring caches per look. Look data stores as a compact `c1<base36>` token
-in the avatar `style` field; presets and catalog editing belong to the Character customizer.
+eyes, top, bottom, shoes, glasses, hat, including seasonal styles and `Winter`/`Spooky`/
+`Lunar` presets). Four walk directions plus baked directional seated poses; runtime
+recolouring caches per look. Look data stores as a compact `c2<base36>` token (with legacy `c1` decode) in the avatar
+`style` field; presets and catalog editing belong to the Character customizer.
 
 **Avatar** — A Participant's presence in the world: position, facing, Character look,
 availability, seated state and cosmetic hue.

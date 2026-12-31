@@ -1,7 +1,8 @@
 import { InjectionToken, signal } from "@angular/core";
+import { POD_DECOR_LABELS } from "../../podDecorMessages";
 import type { PodDecorDoc } from "../../wire";
 
-export type PodDecorTab = "floor" | "wall" | "style" | "desk" | "furniture";
+export type PodDecorTab = "room" | "floor" | "wall" | "desk";
 export type PodDecorFacing = "north" | "south" | "east" | "west";
 
 export type PodDecorSelectionKind =
@@ -9,6 +10,7 @@ export type PodDecorSelectionKind =
   | "tabletop"
   | "ground"
   | "rug"
+  | "baseDesk"
   | "baseChair"
   | "basePlant"
   | "baseWallArt"
@@ -29,6 +31,7 @@ export interface PodDecorBaseItemMeta {
 }
 
 export interface PodDecorBasePropsMeta {
+  readonly desk: PodDecorBaseItemMeta | null;
   readonly chair: PodDecorBaseItemMeta | null;
   readonly plant: PodDecorBaseItemMeta | null;
   readonly wallArt: PodDecorBaseItemMeta | null;
@@ -47,6 +50,22 @@ export interface PodDecorPlacementTool {
   accent?: string;
   facing?: PodDecorFacing;
   support?: string;
+}
+
+export interface PodDecorScreenRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  viewportLeft: number;
+  viewportTop: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
+export interface PodDecorInvalidFeedback {
+  reason: string;
+  seq: number;
 }
 
 /** Opaque thumbnail seam provided by the runtime so Angular UI never imports
@@ -69,15 +88,30 @@ export interface PodDecorHandlers {
   close(): void;
   setTab(tab: PodDecorTab): void;
   selectTool(tool: PodDecorPlacementTool | null): void;
+  startCatalogDrag(
+    tool: PodDecorPlacementTool,
+    overWorld: boolean,
+    clientX: number,
+    clientY: number
+  ): boolean;
+  updateCatalogDrag(overWorld: boolean, clientX: number, clientY: number): void;
+  endCatalogDrag(overWorld: boolean, clientX: number, clientY: number): void;
+  cancelCatalogDrag(): void;
+  updateActiveTool(patch: Partial<PodDecorPlacementTool>): void;
   rotateActiveTool(): void;
+  selectItem(sel: PodDecorSelection | null): void;
+  placeAnotherFromSelected(): void;
+  restoreSelected(): void;
+  restoreHiddenBaseProp(id: string): void;
   setFloorTheme(theme: string | null): void;
   toggleRug(pattern: string): void;
   setRugPattern(pattern: string): void;
   setRugTheme(theme: string): void;
   setBaseChairAccent(accent: string | null): void;
-  setBasePlantVariant(variant: string): void;
+  setBasePlantVariant(variant: string | null): void;
   toggleHideBaseWallArt(): void;
   toggleHideBasePlant(): void;
+  applyDoc(doc: PodDecorDoc): void;
   updateSelected(patch: PodDecorSelectedPatch): void;
   clearSelection(): void;
   rotateSelected(): void;
@@ -86,6 +120,8 @@ export interface PodDecorHandlers {
   undo(): void;
   redo(): void;
   resetPod(): void;
+  reframeCamera(insets: { right: number; bottom: number }): void;
+  centerOnSelected(): void;
 }
 
 function titleWord(part: string): string {
@@ -106,8 +142,8 @@ export function formatVariantLabel(raw: string): string {
 export class PodDecorBridge {
   readonly open = signal(false);
   readonly region = signal<string | null>(null);
-  readonly podLabel = signal("Pod");
-  readonly tab = signal<PodDecorTab>("floor");
+  readonly podLabel = signal<string>(POD_DECOR_LABELS.surfaces.pod);
+  readonly tab = signal<PodDecorTab>("room");
   readonly doc = signal<PodDecorDoc | null>(null);
   readonly baseDeskId = signal<string | null>(null);
   readonly supports = signal<Array<{ id: string; label: string }>>([]);
@@ -120,6 +156,23 @@ export class PodDecorBridge {
   readonly activeTool = signal<PodDecorPlacementTool | null>(null);
   readonly baseProps = signal<PodDecorBasePropsMeta | null>(null);
   readonly thumbs = signal<PodDecorThumbProvider | null>(null);
+  readonly previewValid = signal(true);
+  readonly previewReason = signal("");
+  readonly draggingItem = signal(false);
+  readonly selectedScreenRect = signal<PodDecorScreenRect | null>(null);
+  readonly stickyPlace = signal(false);
+  readonly railCollapsed = signal(false);
+  readonly enterPopoverToken = signal(0);
+  readonly invalidFeedback = signal<PodDecorInvalidFeedback | null>(null);
+  readonly liveAnnouncement = signal("");
+  readonly recentObjects = signal<
+    Array<{
+      kind: "wall" | "tabletop" | "ground";
+      object: string;
+      variant?: string;
+      accent?: string;
+    }>
+  >([]);
 
   private handlers: Partial<PodDecorHandlers> = {};
 
@@ -145,8 +198,50 @@ export class PodDecorBridge {
     this.handlers.selectTool?.(tool);
   }
 
+  startCatalogDrag(
+    tool: PodDecorPlacementTool,
+    overWorld: boolean,
+    clientX: number,
+    clientY: number
+  ): boolean {
+    if (!this.handlers.startCatalogDrag) return false;
+    return this.handlers.startCatalogDrag(tool, overWorld, clientX, clientY);
+  }
+
+  updateCatalogDrag(overWorld: boolean, clientX: number, clientY: number): void {
+    this.handlers.updateCatalogDrag?.(overWorld, clientX, clientY);
+  }
+
+  endCatalogDrag(overWorld: boolean, clientX: number, clientY: number): void {
+    this.handlers.endCatalogDrag?.(overWorld, clientX, clientY);
+  }
+
+  cancelCatalogDrag(): void {
+    this.handlers.cancelCatalogDrag?.();
+  }
+
+  updateActiveTool(patch: Partial<PodDecorPlacementTool>): void {
+    this.handlers.updateActiveTool?.(patch);
+  }
+
   rotateActiveTool(): void {
     this.handlers.rotateActiveTool?.();
+  }
+
+  selectItem(sel: PodDecorSelection | null): void {
+    this.handlers.selectItem?.(sel);
+  }
+
+  placeAnotherFromSelected(): void {
+    this.handlers.placeAnotherFromSelected?.();
+  }
+
+  restoreSelected(): void {
+    this.handlers.restoreSelected?.();
+  }
+
+  restoreHiddenBaseProp(id: string): void {
+    this.handlers.restoreHiddenBaseProp?.(id);
   }
 
   setFloorTheme(theme: string | null): void {
@@ -169,7 +264,7 @@ export class PodDecorBridge {
     this.handlers.setBaseChairAccent?.(accent);
   }
 
-  setBasePlantVariant(variant: string): void {
+  setBasePlantVariant(variant: string | null): void {
     this.handlers.setBasePlantVariant?.(variant);
   }
 
@@ -179,6 +274,10 @@ export class PodDecorBridge {
 
   toggleHideBasePlant(): void {
     this.handlers.toggleHideBasePlant?.();
+  }
+
+  applyDoc(doc: PodDecorDoc): void {
+    this.handlers.applyDoc?.(doc);
   }
 
   updateSelected(patch: PodDecorSelectedPatch): void {
@@ -213,11 +312,24 @@ export class PodDecorBridge {
     this.handlers.resetPod?.();
   }
 
+  reframeCamera(insets: { right: number; bottom: number }): void {
+    this.handlers.reframeCamera?.(insets);
+  }
+
+  centerOnSelected(): void {
+    this.handlers.centerOnSelected?.();
+  }
+
+  announce(message: string): void {
+    if (!message || this.liveAnnouncement() === message) return;
+    this.liveAnnouncement.set(message);
+  }
+
   resetSession(): void {
     this.open.set(false);
     this.region.set(null);
-    this.podLabel.set("Pod");
-    this.tab.set("floor");
+    this.podLabel.set(POD_DECOR_LABELS.surfaces.pod);
+    this.tab.set("room");
     this.doc.set(null);
     this.baseDeskId.set(null);
     this.supports.set([]);
@@ -230,6 +342,16 @@ export class PodDecorBridge {
     this.activeTool.set(null);
     this.baseProps.set(null);
     this.thumbs.set(null);
+    this.previewValid.set(true);
+    this.previewReason.set("");
+    this.draggingItem.set(false);
+    this.selectedScreenRect.set(null);
+    this.stickyPlace.set(false);
+    this.railCollapsed.set(false);
+    this.enterPopoverToken.set(0);
+    this.invalidFeedback.set(null);
+    this.liveAnnouncement.set("");
+    this.recentObjects.set([]);
   }
 }
 

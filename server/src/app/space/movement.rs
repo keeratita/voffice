@@ -1,4 +1,4 @@
-//! Extracted SpaceInner movement handling — see space.rs (module-size ratchet).
+//! `SpaceInner` movement validation, speed budget, swept collision, and seat resync.
 
 use super::*;
 

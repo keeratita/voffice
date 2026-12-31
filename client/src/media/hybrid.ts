@@ -7,6 +7,7 @@
 // so it never enters the initial bundle.
 
 import type { MediaErrorCode, MediaTransport } from "../media";
+import { MEDIA_ERRORS } from "../mediaMessages";
 import { isUsableSfuGrant } from "../sfu";
 import type { ShareQualityId } from "../sharePrefs";
 import type { SfuGrantPayload } from "../wire";
@@ -157,7 +158,7 @@ export class HybridMediaTransport implements MediaTransport {
    */
   async applySfuGrant(grant: SfuGrantPayload): Promise<void> {
     if (!isUsableSfuGrant(grant)) {
-      this.events?.onError("SFU grant rejected — staying on peer mesh", "generic");
+      this.events?.onError(MEDIA_ERRORS.sfuGrantRejected, "generic");
       return;
     }
     const generation = ++this.generation;
@@ -181,7 +182,7 @@ export class HybridMediaTransport implements MediaTransport {
       backend = await this.createBackend();
     } catch (err) {
       console.error("SFU backend load failed", err);
-      this.events?.onError("SFU voice is unavailable — staying on peer mesh", "generic");
+      this.events?.onError(MEDIA_ERRORS.sfuUnavailable, "generic");
       return;
     }
     if (generation !== this.generation) {
@@ -207,7 +208,7 @@ export class HybridMediaTransport implements MediaTransport {
       } catch {
         // ignore
       }
-      this.events?.onError("Couldn't join SFU voice — retrying on peer mesh", "generic");
+      this.events?.onError(MEDIA_ERRORS.sfuJoinFailed, "generic");
     }
   }
 

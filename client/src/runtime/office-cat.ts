@@ -7,6 +7,7 @@
 // frame 0; click shows a static yawn pose).
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
+import { OFFICE_ERRORS } from "./officeMessages";
 import {
   CAT_ANIM_FRAME,
   CAT_IDLE_FRAME_COUNT,
@@ -115,7 +116,7 @@ export class OfficeCatLayer {
     canvas.width = CAT_ANIM_FRAME.w;
     canvas.height = CAT_ANIM_FRAME.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Cat overlay requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.catCanvasContext);
     const imageData = ctx.createImageData(CAT_ANIM_FRAME.w, CAT_ANIM_FRAME.h);
     const image = this.host.createSprite({
       canvas,

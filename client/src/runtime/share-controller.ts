@@ -9,6 +9,7 @@ import type { Media } from "../media";
 import { isShareQualityId, sharePreset, type ShareQualityId } from "../sharePrefs";
 import type { ClientState } from "../state";
 import { LIMITS } from "../wire";
+import { OFFICE_LABELS, SHARE_MESSAGES } from "./officeMessages";
 
 export interface ShareControllerHost {
   state: ClientState;
@@ -35,20 +36,18 @@ export class ShareController {
     const on = !st.shareLive;
     if (on && (st.meTimedOut || st.meMuted)) {
       this.host.toast(
-        st.meTimedOut
-          ? "Timed out — screen share is locked"
-          : "Server-muted — screen share is locked",
+        st.meTimedOut ? SHARE_MESSAGES.timedOutLocked : SHARE_MESSAGES.serverMutedLocked,
         PALETTE.brass
       );
       return;
     }
     if (on && !this.host.canTalk()) {
-      this.host.toast("Screen share is locked — step into a region or near someone", PALETTE.brass);
+      this.host.toast(SHARE_MESSAGES.lockedOutsideScope, PALETTE.brass);
       return;
     }
     if (on) {
       if (selfCardBridge.shareRequestPending()) {
-        this.host.toast("Waiting for the presenter to approve your request", PALETTE.brass);
+        this.host.toast(SHARE_MESSAGES.waitingForApproval, PALETTE.brass);
         return;
       }
       const others = this.otherPresentersInScope();
@@ -57,7 +56,7 @@ export class ShareController {
           this.host.conn.sendShareRequest("request");
           selfCardBridge.setShareRequestApproved(false);
           selfCardBridge.setShareRequestPending(true);
-          this.host.toast("Asked the presenter to let you share", st.meHue);
+          this.host.toast(SHARE_MESSAGES.askedToPresent, st.meHue);
           return;
         }
       }
@@ -113,7 +112,9 @@ export class ShareController {
       this.host.conn.sendShareRequest(approve ? "approve" : "deny", id);
     }
     this.host.toast(
-      approve ? `Allowed ${req.name} to present` : `Declined ${req.name}'s request`,
+      approve
+        ? SHARE_MESSAGES.allowedToPresent(req.name)
+        : SHARE_MESSAGES.declinedRequest(req.name),
       this.host.state.meHue
     );
   }
@@ -123,7 +124,7 @@ export class ShareController {
     if (!selfCardBridge.shareRequestPending()) return;
     selfCardBridge.setShareRequestPending(false);
     if (typeof this.host.conn.sendShareRequest === "function") this.host.conn.sendShareRequest("cancel");
-    this.host.toast("Presenter request withdrawn", this.host.state.meHue);
+    this.host.toast(SHARE_MESSAGES.requestWithdrawn, this.host.state.meHue);
   }
 
   /** Apply + persist a screen-share quality preset. */
@@ -132,7 +133,7 @@ export class ShareController {
     this.host.media.setShareQuality?.(quality);
     selfCardBridge.setShareQuality(quality);
     const preset = sharePreset(quality);
-    this.host.toast(`Screen-share quality: ${preset.label}`, this.host.state.meHue);
+    this.host.toast(SHARE_MESSAGES.qualityChanged(preset.label), this.host.state.meHue);
   }
 
   /** Share-request prompt / resolution / hand-over events. */
@@ -147,10 +148,10 @@ export class ShareController {
       if (!st.shareLive) return;
       const current = selfCardBridge.shareRequests();
       if (current.some((r) => r.id === ev.requester)) return;
-      const name = ev.name || "A colleague";
+      const name = ev.name || SHARE_MESSAGES.colleagueFallback;
       const hue = ev.hue || st.meHue;
       selfCardBridge.setShareRequests([...current, { id: ev.requester, name, hue }]);
-      this.host.toast(`${name} asks to present`, hue);
+      this.host.toast(SHARE_MESSAGES.asksToPresent(name), hue);
       return;
     }
     if (ev.kind === "closed") {
@@ -162,7 +163,7 @@ export class ShareController {
       if (!st.shareLive) {
         selfCardBridge.setShareRequestApproved(true);
         this.startGrantCountdown();
-        this.host.toast("Approved to present — click Share to start", st.meHue);
+        this.host.toast(SHARE_MESSAGES.approvedToPresent, st.meHue);
       }
       return;
     }
@@ -170,12 +171,12 @@ export class ShareController {
       selfCardBridge.setShareRequestPending(false);
       selfCardBridge.setShareRequestApproved(false);
       this.clearGrantState();
-      this.host.toast("Your screen-share request was declined", PALETTE.brass);
+      this.host.toast(SHARE_MESSAGES.requestDeclined, PALETTE.brass);
       return;
     }
-    // Option B hand-over: the requester started with their grant; the server
+    // Hand-over: the requester started with their grant; the server
     // already stopped us atomically, so release local capture + explain.
-    const name = ev.name || "a colleague";
+    const name = ev.name || SHARE_MESSAGES.colleagueLowerFallback;
     if (st.shareLive) {
       st.shareLive = false;
       void this.host.media.setShare(false).then(() => {
@@ -184,7 +185,7 @@ export class ShareController {
       });
     }
     this.resetTransientUi();
-    this.host.toast(`Handed screen share over to ${name}`, st.meHue);
+    this.host.toast(SHARE_MESSAGES.handedOver(name), st.meHue);
     this.host.syncSelfCard();
   }
 
@@ -213,14 +214,14 @@ export class ShareController {
         selfCardBridge.setShareGrantSecondsLeft(null);
         if (selfCardBridge.shareRequestApproved()) {
           selfCardBridge.setShareRequestApproved(false);
-          this.host.toast("Your turn to present expired — ask again", PALETTE.brass);
+          this.host.toast(SHARE_MESSAGES.turnExpired, PALETTE.brass);
         }
         return;
       }
       selfCardBridge.setShareGrantSecondsLeft(Math.ceil(remaining / 1000));
       if (!this.grantWarned && remaining <= 20_000) {
         this.grantWarned = true;
-        this.host.toast("20 seconds left to start sharing", this.host.state.meHue);
+        this.host.toast(SHARE_MESSAGES.twentySecondsLeft, this.host.state.meHue);
       }
     };
     tick();
@@ -241,7 +242,7 @@ export class ShareController {
     void this.host.media.replaceShare().then((ok) => {
       this.shareBusy = false;
       if (!ok) return; // MediaController surfaced the replacement error toast
-      this.host.toast("Screen share replaced", st.meHue);
+      this.host.toast(SHARE_MESSAGES.replaced, st.meHue);
       this.host.syncSelfCard();
     });
   }
@@ -253,7 +254,7 @@ export class ShareController {
     const next = !selfCardBridge.shareAudioMuted();
     const ok = this.host.media.setShareAudioMuted?.(next) ?? false;
     if (!ok) {
-      this.host.toast("No screen audio is being shared", PALETTE.brass);
+      this.host.toast(SHARE_MESSAGES.noScreenAudio, PALETTE.brass);
       return;
     }
     selfCardBridge.setShareAudio(selfCardBridge.shareHasAudio(), next);
@@ -270,12 +271,12 @@ export class ShareController {
       return;
     }
     if (wasAvailable) {
-      this.host.toast("Screen audio ended — video is still sharing", this.host.state.meHue);
+      this.host.toast(SHARE_MESSAGES.audioEnded, this.host.state.meHue);
       return;
     }
     if (!this.shareAudioNotified) {
       this.shareAudioNotified = true;
-      this.host.toast("Sharing video only — no tab or system audio was included", this.host.state.meHue);
+      this.host.toast(SHARE_MESSAGES.videoOnly, this.host.state.meHue);
     }
   }
 
@@ -315,8 +316,8 @@ export class ShareController {
     if (code === "presenter_limit") {
       const msg =
         LIMITS.presenterMax === 1
-          ? "Only one person can present at once — someone needs to stop sharing"
-          : `Up to ${LIMITS.presenterMax} people can present at once — someone needs to stop sharing`;
+          ? SHARE_MESSAGES.singlePresenterLimit
+          : SHARE_MESSAGES.multiPresenterLimit(LIMITS.presenterMax);
       this.host.toast(msg, PALETTE.brass);
     } else {
       const holder =
@@ -324,8 +325,8 @@ export class ShareController {
       selfCardBridge.setShareRequestPending(false);
       this.host.toast(
         holder
-          ? `${holder} is already presenting — request to present to be added`
-          : "Someone else is already presenting — request to present to be added",
+          ? SHARE_MESSAGES.alreadyPresentingNamed(holder)
+          : SHARE_MESSAGES.alreadyPresentingOther,
         PALETTE.brass
       );
     }
@@ -348,7 +349,7 @@ export class ShareController {
     const present = ids.filter((id) => id === meId || st.participants.has(id));
     const me = meId ? st.participantById(meId) : undefined;
     const regionId = me?.scopeRegion ?? null;
-    let scope = "Nearby";
+    let scope: string = OFFICE_LABELS.nearby;
     if (regionId) scope = this.host.regionNameOf(regionId);
     const presenters = this.otherPresentersInScope();
     const activePresenter =
@@ -380,10 +381,10 @@ export class ShareController {
     }
     const stageDetail = (count: number, listening: number): string | null => {
       if (!stage) return null;
-      if (listening <= 0) return `Visible to ${count} speakers on stage`;
+      if (listening <= 0) return SHARE_MESSAGES.stageVisibleSpeakers(count);
       return sfu
-        ? `Visible to ${count} on stage · ${listening} listening via SFU`
-        : `Visible to ${count} on stage · ${listening} listening (chat only)`;
+        ? SHARE_MESSAGES.stageVisibleSfu(count, listening)
+        : SHARE_MESSAGES.stageVisibleChatOnly(count, listening);
     };
     // Local sharer preview: everyone else in the same voice scope who can see it.
     if (st.shareLive && meId) {

@@ -21,6 +21,12 @@ import { STATUS_BRIDGE } from "../status-bridge";
 import { TOAST_BRIDGE } from "../toast-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { installPushToTalk, type PushToTalkMedia } from "../../ptt";
+import {
+  MINI_MODE_ERRORS,
+  MINI_MODE_LABELS,
+  MINI_MODE_LOGS,
+  MINI_MODE_STATUS,
+} from "./mini-mode-messages";
 
 const MINI_WIDTH = 320;
 const MINI_HEIGHT = 220;
@@ -129,16 +135,14 @@ export class MiniModeService {
       if ((phase === "offline" || phase === "replaced") && (this.pipWindow || this.opening)) {
         this.closeWindow({
           notice:
-            phase === "replaced"
-              ? "Mini mode closed — open elsewhere"
-              : "Mini mode closed — connection lost",
+            phase === "replaced" ? MINI_MODE_STATUS.closedReplaced : MINI_MODE_STATUS.closedOffline,
         });
       }
     });
     // Presenter PiP and Mini mode are mutually exclusive.
     effect(() => {
       if (this.presenter.pipActive() && (this.pipWindow || this.opening)) {
-        this.closeWindow({ notice: "Mini mode closed for Presenter PiP" });
+        this.closeWindow({ notice: MINI_MODE_STATUS.closedForPresenter });
       }
     });
   }
@@ -167,7 +171,7 @@ export class MiniModeService {
           // browser may already have closed video PiP
         }
         this.presenter.setPipActive(false);
-        this.toast.show("Presenter PiP closed — Mini mode is opening", undefined);
+        this.toast.show(MINI_MODE_STATUS.presenterClosedOpening, undefined);
       }
       const api = (window as unknown as WindowWithDocumentPip).documentPictureInPicture;
       if (!api) return;
@@ -177,9 +181,9 @@ export class MiniModeService {
       } catch (err) {
         if (epoch !== this.openEpoch) return;
         const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-        console.warn("[mini-mode] window request rejected", { error: detail });
-        this.bridge.setError("Couldn't open Mini mode — check browser permissions and try again.");
-        this.toast.show("Couldn't open Mini mode — try again", undefined);
+        console.warn(MINI_MODE_LOGS.windowRequestRejected, { error: detail });
+        this.bridge.setError(MINI_MODE_ERRORS.openRequestFailed);
+        this.toast.show(MINI_MODE_ERRORS.openToastFailed, undefined);
         return;
       }
       if (
@@ -220,9 +224,9 @@ export class MiniModeService {
         mod = await import("./mini-mode.component");
       } catch (err) {
         if (epoch !== this.openEpoch) return;
-        console.error("[mini-mode] lazy load failed", err);
+        console.error(MINI_MODE_LOGS.lazyLoadFailed, err);
         this.closeWindow();
-        this.toast.show("Couldn't load Mini mode — try again", undefined);
+        this.toast.show(MINI_MODE_ERRORS.loadToastFailed, undefined);
         return;
       }
       if (
@@ -260,7 +264,7 @@ export class MiniModeService {
   private prepareDocument(win: Window): void {
     const doc = win.document;
     doc.documentElement.lang = "en";
-    doc.title = "vOffice mini mode";
+    doc.title = MINI_MODE_LABELS.documentTitle;
     doc.documentElement.dataset["theme"] = "glass";
     const head = doc.head;
     const ensureMeta = (name: string, content: string): void => {
@@ -351,8 +355,11 @@ export class MiniModeService {
         globalThis as { MediaMetadata?: new (init: MediaMetadataInit) => MediaMetadata }
       ).MediaMetadata;
       ms.metadata = Metadata
-        ? new Metadata({ title: "vOffice", artist: "Mini mode" })
-        : ({ title: "vOffice", artist: "Mini mode" } as MediaMetadata);
+        ? new Metadata({ title: MINI_MODE_LABELS.mediaTitle, artist: MINI_MODE_LABELS.mediaArtist })
+        : ({
+            title: MINI_MODE_LABELS.mediaTitle,
+            artist: MINI_MODE_LABELS.mediaArtist,
+          } as MediaMetadata);
     } catch {
       // metadata assignment unsupported
     }

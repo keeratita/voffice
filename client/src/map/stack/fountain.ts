@@ -3,7 +3,7 @@
 //
 // The masonry body is an ordinary ground prop (one static voxel volume merged
 // into the composed map's prop z-buffer); the translucent-looking water motion
-// is a sparse hard-alpha overlay stepped by the Phaser office scene. Both share
+// is a sparse hard-alpha overlay stepped by the Canvas2D office scene. Both share
 // the same projection constants so animated ripples line up with the carved
 // bowls exactly.
 
@@ -18,7 +18,7 @@ export const FOUNTAIN_FOOTPRINT = { w: 92, h: 68 } as const;
 const CX = (FOUNTAIN_ENVELOPE.w - 1) / 2;
 const CY = (FOUNTAIN_ENVELOPE.l - 1) / 2;
 
-/* -------------------------- voxel body builders -------------------------- */
+// Voxel body builders.
 
 /** Inclusive integer voxel span around a half-voxel centre for a half-width. */
 function span(center: number, half: number): [number, number] | null {
@@ -238,14 +238,14 @@ function dressRimTop(
  */
 export function fountainVolume(): BuiltVolume {
   return model(FOUNTAIN_ENVELOPE.w, FOUNTAIN_ENVELOPE.l, FOUNTAIN_ENVELOPE.h, (b) => {
-    /* ----------------------- stepped octagonal plinth -------------------- */
+    // Stepped octagonal plinth.
     fillOctagon(b, 45.5, 33.5, 17, 0, 2, "sandFront");
     // Thin contact shadow lip under the bottom step.
     fillOctagonRing(b, 45.5, 33.5, 17, 44.0, 32.3, 16.4, 0, 0, "metalDark");
     fillOctagon(b, 42.5, 30.5, 16, 3, 3, "metal"); // lowered step tread
     fillOctagon(b, 41.5, 29.5, 15, 4, 4, "sandFront");
 
-    /* ---------------------------- main basin ----------------------------- */
+    // Main basin.
     const basinOuterRx = 38.5;
     const basinOuterRy = 27.5;
     const basinOuterChamfer = 14;
@@ -263,7 +263,7 @@ export function fountainVolume(): BuiltVolume {
     // Recessed pool bed (water top z=11, two voxel layers below the coping).
     fillPoolOctagon(b, basinInnerRx, basinInnerRy, basinInnerChamfer, 11, 5);
 
-    /* ---------------------- lower pedestal and stem ---------------------- */
+    // Lower pedestal and stem.
     fillEllipse(b, 9.5, 7.5, 9, 13, "sandFront");
     fillEllipse(b, 8.5, 6.5, 9, 12, "sand");
     fillEllipse(b, 7.0, 5.4, 14, 16, "sand");
@@ -276,7 +276,7 @@ export function fountainVolume(): BuiltVolume {
     fillEllipse(b, 6.0, 4.8, 20, 20, "brass");
     fillEllipse(b, 6.8, 5.4, 21, 23, "sand");
 
-    /* ----------------------------- mid bowl ------------------------------ */
+    // Mid bowl.
     const midOuterRx = 19.5;
     const midOuterRy = 13.5;
     const midInnerRx = 14.5;
@@ -294,7 +294,7 @@ export function fountainVolume(): BuiltVolume {
     fillPool(b, midInnerRx, midInnerRy, midWaterZ, 2, "bowl");
     dressRimTop(b, midOuterRx, midOuterRy, midInnerRx, midInnerRy, midRimZ, 14);
 
-    /* --------------------------- upper pedestal -------------------------- */
+    // Upper pedestal.
     fillEllipse(b, 5.4, 4.2, 29, 31, "sand");
     fillEllipse(b, 4.2, 3.3, 30, 38, "sandFront");
     box(b, 44, 36, 31, 47, 36, 37, "board");
@@ -303,7 +303,7 @@ export function fountainVolume(): BuiltVolume {
     fillEllipse(b, 6.5, 5.0, 37, 38, "sand");
     fillEllipse(b, 8.6, 6.6, 39, 39, "sandFront");
 
-    /* ----------------------------- top bowl ------------------------------ */
+    // Top bowl.
     const topOuterRx = 13.0;
     const topOuterRy = 9.5;
     const topInnerRx = 9.5;
@@ -319,7 +319,7 @@ export function fountainVolume(): BuiltVolume {
     fillPool(b, topInnerRx, topInnerRy, topWaterZ, 2, "bowl");
     dressRimTop(b, topOuterRx, topOuterRy, topInnerRx, topInnerRy, topRimZ, 12);
 
-    /* ------------------------------- finial ------------------------------ */
+    // Finial.
     fillEllipse(b, 2.6, 2.0, 44, 46, "sand");
     fillEllipse(b, 3.1, 2.4, 47, 48, "board");
     fillEllipse(b, 2.2, 1.7, 49, 49, "sandFront");
@@ -365,7 +365,7 @@ function fillPoolOctagon(
   );
 }
 
-/* --------------------------- animated overlay ---------------------------- */
+// Animated overlay.
 
 /** Hard-alpha canvas sprite dimensions for one shared waterfall frame. */
 export const FOUNTAIN_WATER_FRAME = { w: 100, h: 104, anchorX: 50, anchorY: 76 } as const;

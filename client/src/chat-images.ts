@@ -2,7 +2,8 @@
 // downscale/re-encode it inside the client to the bounded upload envelope, POST
 // it to /attachments, and expose the canonical authenticated image URL.
 
-import { parseAttachmentWire } from "./messages";
+import { CHAT_ERRORS, parseAttachmentWire } from "./messages";
+import { CHAT_IMAGE_ERRORS } from "./connectionMessages";
 import { LIMITS, type AttachmentWire } from "./wire";
 import { fetchWithTimeout, isAbortError } from "./boundedFetch";
 
@@ -46,19 +47,13 @@ export function imageMimeFor(file: { type?: string; name?: string }): PreparedIm
 /** Pre-flight validation copy; throws ChatImageError with a user-facing message. */
 export function validateChatImage(file: { type?: string; name?: string; size: number }): void {
   if (typeof file.size === "number" && file.size <= 0) {
-    throw new ChatImageError("attachment_invalid", "That file is empty — pick another image");
+    throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.fileEmpty);
   }
   if (!imageMimeFor(file)) {
-    throw new ChatImageError(
-      "attachment_invalid",
-      "Only PNG, JPEG, or WebP images can be shared"
-    );
+    throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.unsupportedType);
   }
   if (typeof file.size === "number" && file.size > RAW_MAX_BYTES) {
-    throw new ChatImageError(
-      "attachment_too_large",
-      "That image is too large to prepare — choose one under 16 MB"
-    );
+    throw new ChatImageError("attachment_too_large", CHAT_IMAGE_ERRORS.tooLargeToPrepare);
   }
 }
 
@@ -96,7 +91,7 @@ async function decodeImage(
   }
   const ImageCtor = (globalThis as { Image?: typeof Image }).Image;
   if (typeof ImageCtor !== "function" || typeof URL.createObjectURL !== "function") {
-    throw new ChatImageError("attachment_invalid", "This browser cannot read that image");
+    throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.browserCannotRead);
   }
   const url = URL.createObjectURL(blob);
   try {
@@ -115,7 +110,7 @@ async function decodeImage(
       },
     };
   } catch {
-    throw new ChatImageError("attachment_invalid", "That image couldn't be read — try another");
+    throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.unreadableImage);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -132,7 +127,7 @@ export async function prepareChatImage(file: File): Promise<PreparedImage> {
   const decoded = await decodeImage(file);
   try {
     if (decoded.width <= 0 || decoded.height <= 0) {
-      throw new ChatImageError("attachment_invalid", "That image couldn't be read — try another");
+      throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.unreadableImage);
     }
     const maxEdge = LIMITS.attachmentClientMaxEdge;
     const largest = Math.max(decoded.width, decoded.height);
@@ -152,7 +147,7 @@ export async function prepareChatImage(file: File): Promise<PreparedImage> {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      throw new ChatImageError("attachment_invalid", "This browser cannot prepare that image");
+      throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.browserCannotPrepare);
     }
     let scale = Math.min(1, maxEdge / largest);
     for (let round = 0; round < 3; round++) {
@@ -176,10 +171,7 @@ export async function prepareChatImage(file: File): Promise<PreparedImage> {
       }
       scale *= 0.72;
     }
-    throw new ChatImageError(
-      "attachment_too_large",
-      "That image is still too large after shrinking — try a smaller one"
-    );
+    throw new ChatImageError("attachment_too_large", CHAT_IMAGE_ERRORS.tooLargeAfterShrinking);
   } finally {
     decoded.close();
   }
@@ -226,33 +218,31 @@ export async function uploadChatAttachment(
     const timedOut = isAbortError(err);
     throw new ChatImageError(
       "unavailable",
-      timedOut
-        ? "Image upload timed out — try again"
-        : "Image upload failed — check your connection"
+      timedOut ? CHAT_IMAGE_ERRORS.uploadTimedOut : CHAT_IMAGE_ERRORS.uploadNetworkFailed
     );
   }
   if (!response.ok) {
     const code = typeof json?.error === "string" ? json.error : "";
     const message = typeof json?.message === "string" ? json.message : "";
     if (response.status === 413 || code === "attachment_too_large") {
-      throw new ChatImageError("attachment_too_large", "That image exceeds the 1 MB upload limit");
+      throw new ChatImageError("attachment_too_large", CHAT_IMAGE_ERRORS.exceedsUploadLimit);
     }
     if (code === "attachment_storage_full" || response.status === 507) {
       throw new ChatImageError(
         "attachment_storage_full",
-        message || "Image storage is full — try again later"
+        message || CHAT_ERRORS.attachmentStorageFull
       );
     }
     if (code === "rate_limited" || response.status === 429) {
-      throw new ChatImageError("rate_limited", "Slow down — try attaching again in a moment");
+      throw new ChatImageError("rate_limited", CHAT_IMAGE_ERRORS.rateLimited);
     }
     if (code === "attachment_invalid" || response.status === 422) {
-      throw new ChatImageError("attachment_invalid", message || "That image couldn't be attached");
+      throw new ChatImageError("attachment_invalid", message || CHAT_IMAGE_ERRORS.cannotAttach);
     }
-    throw new ChatImageError("unavailable", "Image upload failed — try again");
+    throw new ChatImageError("unavailable", CHAT_IMAGE_ERRORS.uploadFailed);
   }
   const wire = parseAttachmentWire(json);
-  if (!wire) throw new ChatImageError("attachment_invalid", "The upload response was invalid");
+  if (!wire) throw new ChatImageError("attachment_invalid", CHAT_IMAGE_ERRORS.invalidUploadResponse);
   return wire;
 }
 

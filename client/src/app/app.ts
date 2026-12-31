@@ -26,12 +26,11 @@ import { SessionService } from "./services/session.service";
 import { ToastsComponent } from "./toasts/toasts.component";
 import { VirtualDpadComponent } from "./virtual-dpad/virtual-dpad.component";
 import { resetTokenFromLocation } from "./reset-link";
+import { SHELL_ERRORS } from "./shell-messages";
 import { WorldHostComponent } from "./world-host/world-host.component";
 
-const UNEXPECTED_BOOT_FAILURE_MESSAGE =
-  "Something went wrong while opening the office. Reload to try again.";
-const SESSION_CHECK_FAILURE_MESSAGE =
-  "We couldn't check your sign-in. Check your connection and try again.";
+const UNEXPECTED_BOOT_FAILURE_MESSAGE = SHELL_ERRORS.unexpectedBootFailure;
+const SESSION_CHECK_FAILURE_MESSAGE = SHELL_ERRORS.sessionCheckFailure;
 
 /**
  * Angular application shell. The lobby/auth screen, account modal, chat

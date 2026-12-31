@@ -3,6 +3,7 @@ import type { ConnectionPhase, ConnectionStatus } from "../connection";
 import type { PresenceStatus } from "../presence";
 import { normalizePresenceStatus, sanitizeStatusText } from "../presence";
 import type { OnlineUser } from "./people-directory";
+import { SHELL_LABELS } from "./shell-messages";
 
 export type { OnlineUser } from "./people-directory";
 
@@ -79,18 +80,18 @@ export interface PodOccupantView {
  */
 export class StatusBridge {
   readonly officeVisible = signal(false);
-  readonly regionName = signal("Open floor");
+  readonly regionName = signal<string>(SHELL_LABELS.status.openFloor);
   readonly occupancyCount = signal(0);
   /** null hides the chip; 0 renders ∞; positive values cap the room. */
   readonly occupancyCap = signal<number | null>(null);
-  readonly claimLabel = signal("Claim pod");
+  readonly claimLabel = signal<string>(SHELL_LABELS.status.claimPod);
   readonly claimHidden = signal(true);
   readonly claimLocked = signal(false);
   /** Lock chip (shown while standing inside your own claimed pod). */
   readonly lockVisible = signal(false);
   readonly lockRegion = signal<string | null>(null);
   readonly lockLocked = signal(false);
-  readonly lockLabel = signal("Lock pod");
+  readonly lockLabel = signal<string>(SHELL_LABELS.status.lockPod);
   /** Decorate chip (shown while standing inside your own claimed pod). */
   readonly decorateVisible = signal(false);
   readonly decorateRegion = signal<string | null>(null);
@@ -308,16 +309,16 @@ export class StatusBridge {
 
   resetSession(): void {
     this.officeVisible.set(false);
-    this.regionName.set("Open floor");
+    this.regionName.set(SHELL_LABELS.status.openFloor);
     this.occupancyCount.set(0);
     this.occupancyCap.set(null);
-    this.claimLabel.set("Claim pod");
+    this.claimLabel.set(SHELL_LABELS.status.claimPod);
     this.claimHidden.set(true);
     this.claimLocked.set(false);
     this.lockVisible.set(false);
     this.lockRegion.set(null);
     this.lockLocked.set(false);
-    this.lockLabel.set("Lock pod");
+    this.lockLabel.set(SHELL_LABELS.status.lockPod);
     this.decorateVisible.set(false);
     this.decorateRegion.set(null);
     this.knockTarget.set(null);

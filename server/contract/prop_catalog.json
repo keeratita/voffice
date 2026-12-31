@@ -264,7 +264,7 @@
     "seats": [
       {
         "suffix": "seat",
-        "label": "a caf\u00e9 stool",
+        "label": "a café stool",
         "category": "stool",
         "dx": 0,
         "dy": 0,
@@ -708,7 +708,7 @@
     "seats": [
       {
         "suffix": "seat",
-        "label": "a caf\u00e9 stool",
+        "label": "a café stool",
         "category": "stool",
         "dx": 0,
         "dy": 0,
@@ -1352,6 +1352,366 @@
     "footprint": {
       "w": 44,
       "h": 24
+    }
+  },
+  "christmas_tree": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 30,
+      "h": 26
+    }
+  },
+  "gift_stack": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 22,
+      "h": 18
+    }
+  },
+  "snowman_plush": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 20,
+      "h": 18
+    }
+  },
+  "fireplace_faux": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 44,
+      "h": 18
+    }
+  },
+  "nutcracker": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 14,
+      "h": 14
+    }
+  },
+  "christmas_wreath": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 24,
+      "h": 24
+    }
+  },
+  "stocking_row": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 36,
+      "h": 22
+    }
+  },
+  "fairy_garland_xmas": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 48,
+      "h": 18
+    }
+  },
+  "snow_globe": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "gingerbread_house": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 10
+    }
+  },
+  "hot_cocoa_mug": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "mini_christmas_tree": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "jack_o_lantern_floor": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 20
+    }
+  },
+  "cauldron": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 22,
+      "h": 20
+    }
+  },
+  "ghost_lamp": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 16
+    }
+  },
+  "scarecrow_stand": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 22,
+      "h": 18
+    }
+  },
+  "tombstone_prop": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 12
+    }
+  },
+  "bat_garland": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 44,
+      "h": 18
+    }
+  },
+  "spooky_frame": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 28,
+      "h": 24
+    }
+  },
+  "cobweb_corner": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 24,
+      "h": 24
+    }
+  },
+  "mini_pumpkin": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "potion_bottle": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "skull_candle": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "candy_bowl": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "mandarin_tree": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 20
+    }
+  },
+  "blossom_tree": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 26,
+      "h": 22
+    }
+  },
+  "cny_floor_lantern": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 16
+    }
+  },
+  "lion_head_stand": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 20
+    }
+  },
+  "fortune_scroll_stand": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 38,
+      "h": 12
+    }
+  },
+  "cny_lantern_row": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 38,
+      "h": 24
+    }
+  },
+  "fai_chun_couplet": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 20,
+      "h": 28
+    }
+  },
+  "fan_wall_art": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 32,
+      "h": 20
+    }
+  },
+  "red_envelope_stack": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "orange_bowl": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "lucky_cat": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "incense_burner": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "paper_lantern_lamp": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 16
+    }
+  },
+  "tea_floor_table": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 40,
+      "h": 24
+    }
+  },
+  "plushie_mascot": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 16,
+      "h": 16
+    }
+  },
+  "string_lights": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 48,
+      "h": 16
+    }
+  },
+  "pennant_banner": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 44,
+      "h": 16
+    }
+  },
+  "hanging_vine_planter": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 22,
+      "h": 26
+    }
+  },
+  "cozy_neon_sign": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 32,
+      "h": 18
+    }
+  },
+  "candle_trio": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "terrarium_jar": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
     }
   }
 }

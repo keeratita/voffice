@@ -21,6 +21,10 @@ import {
   stepSitGlide,
   type MotionEnvironment,
 } from "../src/interaction";
+import {
+  CUSTOMIZER_PREVIEW_DIRECTIONS,
+  CUSTOMIZER_TABS,
+} from "../src/app/customizer/customizer-model";
 import { buildSeatRegistry } from "../src/map/stack";
 import type { LayoutFixtures } from "../src/map/stack/layoutFixtures";
 
@@ -313,8 +317,8 @@ describe("main-client interaction markup + target/accessibility checks", () => {
     expect(CUSTOMIZER_HTML).toContain('role="tabpanel"');
     expect(CUSTOMIZER_HTML).toContain('[attr.aria-selected]');
     expect(CUSTOMIZER_HTML).toContain('[tabIndex]="activeTab() === tab.id ? 0 : -1"');
-    expect(CUSTOMIZER_MODEL_TS).toContain('label: "Preset"');
-    expect(CUSTOMIZER_MODEL_TS).toContain('label: "Hat"');
+    expect(CUSTOMIZER_TABS.find((t) => t.id === "preset")?.label).toBe("Preset");
+    expect(CUSTOMIZER_TABS.find((t) => t.id === "hat")?.label).toBe("Hat");
     // Removed hue/name-tag slider and facing flip controls.
     for (const dead of ["charHueSlider", "charHueSwatch", "charStyleSelect", "previewDirLabel", 'id="prevDir"', 'id="nextDir"']) {
       expect(CUSTOMIZER_HTML).not.toContain(dead);
@@ -325,10 +329,12 @@ describe("main-client interaction markup + target/accessibility checks", () => {
       /class="preview-canvas"[\s\S]*?width="96"[\s\S]*?height="112"[\s\S]*?role="img"/
     );
     expect(CUSTOMIZER_HTML).toContain("'Live Character preview'");
-    expect(CUSTOMIZER_MODEL_TS).toContain('label: "Front", canvasId: "customizerPreview"');
-    expect(CUSTOMIZER_MODEL_TS).toContain('label: "Back", canvasId: "customizerPreviewBack"');
-    expect(CUSTOMIZER_MODEL_TS).toContain('label: "Right", canvasId: "customizerPreviewRight"');
-    expect(CUSTOMIZER_MODEL_TS).toContain('label: "Left", canvasId: "customizerPreviewLeft"');
+    expect(CUSTOMIZER_PREVIEW_DIRECTIONS.map(({ label, canvasId }) => ({ label, canvasId }))).toEqual([
+      { label: "Front", canvasId: "customizerPreview" },
+      { label: "Back", canvasId: "customizerPreviewBack" },
+      { label: "Right", canvasId: "customizerPreviewRight" },
+      { label: "Left", canvasId: "customizerPreviewLeft" },
+    ]);
     expect(CUSTOMIZER_HTML).toContain("<figcaption>{{ direction.label }}</figcaption>");
     // Self-card action tooltips now live in the Angular self-card component;
     // computed variant copy is covered by its TestBed spec.

@@ -721,7 +721,7 @@ describe("CabinetComponent (Angular signal cabinet + invites)", () => {
     expect(guestRow.textContent).toContain("guest pass");
     expect(guestRow.textContent).toContain("regions: pod1");
 
-    // Keeper-only Tier 1 reset link minting from the People pane.
+    // Keeper-only reset link minting from the People pane.
     bridge.setPeople([{ id: "p1", username: "maya", name: "Maya", hue: "hsl(30,55%,45%)" }]);
     (root().querySelector("#ctabPeople") as HTMLButtonElement).click();
     await settle();

@@ -49,7 +49,7 @@ function addFeet(b: RawVolume, w: number, l: number, top: number, token: StackTo
   box(b, right, far, 0, right + s, far + s, top, token);
 }
 
-/* -------------------------------- pots ----------------------------------- */
+// Pots.
 
 export function addPlantPot(b: RawVolume, w: number, _l: number, _potTop: number, glaze: PotGlaze): void {
   const ramp = POT_RAMPS[glaze];
@@ -274,7 +274,7 @@ export function plantVolume(species: PlantSpecies, glaze: PotGlaze, large: boole
   });
 }
 
-/* -------------------------- variant furniture ---------------------------- */
+// Variant furniture.
 
 export type BookshelfStyle = "library" | "studio" | "pantry" | "games";
 export function bookshelfStyleVolume(style: BookshelfStyle): BuiltVolume {
@@ -616,7 +616,7 @@ export function binFinishVolume(finish: BinFinish): BuiltVolume {
   });
 }
 
-/* --------------------- new catalogue model volumes ----------------------- */
+// Catalogue model volumes.
 
 export function vendingMachineVolume(): BuiltVolume {
   return model(30, 18, 46, (b) => {

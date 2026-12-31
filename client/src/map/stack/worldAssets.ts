@@ -25,6 +25,7 @@ import boardVariantsUrl from "../../assets/baked/world/board_variants.png";
 import signageUrl from "../../assets/baked/world/decals_signage.png";
 import materialsUrl from "../../assets/baked/world/prop_material_patterns.png";
 import { pixelBufferFromRgba, type PixelBuffer, type Rect } from "./raster";
+import { MAP_ASSET_ERRORS } from "../mapMessages";
 
 export const WORLD_IMAGE_URLS = {
   wood: woodUrl,
@@ -234,9 +235,7 @@ export const WALL_ART_CELLS = [...WALL_LIFE_CELLS, ...BOARD_VARIANT_CELLS] as co
 export function requireWorldImage(images: WorldBakedImages, key: WorldImageKey): PixelBuffer {
   const image = images[key];
   if (!image) {
-    throw new Error(
-      `missing baked world image "${key}" (${WORLD_ARTIFACT_IDS[key]}); load it before painting`
-    );
+    throw new Error(MAP_ASSET_ERRORS.missingBakedWorldImage(key, WORLD_ARTIFACT_IDS[key]));
   }
   return image;
 }
@@ -244,7 +243,7 @@ export function requireWorldImage(images: WorldBakedImages, key: WorldImageKey):
 function decodeImageElement(url: string): Promise<PixelBuffer> {
   return new Promise((resolve, reject) => {
     if (typeof Image === "undefined" || typeof document === "undefined") {
-      reject(new Error("browser Image/document unavailable for baked world loading"));
+      reject(new Error(MAP_ASSET_ERRORS.worldImageDomUnavailable));
       return;
     }
     const image = new Image();
@@ -254,7 +253,7 @@ function decodeImageElement(url: string): Promise<PixelBuffer> {
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
         const ctx = canvas.getContext("2d");
-        if (!ctx) throw new Error("2D canvas unavailable for baked world decode");
+        if (!ctx) throw new Error(MAP_ASSET_ERRORS.worldImageCanvasUnavailable);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(image, 0, 0);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -268,7 +267,7 @@ function decodeImageElement(url: string): Promise<PixelBuffer> {
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     };
-    image.onerror = () => reject(new Error(`baked world image failed to load: ${url}`));
+    image.onerror = () => reject(new Error(MAP_ASSET_ERRORS.worldImageLoadFailed(url)));
     image.src = url;
   });
 }
@@ -300,5 +299,5 @@ export function resolveCarpetTheme(theme: string): CarpetTheme {
   if ((CARPET_THEMES as readonly string[]).includes(normalised)) {
     return normalised as CarpetTheme;
   }
-  throw new RangeError(`unknown baked carpet theme "${theme}"`);
+  throw new RangeError(MAP_ASSET_ERRORS.unknownBakedCarpetTheme(theme));
 }

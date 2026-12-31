@@ -34,6 +34,12 @@ import {
   observeHttpRequest,
 } from "../http-resource";
 import { blurFocusWithin, installModalKeyboardFallback, trapModalTabKey } from "../modal-focus";
+import {
+  CABINET_ERRORS,
+  CABINET_LABELS,
+  CABINET_TOASTS,
+  CABINET_VALIDATION,
+} from "./cabinet-messages";
 
 export interface InviteRow {
   id: string;
@@ -130,9 +136,9 @@ const DAYS_RANGE = /^(?:[1-9]|[12][0-9]|30)$/;
 const HOURS_RANGE = /^(?:[1-9]|1[0-9]|2[0-4])$/;
 const USES_RANGE = /^(?:[1-9][0-9]{0,3}|10000)$/;
 export const TIMEOUT_PRESETS = [
-  { seconds: 300, label: "5 min" },
-  { seconds: 900, label: "15 min" },
-  { seconds: 3600, label: "1 hour" },
+  { seconds: 300, label: CABINET_LABELS.timeoutPresets.min5 },
+  { seconds: 900, label: CABINET_LABELS.timeoutPresets.min15 },
+  { seconds: 3600, label: CABINET_LABELS.timeoutPresets.hour1 },
 ] as const;
 const DEFAULT_TIMEOUT_SECONDS = TIMEOUT_PRESETS[0].seconds;
 
@@ -143,28 +149,28 @@ function inviteErrorCopy(error: unknown, fallback: string): string {
   const body = httpErrorBody<{ error?: string; message?: string }>(error);
   switch (body?.error) {
     case "bad_label":
-      return "That label isn't valid — use up to 64 printable characters.";
+      return CABINET_ERRORS.badLabel;
     case "bad_expiry":
-      return "Expiry is out of range — invites use 1–30 days, guest passes 1–24 hours.";
+      return CABINET_ERRORS.badExpiry;
     case "bad_max_uses":
-      return "Uses must be 1–10000.";
+      return CABINET_ERRORS.badMaxUses;
     case "bad_kind":
-      return "Unknown invitation kind.";
+      return CABINET_ERRORS.badKind;
     case "bad_allowed_regions":
-      return "Pick only valid Regions from the office list.";
+      return CABINET_ERRORS.badAllowedRegions;
     case "forbidden":
-      return "Admin action refused";
+      return CABINET_ERRORS.forbidden;
     case "no_account":
-      return "No account with that username.";
+      return CABINET_ERRORS.noAccount;
     case "not_found":
-      return "That invitation is already gone.";
+      return CABINET_ERRORS.notFound;
     default:
       return body?.message ?? fallback;
   }
 }
 
 function firstErrorMessage(errors: readonly { message?: string }[]): string {
-  return errors[0]?.message ?? "Invalid value.";
+  return errors[0]?.message ?? CABINET_VALIDATION.invalidValue;
 }
 
 /**
@@ -196,15 +202,15 @@ export class CabinetComponent {
   readonly inviteModel = signal<InviteModel>({ ...DEFAULT_INVITE_MODEL });
   readonly inviteForm = form(this.inviteModel, (field) => {
     pattern(field.label, CONTROL_CHARACTERS, {
-      message: "Label can't contain control characters.",
+      message: CABINET_VALIDATION.labelControlChars,
     });
-    maxLength(field.label, 64, { message: "Label is too long (max 64 characters)." });
-    required(field.expiryDays, { message: "Expiry is required." });
-    pattern(field.expiryDays, DAYS_RANGE, { message: "Expiry must be 1–30 days." });
-    required(field.expiryHours, { message: "Expiry is required." });
-    pattern(field.expiryHours, HOURS_RANGE, { message: "Guest-pass expiry must be 1–24 hours." });
-    required(field.maxUses, { message: "Uses is required." });
-    pattern(field.maxUses, USES_RANGE, { message: "Uses must be 1–10000." });
+    maxLength(field.label, 64, { message: CABINET_VALIDATION.labelTooLong });
+    required(field.expiryDays, { message: CABINET_VALIDATION.expiryRequired });
+    pattern(field.expiryDays, DAYS_RANGE, { message: CABINET_VALIDATION.expiryDaysRange });
+    required(field.expiryHours, { message: CABINET_VALIDATION.expiryRequired });
+    pattern(field.expiryHours, HOURS_RANGE, { message: CABINET_VALIDATION.expiryHoursRange });
+    required(field.maxUses, { message: CABINET_VALIDATION.usesRequired });
+    pattern(field.maxUses, USES_RANGE, { message: CABINET_VALIDATION.usesRange });
     // Hidden expiry fields must not block submission of the active kind.
     hidden(field.expiryDays, { when: () => this.inviteModel().kind === "guest_pass" });
     hidden(field.expiryHours, { when: () => this.inviteModel().kind !== "guest_pass" });
@@ -317,7 +323,7 @@ export class CabinetComponent {
         this.listError.set(null);
       } else if (this.invitesResource.error()) {
         this.listError.set(
-          inviteErrorCopy(this.invitesResource.error(), "Couldn't load invitations — try again.")
+          inviteErrorCopy(this.invitesResource.error(), CABINET_ERRORS.loadInvitesFailed)
         );
       }
     });
@@ -339,7 +345,7 @@ export class CabinetComponent {
       } else if (this.mapResource.error()) {
         this.regionChoices.set([]);
         this.regionsLoaded.set(false);
-        this.mapError.set("Couldn't load Regions — retry before minting a guest pass.");
+        this.mapError.set(CABINET_ERRORS.loadRegionsFailed);
       }
     });
 
@@ -356,16 +362,16 @@ export class CabinetComponent {
           this.allowedRegions.set([]);
           this.bridge.toast(
             body.kind === "guest_pass"
-              ? "Guest pass minted — copy the link now, it won't be shown again"
-              : "Invitation minted — copy it now, it won't be shown again"
+              ? CABINET_TOASTS.guestPassMinted
+              : CABINET_TOASTS.inviteMinted
           );
           this.invitesResource.reload();
         } else {
-          this.mintError.set("The office didn't return an invitation code — try again.");
+          this.mintError.set(CABINET_ERRORS.mintNoCode);
         }
       },
       onError: (error) => {
-        this.mintError.set(inviteErrorCopy(error, "Couldn't mint the invitation."));
+        this.mintError.set(inviteErrorCopy(error, CABINET_ERRORS.mintFailed));
       },
     });
 
@@ -373,15 +379,15 @@ export class CabinetComponent {
       onValue: (body: RevokeResponse | undefined) => {
         this.revokingId.set(null);
         if (body?.ok) {
-          this.bridge.toast("Invitation revoked");
+          this.bridge.toast(CABINET_TOASTS.inviteRevoked);
           this.invitesResource.reload();
         } else {
-          this.bridge.toast(body?.message ?? "Couldn't revoke the invitation.");
+          this.bridge.toast(body?.message ?? CABINET_ERRORS.revokeFailed);
         }
       },
       onError: (error) => {
         this.revokingId.set(null);
-        this.bridge.toast(inviteErrorCopy(error, "Couldn't revoke the invitation."));
+        this.bridge.toast(inviteErrorCopy(error, CABINET_ERRORS.revokeFailed));
       },
     });
 
@@ -390,13 +396,13 @@ export class CabinetComponent {
         if (body?.ok && body.url) {
           this.resetLink.set(body.url);
           this.resetError.set(null);
-          this.bridge.toast("Reset link minted — share it privately with the member");
+          this.bridge.toast(CABINET_TOASTS.resetLinkMinted);
         } else {
-          this.resetError.set(body?.message ?? "Couldn't mint a reset link.");
+          this.resetError.set(body?.message ?? CABINET_ERRORS.resetLinkFailed);
         }
       },
       onError: (error) => {
-        this.resetError.set(inviteErrorCopy(error, "Couldn't mint a reset link — try again."));
+        this.resetError.set(inviteErrorCopy(error, CABINET_ERRORS.resetLinkRetry));
       },
     });
 
@@ -407,12 +413,12 @@ export class CabinetComponent {
           this.usageError.set(null);
         } else {
           this.usageRows.set([]);
-          this.usageError.set(body?.message ?? "Couldn't load usage history.");
+          this.usageError.set(body?.message ?? CABINET_ERRORS.loadUsageFailed);
         }
       },
       onError: (error) => {
         this.usageRows.set([]);
-        this.usageError.set(inviteErrorCopy(error, "Couldn't load usage history."));
+        this.usageError.set(inviteErrorCopy(error, CABINET_ERRORS.loadUsageFailed));
       },
     });
   }
@@ -597,7 +603,7 @@ export class CabinetComponent {
   onMintSubmit(event: Event): void {
     event.preventDefault();
     if (this.guestKind() && this.regionsBlocked()) {
-      this.mintError.set("Region list is unavailable — retry before minting a guest pass.");
+      this.mintError.set(CABINET_ERRORS.regionsUnavailable);
       return;
     }
     void submit(this.inviteForm, {
@@ -662,11 +668,7 @@ export class CabinetComponent {
     if (!url) return;
     const absolute =
       url.startsWith("/") && typeof location !== "undefined" ? `${location.origin}${url}` : url;
-    this.copyText(
-      absolute,
-      "Reset link copied — share it privately",
-      "Couldn't copy — select the link and copy manually"
-    );
+    this.copyText(absolute, CABINET_TOASTS.resetLinkCopied, CABINET_ERRORS.copyResetLinkFailed);
   }
 
   reloadInvites(): void {
@@ -720,9 +722,9 @@ export class CabinetComponent {
     if (!value) return;
     const okMsg =
       this.mintedKind() === "guest_pass"
-        ? "Guest link copied — share it privately"
-        : "Invitation copied — share it privately";
-    this.copyText(value, okMsg, "Couldn't copy — select the code and copy manually");
+        ? CABINET_TOASTS.guestLinkCopied
+        : CABINET_TOASTS.inviteCopied;
+    this.copyText(value, okMsg, CABINET_ERRORS.copyInviteFailed);
   }
 
   private copyText(value: string, okMsg: string, failMsg: string): void {
@@ -754,19 +756,22 @@ export class CabinetComponent {
   }
 
   inviteMeta(invite: InviteRow): string {
-    const uses = `${invite.uses}/${invite.maxUses === null ? "unlimited" : invite.maxUses} used`;
+    const meta = CABINET_LABELS.inviteMeta;
+    const uses = meta.used(invite.uses, invite.maxUses === null ? meta.unlimited : invite.maxUses);
     const expires =
-      invite.expiresAt === null ? "never expires" : `expires ${this.formatWhen(invite.expiresAt)}`;
-    const kind = invite.kind === "guest_pass" ? "guest pass" : "signup invite";
+      invite.expiresAt === null
+        ? meta.neverExpires
+        : meta.expires(this.formatWhen(invite.expiresAt));
+    const kind = invite.kind === "guest_pass" ? meta.guestPass : meta.signupInvite;
     const regions =
       invite.kind === "guest_pass"
         ? ` · ${
             invite.allowedRegionIds && invite.allowedRegionIds.length > 0
-              ? `regions: ${invite.allowedRegionIds.join(", ")}`
-              : "whole office"
+              ? meta.regions(invite.allowedRegionIds)
+              : meta.wholeOffice
           }`
         : "";
-    return `${kind} · ${this.inviteStatus(invite)} · ${uses} · ${expires}${regions}`;
+    return meta.summary(kind, this.inviteStatus(invite), uses, expires, regions);
   }
 
   canRevoke(invite: InviteRow): boolean {
@@ -774,6 +779,8 @@ export class CabinetComponent {
   }
 
   formatWhen(seconds: number): string {
-    return `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+    return CABINET_LABELS.inviteMeta.utcTimestamp(
+      new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")
+    );
   }
 }

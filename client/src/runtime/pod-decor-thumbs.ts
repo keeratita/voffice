@@ -7,6 +7,7 @@
 
 import type { PodDecorThumbProvider } from "../app/pod-decor/pod-decor-bridge";
 import { paintRug } from "../map/stack/backdrop";
+import { renderSeasonalWallArt } from "../map/stack/podDecorSeasonalWall";
 import type { Facing, LayoutFixtures } from "../map/stack/layoutFixtures";
 import {
   createPixelBuffer,
@@ -91,10 +92,17 @@ export function wallThumb(
   variant: string | undefined,
   images: WorldBakedImages | null
 ): string | null {
-  if (!images || !canRenderCanvas()) return null;
+  if (!canRenderCanvas()) return null;
   const key = `wall:${object}:${variant ?? ""}`;
   const cached = thumbCache.get(key);
   if (cached) return cached;
+  const seasonal = renderSeasonalWallArt(object, variant);
+  if (seasonal) {
+    const url = pixelBufferToDataUrl(seasonal);
+    if (url) thumbCache.set(key, url);
+    return url;
+  }
+  if (!images) return null;
   const resolved = resolveWallArt(object, variant);
   if (!resolved) return null;
   const src = images[resolved.image];

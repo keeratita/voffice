@@ -9,6 +9,7 @@
 
 import type { MapDoc } from "../types";
 import { STACK_SQUASH } from "./volumes";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export type WallOccluderKind = "outer-top" | "room-north" | "room-south";
 
@@ -45,7 +46,7 @@ export function createWallOcclusionMap(
   faces: readonly WallOccluderFace[]
 ): WallOcclusionMap {
   if (faces.length > 255) {
-    throw new RangeError(`too many wall occluder faces for uint8 index: ${faces.length}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.tooManyWallOccluders(faces.length));
   }
   const faceAt = new Uint8Array(width * height);
   for (let i = 0; i < faces.length; i++) {

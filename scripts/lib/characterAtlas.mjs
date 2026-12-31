@@ -199,9 +199,9 @@ export function recolorMapFor(look, customization, basePalette = null) {
   return map;
 }
 
-const SKIRT_BOTTOM_STYLES = new Set([3, 9, 10]);
+const SKIRT_BOTTOM_STYLES = new Set([3, 9, 10, 15]);
 
-/** Canonical structural draw order for a look. Skirt bottoms (3, 9, 10) sit
+/** Canonical structural draw order for a look. Skirt bottoms (3, 9, 10, 15) sit
  * above shoes (covering boot cuffs); other bottoms go legs -> shoes. */
 export function structuralLayerKeys(look) {
   return SKIRT_BOTTOM_STYLES.has(look.bottomStyle ?? 0)

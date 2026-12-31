@@ -1,3 +1,5 @@
+import { SHELL_MEDIA_LOCK } from "./shell-messages";
+
 /**
  * Shared media-gating policy for the self-card, bottom dock and Mini mode.
  * The lock precedence (offline → stage listener → timeout → server mute →
@@ -29,19 +31,17 @@ export function mediaLockReason(input: MediaLockInput): MediaLockReason {
 export function mediaLockTooltip(reason: MediaLockReason, mode: "mic" | "share" = "mic"): string {
   switch (reason) {
     case "offline":
-      return "Reconnecting — controls resume when you're live";
+      return SHELL_MEDIA_LOCK.offline;
     case "stage_listener":
       return mode === "share"
-        ? "Listen-only stage — screen share is off for listeners"
-        : "Listen-only stage — raise your hand to speak";
+        ? SHELL_MEDIA_LOCK.stageListenerShare
+        : SHELL_MEDIA_LOCK.stageListenerMic;
     case "timed_out":
-      return "Timed out — chat and media are locked until the timeout ends";
+      return SHELL_MEDIA_LOCK.timedOut;
     case "server_muted":
-      return "Server-muted — a moderator locked your mic and screen share";
+      return SHELL_MEDIA_LOCK.serverMuted;
     case "not_in_scope":
-      return mode === "share"
-        ? "Screen share locked — step into a region or near someone"
-        : "Microphone locked — step into a region or near someone to talk";
+      return mode === "share" ? SHELL_MEDIA_LOCK.notInScopeShare : SHELL_MEDIA_LOCK.notInScopeMic;
     case null:
       return "";
   }

@@ -1,13 +1,9 @@
-//! Single authoritative server error catalog: validation copy, all wire/HTTP
-//! error codes and every server-emitted error message.
-//!
-//! Change a code or message here and the WS/HTTP surfaces pick it up via the
-//! `ERR_*` / `MSG_*` constants below. Wire code strings remain sourced from
-//! the contract enum; all codes
-//! are listed once in `ALL_WIRE_ERROR_CODES` so drift is test-covered. The
-//! client maps errors by `code` (and only inspects `message` for a handful of
-//! stable protocol discriminators), so code/message pairs are additive wire
-//! contract and must not change casually.
+//! Authoritative server message and error-code catalog: WS/HTTP `ERR_*` and
+//! `MSG_*` wire constants (codes sourced from `WireErrorCode` and checked
+//! against `ALL_WIRE_ERROR_CODES`), plus module-scoped copy for `map_compiler`,
+//! `config`, `redis`, `reset_delivery`, `sfu`, `cli`, `db`, `map`, `accounts`,
+//! and `bookings`. Keep wire code/message pairs additive; clients map by `code`
+//! and inspect a small set of `message` discriminators.
 
 use voffice_contract::{ErrorPayload, WireErrorCode as Code};
 
@@ -31,7 +27,7 @@ pub fn layout_spec_too_large_message(max_bytes: usize) -> String {
     format!("layout spec exceeds {max_bytes} bytes")
 }
 
-// --- validation messages (shown to the user) ----
+// Validation messages (shown to the user).
 pub const MSG_USERNAME_RULES: &str = "username must be 3–15 chars: letters, digits, . _ -";
 pub const MSG_PASSWORD_SHORT: &str = "password too short (min 8 chars)";
 pub const MSG_PASSWORD_LONG: &str = "password too long (max 128 chars)";
@@ -40,8 +36,7 @@ pub const MSG_NAME_REQUIRED: &str = "name required";
 pub const MSG_NAME_TOO_LONG: &str = "name too long (max 15 glyphs)";
 pub const MSG_NAME_CHARS: &str = "name contains characters that aren't allowed";
 
-// --- wire/HTTP error codes (the `error` field — the client maps these) ----
-// Derived from the contract enum: no stringly duplicated list.
+// Wire/HTTP error codes derived from the contract enum (no duplicate strings).
 pub const ERR_INVITE_INVALID: &str = Code::InviteInvalid.as_str();
 pub const ERR_BAD_USERNAME: &str = Code::BadUsername.as_str();
 pub const ERR_BAD_PASSWORD: &str = Code::BadPassword.as_str();
@@ -127,7 +122,7 @@ pub const ERR_UNKNOWN_SESSION: &str = Code::UnknownSession.as_str();
 pub const ERR_UNKNOWN_TARGET: &str = Code::UnknownTarget.as_str();
 pub const ERR_JOIN_REQUIRED: &str = Code::JoinRequired.as_str();
 
-/// Every catalogued code, checked against `WireErrorCode:ALL` in unit tests.
+/// Every catalogued code, checked against `WireErrorCode::ALL` in unit tests.
 pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
     ERR_INVITE_INVALID,
     ERR_BAD_USERNAME,
@@ -215,7 +210,7 @@ pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
     ERR_JOIN_REQUIRED,
 ];
 
-// --- server error messages (WS `message` / HTTP JSON `message`) ----
+// Server error messages (WS `message` / HTTP JSON `message`).
 pub const MSG_ALREADY_ALLOWED: &str = "you're already allowed into this pod";
 pub const MSG_ALREADY_PRESENTING: &str = "you are already sharing";
 pub const MSG_ATTACHMENT_INVALID_EMPTY: &str = "empty image";
@@ -400,6 +395,864 @@ pub const MSG_UNKNOWN_TARGET_REQUESTER: &str = "requester is no longer in your v
 pub const MSG_UNKNOWN_TARGET_SHARE_REQUEST: &str = "no pending share request";
 pub const MSG_UNKNOWN_VERSION: &str = "unsupported protocol version";
 pub const MSG_WORLD_CHAT_DISABLED: &str = "world chat is disabled — use Here or Messages";
+
+/// Diagnostic messages and fallback seat labels emitted by the layout compiler.
+pub mod map_compiler {
+    use std::fmt::Display;
+
+    pub use super::MSG_LAYOUT_SPEC_TOO_LARGE as SPEC_TOO_LARGE;
+
+    pub const SEAT_LABEL_CHAIR: &str = "a chair";
+    pub const SEAT_LABEL_STOOL: &str = "a café stool";
+    pub const SEAT_LABEL_SOFA: &str = "the sofa";
+    pub const SEAT_LABEL_ARMCHAIR: &str = "the armchair";
+
+    pub fn seat_label_default(object: &str) -> String {
+        format!("the {object}")
+    }
+
+    pub fn spec_invalid_json(err: &dyn Display) -> String {
+        format!("layout spec JSON: {err}")
+    }
+
+    pub fn spec_invalid_shape(err: &dyn Display) -> String {
+        format!("layout spec shape: {err}")
+    }
+
+    pub const SPEC_SCHEMA: &str = "layout spec must declare schema voffice-layout/3";
+    pub const SPEC_SIZE: &str = "layout spec size must be finite within 1..8192 px";
+    pub const SPEC_WALL_THICKNESS: &str = "wallThickness must be finite in (0, 64]";
+    pub const PORTALS_RESERVED: &str = "portals are reserved until multi-map support ships";
+    pub const ROOMS_COUNT: &str = "layout must contain 1..512 rooms";
+    pub const SPEC_FRAME: &str = "frame must have margin >= 0 and thickness > 0";
+    pub const BAR_INVALID: &str = "outer/interior bars must be finite positive rects";
+
+    pub fn room_id(index: usize) -> String {
+        format!("room #{index}: id must be snake_case <=64 bytes")
+    }
+
+    pub fn room_id_duplicate(id: &str) -> String {
+        format!("duplicate room id {id}")
+    }
+
+    pub fn room_kind(id: &str, kind: &str) -> String {
+        format!("room {id}: unknown kind {kind}")
+    }
+
+    pub fn room_bounds(id: &str) -> String {
+        format!("room {id} escapes inner bounds or has invalid size")
+    }
+
+    pub fn door_side(room_id: &str, index: usize, side: &str) -> String {
+        format!("room {room_id} door #{index}: bad side {side}")
+    }
+
+    pub fn door_width(room_id: &str, index: usize) -> String {
+        format!("room {room_id} door #{index}: width must be finite >=48 and offset finite")
+    }
+
+    pub fn door_width_connecting(room_id: &str, index: usize) -> String {
+        format!("room {room_id} door #{index}: connecting door must be >=64px")
+    }
+
+    pub const OPEN_REGIONS_COUNT: &str = "too many open regions";
+
+    pub fn region_id(id: &str) -> String {
+        format!("open region {id}: id must be snake_case")
+    }
+
+    pub fn region_id_pod(id: &str) -> String {
+        format!("open region {id}: reserved pod prefix")
+    }
+
+    pub fn region_id_duplicate(id: &str) -> String {
+        format!("duplicate region id {id}")
+    }
+
+    pub fn region_bounds(id: &str) -> String {
+        format!("open region {id} has invalid bounds")
+    }
+
+    pub fn regions_overlap(a_id: &str, b_id: &str) -> String {
+        format!("regions overlap: {a_id} vs {b_id}")
+    }
+
+    pub fn actor_id(id: &str) -> String {
+        format!("actor {id} has invalid id")
+    }
+
+    pub fn actor_id_duplicate(id: &str) -> String {
+        format!("duplicate actor {id}")
+    }
+
+    pub fn actor_position_finite(id: &str) -> String {
+        format!("actor {id} needs finite x,y")
+    }
+
+    pub fn actor_facing(id: &str) -> String {
+        format!("actor {id}: invalid facing")
+    }
+
+    pub fn prop_id(id: &str) -> String {
+        format!("prop has invalid id {id:?}")
+    }
+
+    pub fn prop_id_duplicate(id: &str) -> String {
+        format!("duplicate prop id {id}")
+    }
+
+    pub fn prop_object(id: &str, object: &str) -> String {
+        format!("prop {id}: unknown object {object}")
+    }
+
+    pub fn actor_position_missing(id: &str) -> String {
+        format!("actor {id} needs x,y")
+    }
+
+    pub fn prop_facing(id: &str) -> String {
+        format!("prop {id}: facing must be north/south/east/west")
+    }
+
+    pub fn prop_accent(id: &str, accent: &str) -> String {
+        format!("prop {id}: invalid accent {accent}")
+    }
+
+    pub fn prop_ground_no_footprint(id: &str) -> String {
+        format!("prop {id}: ground object has no footprint")
+    }
+
+    pub fn prop_ground_footprint_invalid(id: &str) -> String {
+        format!("prop {id}: ground footprint invalid")
+    }
+
+    pub fn prop_ground_needs_position(id: &str) -> String {
+        format!("prop {id}: ground prop needs x,y")
+    }
+
+    pub fn prop_ground_needs_finite_position(id: &str) -> String {
+        format!("prop {id}: ground prop needs finite x,y")
+    }
+
+    pub fn seat_duplicate(id: &str) -> String {
+        format!("duplicate seat id {id}")
+    }
+
+    pub fn seat_surface(prop_id: &str) -> String {
+        format!("prop {prop_id}: invalid seatSurface")
+    }
+
+    pub fn tabletop_requires_on(id: &str) -> String {
+        format!("prop {id}: tabletop requires 'on'")
+    }
+
+    pub fn tabletop_support_not_found(id: &str, support_id: &str) -> String {
+        format!("prop {id}: tabletop support {support_id} not found")
+    }
+
+    pub fn tabletop_support_not_ground(id: &str, support_id: &str) -> String {
+        format!("prop {id}: support {support_id} is not ground")
+    }
+
+    pub fn prop_tabletop_no_footprint(id: &str) -> String {
+        format!("prop {id}: tabletop object has no footprint")
+    }
+
+    pub fn prop_tabletop_footprint_invalid(id: &str) -> String {
+        format!("prop {id}: tabletop footprint invalid")
+    }
+
+    pub fn tabletop_outside_support(id: &str, support_id: &str) -> String {
+        format!("prop {id}: tabletop anchor is outside support {support_id}")
+    }
+
+    pub fn prop_wall_no_footprint(id: &str) -> String {
+        format!("prop {id}: wall object has no footprint")
+    }
+
+    pub fn prop_wall_needs_position(id: &str) -> String {
+        format!("prop {id}: wall prop needs x,y")
+    }
+
+    pub fn prop_wall_needs_finite_position(id: &str) -> String {
+        format!("prop {id}: wall prop needs finite x,y")
+    }
+
+    pub fn prop_surface(id: &str, surface: &str) -> String {
+        format!("prop {id}: unknown surface {surface}")
+    }
+
+    pub fn prop_faces_not_found(id: &str, target: &str) -> String {
+        format!("prop {id}: faces target {target} not found")
+    }
+
+    pub fn prop_faces_plane(id: &str, target: &str) -> String {
+        format!("prop {id} faces {target}, but target is not in its facing half-plane")
+    }
+
+    pub fn ground_props_overlap(a_id: &str, b_id: &str) -> String {
+        format!("ground props overlap: {a_id} vs {b_id}")
+    }
+
+    pub fn wall_segment_invalid(id: &str) -> String {
+        format!("wall {id} has invalid geometry")
+    }
+
+    pub fn floor_bounds(id: &str) -> String {
+        format!("floor zone {id} escapes map bounds")
+    }
+
+    pub const NAV_EMPTY: &str = "nav grid has no walkable cells";
+
+    pub fn nav_disconnected(total_free: usize, reached: usize) -> String {
+        format!("nav grid must be one connected component ({total_free} free, {reached} reachable)")
+    }
+
+    pub fn door_blocked(id: &str, crossing: usize, want: usize) -> String {
+        format!("door {id} has no navigable gap ({crossing} cells; need {want})")
+    }
+
+    pub fn prop_blocks_door(prop_id: &str, door_id: &str) -> String {
+        format!("prop {prop_id} blocks door approach {door_id}")
+    }
+
+    pub fn door_outside_room(door_id: &str, room_id: &str) -> String {
+        format!("door {door_id} outside clearance overlaps room {room_id}")
+    }
+
+    pub const SPAWN_INVALID: &str = "spawn coordinates must be finite";
+    pub const SPAWN_MISSING: &str = "layout spec requires spawn";
+
+    pub fn start_invalid(id: &str) -> String {
+        format!("start {id}: coordinates must be finite")
+    }
+
+    pub fn spawn_blocked(id: &str, x: f64, y: f64) -> String {
+        format!("start {id} is inside collision at ({x}, {y})")
+    }
+
+    pub fn start_not_free(id: &str) -> String {
+        format!("start {id} does not sit in a free nav cell")
+    }
+
+    pub const STARTS_MISSING: &str = "need at least one route start";
+
+    pub fn seat_anchor(id: &str) -> String {
+        format!("seat {id} has non-finite anchors")
+    }
+
+    pub fn seat_blocked(id: &str, x: f64, y: f64) -> String {
+        format!("seat {id} stand point ({x},{y}) is blocked")
+    }
+
+    pub fn seat_outside_nav(id: &str) -> String {
+        format!("seat {id} stand point is outside nav grid")
+    }
+
+    pub fn seat_unreachable(id: &str) -> String {
+        format!("seat {id} unreachable from spawn")
+    }
+
+    pub fn props_count(max_props: usize) -> String {
+        format!("layout exceeds {max_props} props")
+    }
+
+    pub fn wall_outside(id: &str) -> String {
+        format!("wall {id} escapes map bounds")
+    }
+
+    pub fn map_doc_serialize(err: &dyn Display) -> String {
+        format!("map doc serialize: {err}")
+    }
+}
+
+/// Environment configuration display, validation and IO error messages.
+pub mod config {
+    use std::fmt::Display;
+
+    pub fn missing(name: &str) -> String {
+        format!("missing required env var {name}")
+    }
+
+    pub fn data_dir_overlap(detail: &str) -> String {
+        format!("DATA_DIR cannot overlap the served tree: {detail}")
+    }
+
+    pub fn invalid(detail: &str) -> String {
+        format!("invalid configuration: {detail}")
+    }
+
+    pub fn random_secret_io(err: &dyn Display) -> String {
+        format!("SESSION_SECRET: /dev/urandom: {err}")
+    }
+
+    pub fn port_invalid(err: &dyn Display) -> String {
+        format!("PORT invalid: {err}")
+    }
+
+    pub fn origin_invalid(err: &dyn Display) -> String {
+        format!("VOFFICE_ORIGIN invalid: {err}")
+    }
+
+    pub fn data_dir_io(err: &dyn Display) -> String {
+        format!("DATA_DIR: {err}")
+    }
+
+    pub fn data_dir_overlap_detail(data_dir: &dyn Display, served: &dyn Display) -> String {
+        format!("{data_dir} overlaps served tree {served}")
+    }
+
+    pub fn path_io(path: &dyn Display, err: &dyn Display) -> String {
+        format!("{path}: {err}")
+    }
+
+    pub fn legacy_env_alias_entry(legacy: &str, canonical: &str) -> String {
+        format!("{legacy} (use {canonical})")
+    }
+
+    pub fn legacy_env_aliases(found: &str) -> String {
+        format!(
+            "legacy persistence environment variable(s) are no longer accepted: {found}; rename to the canonical VOFFICE_* names and unset the old variables"
+        )
+    }
+
+    pub const REDIS_SESSION_SECRET_REQUIRED: &str =
+        "VOFFICE_REDIS_URL requires an explicit SESSION_SECRET (32+ bytes; generate with `openssl rand -hex 32`); the per-boot random log-mask fallback cannot sign a shared cache";
+    pub const REDIS_SESSION_SECRET_WEAK: &str =
+        "SESSION_SECRET with VOFFICE_REDIS_URL must be a non-placeholder value of at least 32 bytes (generate with `openssl rand -hex 32`)";
+    pub const REDIS_NOT_PRIMARY_BACKEND: &str =
+        "Redis is the optional cache/coordinator (VOFFICE_REDIS_URL), not a primary relational backend; choose sqlite, postgres, or mysql for VOFFICE_DB_BACKEND";
+    pub const DB_BACKEND_INFER_FAILED: &str =
+        "cannot infer database backend from VOFFICE_DB_URL scheme; set VOFFICE_DB_BACKEND explicitly";
+
+    pub fn db_url_scheme_mismatch(backend: &dyn Display) -> String {
+        format!("VOFFICE_DB_URL scheme does not match backend {backend}")
+    }
+
+    pub fn db_backend_requires_url(backend: &dyn Display) -> String {
+        format!("backend {backend} requires VOFFICE_DB_URL")
+    }
+
+    pub fn redis_config(err: &dyn Display) -> String {
+        format!("Redis configuration: {err}")
+    }
+
+    pub fn chmod_data_dir(err: &dyn Display) -> String {
+        format!("chmod DATA_DIR: {err}")
+    }
+}
+
+/// Optional Redis settings, endpoint, RESP2 and client error messages.
+pub mod redis {
+    use std::fmt::{Debug, Display};
+
+    pub const URL_EMPTY: &str = "Redis URL cannot be empty";
+    pub const URL_INVALID: &str = "invalid Redis URL";
+
+    pub fn url_scheme_unsupported(scheme: &str) -> String {
+        format!(
+            "Redis URL must use redis:// (got scheme {scheme:?}); rediss:// TLS is not supported"
+        )
+    }
+
+    pub const URL_NEEDS_HOST: &str = "Redis URL needs a host";
+    pub const URL_QUERY_OR_FRAGMENT: &str =
+        "Redis URL query or fragment parameters are not supported";
+    pub const URL_DB_PATH_INVALID: &str = "Redis URL database path must be a non-negative integer";
+    pub const KEY_PREFIX_TOO_LONG: &str = "VOFFICE_REDIS_KEY_PREFIX is too long (max 128 bytes)";
+    pub const URL_SCHEME_REDIS: &str = "Redis URL must use redis://";
+    pub const PORT_ZERO: &str = "Redis port cannot be 0";
+    pub const DB_PATH_INVALID: &str = "Redis database path must be a non-negative integer";
+    pub const DB_PATH_NEGATIVE: &str = "Redis database path must be non-negative";
+    pub const URL_QUERY_UNSUPPORTED: &str = "Redis URL query parameters are not supported";
+    pub const URL_PERCENT_ESCAPE: &str = "invalid percent escape in Redis URL";
+    pub const CREDENTIALS_UTF8: &str = "Redis credentials must be UTF-8";
+
+    pub fn resolve_error(addr: &str, err: &dyn Display) -> String {
+        format!("resolve {addr}: {err}")
+    }
+
+    pub fn resolve_no_address(addr: &str) -> String {
+        format!("resolve {addr}: no address")
+    }
+
+    pub fn connect_timeout(addr: &str) -> String {
+        format!("connect {addr}: timeout")
+    }
+
+    pub fn connect_addr_error(addr: &dyn Display, err: &dyn Display) -> String {
+        format!("connect {addr}: {err}")
+    }
+
+    pub fn connect_no_address(addr: &str) -> String {
+        format!("connect {addr}: no address")
+    }
+
+    pub fn read_timeout(err: &dyn Display) -> String {
+        format!("read timeout: {err}")
+    }
+
+    pub fn write_timeout(err: &dyn Display) -> String {
+        format!("write timeout: {err}")
+    }
+
+    pub fn nodelay(err: &dyn Display) -> String {
+        format!("nodelay: {err}")
+    }
+
+    pub fn write_error(err: &dyn Display) -> String {
+        format!("write: {err}")
+    }
+
+    pub fn flush_error(err: &dyn Display) -> String {
+        format!("flush: {err}")
+    }
+
+    pub fn op_error(op: &str, err: &str) -> String {
+        format!("{op}: {err}")
+    }
+
+    pub fn op_unexpected_reply(op: &str, reply: &dyn Debug) -> String {
+        format!("{op}: unexpected reply {reply:?}")
+    }
+
+    pub const REPLY_NESTING_TOO_DEEP: &str = "reply nesting too deep";
+    pub const REPLY_LINE_EMPTY: &str = "empty reply line";
+    pub const REPLY_INT_INVALID: &str = "invalid integer reply";
+    pub const REPLY_BULK_LEN_INVALID: &str = "invalid bulk length";
+    pub const REPLY_BULK_TOO_LARGE: &str = "bulk reply too large";
+
+    pub fn read_bulk_error(err: &dyn Display) -> String {
+        format!("read bulk: {err}")
+    }
+
+    pub const REPLY_BULK_MISSING_CRLF: &str = "bulk reply missing CRLF";
+    pub const REPLY_ARRAY_LEN_INVALID: &str = "invalid array length";
+    pub const REPLY_ARRAY_TOO_LARGE: &str = "array reply too large";
+
+    pub fn reply_unknown_prefix(prefix: char) -> String {
+        format!("unknown reply prefix {prefix:?}")
+    }
+
+    pub const REPLY_LINE_TOO_LONG: &str = "reply line too long";
+
+    pub fn read_error(err: &dyn Display) -> String {
+        format!("read: {err}")
+    }
+
+    pub const CONNECTION_CLOSED: &str = "connection closed";
+    pub const REPLY_LINE_UTF8: &str = "reply line is not UTF-8";
+
+    pub fn connect_failed(err: &dyn Display) -> String {
+        format!("redis connect failed: {err}")
+    }
+
+    pub const TEMPORARILY_UNAVAILABLE: &str = "redis temporarily unavailable";
+
+    pub fn client_connect_error(err: &str) -> String {
+        format!("redis connect: {err}")
+    }
+
+    pub fn client_error(err: &str) -> String {
+        format!("redis error: {err}")
+    }
+
+    pub fn client_request_error(err: &str) -> String {
+        format!("redis request: {err}")
+    }
+
+    pub const REQUEST_FAILED_AFTER_RECONNECT: &str = "redis request failed after reconnect";
+
+    pub fn op_unexpected_reply_prefixed(op: &str, reply: &dyn Debug) -> String {
+        format!("redis {op} unexpected reply {reply:?}")
+    }
+
+    pub fn op_error_prefixed(op: &str, err: &str) -> String {
+        format!("redis {op}: {err}")
+    }
+
+    pub const SESSION_CACHE_EPOCHS_MALFORMED: &str = "redis session_cache_epochs malformed reply";
+    pub const SMEMBERS_NON_UTF8: &str = "redis SMEMBERS non-UTF8 member";
+
+    pub fn smembers_unexpected_item(reply: &dyn Debug) -> String {
+        format!("redis SMEMBERS unexpected item {reply:?}")
+    }
+}
+
+/// Password-reset webhook/SMTP delivery error messages and email template.
+pub mod reset_delivery {
+    use std::fmt::Display;
+
+    pub const TIMEOUT: &str = "timeout";
+    pub const NO_CHANNEL: &str = "no delivery channel configured";
+
+    pub fn webhook_request_failed(err: &dyn Display) -> String {
+        format!("webhook request failed: {err}")
+    }
+
+    pub fn webhook_http_status(status: u16) -> String {
+        format!("webhook http {status}")
+    }
+
+    pub fn tls_config_error(err: &dyn Display) -> String {
+        format!("tls config: {err}")
+    }
+
+    pub const TLS_ALREADY_ACTIVE: &str = "tls already active";
+    pub const SMTP_HOST_INVALID: &str = "invalid smtp host";
+
+    pub fn tls_connect_error(err: &dyn Display) -> String {
+        format!("tls: {err}")
+    }
+
+    pub const SMTP_LINE_TOO_LONG: &str = "smtp line too long";
+    pub const SMTP_CONNECTION_CLOSED: &str = "smtp connection closed";
+    pub const SMTP_RESPONSE_MALFORMED: &str = "malformed smtp response";
+    pub const SMTP_CODE_INVALID: &str = "bad smtp code";
+
+    pub fn smtp_rejected(code: u16) -> String {
+        format!("smtp rejected with code {code}")
+    }
+
+    pub fn connect_error(err: &dyn Display) -> String {
+        format!("connect: {err}")
+    }
+
+    pub fn smtp_greeting_code(code: u16) -> String {
+        format!("smtp greeting code {code}")
+    }
+
+    pub fn smtp_data_rejected(code: u16) -> String {
+        format!("smtp data rejected with code {code}")
+    }
+
+    pub const EMAIL_SUBJECT: &str = "vOffice password reset";
+
+    pub fn email_message(from: &str, to: &str, username: &str, reset_url: &str) -> String {
+        format!(
+            "From: {from}\r\nTo: {to}\r\nSubject: {EMAIL_SUBJECT}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello,\r\n\r\nA password reset was requested for the vOffice account \"{username}\".\r\nOpen this link within 15 minutes to choose a new password:\r\n{reset_url}\r\n\r\nIf you did not ask for a reset, you can ignore this message.\r\n"
+        )
+    }
+}
+
+/// Hybrid SFU Room Service client error messages.
+pub mod sfu {
+    pub const CLIENT_UNAVAILABLE: &str = "sfu http client unavailable";
+
+    pub fn room_service_http_status(status: u16) -> String {
+        format!("room service http {status}")
+    }
+}
+
+/// CLI command and boot-time map loader error messages.
+pub mod cli {
+    use std::fmt::Display;
+
+    pub fn stored_map_invalid(map_id: &str, revision: i64, err: &dyn Display) -> String {
+        format!("stored map {map_id} rev {revision} invalid: {err}")
+    }
+
+    pub fn seed_admin_unknown_arg(arg: &str) -> String {
+        format!("seed-admin: unknown argument {arg:?}")
+    }
+
+    pub const SEED_ADMIN_USERNAME_REQUIRED: &str = "seed-admin: --username required";
+    pub const SEED_ADMIN_PASSWORD_REQUIRED: &str = "seed-admin: --password required";
+}
+
+/// Persistence, SQL engine, migration, backup, attachment and import errors.
+pub mod db {
+    use std::fmt::Display;
+
+    pub fn store_load(detail: &str) -> String {
+        format!("store load {detail}")
+    }
+
+    pub fn store_write(detail: &str) -> String {
+        format!("store write {detail}")
+    }
+
+    pub fn store_db(detail: &str) -> String {
+        format!("database {detail}")
+    }
+
+    pub const BACKEND_EMPTY: &str = "database backend cannot be empty";
+
+    pub fn unsupported_backend(other: &str) -> String {
+        format!("unsupported database backend {other:?} (expected sqlite, postgres, or mysql)")
+    }
+
+    pub fn backend_requires_url(backend: &dyn Display) -> String {
+        super::config::db_backend_requires_url(backend)
+    }
+
+    pub const SQLITE_URL_PERCENT_ESCAPE: &str = "sqlite URL has invalid percent escape";
+    pub const SQLITE_URL_NOT_UTF8: &str = "sqlite URL path is not UTF-8";
+    pub const SQLITE_URL_CONTAINS_NUL: &str = "sqlite URL path contains NUL";
+
+    pub fn sqlite_url_scheme(redacted: &str) -> String {
+        format!("sqlite backend URL must start with sqlite:, got {redacted}")
+    }
+
+    pub fn current_dir_error(err: &dyn Display) -> String {
+        format!("current dir: {err}")
+    }
+
+    pub const SQLITE_IN_MEMORY_UNSUPPORTED: &str =
+        "in-memory SQLite is not supported (persistence needs a file)";
+
+    pub fn bind_parameter_error(err: &dyn Display) -> String {
+        format!("bind parameter: {err}")
+    }
+
+    pub fn row_missing_column(idx: usize) -> String {
+        format!("row missing column {idx}")
+    }
+
+    pub fn null_integer_column(idx: usize) -> String {
+        format!("null integer in column {idx}")
+    }
+
+    pub fn invalid_integer_column(idx: usize) -> String {
+        format!("invalid integer in column {idx}")
+    }
+
+    pub fn null_text_column(idx: usize) -> String {
+        format!("null text in column {idx}")
+    }
+
+    pub fn invalid_text_column(idx: usize) -> String {
+        format!("invalid text in column {idx}")
+    }
+
+    pub fn null_blob_column(idx: usize) -> String {
+        format!("null blob in column {idx}")
+    }
+
+    pub fn invalid_blob_column(idx: usize) -> String {
+        format!("invalid blob in column {idx}")
+    }
+
+    pub fn database_acquire_error(err: &dyn Display) -> String {
+        format!("database acquire: {err}")
+    }
+
+    pub const CONNECTION_DISCARDED: &str = "database connection was discarded";
+
+    pub fn database_execute_error(err: &dyn Display) -> String {
+        format!("database execute: {err}")
+    }
+
+    pub fn database_query_error(err: &dyn Display) -> String {
+        format!("database query: {err}")
+    }
+
+    pub const OPERATION_CANCELLED: &str = "database operation cancelled before execution";
+    pub const QUEUE_FULL: &str = "database queue full; try again shortly";
+    pub const WORKER_UNAVAILABLE: &str = "database worker unavailable";
+    pub const RESULT_TYPE_MISMATCH: &str = "internal result type mismatch";
+    pub const STARTUP_TIMED_OUT: &str = "database startup timed out";
+    pub const WORKER_STOPPED_STARTUP: &str = "database worker stopped during startup";
+    pub const QUEUE_WAIT_TIMED_OUT: &str =
+        "database queue wait timed out; operation was not executed";
+    pub const OPERATION_TIMED_OUT: &str = "database operation timed out; outcome is indeterminate";
+    pub const WORKER_STOPPED: &str = "database worker stopped";
+
+    pub fn runtime_error(err: &dyn Display) -> String {
+        format!("database runtime: {err}")
+    }
+
+    pub fn worker_thread_error(err: &dyn Display) -> String {
+        format!("database worker thread: {err}")
+    }
+
+    pub fn connection_url_error(backend: &dyn Display, redacted: &str) -> String {
+        format!("{backend} connection URL: {redacted}")
+    }
+
+    pub fn connect_failed(backend: &dyn Display, err: &dyn Display) -> String {
+        format!("{backend} connect failed: {err}")
+    }
+
+    pub fn read_pool_connect_failed(backend: &dyn Display, err: &dyn Display) -> String {
+        format!("{backend} read pool connect failed: {err}")
+    }
+
+    pub fn data_dir_error(path: &dyn Display, err: &dyn Display) -> String {
+        format!("DATA_DIR {path}: {err}")
+    }
+
+    pub const INJECTED_WRITE_FAILURE: &str = "injected write failure";
+
+    pub fn backup_unsupported(backend: &dyn Display) -> String {
+        format!("backup_to is only supported for the sqlite backend (selected: {backend})")
+    }
+
+    pub fn backup_dir_error(err: &dyn Display) -> String {
+        format!("backup dir: {err}")
+    }
+
+    pub const BACKUP_DEST_NOT_UTF8: &str = "backup destination is not UTF-8";
+
+    pub fn backup_chmod_error(err: &dyn Display) -> String {
+        format!("backup chmod: {err}")
+    }
+
+    pub const INVALID_MODERATOR_GRANT: &str = "invalid moderator grant";
+
+    pub fn migration_lock_timeout_setup(err: &dyn Display) -> String {
+        format!("migration lock timeout setup failed: {err}")
+    }
+
+    pub fn migration_advisory_lock_failed(err: &dyn Display) -> String {
+        format!("migration advisory lock failed: {err}")
+    }
+
+    pub fn migration_lock_error(err: &dyn Display) -> String {
+        format!("migration lock: {err}")
+    }
+
+    pub const MIGRATION_LOCK_BUSY: &str = "migration lock busy (another instance is migrating)";
+
+    pub fn migration_failed(version: i64, err: &dyn Display) -> String {
+        format!("migration {version}: {err}")
+    }
+
+    pub fn migration_record_failed(version: i64, err: &dyn Display) -> String {
+        format!("migration {version} record: {err}")
+    }
+
+    pub fn attachments_dir_error(err: &dyn Display) -> String {
+        format!("attachments dir: {err}")
+    }
+
+    pub fn attachment_create_error(err: &dyn Display) -> String {
+        format!("attachment create: {err}")
+    }
+
+    pub fn attachment_write_error(err: &dyn Display) -> String {
+        format!("attachment write: {err}")
+    }
+
+    pub fn attachment_rename_error(err: &dyn Display) -> String {
+        format!("attachment rename: {err}")
+    }
+
+    pub fn attachment_read_error(err: &dyn Display) -> String {
+        format!("attachment read: {err}")
+    }
+
+    pub fn attachment_write_task_error(err: &dyn Display) -> String {
+        format!("attachment write task: {err}")
+    }
+
+    pub const GUEST_PASS_REDEEM_RACE: &str = "guest pass redemption raced with revocation";
+    pub const GUEST_PASS_REGION_SCOPE_INVALID: &str = "guest pass region scope invalid";
+
+    pub fn backup_file_error(name: &str, err: &dyn Display) -> String {
+        format!("backup {name}: {err}")
+    }
+
+    pub fn path_error(path: &dyn Display, err: &dyn Display) -> String {
+        format!("{path}: {err}")
+    }
+
+    pub fn import_row_error(file: &str, err: &dyn Display) -> String {
+        format!("{file} row: {err}")
+    }
+
+    pub fn import_marker_error(err: &dyn Display) -> String {
+        format!("import marker: {err}")
+    }
+
+    pub fn import_commit_error(err: &dyn Display) -> String {
+        format!("import commit: {err}")
+    }
+}
+
+/// Map loading, golden-fixture parity and geometry audit error messages.
+pub mod map {
+    use std::fmt::Display;
+
+    pub fn load_error(detail: &str) -> String {
+        format!("map load: {detail}")
+    }
+
+    pub fn audit_error(detail: &str) -> String {
+        format!("map audit: {detail}")
+    }
+
+    pub fn load_path_error(path: &dyn Display, err: &dyn Display) -> String {
+        format!("{path}: {err}")
+    }
+
+    pub fn load_not_found(path: &dyn Display) -> String {
+        format!("{path} not found")
+    }
+
+    pub fn golden_schema_mismatch(schema: &str) -> String {
+        format!("golden schema is {schema:?}, expected voffice-geometry-golden/2")
+    }
+
+    pub fn golden_walls_mismatch(actual: usize, expected: usize) -> String {
+        format!("derived {actual} walls do not match the golden fixture ({expected} walls)")
+    }
+
+    pub fn golden_solids_mismatch(actual: usize, expected: usize) -> String {
+        format!(
+            "derived {actual} furniture solids do not match the golden fixture ({expected} solids)"
+        )
+    }
+
+    pub const GOLDEN_NAV_DRIFT: &str = "nav grid drifted from the golden fixture";
+
+    pub fn audit_problem(name: &str, detail: &str) -> String {
+        format!("{name}: {detail}")
+    }
+
+    pub fn audit_open_area_region(region_id: &str) -> String {
+        format!("open-area room must not back a Region ({region_id})")
+    }
+
+    pub fn audit_region_geometry_mismatch(region_id: &str) -> String {
+        format!("{region_id} does not mirror walkable room geometry")
+    }
+
+    pub fn audit_region_missing_room(region_id: &str) -> String {
+        format!("no physical room {region_id} for region")
+    }
+
+    pub fn audit_room_missing_region(room_id: &str) -> String {
+        format!("room {room_id} has no logical Region")
+    }
+
+    pub const AUDIT_REGIONS_OVERLAP: &str = "region rectangles overlap";
+
+    pub fn audit_solid_unblocked(cx: f64, cy: f64) -> String {
+        format!("center ({cx},{cy}) not blocked")
+    }
+}
+
+/// Account-store error display messages.
+pub mod accounts {
+    pub fn load_error(detail: &str) -> String {
+        super::db::store_load(detail)
+    }
+
+    pub const USERNAME_TAKEN: &str = "username taken";
+    pub const INVITE_INVALID: &str = "invite invalid";
+    pub const PASSWORD_HASH_FAILED: &str = "password hashing failed";
+}
+
+/// User-facing desk booking calendar export copy.
+pub mod bookings {
+    pub fn ics_summary(target_id: &str) -> String {
+        format!("Desk booking · {target_id}")
+    }
+
+    pub fn ics_description(owner_name: &str, target_id: &str) -> String {
+        format!("{owner_name} has reserved desk {target_id} in vOffice")
+    }
+}
 
 #[cfg(test)]
 mod tests {

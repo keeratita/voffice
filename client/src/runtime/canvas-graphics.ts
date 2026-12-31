@@ -1,5 +1,5 @@
-// Zero-allocation retained Canvas2D command recorder replacing
-// Phaser.GameObjects.Graphics for the narrow overlay subset used in vOffice:
+// Zero-allocation retained Canvas2D command recorder covering the narrow
+// overlay subset used in vOffice:
 // clear, fillStyle, fillRect, lineStyle, strokeRect, lineBetween.
 
 const OP_FILL_RECT = 1;

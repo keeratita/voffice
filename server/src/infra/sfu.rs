@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use crate::app::sfu::{room_admin_token, SfuConfig};
 use crate::db::now_secs;
+use crate::messages::sfu as msg;
 
 const REVOKE_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -22,7 +23,7 @@ fn shared_client() -> Result<&'static reqwest::Client, String> {
     let _ = CLIENT.set(built);
     CLIENT
         .get()
-        .ok_or_else(|| "sfu http client unavailable".to_string())
+        .ok_or_else(|| msg::CLIENT_UNAVAILABLE.to_string())
 }
 
 /// Immediately revoke one participant via LiveKit Room Service
@@ -46,7 +47,7 @@ pub async fn revoke_participant(cfg: &SfuConfig, room: &str, identity: &str) -> 
     if resp.status().is_success() {
         Ok(())
     } else {
-        Err(format!("room service http {}", resp.status().as_u16()))
+        Err(msg::room_service_http_status(resp.status().as_u16()))
     }
 }
 

@@ -168,7 +168,7 @@ pub async fn ws_handler(
         return (StatusCode::SERVICE_UNAVAILABLE, MSG_HTTP_SERVER_BUSY).into_response();
     };
     // Bound transport frames/messages below Axum's 64 MiB default so an
-    // oversized frame is rejected before it can allocate/parse (SRV-2).
+    // oversized frame is rejected before it can allocate/parse.
     ws.max_message_size(protocol::MAX_FRAME_BYTES)
         .max_frame_size(protocol::MAX_FRAME_BYTES)
         .on_upgrade(move |socket| async move {
@@ -225,11 +225,11 @@ async fn handle_socket(
     let mut ws = socket;
     let space = state.space.clone();
     // Space participants are keyed by the public derived id; the raw cookie
-    // is retained solely for periodic `Store:get` revalidation below.
+    // is retained solely for periodic `Store::get` revalidation below.
     let sid = session.id.clone();
 
-    // --- the first frame must be `join` -----
-    // with a bounded pre-join timeout so idle sockets cannot exhaust caps.
+    // The first frame must be `join`, bounded by a pre-join timeout so idle
+    // sockets cannot exhaust connection caps.
     let first = match tokio::time::timeout(JOIN_TIMEOUT, ws.next()).await {
         Ok(frame) => frame,
         Err(_) => {
@@ -374,7 +374,7 @@ async fn handle_socket(
         "joined the space"
     );
 
-    // --- the pump ---------------------------------------------------------
+    // Session-to-actor pump loop.
     let outbox = attachment.outbox().clone();
     let mut ping = tokio::time::interval(Duration::from_millis(PING_MS));
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -468,6 +468,7 @@ async fn handle_socket(
                                 &data[1..],
                                 remaining.min(protocol::MAX_FRAME_BYTES),
                             );
+                            // Charge produced bytes even on failure to cap work spent on malformed or bomb payloads.
                             record_inflated_work(&mut inflate_window, outcome.produced);
                             match outcome.data {
                                 Some(raw) => {

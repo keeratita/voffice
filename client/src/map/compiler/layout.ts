@@ -25,6 +25,7 @@ import {
 } from "../../contracts/layout-rules.generated.ts";
 import { PROP_CATALOG } from "../../contracts/prop-catalog.generated.ts";
 import { FACING_VEC, FACING_YAW as FACING, deriveSeatAnchor } from "../seatAnchor.ts";
+import { MAP_COMPILER_ERRORS, MAP_LABELS } from "../mapMessages.ts";
 
 export {
   CS,
@@ -575,7 +576,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     ? { west: exterior, east: size.w - exterior, north: exterior, south: size.h - exterior }
     : { west: 0, east: size.w, north: 0, south: size.h };
 
-  // --- rooms ---------------------------------------------------------------
+  // Rooms.
   const rooms = [];
   const regions = [];
   const seenRoomIds = new Set();
@@ -583,7 +584,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   for (const srcRoom of spec.rooms) {
     const { id, kind, x, y, w, h, cap, door, region } = srcRoom;
     if (seenRoomIds.has(id)) {
-      errors.push(`duplicate room id ${id}`);
+      errors.push(MAP_COMPILER_ERRORS.duplicateRoomId(id));
       continue;
     }
     seenRoomIds.add(id);
@@ -597,19 +598,19 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     for (let di = 0; di < rawDoors.length; di++) {
       const d = rawDoors[di] ?? {};
       if (!["north", "south", "east", "west"].includes(d.side)) {
-        errors.push(`room ${id}: bad door side ${d.side}`);
+        errors.push(MAP_COMPILER_ERRORS.roomBadDoorSide(id, d.side));
         continue;
       }
       if (!Number.isFinite(d.width) || d.width < 48) {
-        errors.push(`room ${id}: door width must be >= 48px`);
+        errors.push(MAP_COMPILER_ERRORS.roomDoorWidthMin(id));
         continue;
       }
       if (!Number.isFinite(d.offset ?? 0)) {
-        errors.push(`room ${id}: door offset must be finite`);
+        errors.push(MAP_COMPILER_ERRORS.roomDoorOffsetFinite(id));
         continue;
       }
       if (d.connecting && d.width < 64) {
-        errors.push(`room ${id}: connecting door must be >= 64px`);
+        errors.push(MAP_COMPILER_ERRORS.roomConnectingDoorMin(id));
         continue;
       }
       normalizedDoors.push({
@@ -622,7 +623,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const doorSide = normalizedDoors[0]?.side ?? null;
     const doorW = normalizedDoors[0]?.width ?? 0;
     if (!isCustom && doorSide && !["north", "south", "east", "west"].includes(doorSide)) {
-      errors.push(`room ${id}: bad door side ${doorSide}`);
+      errors.push(MAP_COMPILER_ERRORS.roomBadDoorSide(id, doorSide));
     }
     const openArea = srcRoom.openArea === true;
     const roomOut = {
@@ -683,15 +684,27 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   const counts = countRooms(spec.rooms);
   if (!isCustom) {
     const expectedTotals = spec.programme.totals;
-    require(counts.large === expectedTotals.large, `large room total ${counts.large} !== ${expectedTotals.large}`);
+    require(
+      counts.large === expectedTotals.large,
+      MAP_COMPILER_ERRORS.largeRoomTotal(counts.large, expectedTotals.large)
+    );
     require(
       counts.meeting === expectedTotals.meeting,
-      `small meeting room total ${counts.meeting} !== ${expectedTotals.meeting}`
+      MAP_COMPILER_ERRORS.meetingRoomTotal(counts.meeting, expectedTotals.meeting)
     );
-    require(counts.pod === expectedTotals.pod, `office pod total ${counts.pod} !== ${expectedTotals.pod}`);
-    require(counts.coffee === expectedTotals.coffee, `coffee shop total ${counts.coffee} !== ${expectedTotals.coffee}`);
+    require(
+      counts.pod === expectedTotals.pod,
+      MAP_COMPILER_ERRORS.podRoomTotal(counts.pod, expectedTotals.pod)
+    );
+    require(
+      counts.coffee === expectedTotals.coffee,
+      MAP_COMPILER_ERRORS.coffeeRoomTotal(counts.coffee, expectedTotals.coffee)
+    );
     if (expectedTotals.booth !== undefined) {
-      require(counts.booth === expectedTotals.booth, `booth total ${counts.booth} !== ${expectedTotals.booth}`);
+      require(
+        counts.booth === expectedTotals.booth,
+        MAP_COMPILER_ERRORS.boothRoomTotal(counts.booth, expectedTotals.booth)
+      );
     }
   }
 
@@ -699,47 +712,49 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   const CUSTOM_KINDS = ["pod", "booth", "meeting", "large", "coffee", "open_room"];
   for (const rt of rooms) {
     if (isCustom) {
-      require(CUSTOM_KINDS.includes(rt.kind), `room ${rt.id}: unknown kind ${rt.kind}`);
-      require(Number.isFinite(rt.cap) && rt.cap >= 0, `room ${rt.id}: cap must be >= 0`);
+      require(CUSTOM_KINDS.includes(rt.kind), MAP_COMPILER_ERRORS.roomUnknownKind(rt.id, rt.kind));
+      require(Number.isFinite(rt.cap) && rt.cap >= 0, MAP_COMPILER_ERRORS.roomCapMin(rt.id));
       for (const dr of roomDoorsById.get(rt.id) ?? []) {
-        if (dr.connecting) require(dr.width >= 64, `room ${rt.id}: connecting door must be >= 64px`);
+        if (dr.connecting) {
+          require(dr.width >= 64, MAP_COMPILER_ERRORS.roomConnectingDoorMin(rt.id));
+        }
       }
     } else {
       require(
         ROOM_DOOR_WIDTHS[rt.kind] !== undefined,
-        `room ${rt.id}: unknown kind ${rt.kind}`
+        MAP_COMPILER_ERRORS.roomUnknownKind(rt.id, rt.kind)
       );
       require(
         rt.cap === ROOM_CAPS[rt.kind],
-        `room ${rt.id}: cap ${rt.cap} != ${ROOM_CAPS[rt.kind]}`
+        MAP_COMPILER_ERRORS.roomCapMismatch(rt.id, rt.cap, ROOM_CAPS[rt.kind])
       );
       require(
         rt.doorW === ROOM_DOOR_WIDTHS[rt.kind],
-        `room ${rt.id}: doorW ${rt.doorW} != ${ROOM_DOOR_WIDTHS[rt.kind]}`
+        MAP_COMPILER_ERRORS.roomDoorWMismatch(rt.id, rt.doorW, ROOM_DOOR_WIDTHS[rt.kind])
       );
     }
     require(
       rt.x >= inner.west && rt.y >= inner.north && rt.x + rt.w <= inner.east && rt.y + rt.h <= inner.south,
-      `room ${rt.id} escapes inner bounds`
+      MAP_COMPILER_ERRORS.roomEscapesBounds(rt.id)
     );
   }
   const coffeeRooms = rooms.filter((r) => r.kind === "coffee");
   const coffeeRoom = coffeeRooms[0];
   if (!isCustom) {
-    require(coffeeRooms.length === 1, `expected exactly 1 coffee room, got ${coffeeRooms.length}`);
+    require(coffeeRooms.length === 1, MAP_COMPILER_ERRORS.coffeeRoomCount(coffeeRooms.length));
     const coffeeDoors = coffeeRoom ? (roomDoorsById.get(coffeeRoom.id) ?? []).length : 0;
-    require(coffeeDoors === 1, `coffee shop must have exactly one connecting door, got ${coffeeDoors}`);
+    require(coffeeDoors === 1, MAP_COMPILER_ERRORS.coffeeDoorCount(coffeeDoors));
     // no other room may be inside the coffee shop rect / touch its interior
     for (const rt of rooms) {
       if (rt.id === coffeeRoom?.id) continue;
       require(
         !rectIntersects(rt, coffeeRoom),
-        `room ${rt.id} collides with coffee shop`
+        MAP_COMPILER_ERRORS.roomCollidesCoffee(rt.id)
       );
     }
   }
 
-  // --- open (wall-less) regions --------------------------------------------
+  // Open (wall-less) regions.
   // Regions are logical membership areas, not necessarily walled rooms: the
   // red-box rectangles inside the open café floor and public lounges live here.
   const seenRegionIds = new Set(seenRoomIds);
@@ -748,14 +763,14 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   for (const src of openRegionSpecs) {
     const id = src?.id;
     if (typeof id !== "string" || !/^[a-z][a-z0-9_]*$/.test(id)) {
-      errors.push(`open region ${String(id)}: id must be snake_case starting with a letter`);
+      errors.push(MAP_COMPILER_ERRORS.openRegionIdFormat(id));
       continue;
     }
     if (id.startsWith("pod")) {
-      errors.push(`open region ${id}: id must not use the reserved pod claim prefix`);
+      errors.push(MAP_COMPILER_ERRORS.openRegionReservedPrefix(id));
     }
     if (seenRegionIds.has(id)) {
-      errors.push(`duplicate region id ${id}`);
+      errors.push(MAP_COMPILER_ERRORS.duplicateRegionId(id));
       continue;
     }
     const rect = src?.rect;
@@ -765,7 +780,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       rect.w > 0 &&
       rect.h > 0;
     if (!rectOk) {
-      errors.push(`open region ${id}: rect must have finite x, y, w>0, h>0`);
+      errors.push(MAP_COMPILER_ERRORS.openRegionInvalidRect(id));
       continue;
     }
     if (
@@ -774,7 +789,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       rect.x + rect.w > inner.east ||
       rect.y + rect.h > inner.south
     ) {
-      errors.push(`open region ${id} escapes inner bounds`);
+      errors.push(MAP_COMPILER_ERRORS.openRegionEscapesBounds(id));
     }
     seenRegionIds.add(id);
     const name = typeof src.name === "string" && src.name.trim() ? src.name.trim() : id;
@@ -802,7 +817,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       continue;
     }
     if (coffeeRoom && rg.roomId !== coffeeRoom?.id && !isCustom) {
-      require(!rectIntersects(rg, coffeeRoom), `region ${rg.id} collides with coffee shop`);
+      require(!rectIntersects(rg, coffeeRoom), MAP_COMPILER_ERRORS.regionCollidesCoffee(rg.id));
     }
   }
   // Membership regions must be disjoint: walled rooms don't touch, and open
@@ -811,7 +826,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     for (let j = i + 1; j < regions.length; j++) {
       const a = regions[i];
       const b = regions[j];
-      if (rectIntersects(a, b)) errors.push(`regions overlap: ${a.id} vs ${b.id}`);
+      if (rectIntersects(a, b)) errors.push(MAP_COMPILER_ERRORS.regionsOverlap(a.id, b.id));
     }
   }
 
@@ -843,7 +858,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
 
   const walls = deriveWallsFromDoc(mapDoc);
 
-  // --- props & seats -------------------------------------------------------
+  // Props and seats.
   const catalog = spec.propCatalog ?? PROP_CATALOG;
   const actors = [];
   const props = [];
@@ -856,7 +871,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   const getCatalog = (objectName, propId) => {
     const def = catalog[objectName];
     if (!def) {
-      errors.push(`prop ${propId}: unknown object ${objectName}`);
+      errors.push(MAP_COMPILER_ERRORS.propUnknownObject(propId, objectName));
       return null;
     }
     return def;
@@ -866,7 +881,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const suffix = slot.suffix ? `-${slot.suffix}` : slotIndex > 0 ? `-${slotIndex + 1}` : "";
     const id = `${prop.id}${suffix}`;
     if (seatIds.has(id)) {
-      errors.push(`duplicate seat id ${id}`);
+      errors.push(MAP_COMPILER_ERRORS.duplicateSeatId(id));
       return;
     }
     seatIds.add(id);
@@ -874,10 +889,10 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const surface = slot.seatSurface;
     if (surface) {
       if (!Number.isFinite(surface.dy) || !Number.isFinite(surface.z)) {
-        errors.push(`prop ${prop.id}: seatSurface dy/z must be finite numbers`);
+        errors.push(MAP_COMPILER_ERRORS.propSeatSurfaceNumbers(prop.id));
       }
       if (surface.backrest !== undefined && typeof surface.backrest !== "boolean") {
-        errors.push(`prop ${prop.id}: seatSurface.backrest must be a boolean`);
+        errors.push(MAP_COMPILER_ERRORS.propSeatSurfaceBackrest(prop.id));
       }
     }
     const anchor = deriveSeatAnchor({
@@ -900,9 +915,12 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   const surfaceOf = (def) => def.surface ?? "ground";
 
   for (const a of Array.isArray(spec.actors) ? spec.actors : []) {
-    if (!a || typeof a.id !== "string" || !a.id) { errors.push("actor needs id"); continue; }
+    if (!a || typeof a.id !== "string" || !a.id) {
+      errors.push(MAP_COMPILER_ERRORS.actorNeedsId);
+      continue;
+    }
     if ([a.x, a.y].some((n) => typeof n !== "number" || !Number.isFinite(n))) {
-      errors.push(`actor ${a.id}: needs finite x,y`);
+      errors.push(MAP_COMPILER_ERRORS.actorNeedsFiniteCoords(a.id));
       continue;
     }
     actors.push({
@@ -921,7 +939,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const def = getCatalog(p.object, p.id);
     if (!def) continue;
     if (propById.has(p.id)) {
-      errors.push(`duplicate prop id ${p.id}`);
+      errors.push(MAP_COMPILER_ERRORS.duplicatePropId(p.id));
       continue;
     }
     const surface = surfaceOf(def);
@@ -929,7 +947,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     let prop;
     if (surface === "actor") {
       if (typeof p.x !== "number" || typeof p.y !== "number" || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
-        errors.push(`actor ${p.id}: needs finite x,y`);
+        errors.push(MAP_COMPILER_ERRORS.actorNeedsFiniteCoords(p.id));
         continue;
       }
       actors.push({
@@ -947,18 +965,18 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     if (surface === "ground") {
       const fp = def.footprint;
       if (!fp || fp.w <= 0 || fp.h <= 0) {
-        errors.push(`prop ${p.id}: ground object ${p.object} has no footprint`);
+        errors.push(MAP_COMPILER_ERRORS.propGroundNoFootprint(p.id, p.object));
         continue;
       }
       if (typeof p.x !== "number" || typeof p.y !== "number") {
-        errors.push(`prop ${p.id}: ground prop needs x,y`);
+        errors.push(MAP_COMPILER_ERRORS.propGroundNeedsCoords(p.id));
         continue;
       }
       const x = p.x;
       const y = p.y;
       const yaw = p.facing ? FACING[p.facing] : 0;
       if (p.facing && !(p.facing in FACING)) {
-        errors.push(`prop ${p.id}: facing must be north, south, east or west, got ${p.facing}`);
+        errors.push(MAP_COMPILER_ERRORS.propInvalidFacing(p.id, p.facing));
       }
       // Catalogue-marked anisotropic ground props (e.g. bookshelf) rotate their
       // collision footprint with the visual volume when facing east/west.
@@ -990,11 +1008,11 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     } else if (surface === "tabletop") {
       const support = propById.get(p.on);
       if (!support) {
-        errors.push(`prop ${p.id}: tabletop support ${p.on} not found`);
+        errors.push(MAP_COMPILER_ERRORS.propSupportNotFound(p.id, p.on));
         continue;
       }
       if (support.surface !== "ground") {
-        errors.push(`prop ${p.id}: support ${p.on} is not ground`);
+        errors.push(MAP_COMPILER_ERRORS.propSupportNotGround(p.id, p.on));
         continue;
       }
       const fp = def.footprint;
@@ -1007,7 +1025,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       const rect = { x: x - fp.w / 2, y: y - fp.h / 2, w: fp.w, h: fp.h };
       const inside = pointInRect({ x, y }, support.rect);
       if (!inside) {
-        errors.push(`prop ${p.id}: tabletop anchor is outside support ${p.on}`);
+        errors.push(MAP_COMPILER_ERRORS.propTabletopOutsideSupport(p.id, p.on));
       }
       prop = {
         id: p.id,
@@ -1031,7 +1049,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     } else if (surface === "wall") {
       const fp = def.footprint;
       if (typeof p.x !== "number" || typeof p.y !== "number") {
-        errors.push(`prop ${p.id}: wall prop needs x,y`);
+        errors.push(MAP_COMPILER_ERRORS.propWallNeedsCoords(p.id));
         continue;
       }
       prop = {
@@ -1051,7 +1069,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
         ...(typeof p.variant === "string" && p.variant ? { variant: p.variant } : {}),
       };
     } else {
-      errors.push(`prop ${p.id}: unknown surface ${surface}`);
+      errors.push(MAP_COMPILER_ERRORS.propUnknownSurface(p.id, surface));
       continue;
     }
     propById.set(prop.id, prop);
@@ -1070,7 +1088,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const prop = propById.get(p.id);
     const target = propById.get(p.faces);
     if (!prop || !target) {
-      errors.push(`prop ${p.id}: faces target ${p.faces} not found`);
+      errors.push(MAP_COMPILER_ERRORS.propFacesNotFound(p.id, p.faces));
       continue;
     }
     const fv = FACING_VEC[prop.facing];
@@ -1082,7 +1100,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const ahead = fv.x * dx + fv.y * dy;
     require(
       ahead > 0 || (fv.x === 0 ? dx === 0 : dy === 0),
-      `prop ${p.id} faces ${p.faces}, but ${p.faces} is not in its facing half-plane`
+      MAP_COMPILER_ERRORS.propFacesHalfPlane(p.id, p.faces)
     );
   }
 
@@ -1091,7 +1109,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   for (let i = 0; i < groundProps.length; i++) {
     for (let j = i + 1; j < groundProps.length; j++) {
       if (rectIntersects(groundProps[i].rect, groundProps[j].rect)) {
-        errors.push(`ground props overlap: ${groundProps[i].id} vs ${groundProps[j].id}`);
+        errors.push(MAP_COMPILER_ERRORS.groundPropsOverlap(groundProps[i].id, groundProps[j].id));
       }
     }
   }
@@ -1104,7 +1122,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   const solidGroundProps = groundProps.filter((p) => p.solid);
   require(
     solids.length === solidGroundProps.length,
-    `expected solids for every collidable ground prop: ${solids.length} vs ${solidGroundProps.length}`
+    MAP_COMPILER_ERRORS.expectedSolidsCount(solids.length, solidGroundProps.length)
   );
 
   mapDoc.solids = solids.map(({ x, y, w, h }) => ({ x, y, w, h }));
@@ -1119,15 +1137,15 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     facing,
   }));
 
-  // --- collision + nav -----------------------------------------------------
+  // Collision and navigation.
   const collision = [...walls, ...mapDoc.solids];
   const grid = navGrid(collision, size.w, size.h);
   const components = navComponents(grid);
-  require(components.length === 1, `nav grid must be one connected walkable component, found ${components.length}`);
+  require(components.length === 1, MAP_COMPILER_ERRORS.navDisconnected(components.length));
   const mainComponent = components[0] ?? [];
   const mainComponentSet = new Set(mainComponent);
 
-  // --- floors --------------------------------------------------------------
+  // Floors.
   const floors = [];
   for (const f of spec.floorZones ?? []) {
     const layer = f.layer ?? 0;
@@ -1155,7 +1173,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
           rect: { x: rt.x, y: rt.y, w: rt.w, h: rt.h },
         });
       } else {
-        require(false, `room ${rt.id} has no base floor zone`);
+        require(false, MAP_COMPILER_ERRORS.roomMissingBaseFloor(rt.id));
       }
     }
   }
@@ -1163,9 +1181,9 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const r = f.rect;
     return r.x >= 0 && r.y >= 0 && r.w > 0 && r.h > 0 && r.x + r.w <= size.w && r.y + r.h <= size.h;
   });
-  require(zoneFloorOk, "floor zone escapes map bounds");
+  require(zoneFloorOk, MAP_COMPILER_ERRORS.floorZoneEscapesBounds);
 
-  // --- doors ---------------------------------------------------------------
+  // Doors.
   const doors = [];
   const doorsBySide = { north: 0, south: 0, east: 0, west: 0 };
   for (const rt of rooms) {
@@ -1184,22 +1202,27 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   }
   const connectingDoors = doors.filter((d) => d.connecting);
   if (!isCustom) {
-    require(connectingDoors.length === 1, `expected exactly one connecting door, got ${connectingDoors.length}`);
+    require(
+      connectingDoors.length === 1,
+      MAP_COMPILER_ERRORS.expectedOneConnectingDoor(connectingDoors.length)
+    );
     if (connectingDoors.length === 1) {
-      require(connectingDoors[0].width >= 64, "connecting door must be generous (>=64px)");
+      require(connectingDoors[0].width >= 64, MAP_COMPILER_ERRORS.connectingDoorGenerous);
     }
   } else {
-    for (const d of connectingDoors) require(d.width >= 64, `door ${d.id}: connecting door must be >= 64px`);
+    for (const d of connectingDoors) {
+      require(d.width >= 64, MAP_COMPILER_ERRORS.doorConnectingMin(d.id));
+    }
   }
   for (const d of doors) {
     // door nav crossing: count free cells intersecting the doorway band
     const crossing = countDoorCrossingCells(d, grid);
     d.navCrossingCells = crossing;
-    require(crossing >= (d.connecting ? 2 : 1), `door ${d.id} has no navigable gap (${crossing} cells)`);
+    require(crossing >= (d.connecting ? 2 : 1), MAP_COMPILER_ERRORS.doorNoNavGap(d.id, crossing));
     for (const g of groundProps) {
       require(
         !rectIntersects(g.rect, d.inside) && !rectIntersects(g.rect, d.outside),
-        `prop ${g.id} blocks door approach ${d.id}`
+        MAP_COMPILER_ERRORS.propBlocksDoor(g.id, d.id)
       );
     }
     // wall gap width must match doorW (deduced from split walls around door)
@@ -1207,7 +1230,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       const roomOfDoor = rooms.find((r) => r.id === d.roomId);
       require(
         roomOfDoor && Math.abs(d.width - roomOfDoor.doorW) < NUMBER_TOLERANCE,
-        `door ${d.id} width mismatch`
+        MAP_COMPILER_ERRORS.doorWidthMismatch(d.id)
       );
     }
     // a door must open onto circulation space, never directly into another room
@@ -1220,34 +1243,36 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
     const adjacentRoom = rooms.find(
       (r) => r.id !== d.roomId && rectIntersects(outsideRect, { x: r.x, y: r.y, w: r.w, h: r.h })
     );
-    require(!adjacentRoom, `door ${d.id} outside clearance overlaps room ${adjacentRoom?.id}`);
+    require(!adjacentRoom, MAP_COMPILER_ERRORS.doorOutsideOverlapsRoom(d.id, adjacentRoom?.id));
   }
 
-  // --- starts --------------------------------------------------------------
+  // Spawn and start positions.
   const starts = [];
   const startDefs = [spec.spawn, ...(spec.starts ?? [])];
   for (const s of startDefs) {
     if (!s || typeof s.x !== "number" || typeof s.y !== "number") {
-      errors.push(`start ${s?.id}: missing coordinates`);
+      errors.push(MAP_COMPILER_ERRORS.startMissingCoords(s?.id));
       continue;
     }
     require(
       !circleBlocked(collision, s.x, s.y, COLLIDER),
-      `start ${s.id} is inside collision at (${s.x},${s.y})`
+      MAP_COMPILER_ERRORS.startInCollision(s.id, s.x, s.y)
     );
     const c = cellOfPoint(s);
     require(
       cellContains(grid, s) && grid.cells[c.gy * grid.nx + c.gx] === 0,
-      `start ${s.id} does not sit in a free nav cell`
+      MAP_COMPILER_ERRORS.startNotInFreeNav(s.id)
     );
     starts.push({ id: s.id, label: s.label ?? s.id, x: s.x, y: s.y, zone: s.zone ?? "office" });
   }
   require(
     starts.length >= (isCustom ? 1 : 3),
-    isCustom ? `need at least 1 route start` : `need at least 3 route starts, got ${starts.length}`
+    isCustom
+      ? MAP_COMPILER_ERRORS.needOneRouteStart
+      : MAP_COMPILER_ERRORS.needThreeRouteStarts(starts.length)
   );
 
-  // --- seat invariants ------------------------------------------------------
+  // Seat invariants.
   const routes = [];
   for (const seat of seats) {
     require(
@@ -1257,30 +1282,30 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
         Number.isFinite(seat.sitY) &&
         Number.isFinite(seat.standX) &&
         Number.isFinite(seat.standY),
-      `seat ${seat.id} has non-finite anchors`
+      MAP_COMPILER_ERRORS.seatNonFiniteAnchors(seat.id)
     );
     // sitZ is the cushion-top z above the Character contact base (12), so the
     // tallest current seat (z25 bar stool → sitZ 13) fits tightly in 0..13;
     // surfaceZ records the exact unclamped cushion top layer (1..32).
     const onSeatSurface = Number.isFinite(seat.sitZ) && seat.sitZ >= 0 && seat.sitZ <= 13;
-    require(onSeatSurface, `seat ${seat.id}: sitZ out of range 0..13`);
+    require(onSeatSurface, MAP_COMPILER_ERRORS.seatSitZRange(seat.id));
     require(
       Number.isFinite(seat.surfaceZ) && seat.surfaceZ >= 1 && seat.surfaceZ <= 32,
-      `seat ${seat.id}: surfaceZ out of range 1..32`
+      MAP_COMPILER_ERRORS.seatSurfaceZRange(seat.id)
     );
     require(
       typeof seat.hasBackrest === "boolean",
-      `seat ${seat.id}: hasBackrest must be boolean`
+      MAP_COMPILER_ERRORS.seatBackrestBoolean(seat.id)
     );
     // exact stand point collision-free with the authoritative collider
     require(
       !circleBlocked(collision, seat.standX, seat.standY, COLLIDER),
-      `seat ${seat.id} stand point (${seat.standX},${seat.standY}) is blocked`
+      MAP_COMPILER_ERRORS.seatStandBlocked(seat.id, seat.standX, seat.standY)
     );
     const sc = cellOfPoint({ x: seat.standX, y: seat.standY });
     require(
       sc.gx >= 0 && sc.gy >= 0 && sc.gx < grid.nx && sc.gy < grid.ny,
-      `seat ${seat.id} stand point is outside the nav grid`
+      MAP_COMPILER_ERRORS.seatStandOutsideNav(seat.id)
     );
     // reachable from every route start with exact goal targeting
     let allReached = true;
@@ -1290,7 +1315,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
       if (!path) {
         allReached = false;
         failedStart = start.id;
-        errors.push(`seat ${seat.id} unreachable from ${start.id}`);
+        errors.push(MAP_COMPILER_ERRORS.seatUnreachable(seat.id, start.id));
         continue;
       }
       const last = path[path.length - 1];
@@ -1299,12 +1324,12 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
         Math.abs(last.y - seat.standY) < NUMBER_TOLERANCE;
       if (!exact) {
         allReached = false;
-        errors.push(`seat ${seat.id} route from ${start.id} did not end at exact stand point`);
+        errors.push(MAP_COMPILER_ERRORS.seatRouteNotExact(seat.id, start.id));
       }
       // every waypoint clear for the character collider
       for (const pt of path) {
         if (circleBlocked(collision, pt.x, pt.y, COLLIDER)) {
-          errors.push(`seat ${seat.id} route from ${start.id} hits collision at (${pt.x},${pt.y})`);
+          errors.push(MAP_COMPILER_ERRORS.seatRouteHitsCollision(seat.id, start.id, pt.x, pt.y));
           allReached = false;
           break;
         }
@@ -1316,8 +1341,14 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
         for (let i = 1; i < path.length; i++) {
           if (!lineClear(collision, path[i - 1], path[i], COLLIDER)) {
             errors.push(
-              `seat ${seat.id} route from ${start.id} clips collision between ` +
-                `(${path[i - 1].x},${path[i - 1].y}) and (${path[i].x},${path[i].y})`
+              MAP_COMPILER_ERRORS.seatRouteClipsCollision(
+                seat.id,
+                start.id,
+                path[i - 1].x,
+                path[i - 1].y,
+                path[i].x,
+                path[i].y
+              )
             );
             allReached = false;
             break;
@@ -1344,19 +1375,22 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
           Math.abs(s.yaw + Math.PI / 2) < 1e-12) &&
         ["north", "south", "east", "west"].includes(s.facing)
     ),
-    "seats must face north, south, east or west (yaw 0, ±π/2, π)"
+    MAP_COMPILER_ERRORS.seatsCardinalFacing
   );
 
-  // --- shared walls (rooms sharing one wall slab — no gap between them) ----
+  // Shared walls (rooms sharing one wall slab with no gap).
   const sharedWalls = detectSharedWalls(rooms, wt);
   if (!isCustom && spec.programme?.totals?.sharedWallPairs !== undefined) {
     require(
       sharedWalls.length === spec.programme.totals.sharedWallPairs,
-      `shared-wall pairs ${sharedWalls.length} !== proposed ${spec.programme.totals.sharedWallPairs}`
+      MAP_COMPILER_ERRORS.sharedWallPairsMismatch(
+        sharedWalls.length,
+        spec.programme.totals.sharedWallPairs
+      )
     );
   }
 
-  // --- deterministic output contract --------------------------------------
+  // Deterministic output ordering.
   const seatSitY = {};
   for (const s of seats) seatSitY[s.id] = s.sitY;
 
@@ -1462,7 +1496,7 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   };
 
   if (errors.length && strict) {
-    throw new Error(`layout compile failed (${errors.length}):\n  - ${errors.join("\n  - ")}`);
+    throw new Error(MAP_COMPILER_ERRORS.compileFailed(errors));
   }
 
   return {
@@ -1503,12 +1537,12 @@ function rectTuple(r) {
 
 function defLabel(objectName) {
   const labels = {
-    chair: "a chair",
-    stool: "a café stool",
-    sofa: "the sofa",
-    armchair: "the armchair",
+    chair: MAP_LABELS.seatObjects.chair,
+    stool: MAP_LABELS.seatObjects.stool,
+    sofa: MAP_LABELS.seatObjects.sofa,
+    armchair: MAP_LABELS.seatObjects.armchair,
   };
-  return labels[objectName] ?? `the ${objectName}`;
+  return labels[objectName] ?? MAP_LABELS.seatObjects.fallback(objectName);
 }
 
 /** Pairs of rooms whose interior rectangles are separated by exactly one wall
@@ -1671,33 +1705,39 @@ export function countDoorCrossingCells(door, grid) {
 export function validateSpecShape(spec) {
   const schema = spec?.schema;
   if (schema !== "voffice-layout/2" && schema !== "voffice-layout/3") {
-    throw new Error("layout spec must declare schema voffice-layout/2 or voffice-layout/3");
+    throw new Error(MAP_COMPILER_ERRORS.specSchemaRequired);
   }
   const v3 = schema === "voffice-layout/3";
-  if (!spec.size || !(spec.size.w > 0) || !(spec.size.h > 0)) throw new Error("layout spec missing size");
+  if (!spec.size || !(spec.size.w > 0) || !(spec.size.h > 0)) {
+    throw new Error(MAP_COMPILER_ERRORS.specMissingSize);
+  }
   if (spec.frame) {
     if (!(spec.frame.margin >= 0) || !(spec.frame.thickness > 0)) {
-      throw new Error("layout spec frame must have margin>=0, thickness>0");
+      throw new Error(MAP_COMPILER_ERRORS.specFrameInvalid);
     }
   } else if (!v3) {
-    throw new Error("layout spec missing frame{margin,thickness}");
+    throw new Error(MAP_COMPILER_ERRORS.specMissingFrame);
   }
   if (spec.bars !== undefined && (!Array.isArray(spec.bars) || spec.bars.some((b) => ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w <= 0 || b.h <= 0))) {
-    throw new Error("layout spec bars must be an array of finite positive rects");
+    throw new Error(MAP_COMPILER_ERRORS.specBarsInvalid);
   }
   if (!Number.isFinite(spec.wallThickness) || spec.wallThickness <= 0) {
-    throw new Error("layout spec missing wallThickness");
+    throw new Error(MAP_COMPILER_ERRORS.specMissingWallThickness);
   }
-  if (!Array.isArray(spec.rooms) || !spec.rooms.length) throw new Error("layout spec missing rooms");
+  if (!Array.isArray(spec.rooms) || !spec.rooms.length) {
+    throw new Error(MAP_COMPILER_ERRORS.specMissingRooms);
+  }
   if (spec.openRegions !== undefined && !Array.isArray(spec.openRegions)) {
-    throw new Error("layout spec openRegions must be an array");
+    throw new Error(MAP_COMPILER_ERRORS.specOpenRegionsNotArray);
   }
-  if (!Array.isArray(spec.props)) throw new Error("layout spec missing props array");
+  if (!Array.isArray(spec.props)) throw new Error(MAP_COMPILER_ERRORS.specMissingProps);
   if (!v3 && (!spec.propCatalog || typeof spec.propCatalog !== "object")) {
-    throw new Error("layout spec missing propCatalog");
+    throw new Error(MAP_COMPILER_ERRORS.specMissingPropCatalog);
   }
-  if (!v3 && !spec.programme?.totals) throw new Error("layout spec missing programme.totals");
-  if (!spec.spawn) throw new Error("layout spec missing spawn");
+  if (!v3 && !spec.programme?.totals) {
+    throw new Error(MAP_COMPILER_ERRORS.specMissingProgrammeTotals);
+  }
+  if (!spec.spawn) throw new Error(MAP_COMPILER_ERRORS.specMissingSpawn);
 }
 
 /**
@@ -1713,7 +1753,7 @@ export function upgradeSpecV2toV3(spec: any, meta: Record<string, unknown> = {})
   out.meta = {
     mapId: meta.mapId ?? "default",
     revision: meta.revision ?? 1,
-    name: meta.name ?? spec.name ?? "vOffice Map",
+    name: meta.name ?? spec.name ?? MAP_LABELS.defaultMapName,
     profile: meta.profile ?? "custom",
     ...meta,
   };

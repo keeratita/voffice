@@ -1,6 +1,6 @@
 // Per-avatar pose sync, culling and pixel compositing helpers extracted from
-// `office-scene.ts` (module-size ratchet ARCH-02). Kept allocation-free after
-// warm-up by operating on caller-owned view/pose/scratch objects.
+// `office-scene.ts`. Kept allocation-free after warm-up by operating on
+// caller-owned view/pose/scratch objects.
 
 import { CHARACTER_META } from "../map/character/catalog";
 import type { CharacterCompositor } from "../map/stack/characterCompositor";

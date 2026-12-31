@@ -139,9 +139,7 @@ fn mint_session(state: &AppState, account: &crate::accounts::AccountRow) -> Resp
         .into_response()
 }
 
-// --------------------------------------------------------------------------
-// The lobby: signup (invite + credentials) and login (credentials)
-// --------------------------------------------------------------------------
+// Lobby: signup (invite + credentials) and login (credentials).
 
 #[derive(Debug, Deserialize)]
 pub struct SignupBody {
@@ -463,9 +461,7 @@ pub async fn signout(State(state): State<AppState>, headers: axum::http::HeaderM
         .into_response()
 }
 
-// --------------------------------------------------------------------------
-// Account settings: display name and password (session required)
-// --------------------------------------------------------------------------
+// Account settings: display name and password (session required).
 
 #[derive(Debug, Deserialize)]
 pub struct RenameBody {

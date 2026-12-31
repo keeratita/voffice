@@ -15,9 +15,9 @@ use std::sync::OnceLock;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::Deserialize;
-use thiserror::Error;
 
 use crate::domain::generated_layout_rules as rules;
+use crate::messages::map as msg;
 
 pub const CS: f64 = rules::CS; // nav cell size
 pub const R: f64 = rules::R; // nav clearance inflation (also character radius)
@@ -31,13 +31,22 @@ pub const EXPECTED_BOOTH: usize = rules::EXPECTED_BOOTH;
 pub const EXPECTED_COFFEE: usize = rules::EXPECTED_COFFEE;
 pub const DOOR_WIDTHS: [(&str, f64, u64); 5] = rules::DOOR_WIDTHS;
 
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum MapError {
-    #[error("map load: {0}")]
     Load(String),
-    #[error("map audit: {0}")]
     Audit(String),
 }
+
+impl std::fmt::Display for MapError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Load(detail) => f.write_str(&msg::load_error(detail)),
+            Self::Audit(detail) => f.write_str(&msg::audit_error(detail)),
+        }
+    }
+}
+
+impl std::error::Error for MapError {}
 
 #[derive(Debug, Clone, Default, Deserialize, serde::Serialize)]
 #[serde(default)]
@@ -211,7 +220,7 @@ impl MapDoc {
 
     pub fn load(path: &Path) -> Result<Self, MapError> {
         let text = std::fs::read_to_string(path)
-            .map_err(|e| MapError::Load(format!("{}: {e}", path.display())))?;
+            .map_err(|e| MapError::Load(msg::load_path_error(&path.display(), &e)))?;
         serde_json::from_str(&text).map_err(|e| MapError::Load(e.to_string()))
     }
 
@@ -736,36 +745,29 @@ impl RegionGrid {
 /// Parity gate: derived walls + solids + nav grid must equal the golden fixture.
 pub fn assert_matches_golden(doc: &MapDoc, golden_path: &Path) -> Result<(), MapError> {
     let text = std::fs::read_to_string(golden_path)
-        .map_err(|e| MapError::Load(format!("{}: {e}", golden_path.display())))?;
+        .map_err(|e| MapError::Load(msg::load_path_error(&golden_path.display(), &e)))?;
     let golden: Golden = serde_json::from_str(&text).map_err(|e| MapError::Load(e.to_string()))?;
     if golden.schema != "voffice-geometry-golden/2" {
-        return Err(MapError::Audit(format!(
-            "golden schema is {:?}, expected voffice-geometry-golden/2",
-            golden.schema
-        )));
+        return Err(MapError::Audit(msg::golden_schema_mismatch(&golden.schema)));
     }
     let walls = doc.derive_walls();
     if wall_tuples(&walls) != golden.walls {
-        return Err(MapError::Audit(format!(
-            "derived {} walls do not match the golden fixture ({} walls)",
+        return Err(MapError::Audit(msg::golden_walls_mismatch(
             walls.len(),
-            golden.walls.len()
+            golden.walls.len(),
         )));
     }
     if wall_tuples(&doc.solids) != golden.solids {
-        return Err(MapError::Audit(format!(
-            "derived {} furniture solids do not match the golden fixture ({} solids)",
+        return Err(MapError::Audit(msg::golden_solids_mismatch(
             doc.solids.len(),
-            golden.solids.len()
+            golden.solids.len(),
         )));
     }
     let collision = doc.derive_collision();
     let (nx, ny, cells) = doc.nav_grid(&collision);
     let cells_b64 = B64.encode(&cells);
     if nx != golden.nav.nx || ny != golden.nav.ny || cells_b64 != golden.nav.cells {
-        return Err(MapError::Audit(
-            "nav grid drifted from the golden fixture".into(),
-        ));
+        return Err(MapError::Audit(msg::GOLDEN_NAV_DRIFT.into()));
     }
     Ok(())
 }
@@ -965,7 +967,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
     let mut problems: Vec<String> = Vec::new();
     let mut check = |name: &str, cond: bool, detail: String| {
         if !cond {
-            problems.push(format!("{name}: {detail}"));
+            problems.push(msg::audit_problem(name, &detail));
         }
     };
 
@@ -1161,7 +1163,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
                     .as_deref()
                     .map(|rid| open_area_ids.contains(rid))
                     .unwrap_or(false),
-            format!("open-area room must not back a Region ({})", rg.id),
+            msg::audit_open_area_region(&rg.id),
         );
         if rg.kind == "open" {
             check(
@@ -1195,13 +1197,13 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
                                 && (rg.y - want_y).abs() < 1e-6
                                 && (rg.w - rt.w).abs() < 1e-6
                                 && (rg.h - want_h).abs() < 1e-6,
-                            format!("{} does not mirror walkable room geometry", rg.id),
+                            msg::audit_region_geometry_mismatch(&rg.id),
                         );
                     }
                     None => check(
                         &format!("region_room_exists_{}", rg.id),
                         false,
-                        format!("no physical room {} for region", rg.id),
+                        msg::audit_region_missing_room(&rg.id),
                     ),
                 }
             }
@@ -1210,7 +1212,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
                     &format!("region_room_exists_{}", rg.id),
                     doc.rooms.iter().any(|r| !r.open_area && r.id == rg.id)
                         || rg.kind == "open_room",
-                    format!("no physical room {} for region", rg.id),
+                    msg::audit_region_missing_room(&rg.id),
                 );
             }
         } else if custom && rg.kind == "open_room" {
@@ -1230,7 +1232,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
         check(
             &format!("room_has_region_{}", rt.id),
             region_ids.contains(&rt.id),
-            format!("room {} has no logical Region", rt.id),
+            msg::audit_room_missing_region(&rt.id),
         );
     }
     for i in 0..doc.regions.len() {
@@ -1240,7 +1242,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
             check(
                 &format!("regions_disjoint_{}_{}", a.id, b.id),
                 !(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y),
-                "region rectangles overlap".into(),
+                msg::AUDIT_REGIONS_OVERLAP.into(),
             );
         }
     }
@@ -1311,7 +1313,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
         check(
             &format!("solid_blocks_{i}"),
             doc.blocked(&collision, cx, cy, COLLIDER),
-            format!("center ({cx},{cy}) not blocked"),
+            msg::audit_solid_unblocked(cx, cy),
         );
     }
 
@@ -1345,7 +1347,7 @@ pub fn load_and_audit(path: &Path) -> Result<MapDoc, MapError> {
             }
         }
     }
-    let doc = doc.ok_or_else(|| MapError::Load(format!("{} not found", path.display())))?;
+    let doc = doc.ok_or_else(|| MapError::Load(msg::load_not_found(&path.display())))?;
     let profile = AuditProfile::from_doc(&doc);
     audit_with(&doc, profile)?;
     if profile == AuditProfile::Preset {

@@ -8,6 +8,7 @@
 // visual layer: no collision, nav or picking logic depends on it.
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
+import { OFFICE_ERRORS } from "./officeMessages";
 import {
   FOUNTAIN_WATER_FRAME,
   FOUNTAIN_WATER_FRAME_COUNT,
@@ -77,7 +78,7 @@ export class OfficeFountainLayer {
     canvas.width = FOUNTAIN_WATER_FRAME.w;
     canvas.height = FOUNTAIN_WATER_FRAME.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Fountain overlay requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.fountainCanvasContext);
     const imageData = ctx.createImageData(FOUNTAIN_WATER_FRAME.w, FOUNTAIN_WATER_FRAME.h);
     const image = this.host.createSprite({
       canvas,

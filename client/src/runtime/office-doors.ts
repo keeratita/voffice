@@ -8,6 +8,7 @@
 // and snapped open/closed under prefers-reduced-motion without slide easing.
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
+import { OFFICE_ERRORS } from "./officeMessages";
 import type { MapDoc } from "../map";
 import {
   DOOR_HOLD_MS,
@@ -117,7 +118,7 @@ export class OfficeDoorLayer {
     canvas.width = anchor.w;
     canvas.height = anchor.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Sliding door overlay requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.doorCanvasContext);
     const imageData = ctx.createImageData(anchor.w, anchor.h);
     const image = this.host.createSprite({
       canvas,

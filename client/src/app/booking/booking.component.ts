@@ -19,6 +19,7 @@ import {
 } from "../http-resource";
 import { installModalKeyboardFallback, trapModalTabKey } from "../modal-focus";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
+import { BOOKING_ERRORS, BOOKING_LABELS, BOOKING_STATUS } from "./booking-messages";
 
 export interface BookingView {
   id: string;
@@ -55,11 +56,11 @@ interface FixturesPayload {
 }
 
 const DURATIONS = [
-  { minutes: 30, label: "30 min" },
-  { minutes: 60, label: "1 hour" },
-  { minutes: 120, label: "2 hours" },
-  { minutes: 240, label: "4 hours" },
-  { minutes: 480, label: "8 hours" },
+  { minutes: 30, label: BOOKING_LABELS.durations.min30 },
+  { minutes: 60, label: BOOKING_LABELS.durations.hour1 },
+  { minutes: 120, label: BOOKING_LABELS.durations.hours2 },
+  { minutes: 240, label: BOOKING_LABELS.durations.hours4 },
+  { minutes: 480, label: BOOKING_LABELS.durations.hours8 },
 ] as const;
 
 function logBookingFailure(operation: string, err: unknown): void {
@@ -95,11 +96,11 @@ export function bookingTimes(
 function deskLabel(zone: string | undefined, id: string): string {
   const raw = (zone || id).replace(/_desk$/, "");
   const pod = raw.match(/^pod(\d+)$/);
-  if (pod) return `Pod ${pod[1]} desk`;
+  if (pod) return BOOKING_LABELS.podDesk(pod[1]);
   const booth = raw.match(/^booth(\d+)$/);
-  if (booth) return `Booth ${booth[1]} desk`;
+  if (booth) return BOOKING_LABELS.boothDesk(booth[1]);
   const large = raw.match(/^large(\d+)$/);
-  if (large) return `Large room ${large[1]} desk`;
+  if (large) return BOOKING_LABELS.largeRoomDesk(large[1]);
   return raw.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
@@ -119,23 +120,23 @@ function formatWhen(ts: number): string {
 function errorCopy(error?: string, fallback?: string): string {
   switch (error) {
     case "booking_conflict":
-      return "That desk or your calendar already has a booking in this slot.";
+      return BOOKING_ERRORS.conflict;
     case "booking_in_past":
-      return "Pick a start time in the future.";
+      return BOOKING_ERRORS.inPast;
     case "bad_duration":
-      return "Choose a slot between 15 minutes and 12 hours.";
+      return BOOKING_ERRORS.badDuration;
     case "beyond_horizon":
-      return "Bookings can be up to 90 days ahead.";
+      return BOOKING_ERRORS.beyondHorizon;
     case "bad_target":
-      return "Pick a desk from the office list.";
+      return BOOKING_ERRORS.badTarget;
     case "forbidden":
-      return "That action isn't allowed for your account.";
+      return BOOKING_ERRORS.forbidden;
     case "not_found":
-      return "That booking was already cancelled.";
+      return BOOKING_ERRORS.notFound;
     case "unavailable":
-      return "Bookings are temporarily unavailable — try again.";
+      return BOOKING_ERRORS.unavailable;
     default:
-      return fallback ?? error ?? "Couldn't complete the booking request.";
+      return fallback ?? error ?? BOOKING_ERRORS.fallback;
   }
 }
 
@@ -305,7 +306,7 @@ export class BookingComponent {
     } catch (err) {
       if (cycle !== this.openCycle || seq !== this.desksSeq || !this.visible()) return;
       logBookingFailure("loadDesks", err);
-      this.error.set("Couldn't load desks — check your connection and try again.");
+      this.error.set(BOOKING_ERRORS.loadDesksFailed);
     } finally {
       if (this.desksController === controller) this.desksController = null;
       if (seq === this.desksSeq) this.desksLoading.set(false);
@@ -328,14 +329,14 @@ export class BookingComponent {
       );
       if (cycle !== this.openCycle || seq !== this.bookingsSeq || !this.visible()) return;
       if (!resp.ok) {
-        this.error.set(errorCopy(resp.body.error, "Couldn't load bookings — try again."));
+        this.error.set(errorCopy(resp.body.error, BOOKING_ERRORS.loadBookingsRetry));
         return;
       }
       this.bookings.set(Array.isArray(resp.body.bookings) ? resp.body.bookings : []);
     } catch (err) {
       if (cycle !== this.openCycle || seq !== this.bookingsSeq || !this.visible()) return;
       logBookingFailure("loadBookings", err);
-      this.error.set("Couldn't load bookings — check your connection and try again.");
+      this.error.set(BOOKING_ERRORS.loadBookingsFailed);
     } finally {
       if (this.bookingsController === controller) this.bookingsController = null;
       if (seq === this.bookingsSeq) this.loading.set(false);
@@ -368,12 +369,12 @@ export class BookingComponent {
     const cyclic = this.openCycle;
     const targetId = this.deskId();
     if (!targetId) {
-      this.error.set("Pick a desk to reserve.");
+      this.error.set(BOOKING_ERRORS.pickDesk);
       return;
     }
     const times = bookingTimes(this.startInput(), this.durationMinutes());
     if (!times) {
-      this.error.set("Choose a valid start time.");
+      this.error.set(BOOKING_ERRORS.invalidStart);
       return;
     }
     this.busy.set(true);
@@ -400,15 +401,17 @@ export class BookingComponent {
         return;
       }
       this.status.set(
-        `Reserved ${this.deskDisplayName(targetId)} · ${formatWhen(times.startTs)} – ${formatWhen(times.endTs)}`
+        BOOKING_STATUS.reserved(
+          this.deskDisplayName(targetId),
+          formatWhen(times.startTs),
+          formatWhen(times.endTs)
+        )
       );
       await this.loadBookings();
     } catch (err) {
       if (cyclic !== this.openCycle || !this.visible()) return;
       logBookingFailure("reserve", err);
-      this.error.set(
-        isAbortError(err) ? "The office didn't answer in time — try again." : NETWORK_ERROR_COPY
-      );
+      this.error.set(isAbortError(err) ? BOOKING_ERRORS.timeout : NETWORK_ERROR_COPY);
     } finally {
       if (cyclic === this.openCycle) this.busy.set(false);
     }
@@ -436,15 +439,16 @@ export class BookingComponent {
         return;
       }
       this.status.set(
-        `Cancelled ${this.deskDisplayName(booking.targetId)} · ${formatWhen(booking.startTs)}`
+        BOOKING_STATUS.cancelled(
+          this.deskDisplayName(booking.targetId),
+          formatWhen(booking.startTs)
+        )
       );
       await this.loadBookings();
     } catch (err) {
       if (cyclic !== this.openCycle || !this.visible()) return;
       logBookingFailure("cancel", err);
-      this.error.set(
-        isAbortError(err) ? "The office didn't answer in time — try again." : NETWORK_ERROR_COPY
-      );
+      this.error.set(isAbortError(err) ? BOOKING_ERRORS.timeout : NETWORK_ERROR_COPY);
     } finally {
       if (cyclic === this.openCycle) this.cancellingId.set(null);
     }

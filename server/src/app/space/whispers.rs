@@ -1,4 +1,4 @@
-//! Rams-only offline whisper inbox: bounded, never persisted or logged.
+//! RAM-only offline whisper inbox: bounded, never persisted or logged.
 //! Offline accounts retrieved from the authenticated directory receive pending
 //! notes on their next join; expiry and eviction use the actor logical clock
 //! so deterministic integration tests drive them without wall time.

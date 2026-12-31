@@ -64,7 +64,7 @@ export function resolvePodAccentRamp(accent: string | undefined): Ramp {
   return DEFAULT_CHAIR_RAMP;
 }
 
-/* ----------------------------- +10 plants -------------------------------- */
+// Additive plant models.
 
 function extraPlantTemplate(species: PodExtraPlantSpecies): readonly PlantBox[] {
   switch (species) {
@@ -239,7 +239,7 @@ function buildExtraPlant(
   });
 }
 
-/* ---------------------------- +10 chairs --------------------------------- */
+// Additive seating models.
 
 function legs4(
   b: RawVolume,
@@ -434,7 +434,7 @@ function buildClubChair(r: Ramp): BuiltVolume {
   });
 }
 
-/* ------------------------- +10 desk items -------------------------------- */
+// Additive tabletop models.
 
 function buildDeskLamp(): BuiltVolume {
   return model(14, 12, 18, (b) => {
@@ -554,7 +554,7 @@ function buildCalendar(): BuiltVolume {
   });
 }
 
-/* ------------------------- +10 furnitures -------------------------------- */
+// Additive furniture models.
 
 function buildMiniFridge(): BuiltVolume {
   return model(24, 20, 28, (b) => {
@@ -701,7 +701,7 @@ function buildDraftingDesk(): BuiltVolume {
   });
 }
 
-/* ------------------------------ caches ----------------------------------- */
+// Volume caches.
 
 const groundCache = new Map<string, BuiltVolume>();
 const tabletopCache = new Map<string, BuiltVolume>();

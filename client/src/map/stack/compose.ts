@@ -42,6 +42,7 @@ import { DECAL_CELLS, resolveCarpetTheme } from "./worldAssets";
 import { buildSeatRegistry, type SeatRegistry } from "./seats";
 import type { DecalId, WorldBakedImages } from "./worldAssets";
 import type { DoorFixture, LayoutFixtures, PropFixture } from "./layoutFixtures";
+import { MAP_ASSET_ERRORS, MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export interface ComposedProp {
   prop: PropFixture;
@@ -95,7 +96,7 @@ export interface ComposedCacheStats {
   cacheMisses: number;
 }
 
-/* ----------------------------- accents ------------------------------------ */
+// Accents.
 
 export function accentForTheme(theme: string): AccentKey {
   const resolved = resolveCarpetTheme(theme);
@@ -277,7 +278,7 @@ export function accentForProp(
   return null;
 }
 
-/* --------------------------- wayfinding art ------------------------------- */
+// Wayfinding art.
 
 /** Baked 32×32 floor decal placements (centre coordinates). Kept clear of
  * furniture SOLIDS; the threshold arch sits on the connecting-door cue mat.
@@ -369,11 +370,11 @@ export function paintWayfindingAndDoorCue(
   }
 }
 
-/* ------------------------------ composition ------------------------------- */
+// Composition.
 
 function requiredModel(objectName: string): KitModel {
   const model = kitByObject(objectName);
-  if (!model) throw new Error(`no kit model covers layout object "${objectName}"`);
+  if (!model) throw new Error(MAP_RUNTIME_ERRORS.noKitModel(objectName));
   return model;
 }
 
@@ -487,7 +488,12 @@ export function composeStackMap(
 ): ComposedMap {
   if (doc.size.w !== fixtures.size.w || doc.size.h !== fixtures.size.h) {
     throw new RangeError(
-      `layout fixtures ${fixtures.size.w}x${fixtures.size.h} disagree with map ${doc.size.w}x${doc.size.h}`
+      MAP_ASSET_ERRORS.fixturesMapSizeMismatch(
+        fixtures.size.w,
+        fixtures.size.h,
+        doc.size.w,
+        doc.size.h
+      )
     );
   }
   const backdrop = createPixelBuffer(doc.size.w, doc.size.h, 0);
@@ -512,7 +518,7 @@ export function composeStackMap(
   const supportHeight = (prop: PropFixture): number => {
     if (!prop.support) return 0;
     const support = propById.get(prop.support);
-    if (!support) throw new Error(`prop ${prop.id}: unknown support ${prop.support}`);
+    if (!support) throw new Error(MAP_RUNTIME_ERRORS.unknownPropSupport(prop.id, prop.support));
     const chosen = volumeByProp.get(support.id) ?? accentVariant(support, fixtures, opts.accents !== false).volume;
     return chosen.h;
   };
@@ -529,13 +535,15 @@ export function composeStackMap(
     let z = 0;
     if (prop.surface === "tabletop") {
       if (prop.lift !== TABLETOP_LIFT) {
-        throw new Error(`tabletop prop ${prop.id} must declare lift ${TABLETOP_LIFT}, got ${prop.lift}`);
+        throw new Error(
+          MAP_RUNTIME_ERRORS.tabletopLiftMismatch(prop.id, TABLETOP_LIFT, prop.lift)
+        );
       }
       // supportHeight returns the support volume height (top layer + 1), which
       // tabletopZ keeps as the +1-layer placement z.
       z = tabletopZ(supportHeight(prop));
     } else if (prop.lift !== 0) {
-      throw new Error(`ground prop ${prop.id} has unexpected lift ${prop.lift}`);
+      throw new Error(MAP_RUNTIME_ERRORS.groundLiftUnexpected(prop.id, prop.lift));
     }
     scene.place(prop.id, chosen.volume, prop.x, prop.y, {
       z,

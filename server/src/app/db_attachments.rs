@@ -16,6 +16,7 @@ use super::{
     AttachmentMeta, Db, StoredAttachment, ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_COUNT,
     ATTACHMENT_MAX_EDGE, ATTACHMENT_MAX_PIXELS, ATTACHMENT_ORPHAN_MS,
 };
+use crate::messages::db as msg;
 use crate::persistence::StoreError;
 
 pub fn attachment_dir(data_dir: &Path) -> PathBuf {
@@ -42,7 +43,7 @@ fn blob_path(data_dir: &Path, sha256: &str) -> Option<PathBuf> {
 fn write_file_atomic(data_dir: &Path, bytes: &[u8]) -> Result<String, StoreError> {
     let sha = sha256_hex(bytes);
     let dir = attachment_dir(data_dir);
-    fs::create_dir_all(&dir).map_err(|e| StoreError::Db(format!("attachments dir: {e}")))?;
+    fs::create_dir_all(&dir).map_err(|e| StoreError::Db(msg::attachments_dir_error(&e)))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -54,10 +55,10 @@ fn write_file_atomic(data_dir: &Path, bytes: &[u8]) -> Result<String, StoreError
     }
     let tmp_path = dir.join(format!("{sha}.tmp.{}", crate::session::new_id()));
     let mut file = fs::File::create(&tmp_path)
-        .map_err(|e| StoreError::Db(format!("attachment create: {e}")))?;
+        .map_err(|e| StoreError::Db(msg::attachment_create_error(&e)))?;
     if let Err(e) = file.write_all(bytes).and_then(|_| file.sync_all()) {
         let _ = fs::remove_file(&tmp_path);
-        return Err(StoreError::Db(format!("attachment write: {e}")));
+        return Err(StoreError::Db(msg::attachment_write_error(&e)));
     }
     #[cfg(unix)]
     {
@@ -67,7 +68,7 @@ fn write_file_atomic(data_dir: &Path, bytes: &[u8]) -> Result<String, StoreError
     if let Err(e) = fs::rename(&tmp_path, &final_path) {
         let _ = fs::remove_file(&tmp_path);
         if !final_path.is_file() {
-            return Err(StoreError::Db(format!("attachment rename: {e}")));
+            return Err(StoreError::Db(msg::attachment_rename_error(&e)));
         }
     }
     Ok(sha)
@@ -80,7 +81,7 @@ fn read_file(data_dir: &Path, sha256: &str) -> Result<Option<Vec<u8>>, StoreErro
     match fs::read(&path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(StoreError::Db(format!("attachment read: {e}"))),
+        Err(e) => Err(StoreError::Db(msg::attachment_read_error(&e))),
     }
 }
 
@@ -199,7 +200,7 @@ impl Db {
                 write_file_atomic(&data_dir, &bytes_owned)
             })
             .await
-            .map_err(|e| StoreError::Db(format!("attachment write task: {e}")))??;
+            .map_err(|e| StoreError::Db(msg::attachment_write_task_error(&e)))??;
             let space = crate::persistence::SPACE_ID;
             let cutoff = created_at.saturating_sub(ATTACHMENT_ORPHAN_MS);
             let stale_rows = session

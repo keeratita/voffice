@@ -13,6 +13,7 @@ import type { LayoutFixtures } from "./layoutFixtures";
 import type { WorldBakedImages } from "./worldAssets";
 import { composeStackMap, type ComposedMap, type ComposedMapOptions } from "./compose";
 import { pixelBufferToCanvas } from "./scene";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export interface StackStyleOptions extends ComposedMapOptions {
   fixtures: LayoutFixtures;
@@ -98,9 +99,7 @@ export class StackStyle implements MapStyle {
 /** Build the default StackStyle from the configured context. */
 export function defaultStackStyle(): StackStyle {
   if (!configuredContext) {
-    throw new Error(
-      "StackStyle context is not configured — load maps/layout-fixtures.json + baked world images before painting"
-    );
+    throw new Error(MAP_RUNTIME_ERRORS.stackStyleNotConfigured);
   }
   return new StackStyle(configuredContext);
 }

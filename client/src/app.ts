@@ -6,11 +6,13 @@
 import type { ServerFrame } from "./wire";
 import { DEFAULT_STYLE, LIMITS } from "./wire";
 import { Connection } from "./connection";
+import { APP_TOASTS } from "./connectionMessages";
 import { ClientState, ChatNote } from "./state";
 import type { OfficeUiController } from "./runtime/office-ui-controller";
 import type { OfficeScene } from "./runtime/office-scene";
 import type { Room } from "./map";
 import { Media } from "./media";
+import { MEDIA_ERRORS } from "./mediaMessages";
 import { chime } from "./audio";
 import { hexToGlow, hslToHex, PALETTE } from "./colors";
 import { normalizeMessageId, messageTimestamp, parseAttachmentWire } from "./messages";
@@ -111,7 +113,7 @@ export function dispatchFrame(app: AppDeps, f: ServerFrame): void {
         // media-state frame carries the final mic/share pair.
         state.shareLive = false;
         hud.syncSelfCard();
-        hud.toast("Screen share ended — reconnected", state.meHue);
+        hud.toast(APP_TOASTS.shareEndedReconnect, state.meHue);
       }
       if (hadMic) {
         void media.setMic(true).then((ok) => {
@@ -120,7 +122,7 @@ export function dispatchFrame(app: AppDeps, f: ServerFrame): void {
             // badge the server will never confirm, and clear the stale state
             state.micLive = false;
             hud.syncSelfCard();
-            hud.toast("Microphone ended — reconnected", state.meHue);
+            hud.toast(APP_TOASTS.micEndedReconnect, state.meHue);
             conn.sendMediaState(false, state.shareLive);
             return;
           }
@@ -701,7 +703,7 @@ export function dispatchFrame(app: AppDeps, f: ServerFrame): void {
           });
         }
       }
-      hud.toast(`${f.name} poked you`, f.hue);
+      hud.toast(APP_TOASTS.pokedYou(f.name), f.hue);
       break;
     }
     case "claims": {
@@ -743,25 +745,25 @@ export function dispatchFrame(app: AppDeps, f: ServerFrame): void {
     case "offer": {
       void media
         .onOffer(f)
-        .catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
+        .catch(() => hud.toast(APP_TOASTS.mediaNegotiationHiccup, PALETTE.brass));
       break;
     }
     case "answer": {
       void media
         .onAnswer(f)
-        .catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
+        .catch(() => hud.toast(APP_TOASTS.mediaNegotiationHiccup, PALETTE.brass));
       break;
     }
     case "ice": {
       void media
         .onIce({ from: f.from, target: f.target, candidate: f.candidate ?? "" })
-        .catch(() => hud.toast("Media negotiation hiccup — try again", PALETTE.brass));
+        .catch(() => hud.toast(APP_TOASTS.mediaNegotiationHiccup, PALETTE.brass));
       break;
     }
     case "sfu-grant": {
       void media
         .applySfuGrant(f)
-        .catch(() => hud.toast("SFU voice is unavailable — staying on peer mesh", PALETTE.brass));
+        .catch(() => hud.toast(MEDIA_ERRORS.sfuUnavailable, PALETTE.brass));
       break;
     }
     default:

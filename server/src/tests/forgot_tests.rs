@@ -1,5 +1,5 @@
-//! Extracted Tier 2 forgot-password HTTP test (keeps main.rs inside the
-//! 2,200-line module-size ratchet).
+//! Forgot-password HTTP integration test covering non-enumeration, rate limits,
+//! and operator webhook delivery.
 use super::*;
 
 #[tokio::test]
@@ -23,13 +23,13 @@ async fn forgot_password_is_non_enumerating_rate_limited_and_posts_webhook() {
             ))
             .unwrap()
     };
-    // Without an operator-configured delivery channel the optional Tier 2
-    // endpoint stays disabled with a clear non-enumerating copy.
+    // Without an operator-configured delivery channel the endpoint stays
+    // disabled with non-enumerating copy.
     let (s, _, body) = send_to(&router, post_forgot("root")).await;
     assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert!(body.contains("forgot_password_disabled"));
 
-    // Local webhook capture (Tier 2 delivery is operator-targeted).
+    // Local webhook capture (delivery is operator-targeted).
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let captured = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));

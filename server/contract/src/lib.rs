@@ -606,6 +606,13 @@ pub struct PodGroundItemWire {
     pub y: f64,
 }
 
+/// Room-relative center position override for a Home pod's default desk.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PodPointWire {
+    pub x: f64,
+    pub y: f64,
+}
+
 fn default_pod_decor_v() -> u8 {
     1
 }
@@ -639,6 +646,19 @@ pub struct PodDecorDoc {
     pub hide_base_wall_art: bool,
     #[serde(default, rename = "hideBasePlant")]
     pub hide_base_plant: bool,
+    /// Additive Home pod chair mobility flag: mirrors the legacy base chair
+    /// with a movable ground chair. Defaults to false and is omitted when
+    /// false so older persisted docs stay byte-compatible for rollback.
+    #[serde(default, rename = "hideBaseChair", skip_serializing_if = "is_false")]
+    pub hide_base_chair: bool,
+    /// Additive room-relative center position override for the pod's default
+    /// desk. Omitted when unset so legacy persisted docs stay byte-compatible.
+    #[serde(
+        default,
+        rename = "baseDeskPos",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base_desk_pos: Option<PodPointWire>,
     #[serde(
         default,
         rename = "hiddenBaseProps",
@@ -663,6 +683,8 @@ impl Default for PodDecorDoc {
             base_plant_variant: None,
             hide_base_wall_art: false,
             hide_base_plant: false,
+            hide_base_chair: false,
+            base_desk_pos: None,
             hidden_base_props: Vec::new(),
             wall: Vec::new(),
             tabletop: Vec::new(),
@@ -1633,7 +1655,7 @@ pub mod limits {
     pub const POD_KNOCK_RADIUS: u64 = 64;
     /// Per-pod decoration bounds shared by Rust Space validation and client UI.
     pub const POD_DECOR_MAX_GROUND: usize = 12;
-    pub const POD_DECOR_MAX_WALL: usize = 6;
+    pub const POD_DECOR_MAX_WALL: usize = 8;
     pub const POD_DECOR_MAX_TABLETOP: usize = 10;
     pub const POD_DECOR_MAX_DESK_ITEMS: usize = 6;
     pub const POD_DECOR_MAX_SIDE_ITEMS: usize = 2;
@@ -3175,6 +3197,8 @@ pub fn golden_fixtures() -> WireFixture {
                     base_plant_variant: Some("snake:celadon".into()),
                     hide_base_wall_art: false,
                     hide_base_plant: false,
+                    hide_base_chair: false,
+                    base_desk_pos: None,
                     hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),
@@ -3256,6 +3280,8 @@ pub fn golden_fixtures() -> WireFixture {
                     base_plant_variant: Some("snake:celadon".into()),
                     hide_base_wall_art: false,
                     hide_base_plant: false,
+                    hide_base_chair: false,
+                    base_desk_pos: None,
                     hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),

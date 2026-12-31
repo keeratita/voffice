@@ -8,6 +8,7 @@ import type {
   PropPlacementV3,
   RoomSpecV3,
 } from "../map/compiler/types";
+import { EDITOR_LABELS } from "./editor-messages";
 
 export type TemplateId = "pod" | "booth" | "meeting" | "cafe";
 
@@ -23,10 +24,10 @@ export interface TemplateDefinition {
 }
 
 export const EDITOR_TEMPLATES: readonly TemplateDefinition[] = [
-  { id: "pod", label: "Pod" },
-  { id: "booth", label: "Focus Booth" },
-  { id: "meeting", label: "4-seat Meeting" },
-  { id: "cafe", label: "Café Corner" },
+  { id: "pod", label: EDITOR_LABELS.templates.pod },
+  { id: "booth", label: EDITOR_LABELS.templates.booth },
+  { id: "meeting", label: EDITOR_LABELS.templates.meeting },
+  { id: "cafe", label: EDITOR_LABELS.templates.cafe },
 ] as const;
 
 function makeRoom(

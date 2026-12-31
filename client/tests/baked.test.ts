@@ -127,21 +127,21 @@ describe("baked delivery manifest contract", () => {
     expect(meta.frameW).toBe(32);
     expect(meta.frameH).toBe(46);
     expect(meta.cols).toBe(16);
-    expect(meta.frameCount).toBe(9960);
+    expect(meta.frameCount).toBe(11160);
     expect(meta.packedFrameCount).toBeGreaterThan(0);
     expect(meta.packedFrameCount).toBeLessThan(meta.frameCount);
-    expect(meta.frameMap.length).toBe(9960);
+    expect(meta.frameMap.length).toBe(11160);
     expect(meta.rows).toBe(Math.ceil(meta.packedFrameCount / 16));
     expect(meta.width).toBe(512);
     expect(meta.height).toBe(meta.rows * 46);
     expect(meta.componentCounts).toEqual({
-      heads: 153, tops: 33, bottoms: 28, shoes: 18, accessories: 17, layerSets: 249, frameCount: 9960,
+      heads: 153, tops: 44, bottoms: 32, shoes: 24, accessories: 26, layerSets: 279, frameCount: 11160,
     });
     expect(meta.heads.length).toBe(153);
-    expect(meta.tops.length).toBe(33);
-    expect(meta.bottoms.length).toBe(28);
-    expect(meta.shoes.length).toBe(18);
-    expect(meta.accessories.length).toBe(17);
+    expect(meta.tops.length).toBe(44);
+    expect(meta.bottoms.length).toBe(32);
+    expect(meta.shoes.length).toBe(24);
+    expect(meta.accessories.length).toBe(26);
     expect(Object.keys(meta.frames)).toEqual(["S", "N", "E", "W", "sitS", "sitN", "sitE", "sitW"]);
     expect(meta.standAnchorRow).toBe(41);
     expect(meta.sitContactRow).toBe(34);
@@ -155,9 +155,10 @@ describe("baked delivery manifest contract", () => {
       "Hoodie", "T-shirt", "Tank top", "Sweater", "Button shirt", "Kimono", "Blouse",
       "Cardigan", "Polo", "Blazer", "Vest", "Turtleneck",
       "Varsity jacket", "Trench coat", "Flannel", "Jersey", "Poncho",
+      "Santa coat", "Holiday sweater", "Witch cloak", "Skeleton tee", "Tang jacket", "Qipao",
     ]);
     expect(catalog.presets.map((p: { name: string }) => p.name)).toEqual([
-      "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura",
+      "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura", "Winter", "Spooky", "Lunar",
     ]);
     expect(meta.gate.distinctColors).toBeLessThanOrEqual(256);
     expect(meta.gate.partialAlpha).toBe(0);

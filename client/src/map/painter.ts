@@ -5,6 +5,7 @@
 import type { MapDoc } from "./types";
 import { RoomDecoratorFactory } from "./decorators";
 import { StackStyle, getStackStyleContext, type StackMapContext } from "./stack/style";
+import { MAP_RUNTIME_ERRORS } from "./mapMessages";
 
 /** Fallback canvas extent when a test MapDoc omits explicit size. */
 export const W = 2400;
@@ -80,9 +81,7 @@ export class MapPainter {
 export function paintMap(doc: MapDoc, context?: StackMapContext): HTMLCanvasElement {
   const ctx = context ?? getStackStyleContext();
   if (!ctx) {
-    throw new Error(
-      "paintMap requires a StackStyle context (layout fixtures + baked world images)"
-    );
+    throw new Error(MAP_RUNTIME_ERRORS.paintMapRequiresContext);
   }
   return new MapPainter(new StackStyle(ctx)).paint(doc);
 }

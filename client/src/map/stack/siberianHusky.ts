@@ -15,6 +15,7 @@
 
 import { packToken, type StackToken } from "./palette";
 import { createPixelBuffer, type PixelBuffer } from "./raster";
+import { MAP_LABELS, MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export const HUSKY_ANIM_FRAME = { w: 50, h: 50, anchorX: 25, anchorY: 45 } as const;
 export const HUSKY_IDLE_FRAME_MS = 180;
@@ -26,7 +27,7 @@ export const HUSKY_REDUCED_HOWL_MS = 1200;
  * shadow/feet on the same floor line as the bench base. */
 export const BENCH_HUSKY_PLACEMENT = {
   id: "bench_husky",
-  name: "Siberian Husky",
+  name: MAP_LABELS.companions.husky,
   x: 482,
   y: 606,
 } as const;
@@ -110,7 +111,7 @@ function blitAscii(
       if (ch === "." || ch === " ") continue;
       const color = TOKEN[ch as Glyph];
       if (color === undefined) {
-        throw new RangeError(`unknown husky sprite glyph "${ch}"`);
+        throw new RangeError(MAP_RUNTIME_ERRORS.unknownHuskyGlyph(ch));
       }
       put(buf, ox + c, oy + r, ch as Glyph);
     }

@@ -5,24 +5,31 @@ import type { MapDoc } from "./map/types";
 import type { LayoutFixtures } from "./map/stack/layoutFixtures";
 import { POD_DECOR_CATALOG } from "./contracts/pod-decor.generated";
 import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
+import { LIMITS } from "./wire";
 import {
   buildPodDecorSeats,
   buildPodDecorSolids,
+  computePodDecorCapacity,
+  describePodDecorClearSummary,
   emptyPodDecorDoc,
   extractPodBaseProps,
+  isPodDecorCustomized,
+  podDecorCapacityBadge,
+  podDecorCapacityBlockReason,
   podEditableBounds,
   validatePodDecor,
 } from "./podDecor";
-import {
-  POT_GLAZES,
-  VARIANT_FAMILY_OBJECTS,
-  variantPoolForObject,
-} from "./map/stack/decorCatalog";
+import { POT_GLAZES, VARIANT_FAMILY_OBJECTS, variantPoolForObject } from "./map/stack/decorCatalog";
 import {
   POD_EXTRA_PLANT_SPECIES,
   resolvePodExtraGroundVolume,
   resolvePodExtraTabletopVolume,
 } from "./map/stack/podDecorModels";
+import {
+  resolveSeasonalGroundVolume,
+  resolveSeasonalTabletopVolume,
+} from "./map/stack/podDecorSeasonalModels";
+import { hasSeasonalWallArt } from "./map/stack/podDecorSeasonalWall";
 import { WALL_ART_CELLS } from "./map/stack/worldAssets";
 import { kitByObject } from "./map/stack/kit";
 
@@ -39,7 +46,7 @@ describe("podDecor contract & geometry parity", () => {
       expect(prop, `prop_catalog entry for ${id}`).toBeDefined();
       expect(prop.surface).toBe(entry.surface);
       if (entry.surface === "wall") {
-        if (id === "whiteboard") continue; // classic image + boardVariants
+        if (id === "whiteboard" || hasSeasonalWallArt(id)) continue;
         const found = WALL_ART_CELLS.some((c) => c.object === id);
         expect(found, `wall art cell for ${id}`).toBe(true);
       } else {
@@ -47,11 +54,11 @@ describe("podDecor contract & geometry parity", () => {
         const hasFamily = VARIANT_FAMILY_OBJECTS.includes(id);
         const extraVol =
           entry.surface === "tabletop"
-            ? resolvePodExtraTabletopVolume(id)
-            : resolvePodExtraGroundVolume(id, entry.defaultVariant, entry.defaultAccent);
-        expect(hasKit || hasFamily || !!extraVol, `kit/family/podDecor model for ${id}`).toBe(
-          true
-        );
+            ? (resolveSeasonalTabletopVolume(id, entry.defaultVariant) ??
+              resolvePodExtraTabletopVolume(id))
+            : (resolveSeasonalGroundVolume(id, entry.defaultVariant) ??
+              resolvePodExtraGroundVolume(id, entry.defaultVariant, entry.defaultAccent));
+        expect(hasKit || hasFamily || !!extraVol, `kit/family/podDecor model for ${id}`).toBe(true);
         if (entry.variants && hasFamily) {
           const basePool = variantPoolForObject(id);
           expect(basePool, `variant pool for ${id}`).not.toBeNull();
@@ -78,7 +85,9 @@ describe("podDecor contract & geometry parity", () => {
       ...emptyPodDecorDoc(),
       rug: { pattern: "border", theme: "coral", x: 16, y: 120, w: 64, h: 40 },
     };
-    expect(validatePodDecor(rugInCutaway, pod10, extractPodBaseProps(pod10, FIXTURES)).ok).toBe(false);
+    expect(validatePodDecor(rugInCutaway, pod10, extractPodBaseProps(pod10, FIXTURES)).ok).toBe(
+      false
+    );
   });
 
   it("rejects wide whiteboard across pod8 north door while allowing flanking clock", () => {
@@ -140,18 +149,10 @@ describe("podDecor contract & geometry parity", () => {
     const base = extractPodBaseProps(pod1, FIXTURES);
     expect(base.tabletop.some((p) => p.id === "pod1_desk_mug")).toBe(true);
     expect(
-      validatePodDecor(
-        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod1_desk_mug"] },
-        pod1,
-        base
-      ).ok
+      validatePodDecor({ ...emptyPodDecorDoc(), hiddenBaseProps: ["pod1_desk_mug"] }, pod1, base).ok
     ).toBe(true);
     expect(
-      validatePodDecor(
-        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod2_desk_mug"] },
-        pod1,
-        base
-      ).ok
+      validatePodDecor({ ...emptyPodDecorDoc(), hiddenBaseProps: ["pod2_desk_mug"] }, pod1, base).ok
     ).toBe(false);
     expect(
       validatePodDecor(
@@ -160,5 +161,100 @@ describe("podDecor contract & geometry parity", () => {
         base
       ).ok
     ).toBe(false);
+  });
+
+  it("lets the base chair move by hiding the fixture chair and placing a ground chair", () => {
+    const pod1 = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
+    const base = extractPodBaseProps(pod1, FIXTURES);
+    const chairLocal = {
+      x: base.chair!.x - pod1.x,
+      y: base.chair!.y - pod1.y,
+    };
+    const overlapping = {
+      ...emptyPodDecorDoc(),
+      ground: [
+        {
+          id: "chair1",
+          object: "chair",
+          accent: "coral",
+          facing: "north",
+          x: chairLocal.x,
+          y: chairLocal.y,
+        },
+      ],
+    };
+    expect(validatePodDecor(overlapping, pod1, base).ok).toBe(false);
+
+    const moved = { ...overlapping, hideBaseChair: true };
+    expect(validatePodDecor(moved, pod1, base).ok).toBe(true);
+    expect(moved.hideBaseChair).toBe(true);
+  });
+
+  it("validates baseDeskPos inside pod floor and away from doorway, plant, and chair", () => {
+    const pod6 = MAP_DOC.rooms.find((r) => r.id === "pod6")!;
+    const base = extractPodBaseProps(pod6, FIXTURES);
+    const moved = { ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 140 } };
+    expect(validatePodDecor(moved, pod6, base).ok).toBe(true);
+    expect(isPodDecorCustomized(moved)).toBe(true);
+    expect(describePodDecorClearSummary(moved)).toContain("Moved pod desk");
+
+    // Overlapping east doorway keep-out rejected.
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 100, y: 60 } }, pod6, base).ok
+    ).toBe(false);
+    // Overlapping pod6 chair rejected unless base chair is hidden.
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 76 } }, pod6, base).ok
+    ).toBe(false);
+    expect(
+      validatePodDecor(
+        { ...emptyPodDecorDoc(), hideBaseChair: true, baseDeskPos: { x: 64, y: 76 } },
+        pod6,
+        base
+      ).ok
+    ).toBe(true);
+    // Outside north wall rejected.
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 40 } }, pod6, base).ok
+    ).toBe(false);
+  });
+
+  it("reports single-source capacity block reasons and badges across surfaces", () => {
+    const doc = emptyPodDecorDoc();
+    doc.wall = Array.from({ length: LIMITS.podDecorMaxWall }, (_, i) => ({
+      id: `w${i}`,
+      object: "framed_print",
+      x: 12 + i * 4,
+      y: 8,
+    }));
+    doc.tabletop = Array.from({ length: LIMITS.podDecorMaxSideItems }, (_, i) => ({
+      id: `t${i}`,
+      object: "snow_globe",
+      support: "side1",
+      dx: i * 4,
+      dy: 0,
+    }));
+    const cap = computePodDecorCapacity(doc, "desk1", [
+      { id: "desk1", label: "Pod desk" },
+      { id: "side1", label: "Side table" },
+    ]);
+    expect(podDecorCapacityBlockReason(cap, "wall")).toBe(
+      `Wall limit reached (${LIMITS.podDecorMaxWall}/${LIMITS.podDecorMaxWall}) — remove a wall item to place another`
+    );
+    expect(podDecorCapacityBlockReason(cap, "wall", null, "add another")).toBe(
+      `Wall limit reached (${LIMITS.podDecorMaxWall}/${LIMITS.podDecorMaxWall}) — remove a wall item to add another`
+    );
+    expect(podDecorCapacityBadge(cap, "wall")).toBe(
+      `Wall ${LIMITS.podDecorMaxWall}/${LIMITS.podDecorMaxWall}`
+    );
+    expect(podDecorCapacityBlockReason(cap, "ground")).toBeNull();
+    expect(podDecorCapacityBadge(cap, "ground")).toBeNull();
+    expect(podDecorCapacityBlockReason(cap, "tabletop", "side1")).toBe(
+      `Side table is full (${LIMITS.podDecorMaxSideItems}/${LIMITS.podDecorMaxSideItems}) — remove an item from it first`
+    );
+    expect(podDecorCapacityBadge(cap, "tabletop", "side1")).toBe(
+      `Side table ${LIMITS.podDecorMaxSideItems}/${LIMITS.podDecorMaxSideItems}`
+    );
+    expect(podDecorCapacityBlockReason(cap, "tabletop", "desk1")).toBeNull();
   });
 });

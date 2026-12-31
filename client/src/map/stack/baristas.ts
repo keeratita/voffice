@@ -15,6 +15,7 @@ import type { ActorFixture, LayoutFixtures } from "./layoutFixtures";
 import { packColor, packToken, type Rgb, type StackToken } from "./palette";
 import { createPixelBuffer, type PixelBuffer } from "./raster";
 import type { CharacterCompositor } from "./characterCompositor";
+import { MAP_LABELS } from "../mapMessages";
 
 /** Padded cell around the native 32×46 Character frame so a raised wave hand
  * and tiny greeting sparkles fit cleanly without clipping. */
@@ -78,12 +79,12 @@ export interface EspressoBaristaSpec {
 export const ESPRESSO_BARISTAS: readonly EspressoBaristaSpec[] = [
   {
     id: "espresso_barista_boy",
-    name: "a barista",
+    name: MAP_LABELS.baristas.name,
     gender: "masc",
     x: 2642,
     y: 206,
     idleOffsetMs: 0,
-    greetCue: "The barista waves and pulls a fresh espresso",
+    greetCue: MAP_LABELS.baristas.boyGreetCue,
     pinToken: "brassHi",
     look: {
       gender: "masc",
@@ -106,12 +107,12 @@ export const ESPRESSO_BARISTAS: readonly EspressoBaristaSpec[] = [
   },
   {
     id: "espresso_barista_girl",
-    name: "a barista",
+    name: MAP_LABELS.baristas.name,
     gender: "fem",
     x: 2698,
     y: 206,
     idleOffsetMs: 1280,
-    greetCue: "The barista smiles and steams a warm latte",
+    greetCue: MAP_LABELS.baristas.girlGreetCue,
     pinToken: "coralHi",
     look: {
       gender: "fem",

@@ -290,7 +290,7 @@ impl Db {
                 .await?;
             if updated != 1 {
                 return Err(StoreError::Db(
-                    "guest pass redemption raced with revocation".into(),
+                    crate::messages::db::GUEST_PASS_REDEEM_RACE.into(),
                 ));
             }
             session
@@ -300,7 +300,7 @@ impl Db {
                 )
                 .await?;
             let allowed_region_ids: Vec<String> = serde_json::from_str(&allowed_json)
-                .map_err(|_| StoreError::Db("guest pass region scope invalid".into()))?;
+                .map_err(|_| StoreError::Db(crate::messages::db::GUEST_PASS_REGION_SCOPE_INVALID.into()))?;
             Ok(Some(GuestSessionIssued {
                 session_id,
                 username,
@@ -335,8 +335,9 @@ impl Db {
                 return Ok(None);
             }
             let raw = row.opt_text(0)?.unwrap_or_default();
-            let allowed: Vec<String> = serde_json::from_str(&raw)
-                .map_err(|_| StoreError::Db("guest pass region scope invalid".into()))?;
+            let allowed: Vec<String> = serde_json::from_str(&raw).map_err(|_| {
+                StoreError::Db(crate::messages::db::GUEST_PASS_REGION_SCOPE_INVALID.into())
+            })?;
             Ok(Some(allowed))
         })
     }

@@ -1,16 +1,12 @@
-// Animated Pembroke Welsh Corgi companion at the west-lounge spawn area:
-// palette-locked hard-alpha pixel-art frames drawn directly onto a private
-// native CanvasTexture (no layout/map JSON mutation required).
-//
-// Idle: sits facing south on the spawn rug with a lively happy smile/pant loop
-// (breathing bounce, beaming ^ ^ grin, occasional blink).
-// Click: turns around to show his fluffy marshmallow butt and shakes it happily
-// left-right with cute wiggle lines, then spins back around to grin at you.
-// Under prefers-reduced-motion, idle holds frame 0 and clicking shows the
-// static turned-around butt pose briefly without shaking.
+// Animated Pembroke Welsh Corgi overlay at the west-lounge spawn rug:
+// palette-locked hard-alpha pixel-art frames drawn onto a private canvas
+// texture without mutating map JSON. Idle cycles subtle breathing/blink frames;
+// clicking plays the turn-around shake sequence. Under prefers-reduced-motion,
+// idle holds frame 0 and clicking briefly shows the static back pose.
 
 import { packToken, type StackToken } from "./palette";
 import { createPixelBuffer, type PixelBuffer } from "./raster";
+import { MAP_LABELS, MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export const CORGI_ANIM_FRAME = { w: 32, h: 32, anchorX: 16, anchorY: 26 } as const;
 export const CORGI_IDLE_FRAME_MS = 220;
@@ -21,7 +17,7 @@ export const CORGI_REDUCED_SHAKE_MS = 1200;
  * office_spawn (440, 1605), south of west_lounge_armchair_e (bottom 1569)). */
 export const SPAWN_CORGI_PLACEMENT = {
   id: "spawn_corgi",
-  name: "a happy corgi",
+  name: MAP_LABELS.companions.corgi,
   x: 492,
   y: 1602,
 } as const;
@@ -84,7 +80,7 @@ function blitAscii(
       if (ch === "." || ch === " ") continue;
       const color = TOKEN[ch];
       if (color === undefined) {
-        throw new RangeError(`unknown corgi sprite glyph "${ch}"`);
+        throw new RangeError(MAP_RUNTIME_ERRORS.unknownCorgiGlyph(ch));
       }
       const fx = CORGI_ANIM_FRAME.anchorX + ox + c;
       const fy = CORGI_ANIM_FRAME.anchorY + oy + r;
@@ -112,89 +108,22 @@ function drawContactShadow(buf: PixelBuffer, rx = 8, ry = 2, cy = 1): void {
   }
 }
 
-/* -------------------------- sitting & smiling poses ----------------------- */
-// Faithful 21x25 pixel-art Pembroke Welsh Corgi built directly from the
-// user's major Corgi reference (odd-width 17-col head centered on col 8,
-// ox=-10, oy=-25, grounded at ly=-1):
-//  - Big wide-set ginger-rimmed ears flaring past the cheeks, cream-white inside
-//  - Crisp 3px white forehead blaze + tiny standalone dark brow pips
-//  - Clean 2x2 dark puppy eyes with top-left white glints & generous ginger cheeks
-//  - Centered 3px dark nose with 1px pink highlight + connected curved smile
-//    and vibrant pink tongue (no heavy black outline box around the tongue)
-//  - Tall fluffy white chest ruff, stubby front paws with tan toe dividers, and
-//    the rounded 3/4 ginger rump curving right with white hip-flash & tucked paw
+// Sitting & smiling poses (21x25, odd-width 17-col head centered on col 8,
+// ox=-10, oy=-25, grounded at ly=-1).
 
-// Big warm grin, crisp 2x2 eyes with glints, centered nose glint & pink tongue.
+// Default open-mouth smile frame.
 const SMILE_A: readonly string[] = [
-  ".KKK.........KKK.....", // -25 (big wide-set proud Corgi ears!)
-  "KOOOK.......KOOOK....", // -24
-  "KOppOK.....KOppOK....", // -23 (clean cream-white inner ears!)
-  "KOpSOKKKKKKKOSpOK....", // -22
-  "KOFOrOOpppOOrOFOK....", // -21 (soft ear-base crease so brow pips stand cleanly!)
-  ".KOOOKOpppOKOOOK.....", // -20 (tiny sweet standalone brow pips!)
-  ".KOOOOOpppOOOOOK.....", // -19
-  ".KOOpIOpppOpIOOK.....", // -18 (crisp 2x2 puppy eyes with top-left glint!)
-  ".KOOIIOpppOIIOOK.....", // -17
-  ".KpppppIPIpppppK.....", // -16 (centered 3px nose with 1px pink glint!)
-  ".KppKpppIpppKppK.....", // -15 (connected happy smile + nose stem!)
-  ".KSppKKPbPKKppSK.....", // -14 (vibrant pink tongue — no heavy box!)
-  "..KSSpSPbPSpSSK......", // -13
-  "..KDFpppSpppFDK......", // -12 (dark neck tufts flanking fluffy chest!)
-  ".KOpppppppppppppKK...", // -11 (tall fluffy rounded white chest ruff!)
-  ".KppppppppppppppOOK..", // -10 (3/4 ginger back curves smoothly right!)
-  ".KpppppppppppppOOOOK.", // -9
-  ".KSpppppppppppSOOOOOK", // -8
-  ".KSSpppppppppSOOppOOK", // -7  (iconic diagonal white hip-flash stripe!)
-  "..KSSpppSSppSFOOppOOK", // -6
-  "..KFKppSSKKppSOpSOOOK", // -5
-  "..KppKSSK.KppKOppOOOK", // -4  (stubby front paws + bent hind leg!)
-  "..KpSpSSK.KpSpKpppOOK", // -3
-  "..KAOAOKK.KAOAKKKppKK", // -2  (warm tan toe ticks + tucked white paw!)
-  "..KKKKK...KKKKK.KKKK.", // -1
-];
-
-// Happy breathing bounce / cheerful pant (ears bob 1px down, tongue longer).
-const SMILE_B: readonly string[] = [
-  ".....................", // -25
-  ".KKK.........KKK.....", // -24
-  "KOOOK.......KOOOK....", // -23
-  "KOppOKKKKKKKOppOK....", // -22
-  "KOpSOFOpppOFOSpOK....", // -21
-  ".KOFOKOpppOKOFOK.....", // -20
-  ".KOOOOOpppOOOOOK.....", // -19
-  ".KOOpIOpppOpIOOK.....", // -18
-  ".KOOIIOpppOIIOOK.....", // -17
-  ".KpppppIPIpppppK.....", // -16
-  ".KppKpppIpppKppK.....", // -15
-  ".KSppKKPbPKKppSK.....", // -14
-  "..KSSpSPbPSpSSK......", // -13
-  "..KDFppSbSppFDK......", // -12 (longer cheerful panting tongue!)
-  ".KOpppppppppppppKK...", // -11
-  ".KppppppppppppppOOK..", // -10
-  ".KpppppppppppppOOOOK.", // -9
-  ".KSpppppppppppSOOOOOK", // -8
-  ".KSSpppppppppSOOppOOK", // -7
-  "..KSSpppSSppSFOOppOOK", // -6
-  "..KFKppSSKKppSOpSOOOK", // -5
-  "..KppKSSK.KppKOppOOOK", // -4
-  "..KpSpSSK.KpSpKpppOOK", // -3
-  "..KAOAOKK.KAOAKKKppKK", // -2
-  "..KKKKK...KKKKK.KKKK.", // -1
-];
-
-// Beaming ^ ^ smile with rosy cheeks and big happy open tongue!
-const SMILE_WIDE: readonly string[] = [
   ".KKK.........KKK.....", // -25
   "KOOOK.......KOOOK....", // -24
   "KOppOK.....KOppOK....", // -23
   "KOpSOKKKKKKKOSpOK....", // -22
   "KOFOrOOpppOOrOFOK....", // -21
-  ".KOOOOOpppOOOOOK.....", // -20 (clean space above joyful ^ ^ eyes!)
-  ".KOOIOOpppOOIOOK.....", // -19 (clean joyful ^ ^ eyes!)
-  ".KOIOIOpppOIOIOK.....", // -18
-  ".KPPppOpppOppPPK.....", // -17 (soft rosy cheeks!)
+  ".KOOOKOpppOKOOOK.....", // -20
+  ".KOOOOOpppOOOOOK.....", // -19
+  ".KOOpIOpppOpIOOK.....", // -18
+  ".KOOIIOpppOIIOOK.....", // -17
   ".KpppppIPIpppppK.....", // -16
-  ".KppKpppRpppKppK.....", // -15 (big beaming open grin!)
+  ".KppKpppIpppKppK.....", // -15
   ".KSppKKPbPKKppSK.....", // -14
   "..KSSpSPbPSpSSK......", // -13
   "..KDFpppSpppFDK......", // -12
@@ -211,20 +140,78 @@ const SMILE_WIDE: readonly string[] = [
   "..KKKKK...KKKKK.KKKK.", // -1
 ];
 
-// Sweet brief eye blink with calm flat lashes and soft closed smile.
+// Breathing bounce frame (ears lowered 1px, extended tongue).
+const SMILE_B: readonly string[] = [
+  ".....................", // -25
+  ".KKK.........KKK.....", // -24
+  "KOOOK.......KOOOK....", // -23
+  "KOppOKKKKKKKOppOK....", // -22
+  "KOpSOFOpppOFOSpOK....", // -21
+  ".KOFOKOpppOKOFOK.....", // -20
+  ".KOOOOOpppOOOOOK.....", // -19
+  ".KOOpIOpppOpIOOK.....", // -18
+  ".KOOIIOpppOIIOOK.....", // -17
+  ".KpppppIPIpppppK.....", // -16
+  ".KppKpppIpppKppK.....", // -15
+  ".KSppKKPbPKKppSK.....", // -14
+  "..KSSpSPbPSpSSK......", // -13
+  "..KDFppSbSppFDK......", // -12
+  ".KOpppppppppppppKK...", // -11
+  ".KppppppppppppppOOK..", // -10
+  ".KpppppppppppppOOOOK.", // -9
+  ".KSpppppppppppSOOOOOK", // -8
+  ".KSSpppppppppSOOppOOK", // -7
+  "..KSSpppSSppSFOOppOOK", // -6
+  "..KFKppSSKKppSOpSOOOK", // -5
+  "..KppKSSK.KppKOppOOOK", // -4
+  "..KpSpSSK.KpSpKpppOOK", // -3
+  "..KAOAOKK.KAOAKKKppKK", // -2
+  "..KKKKK...KKKKK.KKKK.", // -1
+];
+
+// Wide-grin frame with rosy cheeks.
+const SMILE_WIDE: readonly string[] = [
+  ".KKK.........KKK.....", // -25
+  "KOOOK.......KOOOK....", // -24
+  "KOppOK.....KOppOK....", // -23
+  "KOpSOKKKKKKKOSpOK....", // -22
+  "KOFOrOOpppOOrOFOK....", // -21
+  ".KOOOOOpppOOOOOK.....", // -20
+  ".KOOIOOpppOOIOOK.....", // -19
+  ".KOIOIOpppOIOIOK.....", // -18
+  ".KPPppOpppOppPPK.....", // -17
+  ".KpppppIPIpppppK.....", // -16
+  ".KppKpppRpppKppK.....", // -15
+  ".KSppKKPbPKKppSK.....", // -14
+  "..KSSpSPbPSpSSK......", // -13
+  "..KDFpppSpppFDK......", // -12
+  ".KOpppppppppppppKK...", // -11
+  ".KppppppppppppppOOK..", // -10
+  ".KpppppppppppppOOOOK.", // -9
+  ".KSpppppppppppSOOOOOK", // -8
+  ".KSSpppppppppSOOppOOK", // -7
+  "..KSSpppSSppSFOOppOOK", // -6
+  "..KFKppSSKKppSOpSOOOK", // -5
+  "..KppKSSK.KppKOppOOOK", // -4
+  "..KpSpSSK.KpSpKpppOOK", // -3
+  "..KAOAOKK.KAOAKKKppKK", // -2
+  "..KKKKK...KKKKK.KKKK.", // -1
+];
+
+// Blink frame with closed mouth.
 const SMILE_BLINK: readonly string[] = [
   ".KKK.........KKK.....", // -25
   "KOOOK.......KOOOK....", // -24
   "KOppOK.....KOppOK....", // -23
   "KOpSOKKKKKKKOSpOK....", // -22
   "KOFOrOOpppOOrOFOK....", // -21
-  ".KOOOOOpppOOOOOK.....", // -20 (relaxed brows during blink!)
+  ".KOOOOOpppOOOOOK.....", // -20
   ".KOOOOOpppOOOOOK.....", // -19
-  ".KOOIIOpppOIIOOK.....", // -18 (calm gentle flat lashes!)
+  ".KOOIIOpppOIIOOK.....", // -18
   ".KOOOOOpppOOOOOK.....", // -17
   ".KpppppIPIpppppK.....", // -16
   ".KppKpppIpppKppK.....", // -15
-  ".KSppKKpppKKppSK.....", // -14 (sweet gentle closed smile!)
+  ".KSppKKpppKKppSK.....", // -14
   "..KSSppSSSppSSK......", // -13
   "..KDFpppSpppFDK......", // -12
   ".KOpppppppppppppKK...", // -11
@@ -240,40 +227,37 @@ const SMILE_BLINK: readonly string[] = [
   "..KKKKK...KKKKK.KKKK.", // -1
 ];
 
-/* ---------------------- turn-around & shake butt poses -------------------- */
+// Turn-around & shake poses.
 
-// Cohesive low-rider Corgi loaf side pivot (20x22, matching idle's rich
-// red-fawn `pot` coat, cream-lined tall ears, sparkling 2x2 eye & tan toe ticks).
+// Side profile pivot (20x22); horizontally mirrored for the return turn.
 const TURN_SIDE_L: readonly string[] = [
-  "...KKK..KKK.........", // -22 (tall matching Corgi ears!)
+  "...KKK..KKK.........", // -22
   "..KOOOKKOOOK........", // -21
   "..KOpOKKOpOK........", // -20
   "..KOFOKKOOOK........", // -19
   "..KOOOOOOOOK........", // -18
-  ".KOOOpIOOOOK........", // -17 (sparkling 2x2 eye!)
-  "KKpppIIOOOOOK.......", // -16 (fox snout!)
-  "KIppppOOOOOOK.......", // -15 (button nose!)
+  ".KOOOpIOOOOK........", // -17
+  "KKpppIIOOOOOK.......", // -16
+  "KIppppOOOOOOK.......", // -15
   ".KSSppKOOOOOKKK.....", // -14
-  "..KSSppOOOOoooOKK...", // -13 (rich red-fawn low-rider Corgi back!)
+  "..KSSppOOOOoooOKK...", // -13
   "..KppppOOOOOOOOOoK..", // -12
-  ".KppppOOOOOOOOOOOpK.", // -11 (fluffy white rump curving at right!)
+  ".KppppOOOOOOOOOOOpK.", // -11
   ".KppppOOOOOOOOOOppK.", // -10
   ".KppSpOFOOOOOOOpppK.", // -9
   ".KSSppFFOOOOOOOpppK.", // -8
   "..KSSpFFOOOOOOFpppK.", // -7
   "..KppKrFOrFFrFSpSpK.", // -6
   "..KppKKrKKKKrKKppK..", // -5
-  "..KppK........KppK..", // -4  (stubby white Corgi legs!)
+  "..KppK........KppK..", // -4
   "..KpSK........KSpK..", // -3
-  "..KAOK........KOAK..", // -2  (matching tan toe ticks!)
+  "..KAOK........KOAK..", // -2
   "..KKKK........KKKK..", // -1
 ];
 
-// Iconic back view (20x22, ox=-10, oy=-22 — consistent height with idle & turn!):
-// Tall red-fawn ear backs, rich ginger saddle, smooth neck transition, crisp
-// heart-shaped marshmallow white butt cheeks, ginger bobtail puff & pink beans.
+// Neutral back view (20x21, ox=-10, oy=-21) matching idle and pivot height.
 const BUTT_CENTER: readonly string[] = [
-  "..KKK..........KKK..", // -22 (big proud matching ear backs!)
+  "..KKK..........KKK..", // -22
   ".KDrOK........KOrDK.", // -21
   ".KFOOK........KOOFK.", // -20
   ".KOOOKKKKKKKKKKOOOK.", // -19
@@ -282,32 +266,31 @@ const BUTT_CENTER: readonly string[] = [
   "..KOOOOOOOOOOOOOOK..", // -16
   "...KFOoOOOOOOoOFK...", // -15
   "...KDrOOoHHoOOrDK...", // -14
-  "...KOOOOOHHOOOOOK...", // -13 (tidy bobtail puff!)
+  "...KOOOOOHHOOOOOK...", // -13
   "..KOOOMpOAAOpMOOOK..", // -12
   "..KOOOMpAAAApMOOOK..", // -11
-  "..KOOppMMMMMMppOOK..", // -10 (crisp marshmallow heart butt!)
+  "..KOOppMMMMMMppOOK..", // -10
   "..KMMppMpMMpMppMMK..", // -9
   ".KSMpMMMMMMMMMMpMSK.", // -8
   ".KSMMMSMMSSMMSSMMSK.", // -7
-  ".KSSMMSSKKKKSSMMSSK.", // -6  (cheek cleft dimple!)
+  ".KSSMMSSKKKKSSMMSSK.", // -6
   "..KMMMpKK..KKpMMMK..", // -5
-  "...KMPPK....KPPMK...", // -4  (cute pink toe beans!)
+  "...KMPPK....KPPMK...", // -4
   "...KPPK......KPPK...", // -3
   "....KK........KK....", // -2
 ];
 
-// Shake LEFT: big ears stay smoothly anchored while the plump rump & tail puff
-// sway LEFT (-2px!) with no jagged shelf under the ears + crisp comic dashes!
+// Left sway frame; paired with ox=-11 so the head and ears remain anchored.
 const BUTT_LEFT: readonly string[] = [
-  "...KKK..........KKK..", // -22 (head & ears anchored!)
+  "...KKK..........KKK..", // -22
   "..KDrOK........KOrDK.", // -21
   "..KFOOK........KOOFK.", // -20
   "..KOOOKKKKKKKKKKOOOK.", // -19
   "..KrOOOOOOOOOOOOOOrK.", // -18
   "...KOOoOOOOOOOOoOOK..", // -17
-  "..KOOOOOOOOOOOOOOK...", // -16 (smooth organic sway begins!)
+  "..KOOOOOOOOOOOOOOK...", // -16
   "..KFOoOOOOOOoOFK.....", // -15
-  "..KDrOOoHHoOOrDK..D..", // -14 (crisp wiggle dash!)
+  "..KDrOOoHHoOOrDK..D..", // -14
   "..KOOOOOHHOOOOOK...D.", // -13
   ".KOOOMpOAAOpMOOOK....", // -12
   ".KOOOMpAAAApMOOOK..D.", // -11
@@ -322,18 +305,17 @@ const BUTT_LEFT: readonly string[] = [
   "...KK........KK......", // -2
 ];
 
-// Shake RIGHT: big ears stay smoothly anchored while the plump rump & tail puff
-// sway RIGHT (+2px!) with no jagged shelf under the ears + crisp comic dashes!
+// Right sway frame keeping head and ears aligned with BUTT_CENTER.
 const BUTT_RIGHT: readonly string[] = [
-  "..KKK..........KKK...", // -22 (head & ears anchored!)
+  "..KKK..........KKK...", // -22
   ".KDrOK........KOrDK..", // -21
   ".KFOOK........KOOFK..", // -20
   ".KOOOKKKKKKKKKKOOOK..", // -19
   ".KrOOOOOOOOOOOOOOrK..", // -18
   "..KOOoOOOOOOOOoOOK...", // -17
-  "...KOOOOOOOOOOOOOOK..", // -16 (smooth organic sway begins!)
+  "...KOOOOOOOOOOOOOOK..", // -16
   ".....KFOoOOOOOOoOFK..", // -15
-  "..D..KDrOOoHHoOOrDK..", // -14 (crisp wiggle dash!)
+  "..D..KDrOOoHHoOOrDK..", // -14
   ".D...KOOOOOHHOOOOOK..", // -13
   "....KOOOMpOAAOpMOOOK.", // -12
   ".D..KOOOMpAAAApMOOOK.", // -11
@@ -348,7 +330,7 @@ const BUTT_RIGHT: readonly string[] = [
   "......KK........KK...", // -2
 ];
 
-// Center happy bounce between shakes (tiny 1px hop!).
+// Reuses BUTT_CENTER with a 1px upward offset in SHAKE_SEQUENCE.
 const BUTT_BOUNCE: readonly string[] = BUTT_CENTER;
 
 // Mirror a row horizontally to reuse the side pivot for turning back around.
@@ -379,11 +361,11 @@ const IDLE_SEQUENCE: readonly CorgiPose[] = [
 ];
 
 const SHAKE_SEQUENCE: readonly CorgiPose[] = [
-  // Quick perk + turn around.
+  // Turn around.
   { ox: -10, oy: -25, shadowRx: 9, rows: SMILE_WIDE },
   { ox: -10, oy: -22, shadowRx: 9, rows: TURN_SIDE_L },
   { ox: -10, oy: -21, shadowRx: 9, rows: BUTT_CENTER },
-  // Playful rapid left-bounce-right butt shakes!
+  // Left-bounce-right shake cycles.
   { ox: -11, oy: -21, shadowRx: 9, rows: BUTT_LEFT },
   { ox: -10, oy: -22, shadowRx: 8, rows: BUTT_BOUNCE },
   { ox: -10, oy: -21, shadowRx: 9, rows: BUTT_RIGHT },
@@ -396,7 +378,7 @@ const SHAKE_SEQUENCE: readonly CorgiPose[] = [
   { ox: -10, oy: -22, shadowRx: 8, rows: BUTT_BOUNCE },
   { ox: -10, oy: -21, shadowRx: 9, rows: BUTT_RIGHT },
   { ox: -10, oy: -21, shadowRx: 9, rows: BUTT_CENTER },
-  // Spin back around & beam proudly!
+  // Return to idle smile.
   { ox: -10, oy: -22, shadowRx: 9, rows: TURN_SIDE_R },
   { ox: -10, oy: -25, shadowRx: 9, rows: SMILE_WIDE },
   { ox: -10, oy: -25, shadowRx: 9, rows: SMILE_WIDE },

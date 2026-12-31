@@ -1,6 +1,5 @@
-// Pure camera ↔ screen projection helpers extracted from `office-scene.ts`
-// so the host scene stays under the 2,200-line ratchet. Mirrors Phaser's
-// preRender origin rounding for integer zoomed pixels.
+// Pure camera ↔ screen projection helpers extracted from `office-scene.ts`.
+// Floors centered origins at integer zoom so zoomed pixels stay crisp.
 
 import { clampOverviewScroll, overviewScrollLimits } from "../zoom";
 

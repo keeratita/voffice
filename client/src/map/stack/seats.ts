@@ -7,6 +7,7 @@
 
 import type { Facing } from "./layoutFixtures";
 import type { LayoutFixtures, SeatFixture } from "./layoutFixtures";
+import { MAP_COMPILER_ERRORS } from "../mapMessages";
 
 export interface SeatRegistry {
   readonly all: readonly SeatFixture[];
@@ -52,24 +53,24 @@ export function validateSeatFixtures(fixtures: LayoutFixtures): string[] {
   const ids = new Set<string>();
   const objectById = new Map(fixtures.props.map((p) => [p.id, p]));
   for (const seat of fixtures.seats) {
-    if (ids.has(seat.id)) problems.push(`duplicate seat id ${seat.id}`);
+    if (ids.has(seat.id)) problems.push(MAP_COMPILER_ERRORS.duplicateSeatId(seat.id));
     ids.add(seat.id);
-    if (!seat.label) problems.push(`seat ${seat.id}: missing label`);
-    if (!seat.objectId) problems.push(`seat ${seat.id}: missing objectId`);
+    if (!seat.label) problems.push(MAP_COMPILER_ERRORS.seatMissingLabel(seat.id));
+    if (!seat.objectId) problems.push(MAP_COMPILER_ERRORS.seatMissingObjectId(seat.id));
     const owner = objectById.get(seat.objectId);
-    if (!owner) problems.push(`seat ${seat.id}: unknown object ${seat.objectId}`);
-    else if (owner.zone !== seat.zone) problems.push(`seat ${seat.id}: zone mismatch`);
+    if (!owner) problems.push(MAP_COMPILER_ERRORS.seatUnknownObject(seat.id, seat.objectId));
+    else if (owner.zone !== seat.zone) problems.push(MAP_COMPILER_ERRORS.seatZoneMismatch(seat.id));
     if (!Number.isFinite(seat.sx) || !Number.isFinite(seat.sy)) {
-      problems.push(`seat ${seat.id}: invalid anchor`);
+      problems.push(MAP_COMPILER_ERRORS.seatInvalidAnchor(seat.id));
     }
     if (Math.hypot(seat.standX - seat.sx, seat.standY - seat.sy) > 80) {
-      problems.push(`seat ${seat.id}: stand point unexpectedly far from seat`);
+      problems.push(MAP_COMPILER_ERRORS.seatStandTooFar(seat.id));
     }
     const expected = facingYaw(seat.facing);
     if (Math.abs(Math.atan2(Math.sin(seat.yaw - expected), Math.cos(seat.yaw - expected))) > 0.02) {
-      problems.push(`seat ${seat.id}: yaw ${seat.yaw} disagrees with facing ${seat.facing}`);
+      problems.push(MAP_COMPILER_ERRORS.seatYawMismatch(seat.id, seat.yaw, seat.facing));
     }
-    if (seat.hitR <= 0 || seat.sitR <= 0) problems.push(`seat ${seat.id}: invalid radii`);
+    if (seat.hitR <= 0 || seat.sitR <= 0) problems.push(MAP_COMPILER_ERRORS.seatInvalidRadii(seat.id));
   }
   return problems;
 }
@@ -77,7 +78,7 @@ export function validateSeatFixtures(fixtures: LayoutFixtures): string[] {
 export function buildSeatRegistry(fixtures: LayoutFixtures): SeatRegistry {
   const problems = validateSeatFixtures(fixtures);
   if (problems.length > 0) {
-    throw new Error(`invalid layout seat fixtures: ${problems.join("; ")}`);
+    throw new Error(MAP_COMPILER_ERRORS.invalidSeatFixtures(problems));
   }
   const all = fixtures.seats;
   const byId = new Map(all.map((seat) => [seat.id, seat]));

@@ -1,6 +1,8 @@
 // Screen-share quality presets (persisted per device):
 // a tiny local prefs wrapper narrowing capture constraints + sender bitrate.
 
+import { SHARE_QUALITY_COPY } from "./connectionMessages";
+
 export const SHARE_PREFS_KEY = "voffice.share-prefs.v1";
 
 export type ShareQualityId = "data" | "balanced" | "sharp";
@@ -20,8 +22,8 @@ export interface ShareQualityPreset {
 export const SHARE_QUALITY_PRESETS: readonly ShareQualityPreset[] = [
   {
     id: "data",
-    label: "Data saver",
-    description: "640×360 · 12 fps · ~400 kbps — lightest on bandwidth",
+    label: SHARE_QUALITY_COPY.data.label,
+    description: SHARE_QUALITY_COPY.data.description,
     width: 640,
     height: 360,
     frameRate: 12,
@@ -29,8 +31,8 @@ export const SHARE_QUALITY_PRESETS: readonly ShareQualityPreset[] = [
   },
   {
     id: "balanced",
-    label: "Balanced",
-    description: "1280×720 · 15 fps · ~1.2 Mbps — default sharp text at modest cost",
+    label: SHARE_QUALITY_COPY.balanced.label,
+    description: SHARE_QUALITY_COPY.balanced.description,
     width: 1280,
     height: 720,
     frameRate: 15,
@@ -38,8 +40,8 @@ export const SHARE_QUALITY_PRESETS: readonly ShareQualityPreset[] = [
   },
   {
     id: "sharp",
-    label: "Sharp",
-    description: "1920×1080 · 24 fps · ~3 Mbps — best for dense slides on fast links",
+    label: SHARE_QUALITY_COPY.sharp.label,
+    description: SHARE_QUALITY_COPY.sharp.description,
     width: 1920,
     height: 1080,
     frameRate: 24,

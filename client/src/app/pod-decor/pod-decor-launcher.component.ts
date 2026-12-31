@@ -10,6 +10,7 @@ import {
 import { POD_DECOR_BRIDGE } from "./pod-decor-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { TOAST_BRIDGE } from "../toast-bridge";
+import { SHELL_ERRORS } from "../shell-messages";
 
 /**
  * Lightweight lazy-shell host: imports `PodDecorPanelComponent` only when the
@@ -56,7 +57,7 @@ export class PodDecorLauncherComponent {
         environmentInjector: this.injector,
       });
     } catch {
-      this.toast.show("Couldn't open pod decor — reload and try again", undefined);
+      this.toast.show(SHELL_ERRORS.openPodDecorFailed, undefined);
       this.bridge.requestClose();
     } finally {
       this.loading = false;

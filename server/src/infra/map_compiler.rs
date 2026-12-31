@@ -18,6 +18,7 @@ use crate::infra::map::{
     seat_goal_cell_reachable, walkable_room_region_bounds, AuditProfile, MapDoc, Point, Region,
     Room, RoomDoor, SeatPoint, Size, Wall, WallSegment,
 };
+use crate::messages::map_compiler as msg;
 use voffice_contract::{derive_seat_anchor, facing_yaw, pod_decor_catalog, prop_catalog};
 
 const MAP_MAX_DIM: f64 = 8192.0;
@@ -337,11 +338,11 @@ impl PropOut {
 
 fn def_label(object: &str) -> String {
     match object {
-        "chair" => "a chair".into(),
-        "stool" => "a café stool".into(),
-        "sofa" => "the sofa".into(),
-        "armchair" => "the armchair".into(),
-        _ => format!("the {object}"),
+        "chair" => msg::SEAT_LABEL_CHAIR.into(),
+        "stool" => msg::SEAT_LABEL_STOOL.into(),
+        "sofa" => msg::SEAT_LABEL_SOFA.into(),
+        "armchair" => msg::SEAT_LABEL_ARMCHAIR.into(),
+        _ => msg::seat_label_default(object),
     }
 }
 
@@ -368,7 +369,7 @@ fn room_door_specs(rs: &RoomSpec) -> Vec<DoorSpec> {
         }];
     }
     if rs.door_w > 0.0 && !rs.kind.is_empty() && rs.door.is_none() {
-        // v2 rooms may omit `door` for zero-door architecture.
+        // Rooms may omit `door` for zero-door layouts.
     }
     Vec::new()
 }
@@ -519,7 +520,7 @@ pub fn compile_spec_json(spec_json: &str) -> Result<CompiledMap, Vec<Diagnostic>
         push_err(
             &mut diags,
             "spec_too_large",
-            "layout spec exceeds 2 MiB",
+            msg::SPEC_TOO_LARGE,
             None,
             None,
         );
@@ -531,7 +532,7 @@ pub fn compile_spec_json(spec_json: &str) -> Result<CompiledMap, Vec<Diagnostic>
             push_err(
                 &mut diags,
                 "spec_invalid_json",
-                format!("layout spec JSON: {e}"),
+                msg::spec_invalid_json(&e),
                 None,
                 None,
             );
@@ -544,7 +545,7 @@ pub fn compile_spec_json(spec_json: &str) -> Result<CompiledMap, Vec<Diagnostic>
             push_err(
                 &mut diags,
                 "spec_invalid_shape",
-                format!("layout spec shape: {e}"),
+                msg::spec_invalid_shape(&e),
                 None,
                 None,
             );
@@ -560,13 +561,7 @@ fn compile_spec(
     diags: &mut Vec<Diagnostic>,
 ) -> Result<CompiledMap, Vec<Diagnostic>> {
     if spec.schema != "voffice-layout/3" {
-        push_err(
-            diags,
-            "spec_schema",
-            "layout spec must declare schema voffice-layout/3",
-            None,
-            None,
-        );
+        push_err(diags, "spec_schema", msg::SPEC_SCHEMA, None, None);
         return Err(diags.clone());
     }
     if !spec.size.w.is_finite()
@@ -576,13 +571,7 @@ fn compile_spec(
         || spec.size.w > MAP_MAX_DIM
         || spec.size.h > MAP_MAX_DIM
     {
-        push_err(
-            diags,
-            "spec_size",
-            "layout spec size must be finite within 1..8192 px",
-            None,
-            None,
-        );
+        push_err(diags, "spec_size", msg::SPEC_SIZE, None, None);
         return Err(diags.clone());
     }
     if !spec.wall_thickness.is_finite() || spec.wall_thickness <= 0.0 || spec.wall_thickness > 64.0
@@ -590,30 +579,18 @@ fn compile_spec(
         push_err(
             diags,
             "spec_wall_thickness",
-            "wallThickness must be finite in (0, 64]",
+            msg::SPEC_WALL_THICKNESS,
             None,
             None,
         );
         return Err(diags.clone());
     }
     if !spec.portals.is_empty() {
-        push_err(
-            diags,
-            "portals_reserved",
-            "portals are reserved until multi-map support ships",
-            None,
-            None,
-        );
+        push_err(diags, "portals_reserved", msg::PORTALS_RESERVED, None, None);
         return Err(diags.clone());
     }
     if spec.rooms.is_empty() || spec.rooms.len() > MAX_ROOMS {
-        push_err(
-            diags,
-            "rooms_count",
-            "layout must contain 1..512 rooms",
-            None,
-            None,
-        );
+        push_err(diags, "rooms_count", msg::ROOMS_COUNT, None, None);
         return Err(diags.clone());
     }
     let meta = spec.meta.clone().unwrap_or_default();
@@ -632,13 +609,7 @@ fn compile_spec(
             || frame_margin > MAP_MAX_DIM
             || frame_thickness > MAP_MAX_DIM)
     {
-        push_err(
-            diags,
-            "spec_frame",
-            "frame must have margin >= 0 and thickness > 0",
-            None,
-            None,
-        );
+        push_err(diags, "spec_frame", msg::SPEC_FRAME, None, None);
         return Err(diags.clone());
     }
     let exterior = frame_margin + frame_thickness;
@@ -695,18 +666,12 @@ fn compile_spec(
             || b.w <= 0.0
             || b.h <= 0.0
         {
-            push_err(
-                diags,
-                "bar_invalid",
-                "outer/interior bars must be finite positive rects",
-                None,
-                None,
-            );
+            push_err(diags, "bar_invalid", msg::BAR_INVALID, None, None);
             return Err(diags.clone());
         }
     }
 
-    // --- rooms + room regions ------------------------------------------------
+    // Rooms and room regions.
     let mut rooms: Vec<Room> = Vec::new();
     let mut regions: Vec<Region> = Vec::new();
     let mut room_ids: HashSet<String> = HashSet::new();
@@ -716,7 +681,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "room_id",
-                format!("room #{ri}: id must be snake_case <=64 bytes"),
+                msg::room_id(ri),
                 Some(rs.id.clone()),
                 None,
             );
@@ -726,7 +691,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "room_id_duplicate",
-                format!("duplicate room id {}", rs.id),
+                msg::room_id_duplicate(&rs.id),
                 Some(rs.id.clone()),
                 None,
             );
@@ -737,7 +702,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "room_kind",
-                format!("room {}: unknown kind {}", rs.id, rs.kind),
+                msg::room_kind(&rs.id, &rs.kind),
                 Some(rs.id.clone()),
                 None,
             );
@@ -754,7 +719,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "room_bounds",
-                format!("room {} escapes inner bounds or has invalid size", rs.id),
+                msg::room_bounds(&rs.id),
                 Some(rs.id.clone()),
                 Some([rs.x, rs.y, rs.w, rs.h]),
             );
@@ -768,7 +733,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "door_side",
-                    format!("room {} door #{di}: bad side {}", rs.id, d.side),
+                    msg::door_side(&rs.id, di, &d.side),
                     Some(rs.id.clone()),
                     None,
                 );
@@ -778,10 +743,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "door_width",
-                    format!(
-                        "room {} door #{di}: width must be finite >=48 and offset finite",
-                        rs.id
-                    ),
+                    msg::door_width(&rs.id, di),
                     Some(rs.id.clone()),
                     None,
                 );
@@ -791,7 +753,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "door_width_connecting",
-                    format!("room {} door #{di}: connecting door must be >=64px", rs.id),
+                    msg::door_width_connecting(&rs.id, di),
                     Some(rs.id.clone()),
                     None,
                 );
@@ -859,7 +821,7 @@ fn compile_spec(
         push_err(
             diags,
             "open_regions_count",
-            "too many open regions",
+            msg::OPEN_REGIONS_COUNT,
             None,
             None,
         );
@@ -871,7 +833,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "region_id",
-                format!("open region {}: id must be snake_case", src.id),
+                msg::region_id(&src.id),
                 Some(src.id.clone()),
                 None,
             );
@@ -881,7 +843,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "region_id_pod",
-                format!("open region {}: reserved pod prefix", src.id),
+                msg::region_id_pod(&src.id),
                 Some(src.id.clone()),
                 None,
             );
@@ -891,7 +853,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "region_id_duplicate",
-                format!("duplicate region id {}", src.id),
+                msg::region_id_duplicate(&src.id),
                 Some(src.id.clone()),
                 None,
             );
@@ -909,7 +871,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "region_bounds",
-                format!("open region {} has invalid bounds", src.id),
+                msg::region_bounds(&src.id),
                 Some(src.id.clone()),
                 Some([r.x, r.y, r.w, r.h]),
             );
@@ -946,7 +908,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "regions_overlap",
-                    format!("regions overlap: {} vs {}", a.id, b.id),
+                    msg::regions_overlap(&a.id, &b.id),
                     Some(b.id.clone()),
                     Some([b.x, b.y, b.w, b.h]),
                 );
@@ -954,7 +916,7 @@ fn compile_spec(
         }
     }
 
-    // --- prop catalog + props/seats/solids ---------------------------------
+    // Prop catalog, props, seats, and solids.
     let catalog = prop_catalog();
     let allowed_accents = &pod_decor_catalog().accent_keys;
     let mut props: Vec<PropOut> = Vec::new();
@@ -974,7 +936,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "actor_id",
-                format!("actor {} has invalid id", a.id),
+                msg::actor_id(&a.id),
                 Some(a.id.clone()),
                 None,
             );
@@ -984,7 +946,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "actor_id_duplicate",
-                format!("duplicate actor {}", a.id),
+                msg::actor_id_duplicate(&a.id),
                 Some(a.id.clone()),
                 None,
             );
@@ -994,7 +956,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "actor_position",
-                format!("actor {} needs finite x,y", a.id),
+                msg::actor_position_finite(&a.id),
                 Some(a.id.clone()),
                 None,
             );
@@ -1005,7 +967,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "actor_facing",
-                format!("actor {}: invalid facing", a.id),
+                msg::actor_facing(&a.id),
                 Some(a.id.clone()),
                 None,
             );
@@ -1023,7 +985,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_id",
-                format!("prop has invalid id {:?}", p.id),
+                msg::prop_id(&p.id),
                 Some(p.id.clone()),
                 None,
             );
@@ -1033,7 +995,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_id_duplicate",
-                format!("duplicate prop id {}", p.id),
+                msg::prop_id_duplicate(&p.id),
                 Some(p.id.clone()),
                 None,
             );
@@ -1043,7 +1005,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_object",
-                format!("prop {}: unknown object {}", p.id, p.object),
+                msg::prop_object(&p.id, &p.object),
                 Some(p.id.clone()),
                 None,
             );
@@ -1064,7 +1026,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "actor_position",
-                    format!("actor {} needs x,y", p.id),
+                    msg::actor_position_missing(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1074,7 +1036,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "actor_position",
-                    format!("actor {} needs finite x,y", p.id),
+                    msg::actor_position_finite(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1084,7 +1046,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "actor_id_duplicate",
-                    format!("duplicate actor {}", p.id),
+                    msg::actor_id_duplicate(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1110,7 +1072,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_facing",
-                format!("prop {}: facing must be north/south/east/west", p.id),
+                msg::prop_facing(&p.id),
                 Some(p.id.clone()),
                 None,
             );
@@ -1122,7 +1084,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_accent",
-                    format!("prop {}: invalid accent {}", p.id, accent),
+                    msg::prop_accent(&p.id, accent),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1134,7 +1096,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_footprint",
-                    format!("prop {}: ground object has no footprint", p.id),
+                    msg::prop_ground_no_footprint(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1144,7 +1106,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_footprint",
-                    format!("prop {}: ground footprint invalid", p.id),
+                    msg::prop_ground_footprint_invalid(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1154,7 +1116,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_position",
-                    format!("prop {}: ground prop needs x,y", p.id),
+                    msg::prop_ground_needs_position(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1164,7 +1126,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_position",
-                    format!("prop {}: ground prop needs finite x,y", p.id),
+                    msg::prop_ground_needs_finite_position(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1206,7 +1168,7 @@ fn compile_spec(
                     push_err(
                         diags,
                         "seat_duplicate",
-                        format!("duplicate seat id {id}"),
+                        msg::seat_duplicate(&id),
                         Some(id.clone()),
                         None,
                     );
@@ -1217,7 +1179,7 @@ fn compile_spec(
                         push_err(
                             diags,
                             "seat_surface",
-                            format!("prop {}: invalid seatSurface", p.id),
+                            msg::seat_surface(&p.id),
                             Some(p.id.clone()),
                             None,
                         );
@@ -1273,7 +1235,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "tabletop_support",
-                    format!("prop {}: tabletop requires 'on'", p.id),
+                    msg::tabletop_requires_on(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1283,7 +1245,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "tabletop_support",
-                    format!("prop {}: tabletop support {} not found", p.id, support_id),
+                    msg::tabletop_support_not_found(&p.id, support_id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1293,7 +1255,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "tabletop_support",
-                    format!("prop {}: support {} is not ground", p.id, support_id),
+                    msg::tabletop_support_not_ground(&p.id, support_id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1303,7 +1265,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_footprint",
-                    format!("prop {}: tabletop object has no footprint", p.id),
+                    msg::prop_tabletop_no_footprint(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1313,7 +1275,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_footprint",
-                    format!("prop {}: tabletop footprint invalid", p.id),
+                    msg::prop_tabletop_footprint_invalid(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1330,11 +1292,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "tabletop_outside_support",
-                    format!(
-                        "prop {}: tabletop anchor is outside support {}",
-                        p.id,
-                        p.on.as_deref().unwrap_or("")
-                    ),
+                    msg::tabletop_outside_support(&p.id, p.on.as_deref().unwrap_or("")),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1368,7 +1326,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_footprint",
-                    format!("prop {}: wall object has no footprint", p.id),
+                    msg::prop_wall_no_footprint(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1378,7 +1336,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_position",
-                    format!("prop {}: wall prop needs x,y", p.id),
+                    msg::prop_wall_needs_position(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1388,7 +1346,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "prop_position",
-                    format!("prop {}: wall prop needs finite x,y", p.id),
+                    msg::prop_wall_needs_finite_position(&p.id),
                     Some(p.id.clone()),
                     None,
                 );
@@ -1421,7 +1379,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_surface",
-                format!("prop {}: unknown surface {}", p.id, surface),
+                msg::prop_surface(&p.id, surface),
                 Some(p.id.clone()),
                 None,
             );
@@ -1436,7 +1394,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_faces",
-                format!("prop {}: faces target {} not found", p.id, faces),
+                msg::prop_faces_not_found(&p.id, faces),
                 Some(p.id.clone()),
                 None,
             );
@@ -1456,10 +1414,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "prop_faces_plane",
-                format!(
-                    "prop {} faces {}, but target is not in its facing half-plane",
-                    p.id, faces
-                ),
+                msg::prop_faces_plane(&p.id, faces),
                 Some(p.id.clone()),
                 None,
             );
@@ -1477,10 +1432,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "ground_props_overlap",
-                    format!(
-                        "ground props overlap: {} vs {}",
-                        ground_props[i].0, ground_props[j].0
-                    ),
+                    msg::ground_props_overlap(ground_props[i].0, ground_props[j].0),
                     None,
                     None,
                 );
@@ -1515,7 +1467,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "wall_segment",
-                format!("wall {} has invalid geometry", seg.id),
+                msg::wall_segment_invalid(&seg.id),
                 Some(seg.id.clone()),
                 None,
             );
@@ -1538,7 +1490,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "floor_bounds",
-                format!("floor zone {} escapes map bounds", f.id),
+                msg::floor_bounds(&f.id),
                 Some(f.id.clone()),
                 None,
             );
@@ -1570,7 +1522,7 @@ fn compile_spec(
         }
     }
 
-    // --- map doc + walls/solids + starts/spawn ------------------------------
+    // MapDoc assembly, walls/solids, starts, and spawn.
     let map_doc_pre = MapDoc {
         schema: "voffice-map/3".into(),
         layout_version: Some(3),
@@ -1595,20 +1547,12 @@ fn compile_spec(
     let (nx, ny, cells) = nav_grid_for(&walls, size.w, size.h);
     let (total_free, reached) = one_connected_component(nx, ny, &cells);
     if total_free == 0 {
-        push_err(
-            diags,
-            "nav_empty",
-            "nav grid has no walkable cells",
-            None,
-            None,
-        );
+        push_err(diags, "nav_empty", msg::NAV_EMPTY, None, None);
     } else if total_free != reached {
         push_err(
             diags,
             "nav_disconnected",
-            format!(
-                "nav grid must be one connected component ({total_free} free, {reached} reachable)"
-            ),
+            msg::nav_disconnected(total_free, reached),
             None,
             None,
         );
@@ -1631,10 +1575,7 @@ fn compile_spec(
                 push_err(
                     diags,
                     "door_blocked",
-                    format!(
-                        "door {} has no navigable gap ({} cells; need {})",
-                        d.id, crossing, want
-                    ),
+                    msg::door_blocked(&d.id, crossing, want),
                     Some(d.id.clone()),
                     Some([d.gap[0], d.gap[1], d.gap[2] - d.gap[0], d.gap[3] - d.gap[1]]),
                 );
@@ -1650,7 +1591,7 @@ fn compile_spec(
                     push_err(
                         diags,
                         "prop_blocks_door",
-                        format!("prop {} blocks door approach {}", gp.id, d.id),
+                        msg::prop_blocks_door(&gp.id, &d.id),
                         Some(gp.id.clone()),
                         Some([d.gap[0], d.gap[1], d.gap[2] - d.gap[0], d.gap[3] - d.gap[1]]),
                     );
@@ -1666,7 +1607,7 @@ fn compile_spec(
                     push_err(
                         diags,
                         "door_outside_room",
-                        format!("door {} outside clearance overlaps room {}", d.id, other.id),
+                        msg::door_outside_room(&d.id, &other.id),
                         Some(d.id.clone()),
                         None,
                     );
@@ -1682,22 +1623,10 @@ fn compile_spec(
     let mut starts: Vec<Value> = Vec::new();
     if let Some(sp) = &spec.spawn {
         if !sp.x.is_finite() || !sp.y.is_finite() {
-            push_err(
-                diags,
-                "spawn_invalid",
-                "spawn coordinates must be finite",
-                None,
-                None,
-            );
+            push_err(diags, "spawn_invalid", msg::SPAWN_INVALID, None, None);
         }
     } else {
-        push_err(
-            diags,
-            "spawn_missing",
-            "layout spec requires spawn",
-            None,
-            None,
-        );
+        push_err(diags, "spawn_missing", msg::SPAWN_MISSING, None, None);
     }
     let mut start_defs: Vec<&StartSpec> = Vec::new();
     if let Some(sp) = &spec.spawn {
@@ -1711,7 +1640,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "start_invalid",
-                format!("start {}: coordinates must be finite", s.id),
+                msg::start_invalid(&s.id),
                 Some(s.id.clone()),
                 None,
             );
@@ -1721,7 +1650,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "spawn_blocked",
-                format!("start {} is inside collision at ({}, {})", s.id, s.x, s.y),
+                msg::spawn_blocked(&s.id, s.x, s.y),
                 Some(s.id.clone()),
                 None,
             );
@@ -1737,7 +1666,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "start_not_free",
-                format!("start {} does not sit in a free nav cell", s.id),
+                msg::start_not_free(&s.id),
                 Some(s.id.clone()),
                 None,
             );
@@ -1748,13 +1677,7 @@ fn compile_spec(
         }));
     }
     if starts.is_empty() && spec.spawn.is_some() {
-        push_err(
-            diags,
-            "starts_missing",
-            "need at least one route start",
-            None,
-            None,
-        );
+        push_err(diags, "starts_missing", msg::STARTS_MISSING, None, None);
     }
 
     // seat invariants: finite, concave seat stand clear + reachable from spawn
@@ -1778,7 +1701,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "seat_anchor",
-                format!("seat {} has non-finite anchors", seat.id),
+                msg::seat_anchor(&seat.id),
                 Some(seat.id.clone()),
                 None,
             );
@@ -1788,10 +1711,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "seat_blocked",
-                format!(
-                    "seat {} stand point ({},{}) is blocked",
-                    seat.id, seat.stand_x, seat.stand_y
-                ),
+                msg::seat_blocked(&seat.id, seat.stand_x, seat.stand_y),
                 Some(seat.id.clone()),
                 None,
             );
@@ -1802,7 +1722,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "seat_outside_nav",
-                format!("seat {} stand point is outside nav grid", seat.id),
+                msg::seat_outside_nav(&seat.id),
                 Some(seat.id.clone()),
                 None,
             );
@@ -1817,7 +1737,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "seat_unreachable",
-                format!("seat {} unreachable from spawn", seat.id),
+                msg::seat_unreachable(&seat.id),
                 Some(seat.id.clone()),
                 None,
             );
@@ -1828,7 +1748,7 @@ fn compile_spec(
         push_err(
             diags,
             "props_count",
-            format!("layout exceeds {MAX_PROPS} props"),
+            msg::props_count(MAX_PROPS),
             None,
             None,
         );
@@ -1840,7 +1760,7 @@ fn compile_spec(
             push_err(
                 diags,
                 "wall_outside",
-                format!("wall {} escapes map bounds", seg.id),
+                msg::wall_outside(&seg.id),
                 Some(seg.id.clone()),
                 None,
             );
@@ -1854,7 +1774,7 @@ fn compile_spec(
     let mut map_doc = map_doc_pre.clone();
     map_doc.solids = solids_rects;
     map_doc.seats = seat_points;
-    // engine safety audit (profile-aware)
+    // Run the shared custom-map geometry audit before emitting fixtures.
     if let Err(e) = map::audit_with(&map_doc, AuditProfile::Custom) {
         push_err(diags, "map_audit", e.to_string(), None, None);
         return Err(diags.clone());
@@ -1921,7 +1841,7 @@ fn compile_spec(
     let map_doc_json = serde_json::to_string_pretty(&map_doc).map_err(|e| {
         vec![Diagnostic::error(
             "serialize",
-            format!("map doc serialize: {e}"),
+            msg::map_doc_serialize(&e),
             None,
             None,
         )]

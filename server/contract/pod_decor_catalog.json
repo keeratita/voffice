@@ -1007,6 +1007,367 @@
       "phase": 2,
       "label": "Drafting desk",
       "supportsTabletop": true
+    },
+    "christmas_tree": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Christmas tree",
+      "theme": "christmas",
+      "variants": [
+        "classic",
+        "snowy",
+        "gold"
+      ],
+      "defaultVariant": "classic"
+    },
+    "gift_stack": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Gift stack",
+      "theme": "christmas",
+      "variants": [
+        "red_gold",
+        "mint_cream",
+        "mixed"
+      ],
+      "defaultVariant": "red_gold"
+    },
+    "snowman_plush": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Snowman figure",
+      "theme": "christmas"
+    },
+    "fireplace_faux": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Faux fireplace",
+      "theme": "christmas",
+      "supportsTabletop": true
+    },
+    "nutcracker": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Nutcracker stand",
+      "theme": "christmas"
+    },
+    "christmas_wreath": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Pine wreath",
+      "theme": "christmas",
+      "variants": [
+        "classic",
+        "gold"
+      ],
+      "defaultVariant": "classic"
+    },
+    "stocking_row": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Stocking row",
+      "theme": "christmas"
+    },
+    "fairy_garland_xmas": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Holiday garland",
+      "theme": "christmas"
+    },
+    "snow_globe": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Snow globe",
+      "theme": "christmas"
+    },
+    "gingerbread_house": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Gingerbread house",
+      "theme": "christmas"
+    },
+    "hot_cocoa_mug": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Hot cocoa mug",
+      "theme": "christmas"
+    },
+    "mini_christmas_tree": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Mini pine tree",
+      "theme": "christmas"
+    },
+    "jack_o_lantern_floor": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Pumpkin stack",
+      "theme": "halloween",
+      "variants": [
+        "classic",
+        "spooky",
+        "stack"
+      ],
+      "defaultVariant": "classic"
+    },
+    "cauldron": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Witch cauldron",
+      "theme": "halloween",
+      "variants": [
+        "sage",
+        "amber"
+      ],
+      "defaultVariant": "sage"
+    },
+    "ghost_lamp": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Ghost floor lamp",
+      "theme": "halloween"
+    },
+    "scarecrow_stand": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Scarecrow stand",
+      "theme": "halloween"
+    },
+    "tombstone_prop": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Mossy tombstone",
+      "theme": "halloween"
+    },
+    "bat_garland": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Bat banner",
+      "theme": "halloween"
+    },
+    "spooky_frame": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Spooky frame",
+      "theme": "halloween"
+    },
+    "cobweb_corner": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Corner cobweb",
+      "theme": "halloween"
+    },
+    "mini_pumpkin": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Mini pumpkin",
+      "theme": "halloween"
+    },
+    "potion_bottle": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Potion bottle",
+      "theme": "halloween",
+      "variants": [
+        "mint",
+        "crimson",
+        "amber"
+      ],
+      "defaultVariant": "mint"
+    },
+    "skull_candle": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Candle cluster",
+      "theme": "halloween"
+    },
+    "candy_bowl": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Candy bowl",
+      "theme": "halloween"
+    },
+    "mandarin_tree": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Mandarin tree",
+      "theme": "cny"
+    },
+    "blossom_tree": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Blossom tree",
+      "theme": "cny"
+    },
+    "cny_floor_lantern": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Lantern stand",
+      "theme": "cny"
+    },
+    "lion_head_stand": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Lion dance head",
+      "theme": "cny"
+    },
+    "fortune_scroll_stand": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Lucky folding screen",
+      "theme": "cny"
+    },
+    "cny_lantern_row": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Lantern pair",
+      "theme": "cny"
+    },
+    "fai_chun_couplet": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Fai chun couplet",
+      "theme": "cny",
+      "variants": [
+        "fu",
+        "prosperity"
+      ],
+      "defaultVariant": "fu"
+    },
+    "fan_wall_art": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Folding fan",
+      "theme": "cny"
+    },
+    "red_envelope_stack": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Red envelope stack",
+      "theme": "cny"
+    },
+    "orange_bowl": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Tangerine bowl",
+      "theme": "cny"
+    },
+    "lucky_cat": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Fortune cat",
+      "theme": "cny"
+    },
+    "incense_burner": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Incense burner",
+      "theme": "cny"
+    },
+    "paper_lantern_lamp": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Paper lantern lamp",
+      "theme": "cozy"
+    },
+    "tea_floor_table": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Tea floor table",
+      "theme": "cozy",
+      "supportsTabletop": true
+    },
+    "plushie_mascot": {
+      "surface": "ground",
+      "category": "furniture",
+      "phase": 2,
+      "label": "Plushie",
+      "theme": "cozy",
+      "variants": [
+        "bear",
+        "cat"
+      ],
+      "defaultVariant": "bear"
+    },
+    "string_lights": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "String lights",
+      "theme": "cozy"
+    },
+    "pennant_banner": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Pennant banner",
+      "theme": "cozy"
+    },
+    "hanging_vine_planter": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Hanging vine planter",
+      "theme": "cozy"
+    },
+    "cozy_neon_sign": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Cozy neon sign",
+      "theme": "cozy"
+    },
+    "candle_trio": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Candle trio",
+      "theme": "cozy"
+    },
+    "terrarium_jar": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Terrarium jar",
+      "theme": "cozy"
     }
   }
 }

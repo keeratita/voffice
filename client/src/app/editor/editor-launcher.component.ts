@@ -10,6 +10,7 @@ import {
 import { EditorLauncherBridge, EDITOR_LAUNCHER_BRIDGE } from "../editor-launcher-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { TOAST_BRIDGE } from "../toast-bridge";
+import { SHELL_ERRORS } from "../shell-messages";
 
 /**
  * Lightweight lazy-shell host: holds zero editor imports until a Keeper clicks
@@ -83,7 +84,7 @@ export class EditorLauncherComponent {
     } catch (err) {
       if (epoch !== this.openEpoch) return;
       console.error(`[editor] lazy load failed (${trigger})`, err);
-      this.toast.show("Couldn't open the Map Editor — reload and try again", undefined);
+      this.toast.show(SHELL_ERRORS.openEditorFailed, undefined);
     } finally {
       if (epoch === this.openEpoch) this.opening = false;
     }

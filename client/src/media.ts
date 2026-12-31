@@ -27,6 +27,7 @@ import {
   type ShareReplacement,
 } from "./media/localCapture";
 import type { SfuBackend, SfuBackendOptions } from "./media/sfuBackend";
+import { MEDIA_ERRORS, MEDIA_LABELS } from "./mediaMessages";
 
 const STUN_FALLBACK: RTCIceServer[] = STUN_URLS.map((urls) => ({ urls }));
 
@@ -67,12 +68,10 @@ export function captureBlocker(kind: CaptureKind): CaptureBlocker | null {
 /** Actionable copy for `captureBlocker` outcomes across desktop and mobile. */
 export function captureBlockerMessage(kind: CaptureKind, blocker: CaptureBlocker): string {
   if (blocker === "insecure_context") {
-    return kind === "microphone"
-      ? "Microphone needs HTTPS — open vOffice over https:// to enable voice"
-      : "Screen share needs HTTPS — open vOffice over https:// to present";
+    return kind === "microphone" ? MEDIA_ERRORS.micNeedsHttps : MEDIA_ERRORS.shareNeedsHttps;
   }
-  if (kind === "microphone") return "Microphone capture isn't available in this browser";
-  return "Screen sharing isn't available in this browser — try Safari 27+ on iOS or a desktop browser";
+  if (kind === "microphone") return MEDIA_ERRORS.micUnsupported;
+  return MEDIA_ERRORS.shareUnsupported;
 }
 
 export interface MediaEvents {
@@ -587,9 +586,8 @@ export class MeshTransport implements MediaTransport {
         this.conn.sendRelay("ice", id, "", JSON.stringify(e.candidate));
       }
     };
-    // Remote media sinks (MEDIA-1): WebRTC's ontrack is the ONLY path that
-    // delivers actual remote audio/video; RTP arrival without this leaves the
-    // product silent and screen-shares invisible.
+    // Remote media sinks: WebRTC's ontrack is the only path that delivers
+    // remote audio/video; RTP arrival without it stays silent and invisible.
     pc.ontrack = (event: RTCTrackEvent) => {
       if (event.track.kind === "audio") {
         const stream: unknown = streamForTrack({ streams: event.streams, track: event.track });
@@ -597,7 +595,7 @@ export class MeshTransport implements MediaTransport {
       } else if (event.track.kind === "video") {
         const stream: unknown = streamForTrack({ streams: event.streams, track: event.track });
         if (stream) {
-          const name = this.conn.state.participants?.get(id)?.name ?? "Someone";
+          const name = this.conn.state.participants?.get(id)?.name ?? MEDIA_LABELS.someone;
           this.presenter.showRemote(id, name, stream);
         }
       }
@@ -615,7 +613,7 @@ export class MeshTransport implements MediaTransport {
             if (this.conn.state.scopeOf.get(this.conn.state.meId ?? "")?.has(id)) {
               void this.dial(id).catch(() => {
                 this.teardown([id]);
-                this.events.onError("Voice connection hiccup — retrying", "renegotiation_failed");
+                this.events.onError(MEDIA_ERRORS.voiceConnectionHiccup, "renegotiation_failed");
               });
             } else {
               this.dialRetries.delete(id);
@@ -717,7 +715,7 @@ export class MeshTransport implements MediaTransport {
   async dial(id: string): Promise<void> {
     await this.ensureIceConfig();
     if (!this.peers.has(id) && this.peers.size >= MeshTransport.MAX_PEERS) {
-      this.events.onError("Voice group is full (max 10 peers)", "scope_full");
+      this.events.onError(MEDIA_ERRORS.voiceGroupFull, "scope_full");
       return;
     }
     const pc = this.ensurePeer(id);
@@ -836,7 +834,7 @@ export class MeshTransport implements MediaTransport {
     const peerId = offer.from || offer.target;
     await this.ensureIceConfig();
     if (!this.peers.has(peerId) && this.peers.size >= MeshTransport.MAX_PEERS) {
-      this.events.onError("Voice group is full (max 10 peers)", "scope_full");
+      this.events.onError(MEDIA_ERRORS.voiceGroupFull, "scope_full");
       return;
     }
     const pc = this.ensurePeer(peerId);
@@ -954,7 +952,7 @@ export class MeshTransport implements MediaTransport {
           // the half-built peer and report a typed UI error so the user can
           // retry (leave/re-enter or reconnect).
           this.teardown([id]);
-          this.events.onError("Couldn't connect voice to someone — try stepping out and back in");
+          this.events.onError(MEDIA_ERRORS.connectVoiceFailed);
         }
       }
     }
@@ -1062,7 +1060,7 @@ export class MeshTransport implements MediaTransport {
       await pc.setLocalDescription(offer);
       this.conn.sendRelay("offer", peerId, offer.sdp ?? "", "");
     } catch {
-      this.events.onError("Voice connection hiccup — retrying", "renegotiation_failed");
+      this.events.onError(MEDIA_ERRORS.voiceConnectionHiccup, "renegotiation_failed");
     } finally {
       this.negotiating.delete(peerId);
     }
@@ -1280,9 +1278,7 @@ export class MediaController {
   async setMic(on: boolean): Promise<boolean> {
     if (on && (this.listenOnly || this.outside)) {
       this.events.onError(
-        this.listenOnly
-          ? "Listen-only stage — microphone is off"
-          : "Step into a voice area to unmute",
+        this.listenOnly ? MEDIA_ERRORS.listenOnlyMicOff : MEDIA_ERRORS.outsideVoiceMic,
         this.listenOnly ? "listen_only" : "outside_voice"
       );
       this.onMicChanged(false);
@@ -1310,10 +1306,7 @@ export class MediaController {
       this.setState(this.listenOnly ? "listen-only" : this.outside ? "outside" : on ? "active" : "muted");
     } else {
       this.setState("error");
-      this.events.onError(
-        "Microphone unavailable — check your browser permissions",
-        "permission_denied"
-      );
+      this.events.onError(MEDIA_ERRORS.micUnavailable, "permission_denied");
     }
     this.onMicChanged(on && ok);
     return ok;
@@ -1321,7 +1314,7 @@ export class MediaController {
 
   async setShare(on: boolean): Promise<boolean> {
     if (on && (this.listenOnly || this.outside)) {
-      this.events.onError("Screen share is unavailable outside a voice scope", "outside_voice");
+      this.events.onError(MEDIA_ERRORS.outsideVoiceShare, "outside_voice");
       return false;
     }
     if (on) {
@@ -1336,7 +1329,7 @@ export class MediaController {
     const ok = await this.transport.setShare(on);
     if (epoch !== this.lifecycle) return false;
     if (ok) this.shareOn = on;
-    else if (on) this.events.onError("Screen share unavailable — try a different tab or browser");
+    else if (on) this.events.onError(MEDIA_ERRORS.shareUnavailable);
     this.onShareChanged(on && ok);
     return ok;
   }
@@ -1354,7 +1347,7 @@ export class MediaController {
   /** Replace the active screen source without ending the shared stage. */
   async replaceShare(): Promise<boolean> {
     if (this.listenOnly || this.outside) {
-      this.events.onError("Screen share is unavailable outside a voice scope", "outside_voice");
+      this.events.onError(MEDIA_ERRORS.outsideVoiceShare, "outside_voice");
       return false;
     }
     if (!this.shareOn) return this.setShare(true);
@@ -1363,12 +1356,12 @@ export class MediaController {
     const ok = await (fn ? fn.call(this.transport) : this.transport.setShare(true));
     if (epoch !== this.lifecycle) return false;
     if (!ok) {
-      this.events.onError("Couldn't replace the shared screen — try again");
+      this.events.onError(MEDIA_ERRORS.replaceShareFailed);
     }
     return ok;
   }
 
-  // --- push-to-talk ------------------------------------------------------
+  // Push-to-talk.
   setPushToTalk(enabled: boolean): void {
     this.preferences.pttEnabled = enabled;
     if (enabled) {
@@ -1430,7 +1423,7 @@ export class MediaController {
     }
   }
 
-  // --- devices / preferences --------------------------------------------
+  // Devices / preferences.
   async listAudioDevices(): Promise<MediaDeviceInfo[]> {
     try {
       if (!navigator.mediaDevices?.enumerateDevices) return [];
@@ -1438,7 +1431,7 @@ export class MediaController {
         (d) => d.kind === "audioinput"
       );
     } catch {
-      this.events.onError("Couldn't list microphones", "device_unavailable");
+      this.events.onError(MEDIA_ERRORS.listMicrophonesFailed, "device_unavailable");
       return [];
     }
   }
@@ -1544,7 +1537,7 @@ export class MediaController {
     return typeof t.sfuActive === "function" ? t.sfuActive() : false;
   }
 
-  // --- transport delegation ---------------------------------------------
+  // Transport delegation.
   async dial(id: string): Promise<void> {
     await this.transport.dial(id);
   }

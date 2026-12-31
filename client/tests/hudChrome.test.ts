@@ -57,12 +57,17 @@ describe("HUD baked chrome integration", () => {
     const html = fs.readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
     const selfCardHtml = fs.readFileSync(path.join(SRC, "app/self-card/self-card.component.html"), "utf8");
     const selfCardTs = fs.readFileSync(path.join(SRC, "app/self-card/self-card.component.ts"), "utf8");
+    const selfCardMessagesTs = fs.readFileSync(
+      path.join(SRC, "app/self-card/self-card-messages.ts"),
+      "utf8"
+    );
     const customizerHtml = fs.readFileSync(path.join(SRC, "app/customizer/customizer.component.html"), "utf8");
     expect(customizerHtml).toContain('aria-label="Customize Character"');
     expect(html).not.toContain("Customize your avatar");
     expect(customizerHtml).not.toContain("Customize your avatar");
-    expect(selfCardTs).toContain("Unmute microphone");
-    expect(selfCardTs).toContain("Share your screen");
+    expect(selfCardTs).toContain("SELF_CARD_ARIA");
+    expect(selfCardMessagesTs).toContain("Unmute microphone");
+    expect(selfCardMessagesTs).toContain("Share your screen");
     expect(selfCardHtml).toContain('class="hud-icon" data-icon="mic"');
     expect(selfCardHtml).toContain('class="hud-icon" data-icon="share"');
     expect(selfCardHtml).toContain('class="hud-icon" data-icon="account"');

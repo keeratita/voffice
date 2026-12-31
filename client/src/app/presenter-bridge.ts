@@ -1,4 +1,5 @@
 import { InjectionToken, signal } from "@angular/core";
+import { SHELL_LABELS } from "./shell-messages";
 
 export interface PresenterInfo {
   peerId: string;
@@ -22,7 +23,7 @@ export interface PresenterBridgeHandlers {
 
 export class PresenterBridge {
   readonly visible = signal(false);
-  readonly label = signal("Someone is sharing their screen");
+  readonly label = signal<string>(SHELL_LABELS.presenter.defaultLabel);
   readonly presenterId = signal<string | null>(null);
   readonly presenterName = signal("");
   /** All active remote presenters in this scope (switcher). */
@@ -125,7 +126,7 @@ export class PresenterBridge {
   /** Drop all presenter-stage UI state on sign-out / session teardown. */
   resetSession(): void {
     this.visible.set(false);
-    this.label.set("Someone is sharing their screen");
+    this.label.set(SHELL_LABELS.presenter.defaultLabel);
     this.presenterId.set(null);
     this.presenterName.set("");
     this.presenters.set([]);

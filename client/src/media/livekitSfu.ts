@@ -28,6 +28,7 @@ import {
 import type { SfuGrantPayload } from "../wire";
 import type { AudioSinks } from "./audioSinks";
 import { AudioLevelBank } from "./levelMeter";
+import { LIVEKIT_LABELS } from "./livekitMessages";
 import type { SfuBackend, SfuBackendOptions, SfuLocalMedia } from "./sfuBackend";
 
 type BackendState = "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
@@ -219,7 +220,7 @@ class LiveKitSfuBackend implements SfuBackend {
     const name =
       participant.name && participant.name.trim()
         ? participant.name
-        : this.options.resolveName?.(peerId) || "Someone";
+        : this.options.resolveName?.(peerId) || LIVEKIT_LABELS.someone;
     this.remoteNames.set(peerId, name);
     return name;
   }
@@ -343,7 +344,7 @@ class LiveKitSfuBackend implements SfuBackend {
       this.options.presenter.removeRemote(peerId);
     } else {
       const stream = makeStream([...set]);
-      const name = this.remoteNames.get(peerId) ?? "Someone";
+      const name = this.remoteNames.get(peerId) ?? LIVEKIT_LABELS.someone;
       if (stream) this.options.presenter.showRemote(peerId, name, stream);
     }
   }

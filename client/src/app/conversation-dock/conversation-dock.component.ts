@@ -16,6 +16,7 @@ import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { hasOpenDialog } from "../ui-layers";
+import { DOCK_ARIA, DOCK_LABELS } from "./conversation-dock-messages";
 
 type DockPopoverKind = "mic" | "share" | "status" | "presenterQuality" | "presenterAudience";
 
@@ -65,15 +66,17 @@ export class ConversationDockComponent {
   );
   readonly micLocked = computed(() => this.lockReason() !== null);
   readonly micStateLabel = computed(() => {
-    if (this.micLocked()) return "Locked";
-    return this.self.micLive() ? "Mute" : "Muted";
+    if (this.micLocked()) return DOCK_LABELS.micLocked;
+    return this.self.micLive() ? DOCK_LABELS.micMute : DOCK_LABELS.micMuted;
   });
   readonly micAria = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason);
-    return this.self.micLive() ? "Mute microphone (M)" : "Muted — press to unmute microphone (M)";
+    return this.self.micLive() ? DOCK_ARIA.micMute : DOCK_ARIA.micUnmute;
   });
-  readonly shareHolderName = computed(() => this.self.activePresenterName() || "the presenter");
+  readonly shareHolderName = computed(
+    () => this.self.activePresenterName() || DOCK_LABELS.presenterFallback
+  );
   readonly shareGrantClock = computed(() => {
     const seconds = this.self.shareGrantSecondsLeft();
     if (seconds === null) return "";
@@ -85,43 +88,44 @@ export class ConversationDockComponent {
   readonly shareAria = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason, "share");
-    if (this.self.shareLive()) return "Sharing — stop sharing your screen";
+    if (this.self.shareLive()) return DOCK_ARIA.shareStop;
     if (this.self.shareRequestPending()) {
-      return `Waiting for ${this.shareHolderName()} — cancel screen-share request`;
+      return DOCK_ARIA.shareCancelRequest(this.shareHolderName());
     }
     if (this.self.shareRequestApproved()) {
       const clock = this.shareGrantClock();
-      return clock ? `Start sharing now (${clock})` : "Start sharing now";
+      return clock ? DOCK_ARIA.shareStartNowClock(clock) : DOCK_ARIA.shareStartNow;
     }
-    if (this.self.activePresenterName()) {
-      return `Take over — ask ${this.self.activePresenterName()} to hand over`;
+    const presenter = this.self.activePresenterName();
+    if (presenter) {
+      return DOCK_ARIA.shareTakeOver(presenter);
     }
-    return "Share your screen";
+    return DOCK_ARIA.shareDefault;
   });
   readonly shareBtnLabel = computed(() => {
-    if (this.self.shareLive()) return "Sharing";
-    if (this.self.shareRequestApproved()) return "Start";
-    if (this.self.shareRequestPending()) return "Waiting…";
-    if (this.self.activePresenterName()) return "Take over";
-    return "Share";
+    if (this.self.shareLive()) return DOCK_LABELS.shareSharing;
+    if (this.self.shareRequestApproved()) return DOCK_LABELS.shareStart;
+    if (this.self.shareRequestPending()) return DOCK_LABELS.shareWaiting;
+    if (this.self.activePresenterName()) return DOCK_LABELS.shareTakeOver;
+    return DOCK_LABELS.shareDefault;
   });
   readonly currentQualityPreset = computed(() => sharePreset(this.self.shareQuality()));
   readonly currentQualityShort = computed(() => `${this.currentQualityPreset().height}p`);
   readonly shareAudioLabel = computed(() => {
-    if (!this.self.shareHasAudio()) return "No audio";
-    return this.self.shareAudioMuted() ? "Muted" : "Audio";
+    if (!this.self.shareHasAudio()) return DOCK_LABELS.shareAudioNone;
+    return this.self.shareAudioMuted() ? DOCK_LABELS.shareAudioMuted : DOCK_LABELS.shareAudioOn;
   });
   readonly shareAudioAria = computed(() => {
-    if (!this.self.shareHasAudio()) return "No shared audio";
-    return this.self.shareAudioMuted() ? "Unmute screen audio" : "Mute screen audio";
+    if (!this.self.shareHasAudio()) return DOCK_ARIA.shareAudioNone;
+    return this.self.shareAudioMuted() ? DOCK_ARIA.shareAudioUnmute : DOCK_ARIA.shareAudioMute;
   });
   readonly shareAudienceSummary = computed(() => {
     const detail = this.self.shareAudienceDetail();
     if (detail) return detail;
     const count = this.self.shareAudienceCount();
     if (count === null) return "";
-    const scope = this.self.shareAudienceScope() || "this area";
-    return `Visible to ${count} in ${scope}`;
+    const scope = this.self.shareAudienceScope() || DOCK_LABELS.areaFallback;
+    return DOCK_LABELS.visibleTo(count, scope);
   });
   readonly hasShareAudienceDetail = computed(
     () => this.self.shareAudienceNames().length > 0 || this.shareAudienceSummary().length > 0

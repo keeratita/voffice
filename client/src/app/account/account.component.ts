@@ -28,6 +28,7 @@ import {
   observeHttpRequest,
 } from "../http-resource";
 import { blurFocusWithin, installModalKeyboardFallback, trapModalTabKey } from "../modal-focus";
+import { ACCOUNT_ERRORS, ACCOUNT_STATUS, ACCOUNT_VALIDATION } from "./account-messages";
 
 export interface RenameResponse {
   ok?: boolean;
@@ -79,17 +80,17 @@ export class AccountComponent {
 
   readonly nameModel = signal<NameModel>({ name: "" });
   readonly nameForm = form(this.nameModel, (s) => {
-    required(s.name, { message: "A display name is required." });
-    pattern(s.name, /\S/, { message: "A display name is required." });
-    maxLength(s.name, 15, { message: "Too long (max 15 glyphs)" });
+    required(s.name, { message: ACCOUNT_VALIDATION.displayNameRequired });
+    pattern(s.name, /\S/, { message: ACCOUNT_VALIDATION.displayNameRequired });
+    maxLength(s.name, 15, { message: ACCOUNT_VALIDATION.displayNameTooLong });
   });
   readonly passwordModel = signal<PasswordModel>({ oldPassword: "", newPassword: "" });
   readonly passwordForm = form(this.passwordModel, (s) => {
-    required(s.oldPassword, { message: "Both passwords are required." });
-    required(s.newPassword, { message: "Both passwords are required." });
-    maxLength(s.oldPassword, 128, { message: "Password too long (max 128 chars)" });
-    maxLength(s.newPassword, 128, { message: "Password too long (max 128 chars)" });
-    minLength(s.newPassword, 8, { message: "password too short (min 8 chars)" });
+    required(s.oldPassword, { message: ACCOUNT_VALIDATION.bothPasswordsRequired });
+    required(s.newPassword, { message: ACCOUNT_VALIDATION.bothPasswordsRequired });
+    maxLength(s.oldPassword, 128, { message: ACCOUNT_VALIDATION.passwordTooLong });
+    maxLength(s.newPassword, 128, { message: ACCOUNT_VALIDATION.passwordTooLong });
+    minLength(s.newPassword, 8, { message: ACCOUNT_VALIDATION.passwordTooShort });
   });
 
   readonly nameRequest = signal<HttpResourceRequest | undefined>(undefined);
@@ -147,14 +148,14 @@ export class AccountComponent {
           this.close();
           return;
         }
-        this.nameError.set(body?.message ?? "Couldn't save the name.");
+        this.nameError.set(body?.message ?? ACCOUNT_ERRORS.saveNameFailed);
       },
       onError: (error) => {
         if (isNetworkHttpError(error)) {
           this.nameError.set(NETWORK_ERROR_COPY);
         } else {
           const body = httpErrorBody<RenameResponse>(error);
-          this.nameError.set(body?.message ?? "Couldn't save the name.");
+          this.nameError.set(body?.message ?? ACCOUNT_ERRORS.saveNameFailed);
         }
       },
     });
@@ -163,13 +164,13 @@ export class AccountComponent {
       onValue: (body: PasswordResponse | undefined) => {
         if (body?.ok) {
           this.passwordError.set(null);
-          this.bridge.toast("Password changed", this.profile()?.hue);
+          this.bridge.toast(ACCOUNT_STATUS.passwordChanged, this.profile()?.hue);
           this.passwordModel.set({ oldPassword: "", newPassword: "" });
           this.passwordForm().reset();
           this.close();
           return;
         }
-        this.passwordError.set("Couldn't change the password.");
+        this.passwordError.set(ACCOUNT_ERRORS.changePasswordFailed);
       },
       onError: (error) => {
         if (isNetworkHttpError(error)) {
@@ -177,9 +178,9 @@ export class AccountComponent {
         } else {
           const body = httpErrorBody<PasswordResponse>(error);
           if (body?.error === "bad_password") {
-            this.passwordError.set("The current password is wrong.");
+            this.passwordError.set(ACCOUNT_ERRORS.wrongCurrentPassword);
           } else {
-            this.passwordError.set(body?.message ?? "Couldn't change the password.");
+            this.passwordError.set(body?.message ?? ACCOUNT_ERRORS.changePasswordFailed);
           }
         }
       },
@@ -246,7 +247,7 @@ export class AccountComponent {
       onInvalid: () => {
         this.nameForm().markAsTouched();
         this.nameError.set(
-          this.nameForm.name().errors()[0]?.message ?? "A display name is required."
+          this.nameForm.name().errors()[0]?.message ?? ACCOUNT_VALIDATION.displayNameRequired
         );
         setTimeout(() => document.getElementById("accName")?.focus(), 0);
       },
@@ -274,7 +275,7 @@ export class AccountComponent {
           ...this.passwordForm.oldPassword().errors(),
           ...this.passwordForm.newPassword().errors(),
         ];
-        this.passwordError.set(errors[0]?.message ?? "Couldn't change the password.");
+        this.passwordError.set(errors[0]?.message ?? ACCOUNT_ERRORS.changePasswordFailed);
         const id = this.passwordForm.oldPassword().invalid() ? "accOldPass" : "accNewPass";
         setTimeout(() => document.getElementById(id)?.focus(), 0);
       },

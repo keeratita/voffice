@@ -31,8 +31,8 @@ fixtures.
 
 | Path | Responsibility |
 |---|---|
-| `client/` | Angular 22 CLI client (standalone, zoneless, signals, Signal Forms, `httpResource`). `src/app/` holds UI components and bridges; `src/runtime/` hosts the Canvas scene and controllers; `src/map/` holds geometry, compiler, stack painter, Character compositor and atlases; `src/art/` handles asset loading; `src/media/` handles WebRTC mesh/SFU; `src/world/` is framework-free math hot paths. |
-| `server/` | Rust workspace. `src/infra/` transports/auth/config/maps; `src/app/` the Space coordinator, persistence modules, chat, pods, moderation, SFU, Redis and attachments; `src/domain/` pure rules; `contract/` protocol types and generated bindings; `tools/` offline CLIs (`audit-map`, `png-tool`, `package-release`). |
+| `client/` | Angular 22 CLI client (standalone, zoneless, signals, Signal Forms, `httpResource`). `src/app/` holds UI components, bridges and feature-local `*-messages.ts` catalogs; `src/runtime/` hosts the Canvas scene, controllers and `officeMessages.ts`; `src/map/` holds geometry, compiler, stack painter, Character compositor, atlases and `mapMessages.ts`; `src/art/` handles asset loading; `src/media/` handles WebRTC mesh/SFU (with isolated `livekitMessages.ts`); `src/world/` is framework-free math hot paths. Shared root catalogs live at `src/messages.ts`, `src/connectionMessages.ts`, `src/mediaMessages.ts` and `src/podDecorMessages.ts`. |
+| `server/` | Rust workspace. `src/infra/` transports/auth/config/maps; `src/app/` the Space coordinator, persistence modules, chat, pods, moderation, SFU, Redis and attachments; `src/domain/` pure rules; `src/messages.rs` centralizes WS/HTTP error codes/copy plus module-scoped `config`, `redis`, `reset_delivery`, `sfu`, `cli`, `db`, `map`, `map_compiler`, `accounts` and `bookings` message submodules; `contract/` protocol types and generated bindings; `tools/` offline CLIs (`audit-map`, `png-tool`, `package-release`). |
 | `maps/` | Single map source `layout-v2.json` plus generated `office.json`, golden geometry and client fixtures; `layout-rules.json` drives generated constants. |
 | `scripts/` | Deterministic Bun/Node map/art compilers: `derive_layout.mjs`, `bake_art.mjs`, `world_masters.mjs`, `author_*.mjs`, `metrics_snapshot.mjs`, preview digest checks. |
 | `art/` | Build-time HD masters (`art/masters/`) and generated preview/digest/metrics reports. Nothing here ships directly except through the bake output. |
@@ -67,10 +67,12 @@ everything up front.
   owns collision and navigation; `map/stack/` paints the composed map (`MapPainter` /
   `StackStyle`) into native Canvas2D textures at integer zoom with smoothing disabled. An
   overview mode fits the whole floor plan with logical Region labels.
-- **Characters** — layered 2D pixel sprites (bodies, clothing, hair, accessories) compose
-  from baked atlases; looks serialize as compact `c1<base36>` tokens inside the existing
-  avatar `style` field. The controller handles keyboard movement, click-to-walk pathing,
-  seat routing, sit/stand glides and auto-sit.
+- **Characters** — layered 2D pixel sprites (bodies, clothing, hair, accessories, including
+  seasonal styles and `Winter`/`Spooky`/`Lunar` presets) compose from baked atlases; looks
+  serialize as compact `c2<base36>` tokens (with legacy `c1` decode) inside the existing avatar `style` field. The
+  controller handles keyboard movement, click-to-walk pathing, seat routing, sit/stand glides
+  and auto-sit. Build-only `layerRoles` metadata is omitted from shipped
+  `character_sheet.json` to keep baked metadata within budget.
 - **World layers** — a depth-sorted scene combines floor/backdrop layers, baked props, painted
   wall-face occlusion, Characters, sliding doors, animated fountains, baristas and pets.
   Rendering uses opaque hard-alpha pixels, at most 256 colours per baked image and nearest-
@@ -118,11 +120,25 @@ the ≥2 vCPU parity SFU sidecar described in `ops/README.md`.
 
 ### Additional surfaces
 
+The Home pod decorator is a lazy-loaded folio rail (`client/src/app/pod-decor/`) backed by
+`PodDecorController`, a pure per-kind selection strategy table (`pod-decor-selection.ts`),
+and a framework-free `CatalogDragController` (`pod-decor-catalog-drag.ts`). Owners can drag
+cards straight from the catalog onto the pod or click to arm placement, filter 114 objects
+(50 floor, 19 wall, 45 desk) across Everyday, Christmas, Halloween, CNY and Cozy packs, and
+reposition the default desk (`baseDeskPos`, preserving its fixture ID and moving tabletop
+items with it) or hide/restore the default chair (`hideBaseChair`). Validation in
+`client/src/podDecor.ts` mirrors `server/src/app/space/pod_decor.rs` (including doorway
+keep-out, clear walking paths, and up to 8 wall items).
+
 The Map Editor is a lazy-loaded browser workspace that edits a declarative `LayoutSpec`
 with undo/redo, snapping, diagnostics, walk testing and publishing through the server's
 validate/publish endpoints. Mini mode uses Document Picture-in-Picture for a compact presence
 and voice control window; the presenter stage can pop a viewer-only PiP window. A virtual
 D-pad appears on coarse-pointer touch devices.
+
+Lazy chunks (`editor`, `pod-decor`, `mini-mode`, `livekitSfu`) keep their message catalogs
+isolated from initial-bundle launchers and bridges so unused copy stays out of the initial
+download.
 
 ## Server runtime
 

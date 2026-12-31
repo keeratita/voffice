@@ -12,6 +12,7 @@ import {
 import { PUSH_TO_TALK_KEY_LABEL } from "../../ptt";
 import { AUDIO_BRIDGE } from "../audio-bridge";
 import { blurFocusWithin, installModalKeyboardFallback, trapModalTabKey } from "../modal-focus";
+import { AUDIO_MIC_STATE } from "./audio-messages";
 
 const METER_BARS = 12;
 
@@ -44,19 +45,19 @@ export class AudioComponent {
   readonly micStateLabel = computed(() => {
     switch (this.bridge.micState()) {
       case "active":
-        return "Microphone live";
+        return AUDIO_MIC_STATE.active;
       case "requesting":
-        return "Requesting microphone…";
+        return AUDIO_MIC_STATE.requesting;
       case "muted":
-        return "Microphone muted";
+        return AUDIO_MIC_STATE.muted;
       case "listen-only":
-        return "Listen-only — microphone off";
+        return AUDIO_MIC_STATE.listenOnly;
       case "outside":
-        return "Outside voice area";
+        return AUDIO_MIC_STATE.outside;
       case "error":
-        return "Microphone unavailable";
+        return AUDIO_MIC_STATE.error;
       default:
-        return "Microphone idle";
+        return AUDIO_MIC_STATE.idle;
     }
   });
 

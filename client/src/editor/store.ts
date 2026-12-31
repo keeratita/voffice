@@ -11,6 +11,7 @@ import type {
   StartSpec,
   WallSegmentSpec,
 } from "../map/compiler/types";
+import { EDITOR_ERRORS, EDITOR_HISTORY, EDITOR_LABELS } from "./editor-messages";
 
 export interface EditorHistoryEntry {
   label: string;
@@ -92,7 +93,7 @@ export class EditorStore {
     this.notify();
   }
 
-  replaceSpec(next: LayoutSpecV3, label = "Replace spec"): void {
+  replaceSpec(next: LayoutSpecV3, label: string = EDITOR_HISTORY.replaceSpec): void {
     this.commit(label, cloneSpec(next));
   }
 
@@ -121,11 +122,11 @@ export class EditorStore {
   }
 
   setSpawn(x: number, y: number, id = "office_spawn"): void {
-    this.batch("Set spawn", (spec) => {
+    this.batch(EDITOR_HISTORY.setSpawn, (spec) => {
       const prev = spec.spawn;
       const spawn: StartSpec = {
         id: prev?.id || id,
-        label: prev?.label ?? "Office floor spawn",
+        label: prev?.label ?? EDITOR_LABELS.defaultSpawnLabel,
         x,
         y,
         zone: prev?.zone ?? "office",
@@ -136,7 +137,7 @@ export class EditorStore {
   }
 
   addRoom(room: Omit<RoomSpecV3, "doors"> & { doors?: DoorSpec[] }, floor?: Partial<FloorZoneSpec>): string {
-    this.batch("Add room", (spec) => {
+    this.batch(EDITOR_HISTORY.addRoom, (spec) => {
       spec.rooms.push({
         ...room,
         doors: room.doors?.length ? room.doors : [],
@@ -160,7 +161,7 @@ export class EditorStore {
   }
 
   updateRoom(id: string, patch: Partial<RoomSpecV3>): void {
-    this.batch("Edit room", (spec) => {
+    this.batch(EDITOR_HISTORY.editRoom, (spec) => {
       const room = spec.rooms.find((r) => r.id === id);
       if (!room) return;
       Object.assign(room, patch);
@@ -173,12 +174,12 @@ export class EditorStore {
    * slightly into free space for quick cluster duplication. */
   duplicateRoom(id: string, shift = 32): string {
     const source0 = this.specValue.rooms.find((r) => r.id === id);
-    if (!source0) throw new Error(`room ${id} not found`);
+    if (!source0) throw new Error(EDITOR_ERRORS.roomNotFound(id));
     const newId = this.nextId(
       source0.kind === "open_room" ? "room" : source0.kind,
       this.specValue.rooms.map((r) => r.id)
     );
-    this.batch("Duplicate room", (spec) => {
+    this.batch(EDITOR_HISTORY.duplicateRoom, (spec) => {
       const source = spec.rooms.find((r) => r.id === id)!;
       const nx = Math.max(0, Math.min(spec.size.w - source.w, source.x + shift));
       const ny = Math.max(0, Math.min(spec.size.h - source.h, source.y + shift));
@@ -189,8 +190,8 @@ export class EditorStore {
         y: ny,
         doors: cloneSpec(source.doors ?? []),
         region: {
-          name: `${source.region?.name ?? source.id} copy`,
-          plaque: `${source.region?.plaque ?? source.id.toUpperCase()} COPY`,
+          name: EDITOR_LABELS.copyName(source.region?.name ?? source.id),
+          plaque: EDITOR_LABELS.copyPlaque(source.region?.plaque ?? source.id.toUpperCase()),
         },
       };
       spec.rooms.push(clone);
@@ -244,9 +245,9 @@ export class EditorStore {
   /** Clone one prop slightly offset; tabletop copies remain bound to their support. */
   duplicateProp(id: string, shift = 16): string {
     const prop = this.specValue.props.find((p) => p.id === id);
-    if (!prop) throw new Error(`prop ${id} not found`);
+    if (!prop) throw new Error(EDITOR_ERRORS.propNotFound(id));
     const newId = this.nextId(prop.object, this.specValue.props.map((p) => p.id));
-    this.batch("Duplicate prop", (spec) => {
+    this.batch(EDITOR_HISTORY.duplicateProp, (spec) => {
       const source = spec.props.find((p) => p.id === id)!;
       const copy = cloneSpec(source);
       copy.id = newId;
@@ -260,7 +261,7 @@ export class EditorStore {
   }
 
   removeRoom(id: string): void {
-    this.batch("Delete room", (spec) => {
+    this.batch(EDITOR_HISTORY.deleteRoom, (spec) => {
       spec.rooms = spec.rooms.filter((r) => r.id !== id);
       spec.floorZones = (spec.floorZones ?? []).filter((f) => f.roomId !== id);
       spec.props = spec.props.filter((p) => p.zone !== id);
@@ -268,39 +269,39 @@ export class EditorStore {
   }
 
   addDoor(roomId: string, door: DoorSpec): void {
-    this.batch("Add door", (spec) => {
+    this.batch(EDITOR_HISTORY.addDoor, (spec) => {
       const room = spec.rooms.find((r) => r.id === roomId);
       if (room) room.doors = [...(room.doors ?? []), door];
     });
   }
 
   updateDoor(roomId: string, index: number, patch: Partial<DoorSpec>): void {
-    this.batch("Edit door", (spec) => {
+    this.batch(EDITOR_HISTORY.editDoor, (spec) => {
       const door = spec.rooms.find((r) => r.id === roomId)?.doors?.[index];
       if (door) Object.assign(door, patch);
     });
   }
 
   removeDoor(roomId: string, index: number): void {
-    this.batch("Delete door", (spec) => {
+    this.batch(EDITOR_HISTORY.deleteDoor, (spec) => {
       const room = spec.rooms.find((r) => r.id === roomId);
       if (room?.doors) room.doors.splice(index, 1);
     });
   }
 
   addProp(prop: PropPlacementV3): void {
-    this.batch("Place prop", (spec) => spec.props.push(prop));
+    this.batch(EDITOR_HISTORY.placeProp, (spec) => spec.props.push(prop));
   }
 
   updateProp(id: string, patch: Partial<PropPlacementV3>): void {
-    this.batch("Edit prop", (spec) => {
+    this.batch(EDITOR_HISTORY.editProp, (spec) => {
       const prop = spec.props.find((p) => p.id === id);
       if (prop) Object.assign(prop, patch);
     });
   }
 
   moveProp(id: string, x: number, y: number): void {
-    this.batch("Move prop", (spec) => {
+    this.batch(EDITOR_HISTORY.moveProp, (spec) => {
       const prop = spec.props.find((p) => p.id === id);
       if (!prop) return;
       if (prop.on) {
@@ -318,7 +319,7 @@ export class EditorStore {
 
   rotateProp(id: string, direction: "cw" | "ccw" = "cw"): void {
     const order = ["south", "west", "north", "east"];
-    this.batch("Rotate prop", (spec) => {
+    this.batch(EDITOR_HISTORY.rotateProp, (spec) => {
       const prop = spec.props.find((p) => p.id === id);
       if (!prop) return;
       const idx = Math.max(0, order.indexOf(prop.facing ?? "south"));
@@ -327,60 +328,60 @@ export class EditorStore {
   }
 
   removeProp(id: string): void {
-    this.batch("Delete prop", (spec) => {
+    this.batch(EDITOR_HISTORY.deleteProp, (spec) => {
       spec.props = spec.props.filter((p) => p.id !== id && p.on !== id);
     });
   }
 
   addOpenRegion(region: OpenRegionSpec): void {
-    this.batch("Add open region", (spec) => {
+    this.batch(EDITOR_HISTORY.addOpenRegion, (spec) => {
       if (!spec.openRegions) spec.openRegions = [];
       spec.openRegions.push(region);
     });
   }
 
   updateOpenRegion(id: string, patch: Partial<OpenRegionSpec>): void {
-    this.batch("Edit open region", (spec) => {
+    this.batch(EDITOR_HISTORY.editOpenRegion, (spec) => {
       const region = spec.openRegions?.find((r) => r.id === id);
       if (region) Object.assign(region, patch);
     });
   }
 
   removeOpenRegion(id: string): void {
-    this.batch("Delete open region", (spec) => {
+    this.batch(EDITOR_HISTORY.deleteOpenRegion, (spec) => {
       spec.openRegions = (spec.openRegions ?? []).filter((r) => r.id !== id);
     });
   }
 
   addStart(start: StartSpec): void {
-    this.batch("Add route start", (spec) => {
+    this.batch(EDITOR_HISTORY.addRouteStart, (spec) => {
       if (!Array.isArray(spec.starts)) spec.starts = [];
       spec.starts.push(start);
     });
   }
 
   removeStart(id: string): void {
-    this.batch("Delete route start", (spec) => {
+    this.batch(EDITOR_HISTORY.deleteRouteStart, (spec) => {
       spec.starts = (spec.starts ?? []).filter((s) => s.id !== id);
     });
   }
 
   addWall(wall: WallSegmentSpec): void {
-    this.batch("Add wall", (spec) => {
+    this.batch(EDITOR_HISTORY.addWall, (spec) => {
       if (!spec.walls) spec.walls = [];
       spec.walls.push(wall);
     });
   }
 
   updateWall(id: string, patch: Partial<WallSegmentSpec>): void {
-    this.batch("Edit wall", (spec) => {
+    this.batch(EDITOR_HISTORY.editWall, (spec) => {
       const wall = spec.walls?.find((w) => w.id === id);
       if (wall) Object.assign(wall, patch);
     });
   }
 
   removeWall(id: string): void {
-    this.batch("Delete wall", (spec) => {
+    this.batch(EDITOR_HISTORY.deleteWall, (spec) => {
       spec.walls = (spec.walls ?? []).filter((w) => w.id !== id);
     });
   }
@@ -398,7 +399,7 @@ export class EditorStore {
         (f) => x >= f.rect.x && x <= f.rect.x + f.rect.w && y >= f.rect.y && y <= f.rect.y + f.rect.h
       );
     if (!hit) return false;
-    this.batch("Paint floor", (spec) => {
+    this.batch(EDITOR_HISTORY.paintFloor, (spec) => {
       const zone = (spec.floorZones ?? []).find((f) => f.id === hit.id);
       if (!zone) return;
       zone.kind = style.kind;

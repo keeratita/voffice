@@ -9,6 +9,7 @@ import { OfficeCatLayer, catAnchors } from "./office-cat";
 import { OfficeCorgiLayer, corgiAnchors } from "./office-corgi";
 import { OfficeFountainLayer, fountainAnchors } from "./office-fountain";
 import { OfficeHuskyLayer, huskyAnchors } from "./office-husky";
+import { OFFICE_STATUS } from "./officeMessages";
 
 export type PetHover = "cat" | "corgi" | "husky" | null;
 
@@ -62,16 +63,16 @@ export class OfficeAnimals {
           ? (this.catLayer.catAtPoint(wx, wy)?.id ?? null)
           : null;
     if (catId && this.catLayer.triggerYawn(catId, nowMs, reducedMotion)) {
-      return "The cat stretches and yawns";
+      return OFFICE_STATUS.catYawn;
     }
     if (pick) return null;
     const corgi = this.corgiLayer.corgiAtPoint(wx, wy);
     if (corgi && this.corgiLayer.triggerShake(corgi.id, nowMs, reducedMotion)) {
-      return "The corgi turns around and shakes his butt";
+      return OFFICE_STATUS.corgiShake;
     }
     const husky = this.huskyLayer.huskyAtPoint(wx, wy);
     if (husky && this.huskyLayer.triggerHowl(husky.id, nowMs, reducedMotion)) {
-      return "The husky tilts his head back and howls";
+      return OFFICE_STATUS.huskyHowl;
     }
     return null;
   }

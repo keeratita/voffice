@@ -44,9 +44,11 @@ pub(super) fn decor_catalog() -> &'static PodDecorCatalogDef {
 #[derive(Debug, Clone, Default)]
 pub(super) struct PodBaseInfo {
     pub(super) desk_id: Option<String>,
+    pub(super) desk_rect_global: Option<Wall>,
     pub(super) desk_rect_local: Option<Wall>,
     pub(super) chair_rect_local: Option<Wall>,
     pub(super) chair_stand_local: Option<(f64, f64)>,
+    pub(super) chair_seat_id: Option<String>,
     pub(super) plant_rect_global: Option<Wall>,
     pub(super) plant_rect_local: Option<Wall>,
     pub(super) wall_art_rect_local: Option<Wall>,
@@ -59,6 +61,7 @@ pub(super) struct PodDecorState {
     pub(super) decor: PodDecorDoc,
     pub(super) solids_global: Vec<Wall>,
     pub(super) removed_base_solids: Vec<Wall>,
+    pub(super) removed_seat_ids: Vec<String>,
     pub(super) seats: HashMap<String, SeatPoint>,
 }
 
@@ -110,6 +113,8 @@ fn room_doors(room: &Room) -> Vec<(String, f64, f64)> {
     }
 }
 
+/// Keep-out bands extend inward from each doorway so furniture cannot block
+/// entry or eliminate BFS seed cells.
 fn door_keep_outs(room: &Room, bounds: &PodBounds) -> Vec<Wall> {
     let mut out = Vec::new();
     let sw = rules::SIDE_WALL_WIDTH;
@@ -197,6 +202,8 @@ fn oriented_size(spec: &DecorObjectSpec, facing: Option<&str>) -> (f64, f64) {
     }
 }
 
+/// Prefix custom seat IDs with `pd_{region}_{item}-` and truncate to
+/// `SEAT_ID_MAX` so dynamic seats stay disjoint from base map seat IDs.
 fn build_item_seats(
     region_id: &str,
     room: &Room,
@@ -245,6 +252,7 @@ fn bfs_reachable(
     };
     let blocked_cell = |cx: usize, cy: usize| -> bool {
         let (px, py) = cell_center(cx, cy);
+        // 1 px tolerance avoids false negatives when grid centers clip a solid edge.
         solids_local
             .iter()
             .any(|s| circle_overlaps_rect(px, py, COLLIDER - 1.0, s.x, s.y, s.w, s.h))
@@ -362,6 +370,7 @@ pub(super) fn parse_fixtures_metadata(
             };
             if obj == "desk" && info.desk_id.is_none() {
                 info.desk_id = Some(id.to_string());
+                info.desk_rect_global = Some(global);
                 info.desk_rect_local = Some(local);
             } else if obj == "chair" && info.chair_rect_local.is_none() {
                 info.chair_rect_local = Some(local);
@@ -373,6 +382,9 @@ pub(super) fn parse_fixtures_metadata(
                         let sx = s.get("standX").and_then(|v| v.as_f64()).unwrap_or(0.0);
                         let sy = s.get("standY").and_then(|v| v.as_f64()).unwrap_or(0.0);
                         info.chair_stand_local = Some((sx - room.x, sy - room.y));
+                        if let Some(seat_id) = s.get("id").and_then(|v| v.as_str()) {
+                            info.chair_seat_id = Some(seat_id.to_string());
+                        }
                     }
                 }
             } else if obj == "plant_small" && info.plant_rect_local.is_none() {
@@ -392,6 +404,7 @@ pub(super) fn parse_fixtures_metadata(
 pub(super) struct ValidatedDecor {
     pub(super) solids_global: Vec<Wall>,
     pub(super) removed_base_solids: Vec<Wall>,
+    pub(super) removed_seat_ids: Vec<String>,
     pub(super) seats: HashMap<String, SeatPoint>,
 }
 
@@ -492,10 +505,20 @@ pub(super) fn validate_pod_decor(
 
     let keep_outs = door_keep_outs(room, &bounds);
     let mut removed_base_solids = Vec::new();
-    let mut fixed_solids_local = Vec::new();
-    if let Some(desk) = base.desk_rect_local {
-        fixed_solids_local.push(desk);
+    let mut removed_seat_ids = Vec::new();
+    if decor.hide_base_chair {
+        if let Some(seat_id) = base.chair_seat_id.as_deref() {
+            removed_seat_ids.push(seat_id.to_string());
+        }
     }
+    let chair_rect_local = if decor.hide_base_chair {
+        None
+    } else {
+        base.chair_rect_local
+    };
+    let mut fixed_solids_local = Vec::new();
+    let mut custom_solids_local: Vec<Wall> = Vec::new();
+    let mut custom_solids_global: Vec<Wall> = Vec::new();
     if decor.hide_base_plant {
         if let Some(plant_global) = base.plant_rect_global {
             removed_base_solids.push(plant_global);
@@ -504,9 +527,68 @@ pub(super) fn validate_pod_decor(
         fixed_solids_local.push(plant_local);
     }
 
-    let mut custom_solids_local: Vec<Wall> = Vec::new();
-    let mut custom_solids_global: Vec<Wall> = Vec::new();
+    // Shifting the base desk projects a removal of `base_desk_global` plus a
+    // dynamic solid at `moved_global` while leaving `base.desk_id` unchanged so
+    // base and custom tabletop props shift with the desk on render.
+    if let Some(pos) = decor.base_desk_pos.as_ref() {
+        let (Some(base_desk_local), Some(base_desk_global)) =
+            (base.desk_rect_local, base.desk_rect_global)
+        else {
+            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+        };
+        if !pos.x.is_finite() || !pos.y.is_finite() {
+            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+        }
+        let moved_local = Wall {
+            x: pos.x - base_desk_local.w / 2.0,
+            y: pos.y - base_desk_local.h / 2.0,
+            w: base_desk_local.w,
+            h: base_desk_local.h,
+        };
+        if !rect_inside(moved_local, bounds.floor)
+            || keep_outs.iter().any(|k| rects_overlap(moved_local, *k))
+            || fixed_solids_local
+                .iter()
+                .any(|s| rects_overlap(moved_local, *s))
+            || chair_rect_local.is_some_and(|c| rects_overlap(moved_local, c))
+        {
+            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+        }
+        let moved_global = Wall {
+            x: room.x + moved_local.x,
+            y: room.y + moved_local.y,
+            w: moved_local.w,
+            h: moved_local.h,
+        };
+        if !same_rect(moved_global, base_desk_global) {
+            // Unchanged solids skip occupant overlap so editing unrelated decor
+            // does not fail while someone stands beside the already-placed desk.
+            let is_existing = prior_solids.iter().any(|p| same_rect(*p, moved_global));
+            if !is_existing
+                && participants_in_pod.iter().any(|&(px, py)| {
+                    circle_overlaps_rect(
+                        px,
+                        py,
+                        COLLIDER,
+                        moved_global.x,
+                        moved_global.y,
+                        moved_global.w,
+                        moved_global.h,
+                    )
+                })
+            {
+                return Err(err(ERR_POD_DECOR_OCCUPIED, MSG_POD_DECOR_OCCUPIED));
+            }
+            removed_base_solids.push(base_desk_global);
+            custom_solids_global.push(moved_global);
+        }
+        fixed_solids_local.push(moved_local);
+    } else if let Some(desk) = base.desk_rect_local {
+        fixed_solids_local.push(desk);
+    }
     let mut placed_supports: HashMap<&str, (f64, f64, usize)> = HashMap::new();
+    // Preserve the base desk ID and dimensions after shifting so tabletop props
+    // referenced by `support == desk_id` stay attached without re-keying.
     if let (Some(desk_id), Some(desk_rect)) = (base.desk_id.as_deref(), base.desk_rect_local) {
         placed_supports.insert(
             desk_id,
@@ -515,8 +597,10 @@ pub(super) fn validate_pod_decor(
     }
     let mut seats: HashMap<String, SeatPoint> = HashMap::new();
     let mut bfs_targets: Vec<(f64, f64)> = Vec::new();
-    if let Some(stand) = base.chair_stand_local {
-        bfs_targets.push(stand);
+    if !decor.hide_base_chair {
+        if let Some(stand) = base.chair_stand_local {
+            bfs_targets.push(stand);
+        }
     }
     let mut seat_rects_local: Vec<Wall> = Vec::new();
 
@@ -569,7 +653,7 @@ pub(super) fn validate_pod_decor(
             {
                 return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
             }
-            if let Some(chair) = base.chair_rect_local {
+            if let Some(chair) = chair_rect_local {
                 if rects_overlap(rect, chair) {
                     return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
                 }
@@ -580,6 +664,7 @@ pub(super) fn validate_pod_decor(
                 w: rect.w,
                 h: rect.h,
             };
+            // Same unchanged-solid exemption as the moved base desk above.
             let is_existing = prior_solids.iter().any(|p| same_rect(*p, global));
             if !is_existing
                 && participants_in_pod.iter().any(|&(px, py)| {
@@ -597,7 +682,7 @@ pub(super) fn validate_pod_decor(
             if seat_rects_local.iter().any(|s| rects_overlap(rect, *s)) {
                 return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
             }
-            if let Some(chair) = base.chair_rect_local {
+            if let Some(chair) = chair_rect_local {
                 if rects_overlap(rect, chair) {
                     return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
                 }
@@ -624,9 +709,9 @@ pub(super) fn validate_pod_decor(
         )?;
     }
 
-    // Local BFS reachability only needs to run when custom solids exist or a
-    // new seat stand point is added.
-    if !custom_solids_local.is_empty() || !seats.is_empty() {
+    // Local BFS reachability runs when custom solids exist, a new seat stand
+    // point is added, or the default desk moved.
+    if !custom_solids_local.is_empty() || !seats.is_empty() || decor.base_desk_pos.is_some() {
         let mut all_solids_local = fixed_solids_local;
         all_solids_local.extend_from_slice(&custom_solids_local);
         if !bfs_reachable(room, &bounds, &all_solids_local, &bfs_targets) {
@@ -637,6 +722,7 @@ pub(super) fn validate_pod_decor(
     Ok(ValidatedDecor {
         solids_global: custom_solids_global,
         removed_base_solids,
+        removed_seat_ids,
         seats,
     })
 }
@@ -792,8 +878,15 @@ impl SpaceInner {
     pub(super) fn unseat_invalid_pod_occupants(&mut self, region: &str) {
         let valid_seats = self.world.valid_pod_seat_ids(region);
         let prefix = format!("pd_{region}_");
-        for p in self.participants.values_mut() {
-            if p.seat.starts_with(&prefix) && !valid_seats.contains(&p.seat) {
+        let stale: std::collections::HashSet<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| !p.seat.is_empty() && self.world.seat(&p.seat).is_none())
+            .map(|(id, _)| id.clone())
+            .collect();
+        for (id, p) in self.participants.iter_mut() {
+            if stale.contains(id) || (p.seat.starts_with(&prefix) && !valid_seats.contains(&p.seat))
+            {
                 p.seat.clear();
                 p.dirty = true;
                 p.state_dirty = true;

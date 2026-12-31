@@ -17,6 +17,7 @@ import { VOICE_BRIDGE } from "../voice-bridge";
 import { SHARE_QUALITY_PRESETS, type ShareQualityId } from "../../sharePrefs";
 import { mediaLockReason, mediaLockTooltip } from "../media-lock";
 import { hasOpenLayerAbove } from "../ui-layers";
+import { SELF_CARD_ARIA, SELF_CARD_LABELS, SELF_CARD_TOOLTIPS } from "./self-card-messages";
 
 /**
  * Angular standalone self-card: owns the
@@ -83,21 +84,24 @@ export class SelfCardComponent {
   });
   readonly voiceCountLabel = computed(() => {
     const stage = this.stage();
-    if (stage) return `${stage.speakers.length} on stage · ${stage.listeningCount} listening`;
-    return this.voice.active() ? `${this.voice.otherCount() + 1} in voice` : "inactive";
+    if (stage)
+      return SELF_CARD_LABELS.voice.stageCount(stage.speakers.length, stage.listeningCount);
+    return this.voice.active()
+      ? SELF_CARD_LABELS.voice.inVoiceCount(this.voice.otherCount() + 1)
+      : SELF_CARD_LABELS.voice.inactive;
   });
   readonly voiceToggleLabel = computed(() => {
     const label = this.voice.label();
-    if (this.stage()) return `${label} — open speaker queue and roster`;
+    if (this.stage()) return SELF_CARD_ARIA.voiceStageToggle(label);
     return this.voice.active()
-      ? `${label} — open voice roster`
-      : `${label} — walk into a region or near someone to use voice`;
+      ? SELF_CARD_ARIA.voiceActiveToggle(label)
+      : SELF_CARD_ARIA.voiceIdleToggle(label);
   });
   readonly voiceRosterHeading = computed(() => {
-    if (!this.voice.active()) return "Voice";
+    if (!this.voice.active()) return SELF_CARD_LABELS.voice.headingDefault;
     const space = this.voice.space();
-    if (this.stage()) return `Listen-only stage${space ? ` · ${space}` : ""}`;
-    return space ? `In voice · ${space}` : "In voice";
+    if (this.stage()) return SELF_CARD_LABELS.voice.stageHeading(space);
+    return SELF_CARD_LABELS.voice.inVoiceHeading(space);
   });
 
   readonly dotColor = computed(() => {
@@ -105,20 +109,20 @@ export class SelfCardComponent {
     return hue ? hslToHex(hue) : null;
   });
   readonly roleLabel = computed(() => {
-    if (this.bridge.isAdmin()) return "you · the keeper";
-    if (this.bridge.isModerator()) return "you · moderator";
-    if (this.bridge.isGuest()) return "you · guest";
-    return "you";
+    if (this.bridge.isAdmin()) return SELF_CARD_LABELS.role.keeper;
+    if (this.bridge.isModerator()) return SELF_CARD_LABELS.role.moderator;
+    if (this.bridge.isGuest()) return SELF_CARD_LABELS.role.guest;
+    return SELF_CARD_LABELS.role.you;
   });
   readonly moderationNote = computed(() => {
     if (this.bridge.moderationTimedOut() && this.bridge.moderationMuted()) {
-      return "Timed out · server-muted — chat, mic and screen share are locked";
+      return SELF_CARD_LABELS.moderation.timedOutAndMuted;
     }
     if (this.bridge.moderationTimedOut()) {
-      return "Timed out — chat, mic and screen share are locked until it ends";
+      return SELF_CARD_LABELS.moderation.timedOut;
     }
     if (this.bridge.moderationMuted()) {
-      return "Server-muted — a moderator locked your mic and screen share";
+      return SELF_CARD_LABELS.moderation.serverMuted;
     }
     return "";
   });
@@ -133,18 +137,16 @@ export class SelfCardComponent {
   readonly micLocked = computed(() => this.lockReason() !== null);
   readonly micLabel = computed(() => {
     const reason = this.lockReason();
-    if (reason === "stage_listener") return "Microphone locked on listen-only stage";
-    if (reason === "timed_out") return "Microphone locked — timed out";
-    if (reason === "server_muted") return "Microphone locked — server-muted";
-    if (reason === "not_in_scope") return "Microphone locked — step into a region or near someone";
-    return this.bridge.micLive() ? "Mute microphone" : "Unmute microphone";
+    if (reason === "stage_listener") return SELF_CARD_ARIA.micStageListener;
+    if (reason === "timed_out") return SELF_CARD_ARIA.micTimedOut;
+    if (reason === "server_muted") return SELF_CARD_ARIA.micServerMuted;
+    if (reason === "not_in_scope") return SELF_CARD_ARIA.micNotInScope;
+    return this.bridge.micLive() ? SELF_CARD_ARIA.micMute : SELF_CARD_ARIA.micUnmute;
   });
   readonly micTooltip = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason);
-    return this.bridge.micLive()
-      ? "Mute microphone — stop broadcasting"
-      : "Toggle microphone — unlocks inside a region or a floor group";
+    return this.bridge.micLive() ? SELF_CARD_TOOLTIPS.micMute : SELF_CARD_TOOLTIPS.micUnmute;
   });
   readonly shareGrantClock = computed(() => {
     const seconds = this.bridge.shareGrantSecondsLeft();
@@ -154,85 +156,92 @@ export class SelfCardComponent {
     const s = safe % 60;
     return `${m}:${String(s).padStart(2, "0")}`;
   });
-  readonly shareHolderName = computed(() => this.bridge.activePresenterName() || "the presenter");
+  readonly shareHolderName = computed(
+    () => this.bridge.activePresenterName() || SELF_CARD_LABELS.presenterFallback
+  );
   readonly shareLabel = computed(() => {
     const reason = this.lockReason();
-    if (reason === "stage_listener") return "Screen share locked on listen-only stage";
-    if (reason === "timed_out") return "Screen share locked — timed out";
-    if (reason === "server_muted") return "Screen share locked — server-muted";
-    if (reason === "not_in_scope")
-      return "Screen share locked — step into a region or near someone";
-    if (this.bridge.shareLive()) return "Stop sharing your screen";
+    if (reason === "stage_listener") return SELF_CARD_ARIA.shareStageListener;
+    if (reason === "timed_out") return SELF_CARD_ARIA.shareTimedOut;
+    if (reason === "server_muted") return SELF_CARD_ARIA.shareServerMuted;
+    if (reason === "not_in_scope") return SELF_CARD_ARIA.shareNotInScope;
+    if (this.bridge.shareLive()) return SELF_CARD_ARIA.shareStop;
     if (this.bridge.shareRequestPending()) {
-      return `Waiting for ${this.shareHolderName()} — cancel request`;
+      return SELF_CARD_ARIA.shareWaitingCancel(this.shareHolderName());
     }
     if (this.bridge.shareRequestApproved()) {
       const clock = this.shareGrantClock();
-      return clock
-        ? `Your turn — click to start sharing (${clock})`
-        : "Your turn — click to start sharing";
+      return clock ? SELF_CARD_ARIA.shareTurnClock(clock) : SELF_CARD_ARIA.shareTurn;
     }
     if (this.bridge.activePresenterName()) {
-      return `Ask ${this.shareHolderName()} to take over`;
+      return SELF_CARD_ARIA.shareAskTakeOver(this.shareHolderName());
     }
-    return "Share your screen";
+    return SELF_CARD_ARIA.shareDefault;
   });
   readonly shareTooltip = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason, "share");
-    if (this.bridge.shareLive()) return "Stop sharing your screen";
+    if (this.bridge.shareLive()) return SELF_CARD_TOOLTIPS.shareStop;
     if (this.bridge.shareRequestPending()) {
-      return `Waiting for ${this.shareHolderName()} — click to cancel your request`;
+      return SELF_CARD_TOOLTIPS.shareWaitingCancel(this.shareHolderName());
     }
     if (this.bridge.shareRequestApproved()) {
-      return "Your turn — click to start sharing before the grant expires";
+      return SELF_CARD_TOOLTIPS.shareTurn;
     }
     if (this.bridge.activePresenterName()) {
-      return `Ask ${this.shareHolderName()} to take over`;
+      return SELF_CARD_TOOLTIPS.shareAskTakeOver(this.shareHolderName());
     }
-    return "Share your screen";
+    return SELF_CARD_TOOLTIPS.shareDefault;
   });
   readonly primaryShareLabel = computed(() =>
-    this.bridge.activePresenterName() ? "Ask to take over" : "Start sharing"
+    this.bridge.activePresenterName()
+      ? SELF_CARD_LABELS.primaryShareTakeOver
+      : SELF_CARD_LABELS.primaryShareStart
   );
   readonly preShareAudienceLabel = computed(() => {
     const count = this.bridge.shareAudiencePreviewCount();
     if (count === null) return "";
-    const scope = this.bridge.shareAudiencePreviewScope() || "this area";
-    return `Will be visible to ${count} in ${scope}`;
+    const scope = this.bridge.shareAudiencePreviewScope() || SELF_CARD_LABELS.areaFallback;
+    return SELF_CARD_LABELS.preShareAudience(count, scope);
   });
   readonly shareAudienceLabel = computed(() => {
     const detail = this.bridge.shareAudienceDetail();
     if (detail) return detail;
     const count = this.bridge.shareAudienceCount();
     if (count === null) return "";
-    const scope = this.bridge.shareAudienceScope() || "this area";
-    return `Visible to ${count} in ${scope}`;
+    const scope = this.bridge.shareAudienceScope() || SELF_CARD_LABELS.areaFallback;
+    return SELF_CARD_LABELS.shareAudience(count, scope);
   });
-  readonly watchingLabel = computed(() => `${this.bridge.shareAudienceCount() ?? 0} watching`);
+  readonly watchingLabel = computed(() =>
+    SELF_CARD_LABELS.watching(this.bridge.shareAudienceCount() ?? 0)
+  );
   readonly requestCount = computed(() => this.bridge.shareRequests().length);
   readonly requestBadge = computed(() => {
     const n = this.requestCount();
-    return n > 0 ? `${n} request${n === 1 ? "" : "s"}` : "";
+    return n > 0 ? SELF_CARD_LABELS.requestBadge(n) : "";
   });
   readonly shareAudioLabel = computed(() => {
-    if (!this.bridge.shareHasAudio()) return "No shared audio";
-    return this.bridge.shareAudioMuted() ? "Unmute screen audio" : "Mute screen audio";
+    if (!this.bridge.shareHasAudio()) return SELF_CARD_ARIA.shareAudioNone;
+    return this.bridge.shareAudioMuted()
+      ? SELF_CARD_ARIA.shareAudioUnmute
+      : SELF_CARD_ARIA.shareAudioMute;
   });
   readonly homeLocked = computed(() => !this.bridge.hasHome());
   readonly homeLabel = computed(() =>
-    this.bridge.hasHome() ? `Run home to ${this.bridge.homeLabel()}` : "Run home — no pod claimed"
+    this.bridge.hasHome()
+      ? SELF_CARD_ARIA.homeRun(this.bridge.homeLabel())
+      : SELF_CARD_ARIA.homeUnclaimed
   );
   readonly homeTooltip = computed(() =>
     this.bridge.hasHome()
-      ? `Run home to ${this.bridge.homeLabel() || "your pod"}`
-      : "Run home to your pod — claim a pod first"
+      ? SELF_CARD_TOOLTIPS.homeRun(this.bridge.homeLabel() || SELF_CARD_LABELS.podFallback)
+      : SELF_CARD_TOOLTIPS.homeUnclaimed
   );
   readonly namesLabel = computed(() =>
-    this.bridge.namesPressed() ? "Hide object names" : "Show object names"
+    this.bridge.namesPressed() ? SELF_CARD_ARIA.namesHide : SELF_CARD_ARIA.namesShow
   );
   readonly namesTitle = computed(() =>
-    this.bridge.namesPressed() ? "Object names: on" : "Object names: off"
+    this.bridge.namesPressed() ? SELF_CARD_LABELS.namesOnTitle : SELF_CARD_LABELS.namesOffTitle
   );
 
   private readonly onPointerDown = (event: Event): void => {

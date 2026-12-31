@@ -5,6 +5,7 @@ import { POD_DECOR_CATALOG } from "../contracts/pod-decor.generated";
 import { PROP_CATALOG } from "../contracts/prop-catalog.generated";
 import type { LayoutFixtures } from "../map/stack/layoutFixtures";
 import { POD_EXTRA_ACCENT_RAMPS, POD_EXTRA_PLANT_SPECIES } from "../map/stack/podDecorModels";
+import { hasSeasonalWallArt, renderSeasonalWallArt } from "../map/stack/podDecorSeasonalWall";
 import { resolveGroundVolume, resolveTabletopVolume } from "./pod-decor-layer";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -91,6 +92,31 @@ describe("expanded pod decor catalog (+10 plants, chairs, desks, styles, furnitu
       expect([chair.w, chair.l, chair.h]).toEqual([28, 26, 24]);
       expect([armchair.w, armchair.l, armchair.h]).toEqual([40, 30, 24]);
       expect([sofa.w, sofa.l, sofa.h]).toEqual([92, 32, 27]);
+    }
+  });
+
+  it("includes all 45 seasonal and cozy objects (114 total) with hard-alpha wall sprites", () => {
+    expect(Object.keys(POD_DECOR_CATALOG.objects).length).toBe(114);
+    const seasonalWall = Object.entries(POD_DECOR_CATALOG.objects).filter(
+      ([id, e]) => e.surface === "wall" && hasSeasonalWallArt(id)
+    );
+    expect(seasonalWall.length).toBe(13);
+    for (const [id, entry] of seasonalWall) {
+      const fp = PROP_CATALOG[id]!.footprint!;
+      const variants = entry.variants ?? [entry.defaultVariant];
+      for (const variant of variants) {
+        const buf = renderSeasonalWallArt(id, variant);
+        expect(buf, `${id}:${variant ?? ""}`).not.toBeNull();
+        expect(buf!.width).toBe(fp.w);
+        expect(buf!.height).toBe(fp.h);
+        let opaque = 0;
+        for (let i = 0; i < buf!.data.length; i++) {
+          const a = buf!.data[i]! >>> 24;
+          expect(a === 0 || a === 255).toBe(true);
+          if (a === 255) opaque++;
+        }
+        expect(opaque).toBeGreaterThan(0);
+      }
     }
   });
 });

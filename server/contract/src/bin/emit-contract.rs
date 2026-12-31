@@ -883,6 +883,7 @@ export interface PodDecorCatalogEntry {{\n\
   category: \"wall\" | \"desk\" | \"furniture\";\n\
   phase: 1 | 2;\n\
   label: string;\n\
+  theme?: \"everyday\" | \"christmas\" | \"halloween\" | \"cny\" | \"cozy\";\n\
   variants?: readonly string[];\n\
   defaultVariant?: string;\n\
   accents?: readonly string[];\n\

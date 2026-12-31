@@ -1,4 +1,5 @@
 import { InjectionToken, signal } from "@angular/core";
+import { SHELL_ERRORS } from "./shell-messages";
 
 export interface BootFallbackHandlers {
   retry(): void;
@@ -11,7 +12,7 @@ export interface BootFallbackHandlers {
  */
 export class BootFallbackBridge {
   readonly visible = signal(false);
-  readonly message = signal("A required asset failed to load.");
+  readonly message = signal<string>(SHELL_ERRORS.bootAssetFailed);
   readonly reason = signal("");
 
   private handlers: Partial<BootFallbackHandlers> = {};

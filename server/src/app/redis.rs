@@ -9,6 +9,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::messages::redis as msg;
 use crate::persistence::StoreError;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -18,6 +19,7 @@ const MAX_BULK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ARRAY_LEN: usize = 4096;
 const MAX_DEPTH: usize = 16;
 
+// Atomic prune, cap check, and insert so concurrent instances cannot exceed `cap`.
 const SLIDING_WINDOW_SCRIPT: &str = r#"
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
@@ -36,6 +38,8 @@ redis.call('PEXPIRE', key, window)
 return 1
 "#;
 
+// Skip the write if either epoch changed concurrently; double the index TTL
+// so the user invalidation set outlives cached entries it must delete.
 const SESSION_CACHE_SET_SCRIPT: &str = r#"
 local ttl = tonumber(ARGV[2])
 local ke = redis.call('GET', KEYS[3]) or '0'
@@ -57,6 +61,7 @@ end
 return #keys
 "#;
 
+// Bump the per-session epoch before deleting so an in-flight fill cannot revive it.
 const SESSION_REMOVE_SCRIPT: &str = r#"
 redis.call('INCR', KEYS[1])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -64,6 +69,7 @@ redis.call('DEL', KEYS[2])
 return 1
 "#;
 
+// Bump the per-user epoch before clearing indexed session keys so concurrent fills fail the epoch check.
 const USER_INVALIDATE_SCRIPT: &str = r#"
 local epoch = redis.call('INCR', KEYS[1])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -79,6 +85,8 @@ const SESSION_EPOCHS_SCRIPT: &str = r#"
 return {redis.call('GET', KEYS[1]) or '0', redis.call('GET', KEYS[2]) or '0'}
 "#;
 
+// Fetch entry bytes plus both epochs in one round trip; malformed payloads keep
+// user epoch '0' because signature verification still gates trust.
 const SESSION_CACHE_GET_SCRIPT: &str = r#"
 local v = redis.call('GET', KEYS[1])
 if not v then
@@ -116,24 +124,21 @@ impl RedisSettings {
     pub fn parse(url: &str, prefix: &str) -> Result<Self, String> {
         let url = url.trim();
         if url.is_empty() {
-            return Err("Redis URL cannot be empty".into());
+            return Err(msg::URL_EMPTY.into());
         }
-        let parsed = url::Url::parse(url).map_err(|_| "invalid Redis URL".to_string())?;
+        let parsed = url::Url::parse(url).map_err(|_| msg::URL_INVALID.to_string())?;
         if parsed.scheme() != "redis" {
-            return Err(format!(
-                "Redis URL must use redis:// (got scheme {:?}); rediss:// TLS is not supported",
-                parsed.scheme()
-            ));
+            return Err(msg::url_scheme_unsupported(parsed.scheme()));
         }
         if parsed.host_str().map(str::is_empty).unwrap_or(true) {
-            return Err("Redis URL needs a host".into());
+            return Err(msg::URL_NEEDS_HOST.into());
         }
         if parsed.query().is_some() || parsed.fragment().is_some() {
-            return Err("Redis URL query or fragment parameters are not supported".into());
+            return Err(msg::URL_QUERY_OR_FRAGMENT.into());
         }
         let path = parsed.path().trim_matches('/');
         if !path.is_empty() && path.parse::<u32>().is_err() {
-            return Err("Redis URL database path must be a non-negative integer".into());
+            return Err(msg::URL_DB_PATH_INVALID.into());
         }
         let raw_prefix = prefix.trim();
         let prefix = if raw_prefix.is_empty() {
@@ -144,7 +149,7 @@ impl RedisSettings {
             format!("{raw_prefix}:")
         };
         if prefix.len() > 128 {
-            return Err("VOFFICE_REDIS_KEY_PREFIX is too long (max 128 bytes)".into());
+            return Err(msg::KEY_PREFIX_TOO_LONG.into());
         }
         Ok(Self {
             url: url.to_string(),
@@ -201,18 +206,18 @@ impl fmt::Debug for Endpoint {
 }
 
 fn parse_endpoint(url: &str) -> Result<Endpoint, String> {
-    let parsed = url::Url::parse(url).map_err(|_| "invalid Redis URL".to_string())?;
+    let parsed = url::Url::parse(url).map_err(|_| msg::URL_INVALID.to_string())?;
     if parsed.scheme() != "redis" {
-        return Err("Redis URL must use redis://".into());
+        return Err(msg::URL_SCHEME_REDIS.into());
     }
     let host = parsed
         .host_str()
         .filter(|h| !h.is_empty())
-        .ok_or_else(|| "Redis URL needs a host".to_string())?
+        .ok_or_else(|| msg::URL_NEEDS_HOST.to_string())?
         .to_string();
     let port = parsed.port().unwrap_or(6379);
     if port == 0 {
-        return Err("Redis port cannot be 0".into());
+        return Err(msg::PORT_ZERO.into());
     }
     let username = if parsed.username().is_empty() {
         None
@@ -225,13 +230,13 @@ fn parse_endpoint(url: &str) -> Result<Endpoint, String> {
         0
     } else {
         path.parse::<i64>()
-            .map_err(|_| "Redis database path must be a non-negative integer".to_string())?
+            .map_err(|_| msg::DB_PATH_INVALID.to_string())?
     };
     if db < 0 {
-        return Err("Redis database path must be non-negative".into());
+        return Err(msg::DB_PATH_NEGATIVE.into());
     }
     if parsed.query().is_some() {
-        return Err("Redis URL query parameters are not supported".into());
+        return Err(msg::URL_QUERY_UNSUPPORTED.into());
     }
     Ok(Endpoint {
         host,
@@ -249,10 +254,10 @@ fn percent_decode(input: &str) -> Result<String, String> {
     while i < bytes.len() {
         if bytes[i] == b'%' {
             if i + 2 >= bytes.len() {
-                return Err("invalid percent escape in Redis URL".into());
+                return Err(msg::URL_PERCENT_ESCAPE.into());
             }
-            let hi = hex_nibble(bytes[i + 1]).ok_or("invalid percent escape in Redis URL")?;
-            let lo = hex_nibble(bytes[i + 2]).ok_or("invalid percent escape in Redis URL")?;
+            let hi = hex_nibble(bytes[i + 1]).ok_or(msg::URL_PERCENT_ESCAPE)?;
+            let lo = hex_nibble(bytes[i + 2]).ok_or(msg::URL_PERCENT_ESCAPE)?;
             out.push((hi << 4) | lo);
             i += 3;
         } else {
@@ -260,7 +265,7 @@ fn percent_decode(input: &str) -> Result<String, String> {
             i += 1;
         }
     }
-    String::from_utf8(out).map_err(|_| "Redis credentials must be UTF-8".into())
+    String::from_utf8(out).map_err(|_| msg::CREDENTIALS_UTF8.into())
 }
 
 fn hex_nibble(byte: u8) -> Option<u8> {
@@ -293,10 +298,10 @@ impl RedisConn {
         let addr = format!("{}:{}", endpoint.host, endpoint.port);
         let addresses: Vec<_> = addr
             .to_socket_addrs()
-            .map_err(|e| format!("resolve {addr}: {e}"))?
+            .map_err(|e| msg::resolve_error(&addr, &e))?
             .collect();
         if addresses.is_empty() {
-            return Err(format!("resolve {addr}: no address"));
+            return Err(msg::resolve_no_address(&addr));
         }
         let deadline = Instant::now() + CONNECT_TIMEOUT;
         let mut last_err = None;
@@ -304,7 +309,7 @@ impl RedisConn {
         for socket_addr in addresses {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                last_err = Some(format!("connect {addr}: timeout"));
+                last_err = Some(msg::connect_timeout(&addr));
                 break;
             }
             match TcpStream::connect_timeout(&socket_addr, remaining) {
@@ -312,20 +317,18 @@ impl RedisConn {
                     stream = Some(s);
                     break;
                 }
-                Err(err) => last_err = Some(format!("connect {socket_addr}: {err}")),
+                Err(err) => last_err = Some(msg::connect_addr_error(&socket_addr, &err)),
             }
         }
-        let stream = stream
-            .ok_or_else(|| last_err.unwrap_or_else(|| format!("connect {addr}: no address")))?;
+        let stream =
+            stream.ok_or_else(|| last_err.unwrap_or_else(|| msg::connect_no_address(&addr)))?;
         stream
             .set_read_timeout(Some(IO_TIMEOUT))
-            .map_err(|e| format!("read timeout: {e}"))?;
+            .map_err(|e| msg::read_timeout(&e))?;
         stream
             .set_write_timeout(Some(IO_TIMEOUT))
-            .map_err(|e| format!("write timeout: {e}"))?;
-        stream
-            .set_nodelay(true)
-            .map_err(|e| format!("nodelay: {e}"))?;
+            .map_err(|e| msg::write_timeout(&e))?;
+        stream.set_nodelay(true).map_err(|e| msg::nodelay(&e))?;
         let mut conn = Self {
             reader: BufReader::new(stream),
         };
@@ -353,8 +356,8 @@ impl RedisConn {
             buf.extend_from_slice(b"\r\n");
         }
         let stream = self.reader.get_mut();
-        stream.write_all(&buf).map_err(|e| format!("write: {e}"))?;
-        stream.flush().map_err(|e| format!("flush: {e}"))
+        stream.write_all(&buf).map_err(|e| msg::write_error(&e))?;
+        stream.flush().map_err(|e| msg::flush_error(&e))
     }
 
     fn command(&mut self, args: &[&str]) -> Result<RedisReply, RedisFailure> {
@@ -366,18 +369,18 @@ impl RedisConn {
 fn expect_ok(reply: RedisReply, op: &str) -> Result<(), RedisFailure> {
     match reply {
         RedisReply::Simple(text) if text == "OK" => Ok(()),
-        RedisReply::Error(err) => Err(format!("{op}: {err}")),
-        other => Err(format!("{op}: unexpected reply {other:?}")),
+        RedisReply::Error(err) => Err(msg::op_error(op, &err)),
+        other => Err(msg::op_unexpected_reply(op, &other)),
     }
 }
 
 fn read_reply<R: BufRead>(reader: &mut R, depth: usize) -> Result<RedisReply, RedisFailure> {
     if depth > MAX_DEPTH {
-        return Err("reply nesting too deep".into());
+        return Err(msg::REPLY_NESTING_TOO_DEEP.into());
     }
     let line = read_line(reader)?;
     let Some(prefix) = line.chars().next() else {
-        return Err("empty reply line".into());
+        return Err(msg::REPLY_LINE_EMPTY.into());
     };
     let rest = &line[prefix.len_utf8()..];
     match prefix {
@@ -386,24 +389,24 @@ fn read_reply<R: BufRead>(reader: &mut R, depth: usize) -> Result<RedisReply, Re
         ':' => rest
             .parse::<i64>()
             .map(RedisReply::Int)
-            .map_err(|_| "invalid integer reply".to_string()),
+            .map_err(|_| msg::REPLY_INT_INVALID.to_string()),
         '$' => {
             let len: i64 = rest
                 .parse()
-                .map_err(|_| "invalid bulk length".to_string())?;
+                .map_err(|_| msg::REPLY_BULK_LEN_INVALID.to_string())?;
             if len < 0 {
                 return Ok(RedisReply::Bulk(None));
             }
             let len = usize::try_from(len)
                 .ok()
                 .filter(|n| *n <= MAX_BULK_BYTES)
-                .ok_or_else(|| "bulk reply too large".to_string())?;
+                .ok_or_else(|| msg::REPLY_BULK_TOO_LARGE.to_string())?;
             let mut buf = vec![0u8; len + 2];
             reader
                 .read_exact(&mut buf)
-                .map_err(|e| format!("read bulk: {e}"))?;
+                .map_err(|e| msg::read_bulk_error(&e))?;
             if &buf[len..] != b"\r\n" {
-                return Err("bulk reply missing CRLF".into());
+                return Err(msg::REPLY_BULK_MISSING_CRLF.into());
             }
             buf.truncate(len);
             Ok(RedisReply::Bulk(Some(buf)))
@@ -411,21 +414,21 @@ fn read_reply<R: BufRead>(reader: &mut R, depth: usize) -> Result<RedisReply, Re
         '*' => {
             let len: i64 = rest
                 .parse()
-                .map_err(|_| "invalid array length".to_string())?;
+                .map_err(|_| msg::REPLY_ARRAY_LEN_INVALID.to_string())?;
             if len < 0 {
                 return Ok(RedisReply::Array(None));
             }
             let len = usize::try_from(len)
                 .ok()
                 .filter(|n| *n <= MAX_ARRAY_LEN)
-                .ok_or_else(|| "array reply too large".to_string())?;
+                .ok_or_else(|| msg::REPLY_ARRAY_TOO_LARGE.to_string())?;
             let mut items = Vec::with_capacity(len);
             for _ in 0..len {
                 items.push(read_reply(reader, depth + 1)?);
             }
             Ok(RedisReply::Array(Some(items)))
         }
-        other => Err(format!("unknown reply prefix {other:?}")),
+        other => Err(msg::reply_unknown_prefix(other)),
     }
 }
 
@@ -434,22 +437,22 @@ fn read_line<R: BufRead>(reader: &mut R) -> Result<String, RedisFailure> {
     loop {
         let remaining = (MAX_LINE_BYTES + 1).saturating_sub(line.len()) as u64;
         if remaining == 0 {
-            return Err("reply line too long".into());
+            return Err(msg::REPLY_LINE_TOO_LONG.into());
         }
         let n = reader
             .by_ref()
             .take(remaining)
             .read_until(b'\n', &mut line)
-            .map_err(|e| format!("read: {e}"))?;
+            .map_err(|e| msg::read_error(&e))?;
         if n == 0 {
-            return Err("connection closed".into());
+            return Err(msg::CONNECTION_CLOSED.into());
         }
         if line.len() > MAX_LINE_BYTES {
-            return Err("reply line too long".into());
+            return Err(msg::REPLY_LINE_TOO_LONG.into());
         }
         if line.ends_with(b"\r\n") {
             line.truncate(line.len() - 2);
-            return String::from_utf8(line).map_err(|_| "reply line is not UTF-8".into());
+            return String::from_utf8(line).map_err(|_| msg::REPLY_LINE_UTF8.into());
         }
     }
 }
@@ -494,7 +497,7 @@ impl RedisClient {
         };
         client
             .ping()
-            .map_err(|e| StoreError::Load(format!("redis connect failed: {e}")))?;
+            .map_err(|e| StoreError::Load(msg::connect_failed(&e)))?;
         Ok(client)
     }
 
@@ -593,7 +596,7 @@ impl RedisClient {
 
     fn request_blocking(&self, args: &[&str]) -> Result<RedisReply, StoreError> {
         if self.is_circuit_open() {
-            return Err(StoreError::Db("redis temporarily unavailable".into()));
+            return Err(StoreError::Db(msg::TEMPORARILY_UNAVAILABLE.into()));
         }
         for attempt in 0..2 {
             let mut conn = {
@@ -605,13 +608,13 @@ impl RedisClient {
             };
             if conn.is_none() {
                 if self.is_circuit_open() {
-                    return Err(StoreError::Db("redis temporarily unavailable".into()));
+                    return Err(StoreError::Db(msg::TEMPORARILY_UNAVAILABLE.into()));
                 }
                 match RedisConn::connect(&self.endpoint) {
                     Ok(fresh) => conn = Some(fresh),
                     Err(err) => {
                         self.mark_down(&err);
-                        return Err(StoreError::Db(format!("redis connect: {err}")));
+                        return Err(StoreError::Db(msg::client_connect_error(&err)));
                     }
                 }
             }
@@ -621,7 +624,7 @@ impl RedisClient {
                     self.return_conn(conn);
                     self.mark_up();
                     self.note_command_error(&err);
-                    return Err(StoreError::Db(format!("redis error: {err}")));
+                    return Err(StoreError::Db(msg::client_error(&err)));
                 }
                 Ok(reply) => {
                     self.return_conn(conn);
@@ -633,14 +636,12 @@ impl RedisClient {
                 }
                 Err(err) => {
                     self.mark_down(&err);
-                    return Err(StoreError::Db(format!("redis request: {err}")));
+                    return Err(StoreError::Db(msg::client_request_error(&err)));
                 }
             }
         }
-        self.mark_down("redis request failed after reconnect");
-        Err(StoreError::Db(
-            "redis request failed after reconnect".into(),
-        ))
+        self.mark_down(msg::REQUEST_FAILED_AFTER_RECONNECT);
+        Err(StoreError::Db(msg::REQUEST_FAILED_AFTER_RECONNECT.into()))
     }
 
     fn return_conn(&self, conn: RedisConn) {
@@ -656,8 +657,8 @@ impl RedisClient {
     pub fn ping(&self) -> Result<(), StoreError> {
         match self.request(&["PING"])? {
             RedisReply::Simple(text) if text == "PONG" => Ok(()),
-            other => Err(StoreError::Db(format!(
-                "redis PING unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "PING", &other,
             ))),
         }
     }
@@ -665,8 +666,8 @@ impl RedisClient {
     pub fn get(&self, key: &str) -> Result<Option<Vec<u8>>, StoreError> {
         match self.request(&["GET", key])? {
             RedisReply::Bulk(bytes) => Ok(bytes),
-            other => Err(StoreError::Db(format!(
-                "redis GET unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "GET", &other,
             ))),
         }
     }
@@ -674,8 +675,8 @@ impl RedisClient {
     pub fn incr(&self, key: &str) -> Result<i64, StoreError> {
         match self.request(&["INCR", key])? {
             RedisReply::Int(value) => Ok(value),
-            other => Err(StoreError::Db(format!(
-                "redis INCR unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "INCR", &other,
             ))),
         }
     }
@@ -716,8 +717,9 @@ impl RedisClient {
         let reply = self.eval_reply(CLEAR_SESSION_CACHE_SCRIPT, &[], &[&pattern])?;
         match reply {
             RedisReply::Int(n) => Ok(n.max(0) as u64),
-            other => Err(StoreError::Db(format!(
-                "redis clear_session_cache unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "clear_session_cache",
+                &other,
             ))),
         }
     }
@@ -758,8 +760,9 @@ impl RedisClient {
                 )))
             }
             RedisReply::Array(None) | RedisReply::Array(Some(_)) => Ok(None),
-            other => Err(StoreError::Db(format!(
-                "redis session_cache_get unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "session_cache_get",
+                &other,
             ))),
         }
     }
@@ -779,17 +782,16 @@ impl RedisClient {
                 let (Some(RedisReply::Bulk(Some(ke))), Some(RedisReply::Bulk(Some(ue)))) =
                     (parts.next(), parts.next())
                 else {
-                    return Err(StoreError::Db(
-                        "redis session_cache_epochs malformed reply".into(),
-                    ));
+                    return Err(StoreError::Db(msg::SESSION_CACHE_EPOCHS_MALFORMED.into()));
                 };
                 Ok((
                     String::from_utf8_lossy(&ke).into_owned(),
                     String::from_utf8_lossy(&ue).into_owned(),
                 ))
             }
-            other => Err(StoreError::Db(format!(
-                "redis session_cache_epochs unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "session_cache_epochs",
+                &other,
             ))),
         }
     }
@@ -810,8 +812,9 @@ impl RedisClient {
         )?;
         match reply {
             RedisReply::Int(_) => Ok(()),
-            other => Err(StoreError::Db(format!(
-                "redis evict_session_cache unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "evict_session_cache",
+                &other,
             ))),
         }
     }
@@ -833,8 +836,9 @@ impl RedisClient {
         )?;
         match reply {
             RedisReply::Int(epoch) => Ok(epoch),
-            other => Err(StoreError::Db(format!(
-                "redis invalidate_user_cache unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "invalidate_user_cache",
+                &other,
             ))),
         }
     }
@@ -884,8 +888,8 @@ impl RedisClient {
         match reply {
             RedisReply::Int(_) => Ok(()),
             RedisReply::Simple(_) => Ok(()),
-            other => Err(StoreError::Db(format!(
-                "redis SADD unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "SADD", &other,
             ))),
         }
     }
@@ -896,15 +900,13 @@ impl RedisClient {
                 .into_iter()
                 .map(|item| match item {
                     RedisReply::Bulk(Some(bytes)) => String::from_utf8(bytes)
-                        .map_err(|_| StoreError::Db("redis SMEMBERS non-UTF8 member".into())),
-                    other => Err(StoreError::Db(format!(
-                        "redis SMEMBERS unexpected item {other:?}"
-                    ))),
+                        .map_err(|_| StoreError::Db(msg::SMEMBERS_NON_UTF8.into())),
+                    other => Err(StoreError::Db(msg::smembers_unexpected_item(&other))),
                 })
                 .collect(),
             RedisReply::Array(None) => Ok(Vec::new()),
-            other => Err(StoreError::Db(format!(
-                "redis SMEMBERS unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "SMEMBERS", &other,
             ))),
         }
     }
@@ -923,8 +925,8 @@ impl RedisClient {
     fn eval_i64(&self, script: &str, keys: &[&str], argv: &[&str]) -> Result<i64, StoreError> {
         match self.eval_reply(script, keys, argv)? {
             RedisReply::Int(value) => Ok(value),
-            other => Err(StoreError::Db(format!(
-                "redis EVAL unexpected reply {other:?}"
+            other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+                "EVAL", &other,
             ))),
         }
     }
@@ -954,9 +956,9 @@ impl RedisClient {
 fn expect_redis_ok(reply: RedisReply, op: &str) -> Result<(), StoreError> {
     match reply {
         RedisReply::Simple(text) if text == "OK" => Ok(()),
-        RedisReply::Error(err) => Err(StoreError::Db(format!("redis {op}: {err}"))),
-        other => Err(StoreError::Db(format!(
-            "redis {op} unexpected reply {other:?}"
+        RedisReply::Error(err) => Err(StoreError::Db(msg::op_error_prefixed(op, &err))),
+        other => Err(StoreError::Db(msg::op_unexpected_reply_prefixed(
+            op, &other,
         ))),
     }
 }

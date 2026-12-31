@@ -20,6 +20,8 @@
 // alpha. CSS string helpers exist only for debug/DOM bridges; world pixels
 // stay palette-locked numeric tokens.
 
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
+
 export type Rgb = readonly [number, number, number];
 
 export const STACK_PALETTE = {
@@ -166,13 +168,13 @@ export type CharacterToken = keyof typeof CHARACTER_PALETTE;
 /** Numeric RGB tuple for a stack/world token (throws on an unknown name). */
 export function tokenRgb(token: StackToken): Rgb {
   const rgb = STACK_PALETTE[token];
-  if (!rgb) throw new RangeError(`unknown stack palette token ${String(token)}`);
+  if (!rgb) throw new RangeError(MAP_RUNTIME_ERRORS.unknownStackPaletteToken(token));
   return rgb;
 }
 
 export function characterRgb(token: CharacterToken): Rgb {
   const rgb = CHARACTER_PALETTE[token];
-  if (!rgb) throw new RangeError(`unknown Character token ${String(token)}`);
+  if (!rgb) throw new RangeError(MAP_RUNTIME_ERRORS.unknownCharacterToken(token));
   return rgb;
 }
 

@@ -121,13 +121,18 @@ import {
   zoomLadder,
 } from "../zoom";
 
-import { clonePodDecorDoc } from "../podDecor";
+import { rebuildPodDecorGeometry } from "./pod-decor-scene";
 import {
-  drawPodDecorGhostOverlay,
-  patchPodDecorRoom,
-  rebuildPodDecorGeometry,
-  replayPodDecorRooms,
-} from "./pod-decor-scene";
+  applyPodDecorSceneVisual,
+  computePodFocus,
+  computeWorldFocus,
+  drawScenePodGhost,
+  projectPodSelection,
+  replayPodDecorScene,
+  type PodDecorInputHooks,
+  type PodDecorSceneContext,
+  type PodFocusTarget,
+} from "./office-scene-pod-decor";
 import {
   readAllocationStats,
   readAuditMap,
@@ -140,7 +145,7 @@ import {
   type AllocationStatsSnapshot,
   type CharacterStateSnapshot,
 } from "./office-scene-debug";
-import type { PodDecorGhostState } from "./pod-decor-controller";
+import type { PodDecorGhostState } from "./pod-decor-ghost-state";
 import type { PodDecorDoc } from "../wire";
 import {
   CHAR_H,
@@ -158,6 +163,7 @@ import {
   type OfficeWorldAssets,
   type WireFacing,
 } from "./office-scene-types";
+import { OFFICE_ERRORS, OFFICE_LABELS, OFFICE_STATUS } from "./officeMessages";
 export type {
   OfficeHooks,
   OfficePick,
@@ -192,11 +198,7 @@ export class OfficeScene {
   private appliedPodDecor = new Map<string, PodDecorDoc>();
   private podDecorGfx: CanvasGraphics | null = null;
   private podDecorGhost: PodDecorGhostState | null = null;
-  private podDecorInput: {
-    onMove(wx: number, wy: number): boolean;
-    onClick(wx: number, wy: number): boolean;
-    onWorldImagesUpdated?(): void;
-  } | null = null;
+  private podDecorInput: PodDecorInputHooks | null = null;
   private propsById = new Map<string, { object: string; label?: string }>();
   private images: WorldBakedImages = {};
   private composed: ComposedMap | null = null;
@@ -260,6 +262,7 @@ export class OfficeScene {
   private readonly dustScratch: OverlayScratch = makeOverlayScratch();
   private readonly overlayViewport = { width: 0, height: 0, margin: 96 };
   private readonly screenScratch = { x: 0, y: 0 };
+  private readonly screenScratchBr = { x: 0, y: 0 };
   private readonly avatarRenderHost: AvatarRenderHost = {
     compositor: () => this.compositor,
     composed: () => this.composed,
@@ -351,7 +354,7 @@ export class OfficeScene {
     canvas.height = h;
     parentEl.appendChild(canvas);
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("OfficeScene requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.sceneCanvasContext);
     ctx.imageSmoothingEnabled = false;
     this.canvas = canvas;
     this.ctx = ctx;
@@ -385,7 +388,7 @@ export class OfficeScene {
   /** Parse the shared map doc + stack fixtures/baked assets before create. */
   async initWorld(fileText: string, assets?: OfficeWorldAssets): Promise<void> {
     this.doc = JSON.parse(fileText) as MapDoc;
-    if (!assets) throw new Error("OfficeScene.initWorld requires StackWorldAssets");
+    if (!assets) throw new Error(OFFICE_ERRORS.sceneInitAssets);
     this.fixtures = assets.fixtures;
     this.images = { ...assets.worldImages };
     this.compositor = new CharacterCompositor(assets.characterAtlas);
@@ -425,98 +428,87 @@ export class OfficeScene {
     return this.images;
   }
 
-  setPodDecorInput(
-    hooks: {
-      onMove(wx: number, wy: number): boolean;
-      onClick(wx: number, wy: number): boolean;
-      onWorldImagesUpdated?(): void;
-    } | null
-  ): void {
+  setPodDecorInput(hooks: PodDecorInputHooks | null): void {
     this.podDecorInput = hooks;
   }
 
   setPodDecorGhost(ghost: PodDecorGhostState | null): void {
     this.podDecorGhost = ghost;
-    this.drawPodDecorGhost();
+    drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+    this.syncPodDecorProjection();
   }
 
-  focusPodCamera(room: Room): void {
-    const z = Math.max(2, Math.min(ZOOM_MAX, Math.round(this.fitScale() * 3) || 2));
-    this.debugFocus(room.x + room.w / 2, room.y + room.h / 2, z);
+  focusPodCamera(
+    room: Room,
+    insets: { right: number; bottom: number } = { right: 0, bottom: 0 },
+  ): void {
+    this.applyPodFocus(computePodFocus(room, this.cam.width, this.cam.height, this.fitScale(), insets));
+  }
+
+  focusWorldPoint(
+    wx: number,
+    wy: number,
+    insets: { right: number; bottom: number } = { right: 0, bottom: 0 },
+  ): void {
+    this.applyPodFocus(computeWorldFocus(wx, wy, this.fitScale(), this.cam.zoom, insets));
+  }
+
+  private applyPodFocus(focus: PodFocusTarget): void {
+    if (!this.debugFocus(focus.x, focus.y, focus.zoom)) return;
+    this.clampCameraScroll(this.cam);
+    this.camX = this.cam.scrollX;
+    this.camY = this.cam.scrollY;
+    this.syncPodDecorProjection();
   }
 
   applyPodDecorVisual(regionId: string, decor: PodDecorDoc | null): void {
-    if (decor) {
-      this.appliedPodDecor.set(regionId, clonePodDecorDoc(decor));
-    } else {
-      this.appliedPodDecor.delete(regionId);
-    }
-    if (!this.doc || !this.composed || !this.mapFrame) return;
-    const room = patchPodDecorRoom(
-      {
-        doc: this.doc,
-        fixtures: this.fixtures,
-        images: this.images,
-        composed: this.composed,
-        mapFrame: this.mapFrame,
-        mapCanvas: this.mapCanvas ?? null,
-        propZ: this.propZ,
+    applyPodDecorSceneVisual(this.podDecorSceneContext(), regionId, decor);
+  }
+
+  private podDecorSceneContext(): PodDecorSceneContext {
+    return {
+      doc: this.doc ?? null, fixtures: this.fixtures, images: this.images,
+      composed: this.composed, mapFrame: this.mapFrame, mapCanvas: this.mapCanvas ?? null,
+      propZ: this.propZ, applied: this.appliedPodDecor,
+      afterPatch: (room) => {
+        this.propRevision++; this.wallRowCache.clear(); this.viewStore.invalidateAll();
+        this.rebuildEffectivePodGeometry(room);
       },
-      regionId,
-      decor
-    );
-    if (!room) return;
-    this.propRevision++;
-    this.wallRowCache.clear();
-    this.viewStore.invalidateAll();
-    this.rebuildEffectivePodGeometry(room);
+      afterReplay: () => {
+        this.propRevision++; this.viewStore.invalidateAll(); this.rebuildEffectivePodGeometry();
+      },
+    };
   }
 
   private replayAllPodDecor(): void {
-    if (!this.composed || !this.mapFrame || !this.doc) return;
-    const patched = replayPodDecorRooms(
-      {
-        doc: this.doc,
-        fixtures: this.fixtures,
-        images: this.images,
-        composed: this.composed,
-        mapFrame: this.mapFrame,
-        mapCanvas: this.mapCanvas ?? null,
-        propZ: this.propZ,
-      },
-      this.appliedPodDecor
-    );
-    if (patched) {
-      this.propRevision++;
-      this.viewStore.invalidateAll();
-      this.rebuildEffectivePodGeometry();
-    }
+    replayPodDecorScene(this.podDecorSceneContext());
   }
 
   private rebuildEffectivePodGeometry(changedRoom?: Room): void {
     const merged = rebuildPodDecorGeometry({
-      doc: this.doc,
-      fixtures: this.fixtures,
-      baseWalls: this.baseWalls,
-      walls: this.walls,
-      nav: this.nav,
-      baseSeats: this.baseSeats,
-      applied: this.appliedPodDecor,
-      changedRoom,
+      doc: this.doc, fixtures: this.fixtures, baseWalls: this.baseWalls, walls: this.walls,
+      nav: this.nav, baseSeats: this.baseSeats, applied: this.appliedPodDecor, changedRoom,
     });
     if (!merged) return;
     this.seats = merged;
-    if (this.controller) {
-      this.controller.setSeats(merged);
-      if (this.controller.seated && !merged.byId.has(this.controller.seated.id)) {
-        this.controller.standUp();
-        this.notifyLocalSeat();
-      }
-    }
+    const ctrl = this.controller;
+    if (!ctrl) return;
+    ctrl.setSeats(merged);
+    if (ctrl.seated && !merged.byId.has(ctrl.seated.id)) { ctrl.standUp(); this.notifyLocalSeat(); }
   }
 
-  private drawPodDecorGhost(): void {
-    drawPodDecorGhostOverlay(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+  private syncPodDecorProjection(): void {
+    const canvasRect = this.canvas?.getBoundingClientRect() ?? null;
+    const proj = projectPodSelection(
+      this.podDecorGhost?.selectedRect ?? null, canvasRect, this.overviewMode,
+      this.cam.width, this.cam.height,
+      (x, y, out) => this.worldToScreen(x, y, out), this.screenScratch, this.screenScratchBr,
+    );
+    if (!proj) { this.podDecorInput?.onClearScreenProjection?.(); return; }
+    this.podDecorInput?.onScreenProjection?.(
+      proj.left, proj.top, proj.width, proj.height,
+      proj.viewportLeft, proj.viewportTop, proj.viewportWidth, proj.viewportHeight,
+    );
   }
 
   applyMapPackage(doc: MapDoc, fixtures: LayoutFixtures): void {
@@ -787,7 +779,7 @@ export class OfficeScene {
     this.cam.setBounds(0, 0, this.mapW, this.mapH);
     this.cam.roundPixels = true;
 
-    // --- input ----
+    // Input wiring.
     if (this.canvas) {
       this.inputCtrl = createSceneInput(parentEl, this.canvas, {
         getCanvas: () => this.canvas,
@@ -806,6 +798,13 @@ export class OfficeScene {
         onZoomKey: (dir) => this.zoomStep(dir),
         onZoomAt: (factor, px, py, follow) => this.zoomAt(factor, px, py, follow),
         onWheelZoom: (factor, px, py) => this.wheelZoom(factor, px, py),
+        onDragStart: (wx, wy, p) =>
+          this.podDecorInput?.onPointerDown?.(wx, wy, p.clientX, p.clientY) ?? false,
+        onDragMove: (wx, wy, p) =>
+          this.podDecorInput?.onMove(wx, wy, p.clientX, p.clientY) ?? false,
+        onDragEnd: (wx, wy, p) =>
+          this.podDecorInput?.onPointerUp?.(wx, wy, p.clientX, p.clientY) ?? false,
+        onDragCancel: () => this.podDecorInput?.onPointerCancel?.(),
         onWorldClick: (wx, wy, p) => this.handleWorldClick(wx, wy, p),
         onHover: (p) => this.updatePointerHover(p),
         onClearHover: () => this.clearPointerHover(),
@@ -1132,7 +1131,7 @@ export class OfficeScene {
     this.canvas?.classList.add("pannable");
   }
 
-  // --- Character views ----
+  // Character views.
 
   private makeCharacterCanvas(): {
     canvas: HTMLCanvasElement;
@@ -1143,7 +1142,7 @@ export class OfficeScene {
     canvas.width = CHAR_W;
     canvas.height = CHAR_H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Character texture requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.characterCanvasContext);
     const imageData = ctx.createImageData(CHAR_W, CHAR_H);
     return { canvas, ctx, imageData };
   }
@@ -1167,8 +1166,8 @@ export class OfficeScene {
     tag.innerHTML =
       `<span class="dot"></span><span class="nm"></span>` +
       `<span class="badges">` +
-      `<span class="badge mic off" role="img" aria-label="microphone off" title="microphone">${ICON_MIC_OFF}</span>` +
-      `<span class="badge share off" role="img" aria-label="not sharing screen" title="sharing screen">${ICON_SHARE}</span>` +
+      `<span class="badge mic off" role="img" aria-label="${OFFICE_LABELS.micOff}" title="${OFFICE_LABELS.microphone}">${ICON_MIC_OFF}</span>` +
+      `<span class="badge share off" role="img" aria-label="${OFFICE_LABELS.notSharingScreen}" title="${OFFICE_LABELS.sharingScreen}">${ICON_SHARE}</span>` +
       `</span>`;
     (tag.querySelector(".nm") as HTMLSpanElement).textContent = name;
     const hueHex = hslToHex(hue);
@@ -1181,13 +1180,13 @@ export class OfficeScene {
     const isLocal = id === this.hud.state.meId;
     if (isLocal) {
       tag.tabIndex = -1;
-      tag.setAttribute("aria-label", `${name} (you)`);
+      tag.setAttribute("aria-label", OFFICE_LABELS.avatarSelfAria(name));
     } else {
       // Neighbours are keyboard-focusable proxy buttons even when the
       // canvas itself is not; Enter/Space opens the same avatar menu.
       tag.tabIndex = 0;
       tag.setAttribute("role", "button");
-      tag.setAttribute("aria-label", `${name} — open avatar menu`);
+      tag.setAttribute("aria-label", OFFICE_LABELS.avatarPeerAria(name));
       tag.addEventListener("keydown", (e: KeyboardEvent) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -1416,7 +1415,7 @@ export class OfficeScene {
   }
 
 
-  // --- per-frame world updates ----
+  // Per-frame world updates.
   update(_time: number, delta: number): void {
     const t0 = performance.now();
     this.frameCount++;
@@ -1426,7 +1425,7 @@ export class OfficeScene {
     this.remoteWalkAdvance(dt);
     this.advanceRemoteInterpolation();
     if (this.runningHome) {
-      // QA-1: the run-home jog is interruptible by any movement key; the
+      // The run-home jog is interruptible by any movement key; the
       // controller takes over on the next frame instead of ignoring input.
       const typing = isTyping();
       const inp = this.inputCtrl?.input;
@@ -1508,7 +1507,10 @@ export class OfficeScene {
     );
     this.drawRegionBorder();
     drawTargetMarkerOverlay(this.markerGfx, this.hoveredSeat, this.controller);
-    if (this.podDecorGhost) this.drawPodDecorGhost();
+    if (this.podDecorGhost) {
+      drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+      this.syncPodDecorProjection();
+    }
     if (this.overviewMode) {
       this.overview.update();
     }
@@ -1589,10 +1591,10 @@ export class OfficeScene {
     }
 
     if (res.satDown) {
-      this.hud.characterCue?.(`Sitting on ${res.satDown.label}`);
+      this.hud.characterCue?.(OFFICE_STATUS.sittingOn(res.satDown.label));
     }
     if (res.stoodUp) {
-      this.hud.characterCue?.("Standing up");
+      this.hud.characterCue?.(OFFICE_STATUS.standingUp);
     }
     // Glide finished no extra cue; the sit cue already announced entry.
     this.notifyLocalSeat();
@@ -1613,7 +1615,7 @@ export class OfficeScene {
     }
   }
 
-  // --- click-to-walk / seating / pick / tooltip ----
+  // Click-to-walk, seating, pick and tooltip.
 
   private handleWorldClick(wx: number, wy: number, p: CanvasPointerEvent): void {
     if (this.podDecorInput?.onClick(wx, wy)) return;
@@ -1646,14 +1648,16 @@ export class OfficeScene {
     const wasSeated = this.controller.isSeated;
     if (seat) {
       this.controller.clickSeat(seat);
-      if (wasSeated && !this.controller.isSeated) this.hud.characterCue?.("Standing up");
-      else if (this.controller.getTarget()) this.hud.characterCue?.(`Heading to ${seat.label}`);
-      else if (this.controller.isSeated) this.hud.characterCue?.(`Sitting on ${seat.label}`);
+      if (wasSeated && !this.controller.isSeated) this.hud.characterCue?.(OFFICE_STATUS.standingUp);
+      else if (this.controller.getTarget())
+        this.hud.characterCue?.(OFFICE_STATUS.headingTo(seat.label));
+      else if (this.controller.isSeated)
+        this.hud.characterCue?.(OFFICE_STATUS.sittingOn(seat.label));
     } else {
       const ok = this.controller.clickFloor(wx, wy);
       if (wasSeated) {
-        if (ok) this.hud.characterCue?.("Standing up");
-        else this.hud.characterCue?.("Standing up");
+        if (ok) this.hud.characterCue?.(OFFICE_STATUS.standingUp);
+        else this.hud.characterCue?.(OFFICE_STATUS.standingUp);
       }
     }
     this.syncLocalStateFromController();
@@ -1709,7 +1713,9 @@ export class OfficeScene {
           best = {
             kind: "character",
             id: characterPickId(view.isLocal, view.id),
-            name: view.isLocal ? "Character (you)" : `Character (${view.name})`,
+            name: view.isLocal
+              ? OFFICE_LABELS.characterSelfName
+              : OFFICE_LABELS.characterPeerName(view.name),
             depth: d,
             participantId: view.id,
             isLocal: view.isLocal,
@@ -1768,7 +1774,7 @@ export class OfficeScene {
   private updatePointerHover(p: CanvasPointerEvent): void {
     if (!this.seats || !this.canvas) return;
     const w = this.screenToWorld(p.x, p.y);
-    if (this.podDecorInput?.onMove(w.x, w.y)) {
+    if (this.podDecorInput?.onMove(w.x, w.y, p.clientX, p.clientY)) {
       this.hoveredSeat = null;
       this.hideTooltip();
       return;
@@ -1814,7 +1820,7 @@ export class OfficeScene {
     }
   }
 
-  // --- run-home ----
+  // Run-home.
   runHomeTo(rt: Room): boolean {
     const spot = homeSpot(this.walls, rt);
     return this.startRunHome(spot.x, spot.y);
@@ -2129,7 +2135,7 @@ export class OfficeScene {
     });
   }
 
-  // --- debug / inspection surface (smoke scripts) ----
+  // Debug / inspection surface for smoke scripts.
 
   auditMap() {
     return readAuditMap(this.mapFrame);

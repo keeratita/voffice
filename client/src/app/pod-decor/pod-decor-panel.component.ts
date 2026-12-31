@@ -1,960 +1,846 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
   Component,
   computed,
   DestroyRef,
-  type ElementRef,
+  effect,
+  ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { POD_DECOR_CATALOG } from "../../contracts/pod-decor.generated";
 import {
+  computePodDecorCapacity,
+  describePodDecorClearSummary,
+  isPodDecorCustomized,
+  podDecorCapacityBlockReason,
+  type PodDecorBucketCapacity,
+  type PodDecorSupportCapacity,
+} from "../../podDecor";
+import {
+  POD_DECOR_ERRORS,
+  POD_DECOR_HINTS,
+  POD_DECOR_LABELS,
+  POD_DECOR_STATUS,
+} from "../../podDecorMessages";
+import {
   formatVariantLabel,
   POD_DECOR_BRIDGE,
-  type PodDecorBasePropsMeta,
-  type PodDecorFacing,
-  type PodDecorSelection,
   type PodDecorTab,
   type PodDecorThumbProvider,
 } from "./pod-decor-bridge";
-import type { PodDecorDoc } from "../../wire";
+import {
+  applyStartingLookToDoc,
+  buildAllCatalogCards,
+  buildPodInventory,
+  buildSelectedInspector,
+  buildToolControlSpec,
+  cardKey,
+  cardMatchesQuery,
+  DECOR_THEME_FILTERS,
+  isStartingLookActive,
+  loadPodDecorPrefs,
+  makeToolFromCard,
+  savePodDecorPrefs,
+  STARTING_LOOKS,
+  type CatalogCard,
+  type DecorThemeFilter,
+  type InspectorOption,
+  type PlacementTabId,
+  type PodDecorPrefs,
+  type PodInventoryRow,
+  type SelectedInspector,
+  type StartingLook,
+  type ToolControlSpec,
+} from "./pod-decor-catalog";
+import { CatalogDragController, type CatalogDragVisualState } from "./pod-decor-catalog-drag";
+import {
+  computePopoverLayout,
+  type PopoverAnchoredPlacement,
+  type PopoverPlacement,
+} from "./pod-decor-popover-layout";
 
-interface SwatchOption {
-  readonly id: string;
-  readonly label: string;
-  readonly ariaLabel: string;
-  readonly thumb: string | null;
+type SheetState = "peek" | "half" | "tall";
+
+interface ViewportSize {
+  readonly width: number;
+  readonly height: number;
 }
 
-interface InspectorOption {
-  readonly id: string | null;
-  readonly label: string;
-  readonly ariaLabel: string;
+interface PopoverSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+interface StartingLookCard extends StartingLook {
   readonly active: boolean;
   readonly thumb: string | null;
 }
 
-interface SelectedInspector {
+interface PlacementPreview {
+  readonly valid: boolean;
+  readonly reason: string;
+}
+
+interface SheetDragState {
+  pointerId: number;
+  startY: number;
+  startState: SheetState;
+  moved: boolean;
+}
+
+interface CatalogDragPreview {
   readonly title: string;
-  readonly subtitle: string;
   readonly thumb: string | null;
   readonly isWall: boolean;
-  readonly canMove: boolean;
-  readonly canRotate: boolean;
   readonly facingLabel: string | null;
-  readonly canRemove: boolean;
-  readonly removeLabel: string;
-  readonly isRug: boolean;
-  readonly patternOptions: readonly InspectorOption[];
-  readonly styleLabel: string;
-  readonly styleOptions: readonly InspectorOption[];
-  readonly colorLabel: string;
-  readonly colorOptions: readonly InspectorOption[];
-  readonly isPlant: boolean;
-  readonly isAccent: boolean;
+  readonly left: number;
+  readonly top: number;
+  readonly overWorld: boolean;
+  readonly valid: boolean;
+  readonly statusText: string;
 }
 
-interface PlacingBanner {
-  readonly title: string;
-  readonly subtitle: string;
-  readonly thumb: string | null;
-  readonly isWall: boolean;
-  readonly canRotate: boolean;
-  readonly facingLabel: string | null;
+const RAIL_INSET = 364;
+const POPOVER_DEFAULT_WIDTH = 304;
+const POPOVER_DEFAULT_HEIGHT = 320;
+const PHONE_MEDIA = "(max-width: 720px), (pointer: coarse) and (max-height: 520px)";
+
+function nextSheetState(state: SheetState): SheetState {
+  if (state === "peek") return "half";
+  if (state === "half") return "tall";
+  return "peek";
 }
 
-interface PlantComposer {
-  readonly id: "plant_large" | "plant_small";
-  readonly title: string;
-  readonly active: boolean;
-  readonly variant: string;
-  readonly thumb: string | null;
-  readonly species: readonly InspectorOption[];
-  readonly glazes: readonly InspectorOption[];
+function largerSheetState(state: SheetState): SheetState {
+  if (state === "peek") return "half";
+  if (state === "half") return "tall";
+  return "tall";
 }
 
-interface DecorCard {
-  readonly key: string;
-  readonly object: string;
-  readonly label: string;
-  readonly ariaLabel: string;
-  readonly variant?: string;
-  readonly accent?: string;
-  readonly allowsFacing?: boolean;
-  readonly thumb: string | null;
-}
-
-interface DecorGroup {
-  readonly id: string;
-  readonly title: string;
-  readonly items: readonly DecorCard[];
-  readonly kind: "wall" | "tabletop" | "ground";
-  readonly compact?: boolean;
-}
-
-const WALL_ORDER = [
-  "framed_print",
-  "pinboard",
-  "wall_clock",
-  "wall_plaque",
-  "wall_shelf",
-  "whiteboard",
-];
-
-const PLANT_SPECIES = Array.from(
-  new Set(POD_DECOR_CATALOG.plantVariants.map((v) => v.split(":")[0]!))
-);
-const PLANT_GLAZES = Array.from(
-  new Set(POD_DECOR_CATALOG.plantVariants.map((v) => v.split(":")[1]!))
-);
-
-function makeInspector(
-  partial: Pick<SelectedInspector, "title" | "subtitle" | "thumb"> &
-    Partial<Omit<SelectedInspector, "title" | "subtitle" | "thumb">>
-): SelectedInspector {
-  return {
-    isWall: false,
-    canMove: true,
-    canRotate: false,
-    facingLabel: null,
-    canRemove: true,
-    removeLabel: "Remove",
-    isRug: false,
-    patternOptions: [],
-    styleLabel: "",
-    styleOptions: [],
-    colorLabel: "",
-    colorOptions: [],
-    isPlant: false,
-    isAccent: false,
-    ...partial,
-  };
-}
-
-function plantInspectorOptions(
-  object: string,
-  effectiveVariant: string,
-  facing: PodDecorFacing,
-  thumbs: PodDecorThumbProvider | null
-): Pick<
-  SelectedInspector,
-  "styleLabel" | "styleOptions" | "colorLabel" | "colorOptions" | "isPlant"
-> {
-  const [species = "fig", glaze = "clay"] = effectiveVariant.split(":");
-  return {
-    isPlant: true,
-    styleLabel: "Plant style",
-    styleOptions: PLANT_SPECIES.map((sp) => ({
-      id: `${sp}:${glaze}`,
-      label: formatVariantLabel(sp),
-      ariaLabel: `Plant style — ${formatVariantLabel(sp)}`,
-      active: species === sp,
-      thumb: thumbs?.voxel("ground", object, `${sp}:${glaze}`, undefined, facing) ?? null,
-    })),
-    colorLabel: "Pot color",
-    colorOptions: PLANT_GLAZES.map((gl) => ({
-      id: `${species}:${gl}`,
-      label: formatVariantLabel(gl),
-      ariaLabel: `Pot color — ${formatVariantLabel(gl)}`,
-      active: glaze === gl,
-      thumb: thumbs?.voxel("ground", object, `${species}:${gl}`, undefined, facing) ?? null,
-    })),
-  };
-}
-
-function variantInspectorOptions(
-  variants: readonly string[],
-  currentVariant: string | undefined,
-  label: string,
-  thumbOf: (variant: string) => string | null
-): readonly InspectorOption[] {
-  return variants.map((variant) => ({
-    id: variant,
-    label: formatVariantLabel(variant),
-    ariaLabel: `${label} — ${formatVariantLabel(variant)}`,
-    active: currentVariant === variant,
-    thumb: thumbOf(variant),
-  }));
-}
-
-function buildSelectedInspector(
-  sel: PodDecorSelection,
-  doc: PodDecorDoc,
-  base: PodDecorBasePropsMeta | null,
-  thumbs: PodDecorThumbProvider | null
-): SelectedInspector | null {
-  switch (sel.kind) {
-    case "rug": {
-      if (!doc.rug) return null;
-      const { pattern, theme } = doc.rug;
-      return makeInspector({
-        title: "Area rug",
-        subtitle: "Custom · drag or nudge to move",
-        thumb: thumbs?.rug(pattern, theme) ?? null,
-        isRug: true,
-        patternOptions: POD_DECOR_CATALOG.rugPatterns.map((p) => ({
-          id: p,
-          label: formatVariantLabel(p),
-          ariaLabel: `Rug pattern — ${formatVariantLabel(p)}`,
-          active: pattern === p,
-          thumb: thumbs?.rug(p, theme) ?? null,
-        })),
-        colorLabel: "Color",
-        colorOptions: POD_DECOR_CATALOG.floorThemes.map((t) => ({
-          id: t,
-          label: formatVariantLabel(t),
-          ariaLabel: `Rug color — ${formatVariantLabel(t)}`,
-          active: theme === t,
-          thumb: thumbs?.rug(pattern, t) ?? null,
-        })),
-      });
-    }
-
-    case "baseChair": {
-      if (!base?.chair) return null;
-      const currentAccent = doc.baseChairAccent ?? null;
-      const facing = base.chair.facing ?? "south";
-      return makeInspector({
-        title: base.chair.label,
-        subtitle: "Map default · fixed position",
-        thumb:
-          thumbs?.voxel("ground", "chair", undefined, currentAccent ?? base.chair.accent, facing) ??
-          null,
-        canMove: false,
-        canRemove: false,
-        isAccent: true,
-        colorLabel: "Color",
-        colorOptions: [
-          {
-            id: null,
-            label: "Default",
-            ariaLabel: "Chair color — Default",
-            active: !currentAccent,
-            thumb: thumbs?.voxel("ground", "chair", undefined, base.chair.accent, facing) ?? null,
-          },
-          ...POD_DECOR_CATALOG.accentKeys.map((accent) => ({
-            id: accent,
-            label: formatVariantLabel(accent),
-            ariaLabel: `Chair color — ${formatVariantLabel(accent)}`,
-            active: currentAccent === accent,
-            thumb: thumbs?.voxel("ground", "chair", undefined, accent, facing) ?? null,
-          })),
-        ],
-      });
-    }
-
-    case "basePlant": {
-      if (!base?.plant) return null;
-      const currentVariant =
-        doc.basePlantVariant ??
-        base.plant.variant ??
-        POD_DECOR_CATALOG.objects.plant_small?.defaultVariant ??
-        "fig:clay";
-      return makeInspector({
-        title: base.plant.label,
-        subtitle: "Map default · edit to customize",
-        thumb: thumbs?.voxel("ground", "plant_small", currentVariant, undefined, "south") ?? null,
-        removeLabel: "Hide",
-        ...plantInspectorOptions("plant_small", currentVariant, "south", thumbs),
-      });
-    }
-
-    case "baseWallArt": {
-      if (!base?.wallArt) return null;
-      const art = base.wallArt;
-      const entry = POD_DECOR_CATALOG.objects[art.object];
-      const currentVariant = art.variant ?? entry?.defaultVariant;
-      return makeInspector({
-        title: art.label,
-        subtitle: "Map default · edit to customize",
-        thumb: thumbs?.wall(art.object, currentVariant) ?? null,
-        isWall: true,
-        removeLabel: "Hide",
-        styleLabel: "Style",
-        styleOptions: variantInspectorOptions(
-          entry?.variants ?? [],
-          currentVariant,
-          art.label,
-          (v) => thumbs?.wall(art.object, v) ?? null
-        ),
-      });
-    }
-
-    case "baseTabletop": {
-      const tp = base?.tabletop.find((p) => p.id === sel.id);
-      if (!tp) return null;
-      const entry = POD_DECOR_CATALOG.objects[tp.object];
-      const currentVariant = tp.variant ?? entry?.defaultVariant;
-      const facing = tp.facing ?? "south";
-      return makeInspector({
-        title: tp.label,
-        subtitle: "Map default · desk item",
-        thumb: thumbs?.voxel("tabletop", tp.object, currentVariant, undefined, facing) ?? null,
-        removeLabel: "Hide",
-        styleLabel: "Style",
-        styleOptions: variantInspectorOptions(
-          entry?.variants ?? [],
-          currentVariant,
-          tp.label,
-          (v) => thumbs?.voxel("tabletop", tp.object, v, undefined, facing) ?? null
-        ),
-      });
-    }
-
-    case "wall": {
-      const item = doc.wall?.find((w) => w.id === sel.id);
-      if (!item) return null;
-      const entry = POD_DECOR_CATALOG.objects[item.object];
-      const label = entry?.label ?? formatVariantLabel(item.object);
-      const currentVariant = item.variant ?? entry?.defaultVariant;
-      return makeInspector({
-        title: label,
-        subtitle: "Wall item",
-        thumb: thumbs?.wall(item.object, currentVariant) ?? null,
-        isWall: true,
-        styleLabel: "Style",
-        styleOptions: variantInspectorOptions(
-          entry?.variants ?? [],
-          currentVariant,
-          label,
-          (v) => thumbs?.wall(item.object, v) ?? null
-        ),
-      });
-    }
-
-    case "tabletop": {
-      const item = doc.tabletop?.find((t) => t.id === sel.id);
-      if (!item) return null;
-      const entry = POD_DECOR_CATALOG.objects[item.object];
-      const label = entry?.label ?? formatVariantLabel(item.object);
-      const currentVariant = item.variant ?? entry?.defaultVariant;
-      return makeInspector({
-        title: label,
-        subtitle: "Desk item",
-        thumb: thumbs?.voxel("tabletop", item.object, currentVariant, undefined, "south") ?? null,
-        styleLabel: "Style",
-        styleOptions: variantInspectorOptions(
-          entry?.variants ?? [],
-          currentVariant,
-          label,
-          (v) => thumbs?.voxel("tabletop", item.object, v, undefined, "south") ?? null
-        ),
-      });
-    }
-
-    case "ground": {
-      const item = doc.ground?.find((g) => g.id === sel.id);
-      if (!item) return null;
-      const entry = POD_DECOR_CATALOG.objects[item.object];
-      const label = entry?.label ?? formatVariantLabel(item.object);
-      const facing = (item.facing ?? "south") as PodDecorFacing;
-      const canRotate = !!entry?.allowsFacing;
-      const facingLabel = canRotate ? formatVariantLabel(facing) : null;
-      const currentVariant = item.variant ?? entry?.defaultVariant;
-      const currentAccent = item.accent ?? entry?.defaultAccent;
-
-      if (item.object === "plant_small" || item.object === "plant_large") {
-        const effective = currentVariant ?? "fig:clay";
-        return makeInspector({
-          title: label,
-          subtitle: "Floor item",
-          thumb: thumbs?.voxel("ground", item.object, effective, undefined, facing) ?? null,
-          canRotate,
-          facingLabel,
-          ...plantInspectorOptions(item.object, effective, facing, thumbs),
-        });
-      }
-
-      if (entry?.accents?.length) {
-        return makeInspector({
-          title: label,
-          subtitle: canRotate ? `Floor item · Facing ${facing}` : "Floor item",
-          thumb: thumbs?.voxel("ground", item.object, undefined, currentAccent, facing) ?? null,
-          canRotate,
-          facingLabel,
-          isAccent: true,
-          colorLabel: "Color",
-          colorOptions: entry.accents.map((accent) => ({
-            id: accent,
-            label: formatVariantLabel(accent),
-            ariaLabel: `${label} color — ${formatVariantLabel(accent)}`,
-            active: currentAccent === accent,
-            thumb: thumbs?.voxel("ground", item.object, undefined, accent, facing) ?? null,
-          })),
-        });
-      }
-
-      return makeInspector({
-        title: label,
-        subtitle: canRotate ? `Floor item · Facing ${facing}` : "Floor item",
-        thumb: thumbs?.voxel("ground", item.object, currentVariant, currentAccent, facing) ?? null,
-        canRotate,
-        facingLabel,
-        styleLabel: "Style",
-        styleOptions: variantInspectorOptions(
-          entry?.variants ?? [],
-          currentVariant,
-          label,
-          (v) => thumbs?.voxel("ground", item.object, v, undefined, facing) ?? null
-        ),
-      });
-    }
-  }
+function smallerSheetState(state: SheetState): SheetState {
+  if (state === "tall") return "half";
+  if (state === "half") return "peek";
+  return "peek";
 }
 
 @Component({
   selector: "app-pod-decor-panel",
   templateUrl: "./pod-decor-panel.component.html",
   styleUrl: "./pod-decor-panel.component.css",
+  imports: [NgTemplateOutlet],
 })
 export class PodDecorPanelComponent {
   readonly bridge = inject(POD_DECOR_BRIDGE);
   private readonly destroyRef = inject(DestroyRef);
   readonly catalog = POD_DECOR_CATALOG;
   readonly tabs: Array<{ id: PodDecorTab; label: string }> = [
-    { id: "floor", label: "Floor" },
-    { id: "wall", label: "Wall" },
-    { id: "style", label: "Style" },
-    { id: "desk", label: "Desk" },
-    { id: "furniture", label: "Furniture" },
+    { id: "room", label: POD_DECOR_LABELS.tabs.room },
+    { id: "floor", label: POD_DECOR_LABELS.tabs.floor },
+    { id: "wall", label: POD_DECOR_LABELS.tabs.wall },
+    { id: "desk", label: POD_DECOR_LABELS.tabs.desk },
   ];
 
-  private readonly panelEl = viewChild<ElementRef<HTMLElement>>("panelEl");
-  readonly selectedSupport = signal<string>("");
-  readonly catalogQuery = signal<string>("");
-  readonly seatingAccent = signal<string | null>(null);
-  readonly panelPos = signal<{ x: number; y: number } | null>(null);
-  readonly dragging = signal(false);
-  private dragState: {
-    pointerId: number;
-    offsetX: number;
-    offsetY: number;
-    width: number;
-    height: number;
-  } | null = null;
-  private readonly onResize = (): void => {
-    const pos = this.panelPos();
-    const el = this.panelEl()?.nativeElement;
-    if (!pos || !el) return;
-    const rect = el.getBoundingClientRect();
-    this.panelPos.set(this.clampPanelPos(pos.x, pos.y, rect.width, rect.height));
-  };
-  readonly plantDraft = signal<Record<"plant_large" | "plant_small", string>>({
-    plant_large: POD_DECOR_CATALOG.objects.plant_large?.defaultVariant ?? "snake:celadon",
-    plant_small: POD_DECOR_CATALOG.objects.plant_small?.defaultVariant ?? "fig:clay",
+  readonly phoneLayout = signal(false);
+  readonly sheetState = signal<SheetState>("half");
+  readonly overflowOpen = signal(false);
+  readonly resetPromptOpen = signal(false);
+  readonly selectedSupport = signal("");
+  readonly catalogQuery = signal("");
+  readonly themeFilter = signal<DecorThemeFilter>("all");
+  readonly themeFilters = DECOR_THEME_FILTERS;
+  readonly roomSearch = signal("");
+  readonly viewport = signal<ViewportSize>(
+    typeof window !== "undefined"
+      ? { width: window.innerWidth || 1280, height: window.innerHeight || 720 }
+      : { width: 1280, height: 720 }
+  );
+  readonly popoverSize = signal<PopoverSize>({
+    width: POPOVER_DEFAULT_WIDTH,
+    height: POPOVER_DEFAULT_HEIGHT,
   });
+  readonly prefs = signal<PodDecorPrefs>(loadPodDecorPrefs());
+  readonly catalogDrag = signal<CatalogDragVisualState | null>(null);
+
+  private readonly panelEl = viewChild<ElementRef<HTMLElement>>("panelEl");
+  private readonly popoverEl = viewChild<ElementRef<HTMLElement>>("popoverEl");
+  private readonly confirmCancelEl = viewChild<ElementRef<HTMLButtonElement>>("confirmCancelEl");
+
+  private pendingOrigin: HTMLElement | null = null;
+  private focusOrigin: HTMLElement | null = null;
+  private lastSelectionKey = "";
+  private lastEnterToken = 0;
+  private wasDragging = false;
+  private sheetBeforeDrag: SheetState = "half";
+  private popoverObserver: ResizeObserver | null = null;
+  private sheetDrag: SheetDragState | null = null;
+  private suppressSheetClick = false;
+  private readonly catalogDragCtrl = new CatalogDragController({
+    isOpen: () => this.bridge.open(),
+    isBlocked: (card) => !!this.cardBlockReason(card),
+    isOverWorld: (x, y) => this.isPointOverWorld(x, y),
+    onStart: (card, originEl, overWorld, x, y) => {
+      const tool = makeToolFromCard(card, this.activeSupportId() || undefined);
+      const started = this.bridge.startCatalogDrag(tool, overWorld, x, y);
+      if (started && originEl) this.pendingOrigin = originEl;
+      return started;
+    },
+    onUpdate: (overWorld, x, y) => this.bridge.updateCatalogDrag(overWorld, x, y),
+    onEnd: (overWorld, x, y) => this.bridge.endCatalogDrag(overWorld, x, y),
+    onCancel: () => this.bridge.cancelCatalogDrag(),
+    onVisualChange: (state) => this.catalogDrag.set(state),
+  });
+
+  private readonly onWindowResize = (): void => {
+    if (typeof window === "undefined") return;
+    const width = window.innerWidth || 1280;
+    const height = window.innerHeight || 720;
+    this.viewport.set({ width, height });
+    if (typeof window.matchMedia !== "function") this.phoneLayout.set(width <= 720);
+  };
+
+  private readonly onDocumentClick = (event: MouseEvent): void => {
+    if (!this.overflowOpen()) return;
+    const target = event.target as Element | null;
+    if (!target?.closest(".pd-overflow, .pd-overflow-menu")) this.overflowOpen.set(false);
+  };
+
+  private readonly onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    if (this.catalogDragCtrl.isActive()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.catalogDragCtrl.cancel(true);
+      return;
+    }
+    if (this.resetPromptOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.resetPromptOpen.set(false);
+      return;
+    }
+    if (this.overflowOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.overflowOpen.set(false);
+    }
+  };
 
   constructor() {
     if (typeof window !== "undefined") {
-      window.addEventListener("resize", this.onResize);
-      this.destroyRef.onDestroy(() => window.removeEventListener("resize", this.onResize));
+      window.addEventListener("resize", this.onWindowResize);
+      document.addEventListener("click", this.onDocumentClick);
+      document.addEventListener("keydown", this.onDocumentKeyDown, true);
+    }
+
+    this.bindPhoneMedia();
+
+    this.destroyRef.onDestroy(() => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("resize", this.onWindowResize);
+        document.removeEventListener("click", this.onDocumentClick);
+        document.removeEventListener("keydown", this.onDocumentKeyDown, true);
+      }
+      this.catalogDragCtrl.destroy();
+      this.popoverObserver?.disconnect();
+      this.popoverObserver = null;
+    });
+
+    effect(() => {
+      if (!this.bridge.open()) {
+        this.catalogDragCtrl.cancel(false);
+      }
+    });
+
+    // Keep a weak focus origin so closing the editor returns keyboard users to
+    // the catalog card or inventory row that opened it.
+    effect(() => {
+      const sel = this.bridge.selection();
+      const key = sel ? `${sel.kind}:${sel.id}` : "";
+      if (key === this.lastSelectionKey) return;
+      const previous = this.lastSelectionKey;
+      this.lastSelectionKey = key;
+      if (key) {
+        if (this.pendingOrigin) {
+          this.focusOrigin = this.pendingOrigin;
+          this.pendingOrigin = null;
+        } else if (!previous) {
+          const active = typeof document !== "undefined" ? document.activeElement : null;
+          if (
+            active instanceof HTMLElement &&
+            active !== document.body &&
+            active !== document.documentElement
+          ) {
+            this.focusOrigin = active;
+          }
+        }
+        if (
+          untracked(() => this.phoneLayout()) &&
+          untracked(() => this.sheetState()) === "peek" &&
+          !untracked(() => this.bridge.draggingItem())
+        ) {
+          this.sheetState.set("half");
+        }
+      } else {
+        const origin = this.focusOrigin;
+        this.focusOrigin = null;
+        const shouldRestore = !untracked(() => this.bridge.activeTool());
+        if (this.bridge.open() && shouldRestore) {
+          queueMicrotask(() => {
+            if (!this.bridge.open() || this.bridge.activeTool()) return;
+            if (origin && origin.isConnected) {
+              origin.focus({ preventScroll: true });
+              return;
+            }
+            const activeTab =
+              typeof document !== "undefined"
+                ? document.querySelector<HTMLElement>("#podDecorPanel .pod-decor-tab.active")
+                : null;
+            activeTab?.focus({ preventScroll: true });
+          });
+        }
+      }
+    });
+
+    // Dragging collapses the phone bottom sheet to peek and restores it on release.
+    effect(() => {
+      const dragging = this.bridge.draggingItem();
+      if (dragging === this.wasDragging) return;
+      this.wasDragging = dragging;
+      if (!untracked(() => this.phoneLayout())) return;
+      if (dragging) {
+        const current = untracked(() => this.sheetState());
+        if (current !== "peek") this.sheetBeforeDrag = current;
+        this.sheetState.set("peek");
+      } else {
+        this.sheetState.set(this.sheetBeforeDrag === "peek" ? "half" : this.sheetBeforeDrag);
+      }
+    });
+
+    // Enter on a selected item opens and focuses its popover/mobile editor.
+    effect(() => {
+      const token = this.bridge.enterPopoverToken();
+      if (token === this.lastEnterToken) return;
+      this.lastEnterToken = token;
+      if (!token) return;
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== document.documentElement
+      ) {
+        this.focusOrigin = active;
+      }
+      this.focusEditorRoot();
+    });
+
+    // Measure the anchored editor so the geometry helper can flip and avoid the rail.
+    effect(() => {
+      const el = this.popoverEl()?.nativeElement ?? null;
+      this.popoverObserver?.disconnect();
+      this.popoverObserver = null;
+      if (!el) return;
+      const measure = (): void => {
+        const rect = el.getBoundingClientRect();
+        const width = Math.round(el.offsetWidth || rect.width || 0);
+        const height = Math.round(el.offsetHeight || rect.height || 0);
+        if (width <= 0 || height <= 0) return;
+        const prev = untracked(() => this.popoverSize());
+        if (prev.width !== width || prev.height !== height) {
+          this.popoverSize.set({ width, height });
+        }
+      };
+      measure();
+      if (typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        this.popoverObserver = observer;
+      }
+    });
+
+    // Persist recently placed objects alongside favourites.
+    effect(() => {
+      const recent = this.bridge.recentObjects();
+      if (recent.length === 0) return;
+      const keys = recent.map((item) => `${item.kind}:${item.object}`);
+      const prefs = untracked(() => this.prefs());
+      const merged = [...keys, ...prefs.recents.filter((key) => !keys.includes(key))].slice(0, 6);
+      if (merged.join("|") === prefs.recents.join("|")) return;
+      const next = { ...prefs, recents: merged };
+      this.prefs.set(next);
+      savePodDecorPrefs(next);
+    });
+
+    // Confirmation dialogs start on the safe action.
+    effect(() => {
+      if (!this.resetPromptOpen()) return;
+      queueMicrotask(() => this.confirmCancelEl()?.nativeElement.focus({ preventScroll: true }));
+    });
+  }
+
+  private bindPhoneMedia(): void {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      this.phoneLayout.set(typeof window !== "undefined" && (window.innerWidth || 1280) <= 720);
+      return;
+    }
+    const mq = window.matchMedia(PHONE_MEDIA);
+    const apply = (matches: boolean): void => {
+      if (this.phoneLayout() === matches) return;
+      this.phoneLayout.set(matches);
+      if (matches) this.sheetState.set("half");
+      if (this.bridge.open()) {
+        this.bridge.reframeCamera({
+          right: matches ? 0 : this.bridge.railCollapsed() ? 0 : RAIL_INSET,
+          bottom: matches ? Math.round((window.innerHeight || 720) * 0.46) : 0,
+        });
+      }
+    };
+    this.phoneLayout.set(mq.matches);
+    const onChange = (event: MediaQueryListEvent): void => apply(event.matches);
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+      this.destroyRef.onDestroy(() => mq.removeEventListener("change", onChange));
+    } else if (typeof mq.addListener === "function") {
+      mq.addListener(onChange);
+      this.destroyRef.onDestroy(() => mq.removeListener(onChange));
     }
   }
 
-  private clampPanelPos(
-    x: number,
-    y: number,
-    width: number,
-    height: number
-  ): { x: number; y: number } {
-    const pad = 8;
-    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-    const vh = typeof window !== "undefined" ? window.innerHeight : 720;
-    const maxX = Math.max(pad, vw - width - pad);
-    const maxY = Math.max(pad, vh - height - pad);
+  private readonly activeCards = computed(() => this.bridge.thumbs());
+  readonly allCards = computed<readonly CatalogCard[]>(() =>
+    buildAllCatalogCards(this.activeCards(), this.bridge.hasNorthDoor())
+  );
+
+  private readonly cardsByTab = computed<Record<PlacementTabId, readonly CatalogCard[]>>(() => {
+    const cards = this.allCards();
     return {
-      x: Math.round(Math.max(pad, Math.min(maxX, x))),
-      y: Math.round(Math.max(pad, Math.min(maxY, y))),
+      floor: cards.filter((card) => card.tab === "floor"),
+      wall: cards.filter((card) => card.tab === "wall"),
+      desk: cards.filter((card) => card.tab === "desk"),
     };
-  }
+  });
 
-  onHeadPointerDown(event: PointerEvent): void {
-    if (event.button > 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("button, input, a, select, textarea")) return;
-    const el = this.panelEl()?.nativeElement;
-    const head = event.currentTarget as HTMLElement | null;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    this.dragState = {
-      pointerId: event.pointerId,
-      offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top,
-      width: rect.width,
-      height: rect.height,
-    };
-    this.dragging.set(true);
-    if (head && typeof head.setPointerCapture === "function") {
-      try {
-        head.setPointerCapture(event.pointerId);
-      } catch {
-        // Synthetic pointer events in tests may not be active.
-      }
-    }
-    event.preventDefault();
-  }
-
-  onHeadPointerMove(event: PointerEvent): void {
-    const drag = this.dragState;
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    this.panelPos.set(
-      this.clampPanelPos(
-        event.clientX - drag.offsetX,
-        event.clientY - drag.offsetY,
-        drag.width,
-        drag.height
-      )
+  readonly visibleCatalogCards = computed<readonly CatalogCard[]>(() => {
+    const tab = this.bridge.tab();
+    if (tab === "room") return [];
+    const cards = this.cardsByTab()[tab];
+    const theme = this.themeFilter();
+    const query = this.catalogQuery();
+    return cards.filter(
+      (card) => (theme === "all" || card.theme === theme) && cardMatchesQuery(card, query)
     );
-  }
+  });
 
-  onHeadPointerUp(event: PointerEvent): void {
-    const drag = this.dragState;
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    this.dragState = null;
-    this.dragging.set(false);
-    const head = event.currentTarget as HTMLElement | null;
-    if (head && typeof head.releasePointerCapture === "function") {
-      try {
-        head.releasePointerCapture(event.pointerId);
-      } catch {
-        // Ignore synthetic release errors.
-      }
-    }
-  }
+  readonly roomSearchResults = computed<readonly CatalogCard[]>(() => {
+    const query = this.roomSearch();
+    if (!query.trim()) return [];
+    return this.allCards().filter((card) => cardMatchesQuery(card, query));
+  });
 
-  onHeadDoubleClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("button, input, a, select, textarea")) return;
-    this.panelPos.set(null);
-  }
+  // Single derived capacity snapshot shared by tab badges, card guards, and the inspector.
+  readonly capacity = computed(() =>
+    computePodDecorCapacity(this.bridge.doc(), this.bridge.baseDeskId(), this.bridge.supports())
+  );
 
-  readonly activeSupportId = computed(() => {
+  readonly activeSupportId = computed<string>(() => {
     const chosen = this.selectedSupport();
     const list = this.bridge.supports();
-    if (chosen && list.some((s) => s.id === chosen)) return chosen;
+    if (chosen && list.some((support) => support.id === chosen)) return chosen;
     return this.bridge.baseDeskId() ?? list[0]?.id ?? "";
   });
 
-  readonly statusTone = computed<"busy" | "ok" | "warn">(() => {
-    if (this.bridge.saving()) return "busy";
-    const msg = this.bridge.statusMessage();
-    if (!msg || msg.startsWith("Saved") || msg.startsWith("Click")) return "ok";
-    return "warn";
+  readonly activeSupportCapacity = computed<PodDecorSupportCapacity | null>(() => {
+    const id = this.activeSupportId();
+    if (!id) return null;
+    return this.capacity().bySupport[id] ?? null;
   });
 
-  readonly placingBanner = computed<PlacingBanner | null>(() => {
-    const tool = this.bridge.activeTool();
-    if (!tool) return null;
-    const entry = this.catalog.objects[tool.object];
-    const label = entry?.label ?? formatVariantLabel(tool.object);
-    const detailRaw = tool.accent ?? tool.variant;
-    const title = detailRaw ? `${label} · ${formatVariantLabel(detailRaw)}` : label;
-    const thumbs = this.bridge.thumbs();
-    const facing = (tool.facing ?? "south") as PodDecorFacing;
-    const thumb =
-      tool.kind === "wall"
-        ? (thumbs?.wall(tool.object, tool.variant) ?? null)
-        : (thumbs?.voxel(tool.kind, tool.object, tool.variant, tool.accent, facing) ?? null);
-    return {
-      title,
-      subtitle:
-        tool.kind === "wall"
-          ? "Click on the north wall · Esc to cancel"
-          : tool.kind === "tabletop"
-            ? "Click on the desk surface · Esc to cancel"
-            : "Click inside your pod · Esc to cancel",
-      thumb,
-      isWall: tool.kind === "wall",
-      canRotate: tool.kind === "ground" && !!entry?.allowsFacing,
-      facingLabel: entry?.allowsFacing ? formatVariantLabel(facing) : null,
-    };
+  readonly placementCapacity = computed<PodDecorBucketCapacity | null>(() => {
+    const tab = this.bridge.tab();
+    const cap = this.capacity();
+    if (tab === "floor") return cap.floor;
+    if (tab === "wall") return cap.wall;
+    if (tab === "desk") return cap.tabletop;
+    return null;
+  });
+
+  readonly fullReasonForCurrentTab = computed<string | null>(() => {
+    const tab = this.bridge.tab();
+    if (tab === "room") return null;
+    const kind = tab === "floor" ? "ground" : tab === "wall" ? "wall" : "tabletop";
+    const reason = podDecorCapacityBlockReason(
+      this.capacity(),
+      kind,
+      kind === "tabletop" ? this.activeSupportId() : null
+    );
+    return reason && !reason.endsWith(".") ? `${reason}.` : reason;
   });
 
   readonly inspector = computed<SelectedInspector | null>(() => {
     const sel = this.bridge.selection();
     const doc = this.bridge.doc();
     if (!sel || !doc) return null;
-    return buildSelectedInspector(sel, doc, this.bridge.baseProps(), this.bridge.thumbs());
+    return buildSelectedInspector(
+      sel,
+      doc,
+      this.bridge.baseProps(),
+      this.bridge.thumbs(),
+      this.capacity()
+    );
   });
 
-  readonly carpetSwatches = computed<readonly SwatchOption[]>(() => {
-    if (this.bridge.tab() !== "floor") return [];
-    const thumbs = this.bridge.thumbs();
+  readonly selectedTitle = computed(() => this.inspector()?.title ?? "");
+
+  readonly placingSpec = computed<ToolControlSpec | null>(() => {
+    const tool = this.bridge.activeTool();
+    if (!tool) return null;
+    return buildToolControlSpec(tool, this.bridge.thumbs());
+  });
+
+  readonly placingHint = computed<string>(() => {
+    const tool = this.bridge.activeTool();
+    if (!tool) return "";
+    if (tool.kind === "wall") return POD_DECOR_HINTS.placeWall;
+    if (tool.kind === "tabletop") return POD_DECOR_HINTS.placeTabletop;
+    return POD_DECOR_HINTS.placeGround;
+  });
+
+  readonly previewState = computed<PlacementPreview>(() => {
+    const valid = this.bridge.previewValid();
+    const reason = this.bridge.previewReason();
+    return { valid, reason: valid ? "" : reason || POD_DECOR_ERRORS.cantPlaceThere };
+  });
+
+  readonly browseGuidance = computed<string>(() => {
+    if (this.bridge.activeTool()) return "";
+    if (this.bridge.selection()) return POD_DECOR_HINTS.browseSelected;
+    if (this.bridge.tab() === "room") return POD_DECOR_HINTS.browseRoom;
+    if (this.bridge.tab() === "floor") return POD_DECOR_HINTS.browseFloor;
+    if (this.bridge.tab() === "wall") return POD_DECOR_HINTS.browseWall;
+    return POD_DECOR_HINTS.browseDesk;
+  });
+
+  readonly statusTone = computed<"busy" | "ok" | "warn">(() => {
+    if (this.bridge.saving()) return "busy";
+    if (this.bridge.invalidFeedback()) return "warn";
+    return "ok";
+  });
+
+  readonly statusText = computed<string>(() => {
+    if (this.bridge.saving()) return POD_DECOR_STATUS.saving;
+    return this.bridge.statusMessage() || POD_DECOR_STATUS.ready;
+  });
+
+  readonly isCustomized = computed(() => isPodDecorCustomized(this.bridge.doc()));
+  readonly resetSummary = computed(() => describePodDecorClearSummary(this.bridge.doc()));
+
+  readonly thumbs = computed<PodDecorThumbProvider | null>(() => this.bridge.thumbs());
+
+  readonly carpetSwatches = computed(() => {
+    const thumbs = this.thumbs();
     return this.catalog.floorThemes.map((theme) => ({
       id: theme,
       label: formatVariantLabel(theme),
-      ariaLabel: `Carpet theme — ${formatVariantLabel(theme)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.carpetTheme(formatVariantLabel(theme)),
       thumb: thumbs?.carpet(theme) ?? null,
     }));
   });
 
-  readonly rugPatternCards = computed<readonly SwatchOption[]>(() => {
-    if (this.bridge.tab() !== "floor") return [];
-    const thumbs = this.bridge.thumbs();
+  readonly rugPatternCards = computed(() => {
+    const thumbs = this.thumbs();
     const doc = this.bridge.doc();
     const previewTheme = doc?.rug?.theme ?? doc?.floorTheme ?? "coral";
     return this.catalog.rugPatterns.map((pattern) => ({
       id: pattern,
       label: formatVariantLabel(pattern),
-      ariaLabel: `Area rug — ${formatVariantLabel(pattern)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.areaRugPattern(formatVariantLabel(pattern)),
       thumb: thumbs?.rug(pattern, previewTheme) ?? null,
     }));
   });
 
-  readonly rugThemeSwatches = computed<readonly SwatchOption[]>(() => {
-    if (this.bridge.tab() !== "floor") return [];
+  readonly rugThemeSwatches = computed(() => {
     const rug = this.bridge.doc()?.rug;
     if (!rug) return [];
-    const thumbs = this.bridge.thumbs();
+    const thumbs = this.thumbs();
     return this.catalog.floorThemes.map((theme) => ({
       id: theme,
       label: formatVariantLabel(theme),
-      ariaLabel: `Rug color — ${formatVariantLabel(theme)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.rugColor(formatVariantLabel(theme)),
       thumb: thumbs?.rug(rug.pattern, theme) ?? null,
     }));
   });
 
-  readonly wallGroups = computed<readonly DecorGroup[]>(() => {
-    if (this.bridge.tab() !== "wall") return [];
-    const thumbs = this.bridge.thumbs();
-    const hideWhiteboard = this.bridge.hasNorthDoor();
-    const entries = Object.entries(this.catalog.objects)
-      .filter(([id, entry]) => {
-        if (entry.category !== "wall") return false;
-        if (id === "whiteboard" && hideWhiteboard) return false;
-        return true;
-      })
-      .sort(([aId, a], [bId, b]) => {
-        const ai = WALL_ORDER.indexOf(aId);
-        const bi = WALL_ORDER.indexOf(bId);
-        if (ai !== -1 && bi !== -1) return ai - bi;
-        if (ai !== -1) return -1;
-        if (bi !== -1) return 1;
-        return a.label.localeCompare(b.label);
-      });
+  readonly startingLooks = computed<readonly StartingLookCard[]>(() => {
+    const doc = this.bridge.doc();
+    const thumbs = this.thumbs();
+    return STARTING_LOOKS.map((look) => ({
+      ...look,
+      active: isStartingLookActive(look, doc),
+      thumb: thumbs?.rug(look.rugPattern, look.rugTheme) ?? null,
+    }));
+  });
 
-    return entries.map(([id, entry]) => {
-      const variants = entry.variants?.length ? entry.variants : [entry.defaultVariant];
-      const items: DecorCard[] = variants.map((variant) => {
-        const variantLabel = variant ? formatVariantLabel(variant) : entry.label;
-        return {
-          key: `${id}:${variant ?? ""}`,
-          object: id,
-          label: variant ? variantLabel : entry.label,
-          ariaLabel: variant ? `${entry.label} — ${variantLabel}` : entry.label,
-          variant,
-          thumb: thumbs?.wall(id, variant) ?? null,
-        };
-      });
-      return { id, title: entry.label, kind: "wall", items };
+  readonly inventory = computed(() =>
+    buildPodInventory(
+      this.bridge.doc(),
+      this.bridge.baseProps(),
+      this.bridge.supports(),
+      this.bridge.thumbs()
+    )
+  );
+
+  readonly inventoryCount = computed(() =>
+    this.inventory().reduce((sum, group) => sum + group.rows.length, 0)
+  );
+
+  readonly baseRows = computed<readonly PodInventoryRow[]>(() =>
+    this.inventory()
+      .flatMap((group) => group.rows)
+      .filter((row) => row.selection.kind.startsWith("base"))
+  );
+
+  readonly roomDefaultRows = computed<readonly PodInventoryRow[]>(() =>
+    this.baseRows().filter((row) => row.status !== "Hidden")
+  );
+
+  readonly hiddenRows = computed<readonly PodInventoryRow[]>(() =>
+    this.inventory()
+      .flatMap((group) => group.rows)
+      .filter((row) => row.status === "Hidden")
+  );
+
+  readonly favoriteKeys = computed(() => new Set(this.prefs().favorites));
+
+  readonly recentKeys = computed<string[]>(() => {
+    const runtime = this.bridge.recentObjects().map((item) => `${item.kind}:${item.object}`);
+    const persisted = this.prefs().recents;
+    const out: string[] = [];
+    for (const key of [...runtime, ...persisted]) {
+      if (key && !out.includes(key)) out.push(key);
+    }
+    return out.slice(0, 6);
+  });
+
+  private readonly cardsByKey = computed<Map<string, CatalogCard>>(
+    () => new Map(this.allCards().map((card) => [cardKey(card), card]))
+  );
+
+  readonly favoriteCards = computed<readonly CatalogCard[]>(() => {
+    const byKey = this.cardsByKey();
+    return this.prefs()
+      .favorites.map((key) => byKey.get(key))
+      .filter((card): card is CatalogCard => !!card);
+  });
+
+  readonly recentCards = computed<readonly CatalogCard[]>(() => {
+    const byKey = this.cardsByKey();
+    return this.recentKeys()
+      .map((key) => byKey.get(key))
+      .filter((card): card is CatalogCard => !!card);
+  });
+
+  readonly popoverLayout = computed<PopoverPlacement | null>(() => {
+    if (this.phoneLayout()) return null;
+    if (!this.inspector()) return null;
+    const dragging = this.bridge.draggingItem();
+    const size = this.popoverSize();
+    const fallbackWidth = dragging ? 168 : POPOVER_DEFAULT_WIDTH;
+    const fallbackHeight = dragging ? 42 : POPOVER_DEFAULT_HEIGHT;
+    const rect = this.bridge.selectedScreenRect();
+    const anchor =
+      rect && rect.width > 0 && rect.height > 0
+        ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        : null;
+    const viewport = this.viewport();
+    const railWidth = this.bridge.railCollapsed() ? 0 : RAIL_INSET;
+    return computePopoverLayout({
+      anchor,
+      popoverWidth: size.width || fallbackWidth,
+      popoverHeight: size.height || fallbackHeight,
+      viewport: { width: viewport.width, height: viewport.height },
+      railWidth,
     });
   });
 
-  readonly baseChairDefaultThumb = computed<string | null>(() => {
-    if (this.bridge.tab() !== "style") return null;
-    const chair = this.bridge.baseProps()?.chair;
-    return (
-      this.bridge
-        .thumbs()
-        ?.voxel("ground", "chair", undefined, chair?.accent, chair?.facing ?? "south") ?? null
-    );
-  });
+  capacityLabel(badge: string): string {
+    const index = badge.search(/\d+\/\d+/);
+    return index >= 0 ? badge.slice(0, index).trim() : badge;
+  }
 
-  readonly chairAccentCards = computed<readonly SwatchOption[]>(() => {
-    if (this.bridge.tab() !== "style") return [];
-    const thumbs = this.bridge.thumbs();
-    return this.catalog.accentKeys.map((accent) => ({
-      id: accent,
-      label: formatVariantLabel(accent),
-      ariaLabel: `Pod chair accent — ${formatVariantLabel(accent)}`,
-      thumb: thumbs?.voxel("ground", "chair", undefined, accent, "south") ?? null,
-    }));
-  });
+  capacityNumbers(badge: string): string {
+    return badge.match(/\d+\/\d+/)?.[0] ?? "";
+  }
 
-  readonly seatingAccentCards = computed<readonly SwatchOption[]>(() => {
-    if (this.bridge.tab() !== "furniture") return [];
-    const thumbs = this.bridge.thumbs();
-    return this.catalog.accentKeys.map((accent) => ({
-      id: accent,
-      label: formatVariantLabel(accent),
-      ariaLabel: `Seating style — ${formatVariantLabel(accent)}`,
-      thumb: thumbs?.voxel("ground", "chair", undefined, accent, "south") ?? null,
-    }));
-  });
+  tabTitle(tab: PodDecorTab): string {
+    return this.tabs.find((item) => item.id === tab)?.label ?? POD_DECOR_LABELS.surfaces.room;
+  }
 
-  readonly basePlantState = computed(() => {
-    if (this.bridge.tab() !== "style") return null;
-    const thumbs = this.bridge.thumbs();
-    const base = this.bridge.baseProps();
-    const current =
-      this.bridge.doc()?.basePlantVariant ??
-      base?.plant?.variant ??
-      this.catalog.objects.plant_small?.defaultVariant ??
-      "fig:clay";
-    const [species = "fig", glaze = "clay"] = current.split(":");
+  isRowSelected(row: PodInventoryRow): boolean {
+    const sel = this.bridge.selection();
+    return !!sel && sel.kind === row.selection.kind && sel.id === row.selection.id;
+  }
+
+  readonly catalogDragPreview = computed<CatalogDragPreview | null>(() => {
+    const drag = this.catalogDrag();
+    if (!drag) return null;
+    const spec = this.placingSpec();
+    const preview = this.previewState();
+    const vp = this.viewport();
+    const isTouch = drag.pointerType === "touch";
+    const estW = 224;
+    const estH = 56;
+    let left = isTouch ? drag.clientX - estW / 2 : drag.clientX + 16;
+    if (!isTouch && left + estW > vp.width - 8) left = drag.clientX - estW - 12;
+    left = Math.max(8, Math.min(Math.max(8, vp.width - estW - 8), Math.round(left)));
+    const rawTop = isTouch ? drag.clientY - 64 : drag.clientY - 24;
+    const top = Math.max(8, Math.min(Math.max(8, vp.height - estH - 8), Math.round(rawTop)));
     return {
-      variant: current,
-      thumb: thumbs?.voxel("ground", "plant_small", current, undefined, "south") ?? null,
-      species: PLANT_SPECIES.map((sp) => ({
-        id: `${sp}:${glaze}`,
-        label: formatVariantLabel(sp),
-        ariaLabel: `Base plant style — ${formatVariantLabel(sp)}`,
-        active: species === sp,
-        thumb: thumbs?.voxel("ground", "plant_small", `${sp}:${glaze}`, undefined, "south") ?? null,
-      })),
-      glazes: PLANT_GLAZES.map((gl) => ({
-        id: `${species}:${gl}`,
-        label: formatVariantLabel(gl),
-        ariaLabel: `Base plant pot — ${formatVariantLabel(gl)}`,
-        active: glaze === gl,
-        thumb:
-          thumbs?.voxel("ground", "plant_small", `${species}:${gl}`, undefined, "south") ?? null,
-      })),
+      title: spec?.title ?? drag.card.label,
+      thumb: spec?.thumb ?? drag.card.thumb,
+      isWall: spec?.isWall ?? drag.card.kind === "wall",
+      facingLabel: spec?.facingLabel ?? null,
+      left,
+      top,
+      overWorld: drag.overWorld,
+      valid: !drag.overWorld || preview.valid,
+      statusText: !drag.overWorld
+        ? POD_DECOR_STATUS.dropInPod
+        : preview.valid
+          ? POD_DECOR_STATUS.placeHere
+          : preview.reason,
     };
   });
 
-  readonly deskGroups = computed<readonly DecorGroup[]>(() => {
-    if (this.bridge.tab() !== "desk") return [];
-    const q = this.catalogQuery().trim().toLowerCase();
-    const thumbs = this.bridge.thumbs();
-    const singles: DecorCard[] = [];
-    const variantGroups: DecorGroup[] = [];
-    const entries = Object.entries(this.catalog.objects)
-      .filter(([, entry]) => entry.category === "desk")
-      .sort(([, a], [, b]) => a.label.localeCompare(b.label));
-
-    for (const [id, entry] of entries) {
-      if (entry.variants?.length) {
-        const items = entry.variants
-          .map((variant) => {
-            const variantLabel = formatVariantLabel(variant);
-            return {
-              key: `${id}:${variant}`,
-              object: id,
-              label: variantLabel,
-              ariaLabel: `${entry.label} — ${variantLabel}`,
-              variant,
-              thumb: thumbs?.voxel("tabletop", id, variant, undefined, "south") ?? null,
-            };
-          })
-          .filter(
-            (card) =>
-              !q || entry.label.toLowerCase().includes(q) || card.label.toLowerCase().includes(q)
-          );
-        if (items.length) {
-          variantGroups.push({
-            id,
-            title: entry.label,
-            kind: "tabletop",
-            items,
-          });
-        }
-      } else {
-        if (q && !entry.label.toLowerCase().includes(q) && !id.toLowerCase().includes(q)) {
-          continue;
-        }
-        singles.push({
-          key: id,
-          object: id,
-          label: entry.label,
-          ariaLabel: entry.label,
-          variant: entry.defaultVariant,
-          thumb: thumbs?.voxel("tabletop", id, entry.defaultVariant, undefined, "south") ?? null,
-        });
-      }
-    }
-
-    const groups: DecorGroup[] = [];
-    if (singles.length) {
-      groups.push({ id: "desk_items", title: "Desk items", kind: "tabletop", items: singles });
-    }
-    return groups.concat(variantGroups);
-  });
-
-  readonly furnitureGroups = computed<readonly DecorGroup[]>(() => {
-    if (this.bridge.tab() !== "furniture") return [];
-    const q = this.catalogQuery().trim().toLowerCase();
-    const thumbs = this.bridge.thumbs();
-    const chosenAccent = this.seatingAccent();
-    const seating: DecorCard[] = [];
-    const singles: DecorCard[] = [];
-    const variantGroups: DecorGroup[] = [];
-    const entries = Object.entries(this.catalog.objects)
-      .filter(([, entry]) => entry.category === "furniture")
-      .sort(([, a], [, b]) => a.label.localeCompare(b.label));
-
-    for (const [id, entry] of entries) {
-      if (id === "plant_large" || id === "plant_small") continue;
-      if (entry.accents?.length) {
-        const accent =
-          chosenAccent && entry.accents.includes(chosenAccent)
-            ? chosenAccent
-            : (entry.defaultAccent ?? entry.accents[0]);
-        const accentLabel = formatVariantLabel(accent);
-        if (
-          q &&
-          !entry.label.toLowerCase().includes(q) &&
-          !id.toLowerCase().includes(q) &&
-          !accentLabel.toLowerCase().includes(q)
-        ) {
-          continue;
-        }
-        seating.push({
-          key: `${id}:accent:${accent}`,
-          object: id,
-          label: entry.label,
-          ariaLabel: `${entry.label} — ${accentLabel}`,
-          accent,
-          allowsFacing: entry.allowsFacing,
-          thumb: thumbs?.voxel("ground", id, undefined, accent, "south") ?? null,
-        });
-      } else if (entry.variants?.length) {
-        const items = entry.variants
-          .map((variant) => {
-            const variantLabel = formatVariantLabel(variant);
-            return {
-              key: `${id}:${variant}`,
-              object: id,
-              label: variantLabel,
-              ariaLabel: `${entry.label} — ${variantLabel}`,
-              variant,
-              allowsFacing: entry.allowsFacing,
-              thumb: thumbs?.voxel("ground", id, variant, undefined, "south") ?? null,
-            };
-          })
-          .filter(
-            (card) =>
-              !q || entry.label.toLowerCase().includes(q) || card.label.toLowerCase().includes(q)
-          );
-        if (items.length) {
-          variantGroups.push({
-            id,
-            title: entry.label,
-            kind: "ground",
-            items,
-          });
-        }
-      } else {
-        if (q && !entry.label.toLowerCase().includes(q) && !id.toLowerCase().includes(q)) {
-          continue;
-        }
-        singles.push({
-          key: id,
-          object: id,
-          label: entry.label,
-          ariaLabel: entry.label,
-          variant: entry.defaultVariant,
-          accent: entry.defaultAccent,
-          allowsFacing: entry.allowsFacing,
-          thumb:
-            thumbs?.voxel("ground", id, entry.defaultVariant, entry.defaultAccent, "south") ?? null,
-        });
-      }
-    }
-
-    const groups: DecorGroup[] = [];
-    if (seating.length) {
-      groups.push({ id: "seating", title: "Chairs & seating", kind: "ground", items: seating });
-    }
-    if (singles.length) {
-      groups.push({ id: "furniture", title: "Furniture", kind: "ground", items: singles });
-    }
-    return groups.concat(variantGroups);
-  });
-
-  readonly plantComposers = computed<readonly PlantComposer[]>(() => {
-    if (this.bridge.tab() !== "furniture") return [];
-    const q = this.catalogQuery().trim().toLowerCase();
-    const thumbs = this.bridge.thumbs();
-    const draft = this.plantDraft();
+  isToolActive(card: CatalogCard): boolean {
     const tool = this.bridge.activeTool();
-    const specs: Array<{ id: "plant_large" | "plant_small"; title: string }> = [
-      { id: "plant_large", title: "Large plant" },
-      { id: "plant_small", title: "Small plant" },
-    ];
-    return specs
-      .filter(
-        ({ id, title }) =>
-          !q ||
-          title.toLowerCase().includes(q) ||
-          id.includes(q) ||
-          PLANT_SPECIES.some((sp) => sp.includes(q)) ||
-          PLANT_GLAZES.some((gl) => gl.includes(q))
-      )
-      .map(({ id, title }) => {
-        const variant = draft[id];
-        const [species = "fig", glaze = "clay"] = variant.split(":");
-        return {
-          id,
-          title,
-          active: tool?.kind === "ground" && tool.object === id,
-          variant,
-          thumb: thumbs?.voxel("ground", id, variant, undefined, "south") ?? null,
-          species: PLANT_SPECIES.map((sp) => ({
-            id: `${sp}:${glaze}`,
-            label: formatVariantLabel(sp),
-            ariaLabel: `${title} style — ${formatVariantLabel(sp)}`,
-            active: species === sp,
-            thumb: thumbs?.voxel("ground", id, `${sp}:${glaze}`, undefined, "south") ?? null,
-          })),
-          glazes: PLANT_GLAZES.map((gl) => ({
-            id: `${species}:${gl}`,
-            label: formatVariantLabel(gl),
-            ariaLabel: `${title} pot — ${formatVariantLabel(gl)}`,
-            active: glaze === gl,
-            thumb: thumbs?.voxel("ground", id, `${species}:${gl}`, undefined, "south") ?? null,
-          })),
-        };
-      });
-  });
+    if (!tool) return false;
+    return tool.kind === card.kind && tool.object === card.object;
+  }
+
+  isDraggingCard(card: CatalogCard): boolean {
+    return this.catalogDrag()?.cardKey === cardKey(card);
+  }
+
+  isFavorite(card: CatalogCard): boolean {
+    return this.favoriteKeys().has(cardKey(card));
+  }
+
+  supportCapacity(id: string): PodDecorSupportCapacity | null {
+    return this.capacity().bySupport[id] ?? null;
+  }
+
+  supportBlockReason(id: string): string | null {
+    return podDecorCapacityBlockReason(this.capacity(), "tabletop", id);
+  }
+
+  cardBlockReason(card: CatalogCard): string | null {
+    return podDecorCapacityBlockReason(
+      this.capacity(),
+      card.kind,
+      card.kind === "tabletop" ? this.activeSupportId() : null
+    );
+  }
 
   onTabClick(tab: PodDecorTab): void {
     this.catalogQuery.set("");
+    this.overflowOpen.set(false);
     this.bridge.setTab(tab);
   }
 
-  onSearchInput(event: Event): void {
+  onCatalogInput(event: Event): void {
     const input = event.target as HTMLInputElement | null;
     this.catalogQuery.set(input?.value ?? "");
   }
 
-  pickPlantVariant(id: "plant_large" | "plant_small", variant: string | null): void {
-    if (!variant) return;
-    this.plantDraft.update((prev) => ({ ...prev, [id]: variant }));
-    this.bridge.selectTool({ kind: "ground", object: id, variant });
+  clearCatalogQuery(): void {
+    this.catalogQuery.set("");
   }
 
-  placePlant(composer: PlantComposer): void {
-    this.bridge.selectTool({
-      kind: "ground",
-      object: composer.id,
-      variant: composer.variant,
-    });
+  setThemeFilter(theme: DecorThemeFilter): void {
+    this.themeFilter.set(theme);
   }
 
-  setInspectorPattern(pattern: string | null, active = false): void {
-    if (active || !pattern) return;
-    this.bridge.setRugPattern(pattern);
+  onRoomSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    this.roomSearch.set(input?.value ?? "");
   }
 
-  setInspectorStyle(value: string | null, active = false): void {
-    if (active || value === null) return;
-    this.bridge.updateSelected({ variant: value });
+  clearRoomSearch(): void {
+    this.roomSearch.set("");
   }
 
-  setInspectorColor(value: string | null, ins: SelectedInspector, active = false): void {
-    if (active) return;
-    if (ins.isRug) {
-      if (value) this.bridge.setRugTheme(value);
-      return;
+  toggleFavorite(card: CatalogCard): void {
+    const key = cardKey(card);
+    const prefs = this.prefs();
+    const favorites = prefs.favorites.includes(key)
+      ? prefs.favorites.filter((item) => item !== key)
+      : [...prefs.favorites, key];
+    const next = { ...prefs, favorites };
+    this.prefs.set(next);
+    savePodDecorPrefs(next);
+  }
+
+  private rememberOrigin(target: EventTarget | null): void {
+    if (target instanceof HTMLElement) this.pendingOrigin = target;
+  }
+
+  private isPointOverWorld(clientX: number, clientY: number): boolean {
+    const panelRect = this.panelEl()?.nativeElement.getBoundingClientRect();
+    if (
+      panelRect &&
+      panelRect.width > 0 &&
+      panelRect.height > 0 &&
+      clientX >= panelRect.left &&
+      clientX <= panelRect.right &&
+      clientY >= panelRect.top &&
+      clientY <= panelRect.bottom
+    ) {
+      return false;
     }
-    if (ins.isPlant) {
-      if (value) this.bridge.updateSelected({ variant: value });
-      return;
+    if (typeof document !== "undefined" && typeof document.elementFromPoint === "function") {
+      const target = document.elementFromPoint(clientX, clientY);
+      return !!target?.closest(".world");
     }
-    if (ins.isAccent) {
-      this.bridge.updateSelected({ accent: value });
+    return true;
+  }
+
+  onCardPointerDown(card: CatalogCard, event: PointerEvent): void {
+    this.catalogDragCtrl.onPointerDown(card, cardKey(card), event);
+  }
+
+  placeCard(card: CatalogCard, event?: Event): void {
+    if (this.catalogDragCtrl.consumeSuppressedClick()) return;
+    if (event) this.rememberOrigin(event.currentTarget);
+    const tool = makeToolFromCard(card, this.activeSupportId() || undefined);
+    this.bridge.selectTool(tool);
+  }
+
+  selectRow(row: PodInventoryRow, event: Event): void {
+    this.rememberOrigin(event.currentTarget);
+    this.bridge.selectItem(row.selection);
+  }
+
+  restoreHiddenRow(row: PodInventoryRow, event: Event): void {
+    this.rememberOrigin(event.currentTarget);
+    this.bridge.selectItem(row.selection);
+    this.bridge.restoreSelected();
+    this.focusEditorRoot();
+  }
+
+  selectSupport(id: string): void {
+    this.selectedSupport.set(id);
+    const tool = this.bridge.activeTool();
+    if (tool?.kind === "tabletop") {
+      this.bridge.updateActiveTool({ support: id });
     }
+  }
+
+  applyStartingLook(look: StartingLook): void {
+    const doc = this.bridge.doc();
+    if (!doc) return;
+    this.bridge.applyDoc(applyStartingLookToDoc(look, doc));
   }
 
   setFloorTheme(theme: string | null): void {
@@ -969,38 +855,225 @@ export class PodDecorPanelComponent {
     this.bridge.setRugTheme(theme);
   }
 
-  setBaseChairAccent(accent: string | null): void {
-    this.bridge.setBaseChairAccent(accent);
+  setToolStyleOption(option: InspectorOption): void {
+    if (option.id === null || option.active) return;
+    this.bridge.updateActiveTool({ variant: option.id });
   }
 
-  setBasePlantVariant(variant: string | null): void {
-    if (variant) this.bridge.setBasePlantVariant(variant);
+  setToolColorOption(option: InspectorOption): void {
+    if (option.id === null || option.active) return;
+    const spec = this.placingSpec();
+    if (!spec) return;
+    if (spec.isPlant) {
+      this.bridge.updateActiveTool({ variant: option.id });
+    } else {
+      this.bridge.updateActiveTool({ accent: option.id });
+    }
   }
 
-  toggleHideBaseWallArt(): void {
-    this.bridge.toggleHideBaseWallArt();
+  rotatePlacement(): void {
+    this.bridge.rotateActiveTool();
   }
 
-  toggleHideBasePlant(): void {
-    this.bridge.toggleHideBasePlant();
+  cancelPlacement(): void {
+    this.bridge.selectTool(null);
   }
 
-  isToolActive(kind: "wall" | "tabletop" | "ground", card: DecorCard): boolean {
-    const tool = this.bridge.activeTool();
-    if (!tool || tool.kind !== kind || tool.object !== card.object) return false;
-    return (
-      (tool.variant ?? undefined) === card.variant && (tool.accent ?? undefined) === card.accent
+  toggleStickyPlace(): void {
+    this.bridge.stickyPlace.update((value) => !value);
+  }
+
+  onPatternOption(option: InspectorOption): void {
+    if (option.id === null || option.active) return;
+    this.bridge.setRugPattern(option.id);
+  }
+
+  onStyleOption(option: InspectorOption): void {
+    if (option.id === null || option.active) return;
+    this.bridge.updateSelected({ variant: option.id });
+  }
+
+  onColorOption(option: InspectorOption, inspector: SelectedInspector): void {
+    if (option.active) return;
+    if (inspector.isRug) {
+      if (option.id !== null) this.bridge.setRugTheme(option.id);
+      return;
+    }
+    if (inspector.isPlant) {
+      if (option.id !== null) this.bridge.updateSelected({ variant: option.id });
+      return;
+    }
+    if (inspector.isAccent) {
+      this.bridge.updateSelected({ accent: option.id });
+    }
+  }
+
+  nudgeSelected(dx: number, dy: number): void {
+    this.bridge.nudgeSelected(dx, dy);
+  }
+
+  rotateSelected(): void {
+    this.bridge.rotateSelected();
+  }
+
+  onSecondaryAction(inspector: SelectedInspector): void {
+    if (inspector.secondaryAction === "restore") {
+      this.bridge.restoreSelected();
+      return;
+    }
+    if (inspector.secondaryAction === "hide" || inspector.secondaryAction === "remove") {
+      this.bridge.deleteSelected();
+    }
+  }
+
+  onPlaceAnother(inspector: SelectedInspector): void {
+    if (inspector.placeAnotherDisabledReason || !inspector.canPlaceAnother) return;
+    this.bridge.placeAnotherFromSelected();
+  }
+
+  closeEditor(): void {
+    this.bridge.clearSelection();
+  }
+
+  editorHint(inspector: SelectedInspector): string {
+    if (inspector.isHidden) return POD_DECOR_HINTS.editorHidden;
+    const parts: string[] = [];
+    parts.push(
+      inspector.canMove ? POD_DECOR_HINTS.editorDragToMove : POD_DECOR_HINTS.editorUseControls
     );
+    if (inspector.canRotate) parts.push(POD_DECOR_HINTS.editorRotate);
+    if (inspector.canPlaceAnother) parts.push(POD_DECOR_HINTS.editorPlaceAnother);
+    if (inspector.secondaryAction === "restore") parts.push(POD_DECOR_HINTS.editorResetPosition);
+    parts.push(POD_DECOR_HINTS.editorEscCloses);
+    return parts.join(" · ");
   }
 
-  pickCard(kind: "wall" | "tabletop" | "ground", card: DecorCard): void {
-    this.bridge.selectTool({
-      kind,
-      object: card.object,
-      variant: card.variant,
-      accent: card.accent,
-      facing: kind === "ground" && card.allowsFacing ? "south" : undefined,
-      support: kind === "tabletop" ? this.activeSupportId() || undefined : undefined,
+  centerOnSelection(): void {
+    this.bridge.centerOnSelected();
+  }
+
+  private focusEditorRoot(): void {
+    queueMicrotask(() => {
+      queueMicrotask(() => {
+        if (typeof document === "undefined") return;
+        const phone = this.phoneLayout();
+        const root = phone
+          ? document.getElementById("podDecorMobileEditor")
+          : (document.getElementById("podDecorPopover") ??
+            document.getElementById("podDecorPinnedEdit"));
+        if (root && typeof root.focus === "function") {
+          root.focus({ preventScroll: true });
+        }
+      });
     });
+  }
+
+  notchStyle(layout: PopoverPlacement): Record<string, string> {
+    if (layout.mode !== "anchored") return {};
+    const anchored: PopoverAnchoredPlacement = layout;
+    if (anchored.notchSide === "left" || anchored.notchSide === "right") {
+      return { top: `${anchored.notchOffsetPx}px` };
+    }
+    if (anchored.notchSide === "top" || anchored.notchSide === "bottom") {
+      return { left: `${anchored.notchOffsetPx}px` };
+    }
+    return {};
+  }
+
+  toggleOverflow(): void {
+    this.overflowOpen.update((value) => !value);
+  }
+
+  openResetPrompt(): void {
+    this.overflowOpen.set(false);
+    if (!this.isCustomized()) return;
+    this.resetPromptOpen.set(true);
+  }
+
+  cancelResetPrompt(): void {
+    this.resetPromptOpen.set(false);
+  }
+
+  onConfirmBackdrop(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.resetPromptOpen.set(false);
+  }
+
+  performReset(): void {
+    this.resetPromptOpen.set(false);
+    this.bridge.resetPod();
+  }
+
+  toggleRail(): void {
+    const collapsed = !this.bridge.railCollapsed();
+    this.bridge.railCollapsed.set(collapsed);
+    if (!this.phoneLayout()) {
+      this.bridge.reframeCamera({ right: collapsed ? 0 : RAIL_INSET, bottom: 0 });
+    }
+  }
+
+  toggleSheet(): void {
+    this.sheetState.set(nextSheetState(this.sheetState()));
+  }
+
+  sheetHandleLabel(): string {
+    const state = this.sheetState();
+    const label = POD_DECOR_LABELS.sheetStates[state];
+    return POD_DECOR_HINTS.sheetHandleLabel(label);
+  }
+
+  onSheetHandleClick(): void {
+    if (this.suppressSheetClick) {
+      this.suppressSheetClick = false;
+      return;
+    }
+    this.toggleSheet();
+  }
+
+  onSheetHandlePointerDown(event: PointerEvent): void {
+    if (event.button > 0) return;
+    this.sheetDrag = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startState: this.sheetState(),
+      moved: false,
+    };
+    this.suppressSheetClick = false;
+    const target = event.currentTarget as HTMLElement | null;
+    if (target && typeof target.setPointerCapture === "function") {
+      try {
+        target.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic events in tests may not be active.
+      }
+    }
+  }
+
+  onSheetHandlePointerMove(event: PointerEvent): void {
+    const drag = this.sheetDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dy) < 24) return;
+    drag.moved = true;
+    const next = dy < 0 ? largerSheetState(drag.startState) : smallerSheetState(drag.startState);
+    if (next !== this.sheetState()) this.sheetState.set(next);
+  }
+
+  onSheetHandlePointerUp(event: PointerEvent): void {
+    const drag = this.sheetDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    this.sheetDrag = null;
+    const target = event.currentTarget as HTMLElement | null;
+    if (target && typeof target.releasePointerCapture === "function") {
+      try {
+        target.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore synthetic release errors.
+      }
+    }
+    if (drag.moved) this.suppressSheetClick = true;
+  }
+
+  onSheetHandlePointerCancel(): void {
+    this.sheetDrag = null;
   }
 }

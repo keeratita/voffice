@@ -1,10 +1,7 @@
-//! The account store: username + password + display name, persisted as
-//! `accounts.json` in DATA_DIR (same atomic temp+rename discipline as
-//! bans/claims). The account is the durable identity — bans and
-//! claims bind to the username, while the display name stays mutable
-//! (rename no longer evades a ban, and a pod survives its owner's rename).
-//! Passwords are argon2id-hashed with a random salt; the hash is the only
-//! secret material ever written to disk.
+//! Account store backed by the SQL `Db` layer. The username is the durable
+//! identity (bans and claims bind to it), while the display name stays mutable
+//! so renames never evade bans or orphan pods. Passwords are argon2id-hashed
+//! with a random salt; only the hash is persisted.
 
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -13,26 +10,35 @@ use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
 use crate::db::{CreateOutcome, Db};
+use crate::messages::accounts as msg;
 use crate::session::hue_of;
 
 pub use crate::domain::identity::{
     normalize_username, validate_password, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,
 };
 
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum AccountError {
-    #[error("store load {0}")]
     Load(String),
-    #[error("username taken")]
     Taken,
-    #[error("invite invalid")]
     InviteInvalid,
-    #[error("password hashing failed")]
     Hash,
 }
+
+impl std::fmt::Display for AccountError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Load(detail) => f.write_str(&msg::load_error(detail)),
+            Self::Taken => f.write_str(msg::USERNAME_TAKEN),
+            Self::InviteInvalid => f.write_str(msg::INVITE_INVALID),
+            Self::Hash => f.write_str(msg::PASSWORD_HASH_FAILED),
+        }
+    }
+}
+
+impl std::error::Error for AccountError {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccountRow {
@@ -66,7 +72,7 @@ pub fn default_look_json() -> String {
     "{}".to_string()
 }
 
-/// The account table backed by SQLite via the owning writer thread.
+/// Account table backed by the configured SQL backend via the owning writer thread.
 /// Reads/writes go through `Db`; the Argon2 dummy hash provides constant-cost
 /// timing parity for unknown usernames.
 #[derive(Clone)]

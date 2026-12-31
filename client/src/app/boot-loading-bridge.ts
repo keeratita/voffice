@@ -1,5 +1,6 @@
 import { computed, InjectionToken, signal } from "@angular/core";
 import { CRITICAL_STAGES, type CriticalStage } from "../art/officeAssets";
+import { SHELL_BOOT } from "./shell-messages";
 
 /**
  * First-load gate (first-load page): required-asset progress, then the
@@ -18,12 +19,7 @@ export interface BootLoadStageDefinition {
 }
 
 /** Presentation labels must stay exhaustive with the loader's critical stages. */
-const STAGE_LABELS: Record<CriticalStage, string> = {
-  map: "Floor plan",
-  fixtures: "Rooms & fixtures",
-  "world-boot": "World tiles",
-  "character-atlas": "Characters",
-};
+const STAGE_LABELS: Record<CriticalStage, string> = SHELL_BOOT.stages;
 
 /** Required-asset stages in the order the loader resolves them. */
 export const BOOT_LOAD_STAGES: readonly BootLoadStageDefinition[] = CRITICAL_STAGES.map((key) => ({
@@ -64,11 +60,11 @@ export class BootLoadingBridge {
       case "assets": {
         const count = this.completedCount();
         return count === 0
-          ? "Loading the office…"
-          : `Loading the office… ${count} of ${this.totalStages} ready`;
+          ? SHELL_BOOT.loadingAssets
+          : SHELL_BOOT.loadingAssetsCount(count, this.totalStages);
       }
       case "session":
-        return "Checking your sign-in…";
+        return SHELL_BOOT.checkingSession;
       case "done":
         return "";
     }
@@ -77,11 +73,11 @@ export class BootLoadingBridge {
   readonly progressValueText = computed(() => {
     switch (this.phase()) {
       case "assets":
-        return `${this.completedCount()} of ${this.totalStages} required assets loaded`;
+        return SHELL_BOOT.progressAssets(this.completedCount(), this.totalStages);
       case "session":
-        return "Required assets loaded — checking your sign-in";
+        return SHELL_BOOT.progressSession;
       case "done":
-        return "Ready";
+        return SHELL_BOOT.progressReady;
     }
   });
 

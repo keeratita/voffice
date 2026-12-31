@@ -26,6 +26,7 @@ import { MINI_MODE_BRIDGE } from "./mini-mode-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
+import { MINI_MODE_HINTS, MINI_MODE_LABELS, MINI_MODE_STATUS } from "./mini-mode-messages";
 
 /**
  * Mini mode view rendered inside a Document Picture-in-Picture
@@ -82,37 +83,33 @@ export class MiniModeComponent {
   readonly micActionLabel = computed(() => {
     switch (this.micLockReason()) {
       case "offline":
-        return "Offline";
+        return MINI_MODE_LABELS.mic.offline;
       case "stage_listener":
       case "not_in_scope":
-        return "Locked";
+        return MINI_MODE_LABELS.mic.locked;
       case "timed_out":
-        return "Timed out";
+        return MINI_MODE_LABELS.mic.timedOut;
       case "server_muted":
-        return "Server-muted";
+        return MINI_MODE_LABELS.mic.serverMuted;
       case null:
-        return this.self.micLive() ? "Mute" : "Unmute";
+        return this.self.micLive() ? MINI_MODE_LABELS.mic.mute : MINI_MODE_LABELS.mic.unmute;
     }
   });
   readonly micTooltip = computed(() => {
     const reason = this.micLockReason();
     if (reason) return mediaLockTooltip(reason);
-    return this.self.micLive()
-      ? "Mute microphone — stop broadcasting"
-      : "Toggle microphone — unlocks inside a region or a floor group";
+    return this.self.micLive() ? MINI_MODE_HINTS.muteMic : MINI_MODE_HINTS.toggleMic;
   });
   readonly pttEnabled = computed(() => this.audio.pttEnabled());
-  readonly regionLabel = computed(() => this.status.regionName() || "Open floor");
+  readonly regionLabel = computed(() => this.status.regionName() || MINI_MODE_LABELS.openFloor);
   readonly occupancyText = computed(() => {
-    const count = this.status.occupancyCount();
-    const cap = this.status.occupancyCap();
-    return cap === null || cap === 0 ? `${count} here` : `${count}/${cap} here`;
+    return MINI_MODE_STATUS.occupancy(this.status.occupancyCount(), this.status.occupancyCap());
   });
   readonly connectionText = computed(() => {
     const phase = this.status.connectionPhase();
     if (phase === "live") return "";
-    if (phase === "offline") return "Offline — voice controls paused";
-    if (phase === "replaced") return "Open elsewhere — voice controls paused";
+    if (phase === "offline") return MINI_MODE_STATUS.offlinePaused;
+    if (phase === "replaced") return MINI_MODE_STATUS.replacedPaused;
     const label = connectionStatusLabel({ phase, attempt: this.status.connectionAttempt() });
     return label;
   });
@@ -122,10 +119,11 @@ export class MiniModeComponent {
   );
   readonly dndOn = computed(() => this.status.selfStatus() === "dnd");
   readonly voiceHeading = computed(() => {
-    if (this.outside()) return "Outside voice area";
-    if (this.stage())
-      return `Listen-only stage${this.voice.space() ? ` · ${this.voice.space()}` : ""}`;
-    return this.voice.space() ? `In voice · ${this.voice.space()}` : "In voice";
+    if (this.outside()) return MINI_MODE_STATUS.outsideVoice;
+    if (this.stage()) return MINI_MODE_STATUS.listenOnlyStage(this.voice.space());
+    return this.voice.space()
+      ? MINI_MODE_STATUS.inVoiceSpace(this.voice.space())
+      : MINI_MODE_STATUS.inVoice;
   });
   readonly chatUnread = computed(() => this.chat.unread());
   readonly mentionFlag = computed(() => this.chat.mentionUnread());
@@ -137,8 +135,8 @@ export class MiniModeComponent {
   readonly watchingText = computed(() => {
     const count = this.self.shareAudienceCount();
     const detail = this.self.shareAudienceDetail();
-    if (detail) return `Sharing · ${detail}`;
-    return `Sharing · ${count ?? 0} watching`;
+    if (detail) return MINI_MODE_STATUS.sharingDetail(detail);
+    return MINI_MODE_STATUS.sharingWatching(count ?? 0);
   });
   readonly liveAnnouncement = signal("");
 
@@ -158,10 +156,10 @@ export class MiniModeComponent {
       const mention = this.chat.mentionUnread();
       if (this.liveInit) {
         if (mic !== this.prevMic) {
-          this.liveAnnouncement.set(mic ? "Microphone on" : "Microphone muted");
+          this.liveAnnouncement.set(mic ? MINI_MODE_STATUS.micOn : MINI_MODE_STATUS.micMuted);
         }
         if (mention && !this.prevMention) {
-          this.liveAnnouncement.set("New mention");
+          this.liveAnnouncement.set(MINI_MODE_STATUS.newMention);
         }
       }
       this.prevMic = mic;

@@ -22,6 +22,7 @@ import type {
   ServerFrame,
 } from "./wire";
 import type { ClientState } from "./state";
+import { CONNECTION_PAUSED_LABELS, CONNECTION_STATUS_LABELS } from "./connectionMessages";
 import { decodePoseBatchBinary, salvagePoseBatchFrame } from "./world/poseBatch";
 
 const utf8Encoder = new TextEncoder();
@@ -151,15 +152,15 @@ export interface ConnectionStatus {
 export function connectionStatusLabel(status: ConnectionStatus): string {
   switch (status.phase) {
     case "connecting":
-      return "Connecting…";
+      return CONNECTION_STATUS_LABELS.connecting;
     case "live":
-      return "Live";
+      return CONNECTION_STATUS_LABELS.live;
     case "reconnecting":
-      return `Reconnecting (${Math.max(1, status.attempt)})…`;
+      return CONNECTION_STATUS_LABELS.reconnecting(status.attempt);
     case "offline":
-      return "Offline";
+      return CONNECTION_STATUS_LABELS.offline;
     case "replaced":
-      return "Open elsewhere";
+      return CONNECTION_STATUS_LABELS.replaced;
   }
 }
 
@@ -169,13 +170,13 @@ export function connectionPausedLabel(status: ConnectionStatus): string | null {
     case "live":
       return null;
     case "connecting":
-      return "Connecting — chat starts once you're live";
+      return CONNECTION_PAUSED_LABELS.connecting;
     case "reconnecting":
-      return `Reconnecting (${Math.max(1, status.attempt)}) — chat paused`;
+      return CONNECTION_PAUSED_LABELS.reconnecting(status.attempt);
     case "offline":
-      return "Offline — chat paused until you reconnect";
+      return CONNECTION_PAUSED_LABELS.offline;
     case "replaced":
-      return "Open in another tab or device — click Use here to reconnect";
+      return CONNECTION_PAUSED_LABELS.replaced;
   }
 }
 

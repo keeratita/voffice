@@ -916,7 +916,7 @@ async fn attachments_enforce_unbound_and_dm_thread_acl() {
     );
 }
 
-// ---: Map Editor HTTP/Keeper publish gates -------------------
+// Map Editor HTTP/Keeper publish gates.
 
 async fn signup_cookie(router: &Router, username: &str) -> String {
     let req = axum::http::Request::builder()

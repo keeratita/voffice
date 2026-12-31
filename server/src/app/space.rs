@@ -92,7 +92,7 @@ pub struct JoinCapabilities {
     pub pose_bin: bool,
 }
 
-// --- world constants ----------------------
+// World constants.
 const CONNECT_R: f64 = 120.0;
 const DROP_R: f64 = 190.0;
 const RUN_U_PER_MS: f64 = 0.40; // 400 u/s
@@ -645,7 +645,7 @@ impl SpaceInner {
         Ok(())
     }
 
-    // --- joiner/leaver ---------------------------------------------------
+    // Joiner/leaver lifecycle.
     #[allow(clippy::too_many_arguments)]
     fn join(
         &mut self,
@@ -884,7 +884,7 @@ impl SpaceInner {
         // mass idle cleanup rebuilds assignments once, not once per departure.
     }
 
-    // --- inbound pipeline: ban → rate-limit → authorize → execute --------
+    // Inbound pipeline: ban -> rate-limit -> authorize -> execute.
     fn handle_inbound(
         &mut self,
         session_id: &str,
@@ -954,7 +954,7 @@ impl SpaceInner {
         }
     }
 
-    // -- request-to-present / bounded multi-presenter stage ----
+    // Request-to-present and bounded multi-presenter stage.
 
     /// Presence availability + status text (additive fields on the
     /// next presence push). Text is trimmed and bounded to 64 glyphs with no
@@ -1134,9 +1134,9 @@ impl SpaceInner {
         Ok(())
     }
 
-    // -- moderation depth: roles, mute/timeout, room-level moderation ----
+    // Moderation depth: roles, mute/timeout, and room-level moderation.
 
-    // --- the 20Hz step: heartbeat → links → scope diffs → presence -------
+    // 20 Hz step: heartbeat -> links -> scope diffs -> presence.
     fn step(&mut self, now: u64) {
         self.now = now;
         let stale: Vec<String> = self
@@ -1264,9 +1264,7 @@ fn broadcast_gone(g: &mut SpaceInner, id: &str) {
     }
 }
 
-// --------------------------------------------------------------------------
-// The handle: Arc<Mutex> facade + persistence + the deterministic seam
-// --------------------------------------------------------------------------
+// Thread-safe handle facade, persistence scheduling, and deterministic step seam.
 
 pub struct SpaceHandle {
     inner: Arc<Mutex<SpaceInner>>,

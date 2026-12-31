@@ -449,11 +449,11 @@ fn load_boot_map(cfg: &Config, db: &Db) -> anyhow::Result<(Arc<map::MapDoc>, Str
     let loaded = {
         if let Some(row) = db.load_active_map()? {
             let doc: map::MapDoc = serde_json::from_str(&row.map_doc_json).map_err(|e| {
-                anyhow::anyhow!(
-                    "stored map {} rev {} invalid: {e}",
-                    row.map_id,
-                    row.revision
-                )
+                anyhow::anyhow!(voffice_server::messages::cli::stored_map_invalid(
+                    &row.map_id,
+                    row.revision,
+                    &e
+                ))
             })?;
             let profile = if row.profile == "voffice-layout-v4" {
                 map::AuditProfile::Preset
@@ -556,11 +556,18 @@ fn seed_admin_cli(cfg: &Config, args: &[String]) -> anyhow::Result<()> {
                 display_name = args.get(i + 1).cloned();
                 i += 2;
             }
-            other => anyhow::bail!("seed-admin: unknown argument {other:?}"),
+            other => anyhow::bail!(
+                "{}",
+                voffice_server::messages::cli::seed_admin_unknown_arg(other)
+            ),
         }
     }
-    let username = username.ok_or_else(|| anyhow::anyhow!("seed-admin: --username required"))?;
-    let password = password.ok_or_else(|| anyhow::anyhow!("seed-admin: --password required"))?;
+    let username = username.ok_or_else(|| {
+        anyhow::anyhow!(voffice_server::messages::cli::SEED_ADMIN_USERNAME_REQUIRED)
+    })?;
+    let password = password.ok_or_else(|| {
+        anyhow::anyhow!(voffice_server::messages::cli::SEED_ADMIN_PASSWORD_REQUIRED)
+    })?;
     let username = normalize_username(&username).map_err(|e| anyhow::anyhow!(e))?;
     validate_password(&password).map_err(|e| anyhow::anyhow!(e))?;
     let display_name = display_name

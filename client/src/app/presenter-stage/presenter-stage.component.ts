@@ -17,6 +17,7 @@ import {
 } from "../presenter-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { hasOpenLayerAbove } from "../ui-layers";
+import { SHELL_LABELS } from "../shell-messages";
 
 type PipVideo = HTMLVideoElement & {
   webkitSetPresentationMode?: (mode: string) => void;
@@ -87,7 +88,9 @@ export class PresenterStageComponent {
   readonly pipSupported = signal(false);
   readonly pipActive = this.bridge.pipActive;
 
-  readonly presenterName = computed(() => this.bridge.presenterName() || "Someone");
+  readonly presenterName = computed(
+    () => this.bridge.presenterName() || SHELL_LABELS.presenter.someoneFallback
+  );
   readonly viewers = this.bridge.viewers;
   readonly hasViewerList = computed(() => this.viewers().length > 0);
   readonly audienceHint = computed(() => {
@@ -95,23 +98,25 @@ export class PresenterStageComponent {
     if (detail) return detail;
     const count = this.bridge.audienceCount();
     if (count === null) return "";
-    const scope = this.bridge.audienceScope() || "this area";
-    return `Visible to ${count} in ${scope}`;
+    const scope = this.bridge.audienceScope() || SHELL_LABELS.presenter.areaFallback;
+    return SHELL_LABELS.presenter.visibleTo(count, scope);
   });
   readonly audienceBadge = computed(() => {
     const detail = this.bridge.audienceDetail();
     if (detail) return detail;
     const count = this.bridge.audienceCount();
     if (count === null) return "";
-    const scope = this.bridge.audienceScope() || "this area";
-    return `${count} watching · ${scope}`;
+    const scope = this.bridge.audienceScope() || SHELL_LABELS.presenter.areaFallback;
+    return SHELL_LABELS.presenter.watching(count, scope);
   });
   readonly fullscreenLabel = computed(() =>
-    this.fullscreen() ? "Exit full screen" : "Enter full screen"
+    this.fullscreen()
+      ? SHELL_LABELS.presenter.exitFullscreen
+      : SHELL_LABELS.presenter.enterFullscreen
   );
   readonly zoomReadout = computed(() => {
     const z = this.zoomLevel();
-    return z === "fit" ? "Fit" : `${z}%`;
+    return z === "fit" ? SHELL_LABELS.presenter.zoomFit : `${z}%`;
   });
   readonly zoomStepIndex = computed(() => this.zoomLevels.indexOf(this.zoomLevel()));
   readonly canZoomOut = computed(() => this.zoomStepIndex() > 0);

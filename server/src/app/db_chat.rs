@@ -504,7 +504,7 @@ impl Db {
         })
     }
 
-    // --- bounded chat history ------------------------------
+    // Bounded chat history.
 
     /// Persist one DM thread message inside the bounds, then prune the table +
     /// dependents to caps in the same transaction. Returns true when a new row

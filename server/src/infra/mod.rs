@@ -3,6 +3,7 @@
 
 pub mod attachments;
 pub mod auth;
+pub mod blob;
 pub mod bookings;
 pub mod config;
 pub mod guest;

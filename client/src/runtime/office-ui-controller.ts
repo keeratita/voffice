@@ -53,6 +53,14 @@ import {
 import { SpeakingTracker } from "../speaking";
 import { newMessageId, friendlyChatError, CHAT_ERRORS, CHAT_ERROR_REASONS } from "../messages";
 import {
+  buildPlaqueViews,
+  buildReachCounts,
+  buildRosterUsers,
+  countRegionOccupancy,
+  plaqueFingerprint,
+  rosterFingerprint,
+} from "./ui-region-view";
+import {
   OFFICE_ERRORS,
   OFFICE_LABELS,
   OFFICE_NOTIFICATIONS,
@@ -71,7 +79,6 @@ import { ShareController } from "./share-controller";
 import { PodController } from "./pod-controller";
 import { PodDecorController } from "./pod-decor-controller";
 import type { PodDecorDoc } from "../wire";
-import { plaqueBaseLabel } from "./plaque-labels";
 
 export { plaqueBaseLabel } from "./plaque-labels";
 
@@ -1615,30 +1622,11 @@ export class OfficeUiController {
     const here = this.regionAt(st.meX, st.meY);
     this.emitZoneCue(here);
     this.podController.refreshAffordances();
-    // occupancy derives from presence — re-render only when
-    // it actually changed. Presence frames arrive at 20Hz and the chip
-    // must track people entering/leaving my region even when my scope
-    // doesn't change — the fingerprint
-    // makes the per-frame call cheap.
-    let occ = 0;
-    if (here) {
-      for (const p of st.participants.values()) {
-        // the server never echoes my own presence back to me (push_presence_
-        // deltas skips the mover) — count me from the authoritative local
-        // position, or the chip under-counts by one the moment I move
-        const pos = p.id === st.meId ? { x: st.meX, y: st.meY } : p;
-        if (this.regionAt(pos.x, pos.y)?.id === here.id) occ++;
-      }
-    }
+    const occ = countRegionOccupancy(st, this.regions, here);
     const fp = `${here?.id ?? ""}|${occ}|${st.home === here?.id}`;
-    // Pod plaque occupancy includes the local mover too even while it stays in
-    // the same logical region; renderPlaques keys on its own fingerprint so
-    // calling it before the steady-frame early return stays cheap.
     this.renderPlaques();
     if (fp === this.regionFp) return;
     this.regionFp = fp;
-    // the mic/share buttons follow the room boundary — walking out of a
-    // room must lock them immediately (they were only synced on toggles)
     this.syncSelfCard();
     statusBridge.setRegion(
       here
@@ -1646,17 +1634,11 @@ export class OfficeUiController {
         : OFFICE_LABELS.openFloor
     );
     statusBridge.setOccupancy(occ, here ? here.cap : null);
-    // the contextual chat rail slot and channel feed follow the room you're in
     const roomLabel = here ? regionName(here) : null;
     const prevRoomLabel = chatBridge.roomName();
     const prevRoomId = chatBridge.roomId();
     chatBridge.setRoomName(roomLabel, here?.id ?? null);
-    chatBridge.setReachCounts({
-      everyone: st.participants.size,
-      nearby: here ? 0 : st.meId ? (st.scopeOf.get(st.meId)?.size ?? 0) : 0,
-      region: here ? occ : 0,
-      podLocked: !!here && !!st.claims.get(here.id)?.locked,
-    });
+    chatBridge.setReachCounts(buildReachCounts(st, here, occ));
     if (roomLabel !== prevRoomLabel) {
       if (roomLabel !== null) chatBridge.clearTabUnread("nearby");
       else chatBridge.clearTabUnread("region");
@@ -1699,42 +1681,13 @@ export class OfficeUiController {
 
   renderPlaques(): void {
     const st = this.state;
-    const posOf = (p: { id: string; x: number; y: number }): { x: number; y: number } =>
-      p.id === st.meId ? { x: st.meX, y: st.meY } : p;
-    const occFp =
-      [...st.participants.values()]
-        .map((p) => `${p.id}:${this.regionAt(posOf(p).x, posOf(p).y)?.id ?? ""}`)
-        .sort()
-        .join("|") +
-      ";" +
-      [...st.claims.entries()]
-        .map(([k, v]) => `${k}=${v.owner.name}:${v.locked ? 1 : 0}`)
-        .sort()
-        .join(",");
+    const occFp = plaqueFingerprint(st, this.regions);
     if (occFp === this.lastOccupied && this.plaquesPublished) return;
     this.lastOccupied = occFp;
     this.plaquesPublished = true;
-    const views = this.regions.map((r) => {
-      const base = plaqueBaseLabel(r, this.regions);
-      let label = base;
-      if (r.kind === "pod") {
-        const claim = st.claims.get(r.id);
-        const owner = st.claimOwner(r.id);
-        if (owner) label = POD_MESSAGES.ownerPossessive(owner);
-        let occ = 0;
-        for (const pp of st.participants.values()) {
-          const pos = posOf(pp);
-          if (this.regionAt(pos.x, pos.y)?.id === r.id) occ++;
-        }
-        label += ` · ${occ}/${r.cap}`;
-        if (claim?.locked) label += POD_MESSAGES.lockedSuffix;
-      }
-      return { id: r.id, base, label, small: r.kind === "pod" };
-    });
-    overlayBridge.setPlaques(views);
+    overlayBridge.setPlaques(buildPlaqueViews(st, this.regions));
   }
 
-  // Toasts (Angular app-toasts owns the queue) and online dots.
   toast(text: string, hue: string): void {
     toastBridge.show(text, hue);
   }
@@ -1742,48 +1695,10 @@ export class OfficeUiController {
   renderDots(): void {
     const st = this.state;
     const here = this.regionAt(st.meX, st.meY);
-    let occ = 0;
-    if (here) {
-      for (const p of st.participants.values()) {
-        const pos = p.id === st.meId ? { x: st.meX, y: st.meY } : p;
-        if (this.regionAt(pos.x, pos.y)?.id === here.id) occ++;
-      }
-    }
-    chatBridge.setReachCounts({
-      everyone: st.participants.size,
-      nearby: here ? 0 : st.meId ? (st.scopeOf.get(st.meId)?.size ?? 0) : 0,
-      region: here ? occ : 0,
-      podLocked: !!here && !!st.claims.get(here.id)?.locked,
-    });
-    // participants already includes ME since welcome (app.ts enrolls us);
-    // don't double-count by unshifting a second copy
-    const list = [...st.participants.values()];
-    const users = list
-      .map((p) => {
-        const x = p.id === st.meId ? st.meX : p.x;
-        const y = p.id === st.meId ? st.meY : p.y;
-        const region = this.regionAt(x, y);
-        return {
-          id: p.id,
-          username: p.username || undefined,
-          name: p.name,
-          hue: p.hue,
-          isMe: p.id === st.meId,
-          where: region ? regionName(region) : OFFICE_LABELS.openFloor,
-          status: p.status ?? "online",
-          statusText: p.statusText ?? "",
-          muted: !!p.muted,
-          timedOut: !!p.timedOut,
-          guest: !!p.guest,
-        };
-      })
-      .sort((a, b) => (a.isMe === b.isMe ? a.name.localeCompare(b.name) : a.isMe ? -1 : 1));
-    const fp = users
-      .map(
-        (u) =>
-          `${u.id}:${u.username ?? ""}:${u.name}:${u.hue}:${u.isMe}:${u.where}:${u.status}:${u.statusText}:${u.muted ? 1 : 0}:${u.timedOut ? 1 : 0}:${u.guest ? 1 : 0}`
-      )
-      .join(",");
+    const occ = countRegionOccupancy(st, this.regions, here);
+    chatBridge.setReachCounts(buildReachCounts(st, here, occ));
+    const users = buildRosterUsers(st, this.regions);
+    const fp = rosterFingerprint(users);
     if (fp !== this.lastRoster) {
       this.lastRoster = fp;
       statusBridge.setOnline(
@@ -1792,10 +1707,8 @@ export class OfficeUiController {
         users
       );
     }
-    // Voice roster "In voice with N" + per-member mic/speaking state.
     this.refreshVoiceState();
     this.updatePresenterAudience();
-    // Live-open cabinet keeps its People pane in sync with presence changes.
     if (cabinetBridge.open()) this.refreshCabinetSnapshot();
   }
 

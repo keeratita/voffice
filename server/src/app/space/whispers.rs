@@ -22,7 +22,9 @@ use crate::protocol::{
     WhisperOutPayload, WhisperPayload,
 };
 
+#[allow(dead_code)]
 const OFFLINE_WHISPER_PER_USER: usize = 25;
+#[allow(dead_code)]
 const OFFLINE_WHISPER_TOTAL: usize = 500;
 const OFFLINE_WHISPER_TTL_MS: u64 = 24 * 60 * 60 * 1000;
 
@@ -38,17 +40,6 @@ struct OfflineWhisper {
     /// Group metadata (empty for single-target whispers).
     group_id: String,
     members: Vec<String>,
-}
-
-#[derive(Debug, Default)]
-pub(super) struct WhisperInbox {
-    queues: HashMap<String, Vec<OfflineWhisper>>,
-}
-
-impl WhisperInbox {
-    pub(super) fn new() -> Self {
-        Self::default()
-    }
 }
 
 impl SpaceInner {
@@ -770,33 +761,27 @@ impl SpaceInner {
 
     fn queue_offline_whisper(&mut self, recipient: String, msg: OfflineWhisper) {
         let now = self.now.max(msg.sent_at);
-        let queues = &mut self.offline_whispers.queues;
-        queues.retain(|_, list| {
-            list.retain(|m| now.saturating_sub(m.sent_at) <= OFFLINE_WHISPER_TTL_MS);
-            !list.is_empty()
-        });
-        let total: usize = queues.values().map(Vec::len).sum();
-        if total >= OFFLINE_WHISPER_TOTAL {
-            let oldest = queues
-                .iter()
-                .filter_map(|(key, list)| list.first().map(|m| (key.clone(), m.sent_at)))
-                .min_by_key(|(_, at)| *at);
-            if let Some((key, _)) = oldest {
-                if let Some(list) = queues.get_mut(&key) {
-                    if !list.is_empty() {
-                        list.remove(0);
-                    }
-                    if list.is_empty() {
-                        queues.remove(&key);
-                    }
-                }
-            }
+        let item = crate::app::ports::OfflineWhisperItem {
+            id: msg.id,
+            from_username: msg.from_username,
+            from_name: msg.from_name,
+            from_hue: msg.from_hue,
+            text: msg.text,
+            sent_at: msg.sent_at,
+            ts: msg.ts,
+            group_id: msg.group_id,
+            members: msg.members,
+        };
+        if self
+            .offline_whispers
+            .enqueue(self.space_id.as_str(), &recipient, item, now)
+        {
+            self.event_bus
+                .publish(crate::app::ports::SpaceEvent::OfflineWhisperQueued {
+                    space_id: self.space_id.as_str().to_string(),
+                    username: recipient,
+                });
         }
-        let list = queues.entry(recipient).or_default();
-        if list.len() >= OFFLINE_WHISPER_PER_USER {
-            list.remove(0);
-        }
-        list.push(msg);
     }
 
     /// Deliver any queued offline notes for `username` to their freshly
@@ -805,9 +790,7 @@ impl SpaceInner {
     pub(super) fn deliver_offline_whispers(&mut self, username: &str, session_id: &str, now: u64) {
         let pending = self
             .offline_whispers
-            .queues
-            .remove(username)
-            .unwrap_or_default();
+            .drain(self.space_id.as_str(), username, now);
         if pending.is_empty() {
             return;
         }

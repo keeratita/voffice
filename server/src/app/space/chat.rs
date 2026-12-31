@@ -3,95 +3,6 @@
 use super::*;
 use crate::db::{is_valid_dm_thread_key, AttachmentMeta, StoredAttachment};
 
-const EPHEMERAL_ATT_MAX_COUNT: usize = 32;
-const EPHEMERAL_ATT_MAX_TOTAL_BYTES: usize = 16 * 1024 * 1024;
-const EPHEMERAL_ATT_TTL_MS: u64 = limits::EPHEMERAL_ATTACHMENT_TTL_MS;
-
-#[derive(Debug, Clone)]
-pub(super) struct EphemeralAttachment {
-    meta: AttachmentMeta,
-    bytes: Vec<u8>,
-    owner: String,
-    kind: Option<ChatKind>,
-    room: String,
-    recipients: HashSet<String>,
-    created_at: u64,
-}
-
-#[derive(Debug, Default)]
-pub(super) struct EphemeralAttachmentStore {
-    items: HashMap<String, EphemeralAttachment>,
-    total_bytes: usize,
-}
-
-impl EphemeralAttachmentStore {
-    pub(super) fn prune(&mut self, now_ms: u64) {
-        let mut removed_bytes = 0usize;
-        self.items.retain(|_, att| {
-            let keep = now_ms.saturating_sub(att.created_at) <= EPHEMERAL_ATT_TTL_MS;
-            if !keep {
-                removed_bytes += att.meta.size;
-            }
-            keep
-        });
-        self.total_bytes = self.total_bytes.saturating_sub(removed_bytes);
-    }
-
-    pub(super) fn remove_room(&mut self, room: &str) {
-        let mut removed_bytes = 0usize;
-        self.items.retain(|_, att| {
-            let keep = !(att.kind == Some(ChatKind::Region) && att.room == room);
-            if !keep {
-                removed_bytes += att.meta.size;
-            }
-            keep
-        });
-        self.total_bytes = self.total_bytes.saturating_sub(removed_bytes);
-    }
-
-    pub(super) fn store(
-        &mut self,
-        owner: &str,
-        mime: &str,
-        width: u32,
-        height: u32,
-        bytes: Vec<u8>,
-        now_ms: u64,
-    ) -> Option<AttachmentMeta> {
-        self.prune(now_ms);
-        if bytes.is_empty() || bytes.len() > limits::ATTACHMENT_MAX_BYTES {
-            return None;
-        }
-        if self.items.len() >= EPHEMERAL_ATT_MAX_COUNT
-            || self.total_bytes.saturating_add(bytes.len()) > EPHEMERAL_ATT_MAX_TOTAL_BYTES
-        {
-            return None;
-        }
-        let id = format!("e_{}", crate::session::new_id());
-        let meta = AttachmentMeta {
-            id: id.clone(),
-            mime: mime.to_string(),
-            width,
-            height,
-            size: bytes.len(),
-        };
-        self.total_bytes = self.total_bytes.saturating_add(meta.size);
-        self.items.insert(
-            id,
-            EphemeralAttachment {
-                meta: meta.clone(),
-                bytes,
-                owner: owner.to_string(),
-                kind: None,
-                room: String::new(),
-                recipients: HashSet::new(),
-                created_at: now_ms,
-            },
-        );
-        Some(meta)
-    }
-}
-
 fn toggle_live_reaction(
     reactions: &mut HashMap<String, HashSet<String>>,
     emoji: &str,
@@ -194,7 +105,13 @@ impl SpaceInner {
     /// Wipe one Region's ephemeral session immediately (pod lock / empty).
     pub(super) fn clear_region_session(&mut self, room: &str) {
         self.region_sessions.remove(room);
-        self.ephemeral_attachments.remove_room(room);
+        self.ephemeral_attachments
+            .remove_room(self.space_id.as_str(), room);
+        self.event_bus
+            .publish(crate::app::ports::SpaceEvent::EphemeralCleared {
+                space_id: self.space_id.as_str().to_string(),
+                room: room.to_string(),
+            });
         let stale: Vec<String> = self
             .live_notes
             .iter()
@@ -474,22 +391,26 @@ impl SpaceInner {
         let attachment_meta = if c.attachment.is_empty() {
             None
         } else {
-            self.ephemeral_attachments.prune(ts);
-            let recipient_usernames: HashSet<String> = recipients
+            let mut recipient_usernames: HashSet<String> = recipients
                 .iter()
                 .filter_map(|rid| self.participants.get(rid).map(|p| p.username.clone()))
                 .collect();
-            let Some(att) = self.ephemeral_attachments.items.get_mut(&c.attachment) else {
+            recipient_usernames.insert(username.clone());
+            let room = history_room.clone().unwrap_or_default();
+            let Some(meta) = self.ephemeral_attachments.bind(
+                crate::app::ephemeral_store::EphemeralBind {
+                    space_id: self.space_id.as_str(),
+                    id: &c.attachment,
+                    owner: &username,
+                    kind: c.kind,
+                    room: &room,
+                    recipients: recipient_usernames,
+                },
+                ts,
+            ) else {
                 return Err(err(ERR_ATTACHMENT_INVALID, MSG_ATTACHMENT_INVALID_MISSING));
             };
-            if att.owner != username || att.kind.is_some() {
-                return Err(err(ERR_ATTACHMENT_INVALID, MSG_ATTACHMENT_INVALID_MISSING));
-            }
-            att.kind = Some(c.kind);
-            att.room = history_room.clone().unwrap_or_default();
-            att.recipients = recipient_usernames;
-            att.recipients.insert(username.clone());
-            Some(att.meta.clone())
+            Some(meta)
         };
         if c.text.trim().is_empty() && attachment_meta.is_none() {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_EMPTY_CHAT_MESSAGE));
@@ -1233,7 +1154,8 @@ impl SpaceHandle {
         }
     }
 
-    /// Store a validated RAM-only image for an upcoming `Here` note.
+    /// Store a validated RAM-only image for an upcoming `Here` note without
+    /// acquiring `Mutex<SpaceInner>`.
     pub fn store_ephemeral_attachment(
         &self,
         owner: &str,
@@ -1242,47 +1164,22 @@ impl SpaceHandle {
         height: u32,
         bytes: Vec<u8>,
     ) -> Option<AttachmentMeta> {
-        let mut g = self.inner.lock().unwrap();
-        let now = wall_ms();
-        g.ephemeral_attachments
-            .store(owner, mime, width, height, bytes, now)
+        self.ephemeral_store
+            .store(self.space_id.as_str(), owner, mime, width, height, bytes)
     }
 
-    /// Serve a RAM-only `Here` image only to the uploader (pre-bind),
-    /// current occupants of its `Region`, or captured `Nearby` recipients.
+    /// Serve a RAM-only `Here` image using the lock-free `SpaceSnapshot`
+    /// region map (never blocks the 20 Hz simulation actor mutex).
     pub fn get_ephemeral_attachment(
         &self,
         id: &str,
         username: &str,
     ) -> Result<Option<StoredAttachment>, &'static str> {
-        let mut g = self.inner.lock().unwrap();
-        let now = wall_ms();
-        g.ephemeral_attachments.prune(now);
-        let Some(att) = g.ephemeral_attachments.items.get(id) else {
-            return Ok(None);
-        };
-        let allowed = if att.owner == username {
-            true
-        } else {
-            match att.kind {
-                None => false,
-                Some(ChatKind::Region) => {
-                    g.by_username
-                        .get(username)
-                        .and_then(|sid| g.participants.get(sid))
-                        .and_then(|p| p.scope_region.as_deref())
-                        == Some(att.room.as_str())
-                }
-                Some(ChatKind::Nearby) => att.recipients.contains(username),
-                Some(ChatKind::Everyone) => false,
-            }
-        };
-        if !allowed {
-            return Err(ERR_FORBIDDEN);
-        }
-        Ok(Some(StoredAttachment {
-            meta: att.meta.clone(),
-            bytes: att.bytes.clone(),
-        }))
+        let snap = self.snapshot.read().unwrap().clone();
+        self.ephemeral_store
+            .get_for_user(self.space_id.as_str(), id, username, |u| {
+                snap.user_regions.get(u).cloned()
+            })
+            .map_err(|_| ERR_FORBIDDEN)
     }
 }

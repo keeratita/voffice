@@ -40,10 +40,8 @@ import {
 } from "../world/remoteInterpolation";
 import { HoverPickScheduler } from "../world/hoverPick";
 import {
-  composeStackMap,
   packToken,
   presentPixelBuffer,
-  wallFaceDepthForMapPixel,
   type ComposedMap,
   type LayoutFixtures,
   type PixelBuffer,
@@ -51,6 +49,8 @@ import {
   type SeatRegistry,
   type WorldBakedImages,
 } from "../map/stack";
+import { composeOfficeStackMap, hasPendingWorldTiles } from "./office-scene-map";
+import { pickOfficeEntity } from "./office-scene-pick";
 import { OverviewLayer } from "../overview";
 import {
   characterLookKey,
@@ -60,7 +60,6 @@ import {
 import {
   CharacterCompositor,
   MutableCharacterRenderSpec,
-  pickCharacterDepth,
   type CharacterDir,
 } from "../map/stack/characterCompositor";
 import { RunDustSystem } from "../map/stack/runDust";
@@ -83,7 +82,7 @@ import {
   type ConversationHaloCache,
   type OverlayScratch,
 } from "./office-scene-overlays";
-import { LAZY_WORLD_KEYS, mergeWorldImages } from "../art/officeAssets";
+import { mergeWorldImages } from "../art/officeAssets";
 import {
   setAvatarHueView,
   setAvatarNameView,
@@ -152,10 +151,8 @@ import {
   CHAR_W,
   ICON_MIC_OFF,
   ICON_SHARE,
-  PROP_NAMES,
   SETTLE_MS,
   ZOOM_SNAP_MS,
-  characterPickId,
   type CharacterView,
   type RemoteState,
   type OfficeHooks,
@@ -620,15 +617,12 @@ export class OfficeScene {
   }
 
   private hasPendingWorld(): boolean {
-    return LAZY_WORLD_KEYS.some((key) => !this.images[key]);
+    return hasPendingWorldTiles(this.images);
   }
 
   private rebuildStackMap(): void {
     if (!this.fixtures || !this.doc) return;
-    const composed = composeStackMap(this.doc, this.fixtures, this.images, {
-      background: "paperShade",
-      allowPending: this.hasPendingWorld(),
-    });
+    const composed = composeOfficeStackMap(this.doc, this.fixtures, this.images);
     this.composed = composed;
     this.baseSeats = composed.seats;
     this.seats = composed.seats;
@@ -1672,58 +1666,19 @@ export class OfficeScene {
   /** Pixel-accurate pick at a native map coordinate: props (stage z-buffer)
    * plus layered Character cells by depth, matching the renderer's occlusion. */
   pickAt(wx: number, wy: number): OfficePick | null {
-    if (!this.composed || this.overviewMode) return null;
-    if (wx < 0 || wy < 0 || wx >= this.mapW || wy >= this.mapH) return null;
-    const px = Math.floor(wx);
-    const py = Math.floor(wy);
-    let best: OfficePick | null = null;
-    let bestDepth = -Infinity;
-    const hit = this.composed.scene.pickHit(px, py);
-    if (hit && hit.entity && hit.entity.id && !String(hit.entity.id).startsWith("__")) {
-      const id = hit.entity.id;
-      const fx = this.propsById.get(id);
-      const name = fx?.label ?? PROP_NAMES[fx?.object ?? ""] ?? id.replace(/_/g, " ");
-      best = { kind: "prop", id, name, depth: hit.depth };
-      bestDepth = hit.depth;
-    }
-    if (this.baristas) {
-      const baristaDepth = this.baristaDepthContext();
-      const hit = baristaDepth ? this.baristas.pickAt(px, py, baristaDepth) : null;
-      if (hit && hit.depth > bestDepth) { bestDepth = hit.depth; best = { kind: "npc", id: hit.id, name: hit.name, depth: hit.depth }; }
-    }
-    if (this.compositor) {
-      const wallOcc = this.composed.wallOcclusion;
-      const faceId = wallOcc.faceAt[py * this.mapW + px];
-      for (const view of this.avatars.values()) {
-        if (!view.spec) continue;
-        const cell = this.compositor.getFrame(view.look, view.spec.localFrame);
-        const d = pickCharacterDepth(view.spec, cell, px, py);
-        if (d === null) continue;
-        if (faceId !== 0) {
-          const wallDepth = wallFaceDepthForMapPixel(
-            wallOcc.faces[faceId - 1],
-            py,
-            this.mapH,
-            (sceneY, z) => this.composed!.scene.cameraDepthOf(sceneY, z)
-          );
-          if (d <= wallDepth) continue; // hidden behind a painted wall
-        }
-        if (d > bestDepth) {
-          bestDepth = d;
-          best = {
-            kind: "character",
-            id: characterPickId(view.isLocal, view.id),
-            name: view.isLocal
-              ? OFFICE_LABELS.characterSelfName
-              : OFFICE_LABELS.characterPeerName(view.name),
-            depth: d,
-            participantId: view.id,
-            isLocal: view.isLocal,
-          };
-        }
-      }
-    }
-    return best;
+    return pickOfficeEntity({
+      composed: this.composed,
+      overviewMode: this.overviewMode,
+      mapW: this.mapW,
+      mapH: this.mapH,
+      wx,
+      wy,
+      propsById: this.propsById,
+      baristas: this.baristas,
+      baristaDepth: this.baristas ? this.baristaDepthContext() : null,
+      compositor: this.compositor,
+      avatars: this.avatars,
+    });
   }
 
   /** Convenience for tests/tooltips at screen-independent map coordinates. */

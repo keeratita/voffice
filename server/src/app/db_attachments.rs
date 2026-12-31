@@ -85,6 +85,101 @@ fn read_file(data_dir: &Path, sha256: &str) -> Result<Option<Vec<u8>>, StoreErro
     }
 }
 
+/// Location metadata for reading/verifying an attachment via [`BlobStore`].
+#[derive(Debug, Clone)]
+pub struct AttachmentBlobLocation {
+    pub meta: AttachmentMeta,
+    pub sha256: String,
+    pub storage_backend: String,
+    pub storage_key: String,
+    pub upload_status: String,
+    pub owner_username: String,
+    pub legacy_bytes: Vec<u8>,
+}
+
+/// Verified sniffed metadata for promoting a `pending` cloud upload to `ready`.
+#[derive(Debug, Clone, Copy)]
+pub struct ReadyAttachment<'a> {
+    pub mime: &'a str,
+    pub width: u32,
+    pub height: u32,
+    pub actual_size: i64,
+    pub now_ms: i64,
+}
+
+async fn refresh_space_quota(
+    session: &super::db_sql::SqlSession,
+    space: &str,
+    now: i64,
+) -> Result<(i64, i64), StoreError> {
+    let agg = session
+        .fetch_optional(
+            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM attachments WHERE space_id = ?",
+            &[space.into()],
+        )
+        .await?;
+    let (count, total) = match agg {
+        Some(row) => (row.i64(0)?, row.i64(1)?),
+        None => (0, 0),
+    };
+    let exists = session
+        .fetch_optional(
+            "SELECT COUNT(*) FROM attachment_quotas WHERE space_id = ?",
+            &[space.into()],
+        )
+        .await?
+        .map(|r| r.i64(0))
+        .transpose()?
+        .unwrap_or(0)
+        > 0;
+    if exists {
+        session
+            .execute(
+                "UPDATE attachment_quotas SET total_count = ?, total_bytes = ?, updated_at = ? WHERE space_id = ?",
+                &[count.into(), total.into(), now.into(), space.into()],
+            )
+            .await?;
+    } else {
+        session
+            .execute(
+                "INSERT INTO attachment_quotas (space_id, total_count, total_bytes, updated_at) VALUES (?, ?, ?, ?)",
+                &[space.into(), count.into(), total.into(), now.into()],
+            )
+            .await?;
+    }
+    Ok((count, total))
+}
+
+async fn bump_space_quota(
+    session: &super::db_sql::SqlSession,
+    space: &str,
+    delta_count: i64,
+    delta_bytes: i64,
+    now: i64,
+) -> Result<(), StoreError> {
+    let updated = session
+        .execute(
+            "UPDATE attachment_quotas
+             SET total_count = CASE WHEN total_count + ? < 0 THEN 0 ELSE total_count + ? END,
+                 total_bytes = CASE WHEN total_bytes + ? < 0 THEN 0 ELSE total_bytes + ? END,
+                 updated_at = ?
+             WHERE space_id = ?",
+            &[
+                delta_count.into(),
+                delta_count.into(),
+                delta_bytes.into(),
+                delta_bytes.into(),
+                now.into(),
+                space.into(),
+            ],
+        )
+        .await?;
+    if updated == 0 {
+        let _ = refresh_space_quota(session, space, now).await?;
+    }
+    Ok(())
+}
+
 impl Db {
     /// Best-effort post-commit cleanup: a failure here must never turn an
     /// already-committed mutation into an error.
@@ -238,16 +333,22 @@ impl Db {
                     &[space.into()],
                 )
                 .await?;
-            let size_rows = session
-                .fetch_all(
-                    "SELECT size FROM attachments WHERE space_id = ?",
+            let swept_count = swept.len() as i64;
+            let (mut count, mut total) = match session
+                .fetch_optional(
+                    "SELECT total_count, total_bytes FROM attachment_quotas WHERE space_id = ?",
                     &[space.into()],
                 )
-                .await?;
-            let count = size_rows.len() as i64;
-            let mut total: i64 = 0;
-            for row in &size_rows {
-                total = total.saturating_add(row.i64(0)?);
+                .await?
+            {
+                Some(row) if swept_count == 0 => (row.i64(0)?, row.i64(1)?),
+                _ => refresh_space_quota(&session, space, created_at).await?,
+            };
+            if count >= ATTACHMENT_MAX_COUNT || total.saturating_add(size) > max_total {
+                // Reconcile once if quota row drifted below hard caps before rejecting.
+                let (fresh_count, fresh_total) = refresh_space_quota(&session, space, created_at).await?;
+                count = fresh_count;
+                total = fresh_total;
             }
             if count >= ATTACHMENT_MAX_COUNT || total.saturating_add(size) > max_total {
                 swept.push(sha_for_tx);
@@ -264,8 +365,8 @@ impl Db {
             session
                 .execute(
                     "INSERT INTO attachments
-                       (id, space_id, owner_username, mime, width, height, size, bytes, created_at, message_id, sha256)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)",
+                       (id, space_id, owner_username, mime, width, height, size, bytes, created_at, message_id, sha256, storage_backend, storage_key, upload_status)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'local', ?, 'ready')",
                     &[
                         id.into(),
                         space.into(),
@@ -277,9 +378,11 @@ impl Db {
                         Vec::<u8>::new().into(),
                         created_at.into(),
                         sha_for_tx.clone().into(),
+                        sha_for_tx.clone().into(),
                     ],
                 )
                 .await?;
+            bump_space_quota(&session, space, 1, size, created_at).await?;
             Ok((Some(meta), swept))
         });
         match result {
@@ -292,6 +395,184 @@ impl Db {
                 Err(err)
             }
         }
+    }
+
+    /// Record a `pending` cloud upload reservation (checked against quota).
+    pub fn reserve_cloud_attachment(
+        &self,
+        space_id: &str,
+        owner: &str,
+        mime: &str,
+        storage_key: &str,
+        expected_size: i64,
+        created_at: i64,
+    ) -> Result<Option<String>, StoreError> {
+        let space = space_id.to_string();
+        let owner = owner.to_string();
+        let mime = mime.to_string();
+        let storage_key = storage_key.to_string();
+        let max_total = self.max_attachment_total_bytes.load(Ordering::Relaxed);
+        self.write(move |session| async move {
+            let (count, total) = match session
+                .fetch_optional(
+                    "SELECT total_count, total_bytes FROM attachment_quotas WHERE space_id = ?",
+                    &[space.clone().into()],
+                )
+                .await?
+            {
+                Some(row) => (row.i64(0)?, row.i64(1)?),
+                None => refresh_space_quota(&session, &space, created_at).await?,
+            };
+            if count >= ATTACHMENT_MAX_COUNT || total.saturating_add(expected_size) > max_total {
+                return Ok(None);
+            }
+            let id = crate::session::new_id();
+            session
+                .execute(
+                    "INSERT INTO attachments
+                       (id, space_id, owner_username, mime, width, height, size, bytes, created_at, message_id, sha256, storage_backend, storage_key, upload_status)
+                     VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, '', '', 's3', ?, 'pending')",
+                    &[
+                        id.clone().into(),
+                        space.clone().into(),
+                        owner.into(),
+                        mime.into(),
+                        expected_size.into(),
+                        Vec::<u8>::new().into(),
+                        created_at.into(),
+                        storage_key.into(),
+                    ],
+                )
+                .await?;
+            bump_space_quota(&session, &space, 1, expected_size, created_at).await?;
+            Ok(Some(id))
+        })
+    }
+
+    /// Finalize a verified cloud upload (`pending` -> `ready`) with actual sniffed metadata.
+    pub fn mark_attachment_ready(
+        &self,
+        space_id: &str,
+        id: &str,
+        ready: ReadyAttachment<'_>,
+    ) -> Result<Option<AttachmentMeta>, StoreError> {
+        let space = space_id.to_string();
+        let id = id.to_string();
+        let mime = ready.mime.to_string();
+        let width = ready.width;
+        let height = ready.height;
+        let actual_size = ready.actual_size;
+        let now_ms = ready.now_ms;
+        self.write(move |session| async move {
+            let row = session
+                .fetch_optional(
+                    "SELECT size, upload_status FROM attachments WHERE space_id = ? AND id = ?",
+                    &[space.clone().into(), id.clone().into()],
+                )
+                .await?;
+            let Some(row) = row else { return Ok(None) };
+            let old_size = row.i64(0)?;
+            let status = row.text(1)?;
+            if status != "pending" {
+                return Ok(None);
+            }
+            session
+                .execute(
+                    "UPDATE attachments SET mime = ?, width = ?, height = ?, size = ?, upload_status = 'ready'
+                     WHERE space_id = ? AND id = ?",
+                    &[
+                        mime.clone().into(),
+                        i64::from(width).into(),
+                        i64::from(height).into(),
+                        actual_size.into(),
+                        space.clone().into(),
+                        id.clone().into(),
+                    ],
+                )
+                .await?;
+            let delta = actual_size.saturating_sub(old_size);
+            if delta != 0 {
+                bump_space_quota(&session, &space, 0, delta, now_ms).await?;
+            }
+            Ok(Some(AttachmentMeta {
+                id,
+                mime,
+                width,
+                height,
+                size: actual_size.max(0) as usize,
+            }))
+        })
+    }
+
+    /// Remove an unready/invalid attachment row and release its quota reservation.
+    pub fn delete_attachment_row(
+        &self,
+        space_id: &str,
+        id: &str,
+        now_ms: i64,
+    ) -> Result<(), StoreError> {
+        let space = space_id.to_string();
+        let id = id.to_string();
+        self.write(move |session| async move {
+            let row = session
+                .fetch_optional(
+                    "SELECT size FROM attachments WHERE space_id = ? AND id = ?",
+                    &[space.clone().into(), id.clone().into()],
+                )
+                .await?;
+            if let Some(row) = row {
+                let size = row.i64(0)?;
+                let deleted = session
+                    .execute(
+                        "DELETE FROM attachments WHERE space_id = ? AND id = ?",
+                        &[space.clone().into(), id.into()],
+                    )
+                    .await?;
+                if deleted > 0 {
+                    bump_space_quota(&session, &space, -1, -size, now_ms).await?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Read attachment storage location + metadata without loading disk bytes synchronously.
+    pub fn get_attachment_location(
+        &self,
+        id: &str,
+    ) -> Result<Option<AttachmentBlobLocation>, StoreError> {
+        if id.is_empty() || id.len() > 64 {
+            return Ok(None);
+        }
+        let id = id.to_string();
+        self.read(move |session| async move {
+            let row = session
+                .fetch_optional(
+                    "SELECT id, mime, width, height, size, sha256, bytes, storage_backend, storage_key, upload_status, owner_username
+                     FROM attachments
+                     WHERE space_id = ? AND id = ?",
+                    &[crate::persistence::SPACE_ID.into(), id.into()],
+                )
+                .await?;
+            row.map(|row| {
+                Ok::<_, StoreError>(AttachmentBlobLocation {
+                    meta: AttachmentMeta {
+                        id: row.text(0)?,
+                        mime: row.text(1)?,
+                        width: row.i64(2)?.max(0) as u32,
+                        height: row.i64(3)?.max(0) as u32,
+                        size: row.i64(4)?.max(0) as usize,
+                    },
+                    sha256: row.text(5)?,
+                    legacy_bytes: row.bytes(6)?,
+                    storage_backend: row.text(7)?,
+                    storage_key: row.text(8)?,
+                    upload_status: row.text(9)?,
+                    owner_username: row.text(10)?,
+                })
+            })
+            .transpose()
+        })
     }
 
     /// Confirm an unbound upload belongs to `owner` and has not expired,
@@ -312,7 +593,7 @@ impl Db {
                 .fetch_optional(
                     "SELECT id, mime, width, height, size FROM attachments
                      WHERE space_id = ? AND id = ? AND owner_username = ?
-                       AND message_id = '' AND created_at >= ?",
+                       AND message_id = '' AND upload_status = 'ready' AND created_at >= ?",
                     &[
                         crate::persistence::SPACE_ID.into(),
                         id.into(),

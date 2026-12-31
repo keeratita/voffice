@@ -172,7 +172,8 @@ async fn failed_persistence_retains_dirty_state_and_retries_to_success() {
     let victim = sess("p_victim", "Victim", false);
     hb.join_at(&root, 1000, 1250.0, 520.0).unwrap();
     hb.join_at(&victim, 1000, 1290.0, 520.0).unwrap();
-    hb.db().inject_replace_failures(2); // claim + ban snapshot tasks both fail
+    // Delta persistence skips empty claim diffs, so only the ban upsert fires.
+    hb.db().inject_replace_failures(1);
     hb.handle_at(
         1100,
         "p_root",

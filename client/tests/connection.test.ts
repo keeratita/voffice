@@ -1285,4 +1285,33 @@ describe("binary pose-bin and ws-deflate envelopes", () => {
       warn.mockRestore();
     }
   });
+
+  test("advertises roster-snapshot capability, answers hb pings, and respects draining jitter", async () => {
+    const frames: Frame[] = [];
+    const conn = new Connection(new ClientState(), {
+      onFrame: (f) => frames.push(f),
+      onClose: () => {},
+    });
+    conn.connect();
+    const ws = openSocket();
+    const join = JSON.parse(String(ws.sent[0])) as { capabilities?: string[] };
+    expect(join.capabilities).toContain("roster-snapshot");
+
+    deliver(ws, WELCOME);
+    ws.sent.length = 0;
+
+    deliver(ws, { v: 1, t: "hb", ts: 12345, pong: false });
+    expect(ws.sent).toHaveLength(1);
+    expect(JSON.parse(String(ws.sent[0]))).toEqual({ v: 1, t: "hb", ts: 12345, pong: true });
+
+    deliver(ws, {
+      v: 1,
+      t: "draining",
+      reconnectMinMs: 250,
+      reconnectMaxMs: 300,
+      reason: "restart",
+    });
+    expect(frames.some((f) => f.t === "draining")).toBe(true);
+    conn.close();
+  });
 });

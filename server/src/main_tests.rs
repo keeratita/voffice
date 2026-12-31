@@ -37,8 +37,11 @@ fn space(cfg: &Arc<Config>) -> Arc<SpaceHandle> {
 
 fn router(tag: &str) -> Router {
     let cfg = test_cfg(tag);
+    let sp = space(&cfg);
+    let (drain, _) = tokio::sync::watch::channel(false);
     app(AppState {
         cfg: cfg.clone(),
+        space_id: sp.space_id.clone(),
         sessions: Store::new(),
         accounts: {
             let accounts = AccountStore::load(&cfg.data_dir).unwrap();
@@ -46,7 +49,11 @@ fn router(tag: &str) -> Router {
             accounts
         },
         ready: ReadyFlag::new(true),
-        space: space(&cfg),
+        blobs: Arc::new(voffice_server::blob::LocalFsBlobStore::new(&cfg.data_dir)),
+        ephemeral: voffice_server::ephemeral_store::EphemeralAttachmentStore::new(),
+        bus: sp.event_bus(),
+        drain,
+        space: sp,
         map_cache: Arc::new(voffice_server::maps::MapResponseCache::default()),
         uptime: std::time::Instant::now(),
         auth_workers: voffice_server::limits::AuthWorkers::with_permits(cfg.limits.auth_workers),
@@ -92,11 +99,17 @@ fn persistent_state(tag: &str) -> AppState {
         vec![],
         db,
     ));
+    let (drain, _) = tokio::sync::watch::channel(false);
     AppState {
         cfg: cfg.clone(),
+        space_id: space.space_id.clone(),
         sessions,
         accounts,
         ready: ReadyFlag::new(true),
+        blobs: Arc::new(voffice_server::blob::LocalFsBlobStore::new(&cfg.data_dir)),
+        ephemeral: voffice_server::ephemeral_store::EphemeralAttachmentStore::new(),
+        bus: space.event_bus(),
+        drain,
         space,
         map_cache: Arc::new(voffice_server::maps::MapResponseCache::default()),
         uptime: std::time::Instant::now(),

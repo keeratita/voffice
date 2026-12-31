@@ -150,9 +150,10 @@ history and member ACLs.
 
 **Typing indicator** — Throttled ephemeral notice shown while another member composes.
 
-**Offline whisper inbox** — Bounded RAM-only per-account queue for direct/group notes sent
-while offline (≤25 per account, ≤500 globally, 24 h uptime TTL, cleared on restart) delivered
-once on next join; best-effort, never durable storage.
+**Offline whisper inbox** — Bounded ephemeral per-account queue for direct/group notes sent
+while offline (≤25 per account, ≤500 globally, 24 h TTL) delivered once on next join; RAM-only
+by default (cleared on restart), or backed by a bounded-TTL Redis/Valkey list when
+`VOFFICE_REDIS_URL` is configured. Never persisted to SQL.
 
 ## Presence and awareness
 

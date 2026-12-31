@@ -23,6 +23,9 @@ export const WS_DEFLATE_CAPABILITY = "ws-deflate";
 export const BIN_OPCODE_DEFLATE_JSON = 2;
 export const WS_DEFLATE_MIN_BYTES = 256;
 export const WS_CLOSE_REPLACED = 4001;
+export const WS_CLOSE_RESTART = 1012;
+export const ROSTER_SNAPSHOT_CAPABILITY = "roster-snapshot";
+export const ROSTER_SNAPSHOT_CHUNK_SIZE = 64;
 export const STUN_URLS = ["stun:stun.l.google.com:19302", "stun:global.stun.twilio.com:3478"] as const;
 export const REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "👀"] as const;
 export const LIMITS = {
@@ -61,9 +64,9 @@ export const LIMITS = {
 export type WireErrorCode = "invite_invalid" | "bad_username" | "bad_password" | "bad_name" | "username_taken" | "signup_failed" | "bad_credentials" | "banned" | "auth_required" | "no_account" | "too_many_attempts" | "unavailable" | "space_full" | "invalid_move" | "rate_limited" | "forbidden" | "outbox_overflow" | "unknown_version" | "world_chat_disabled" | "already_allowed" | "already_presenting" | "attachment_invalid" | "attachment_not_found" | "attachment_storage_full" | "attachment_too_large" | "attachment_unavailable" | "bad_allowed_regions" | "bad_duration" | "bad_expiry" | "bad_frame" | "bad_json" | "bad_kind" | "bad_label" | "bad_max_uses" | "bad_spec" | "bad_target" | "bad_target_kind" | "beyond_horizon" | "booking_conflict" | "booking_in_past" | "claim_limit" | "claim_not_inside" | "claim_owned" | "forgot_password_disabled" | "group_too_large" | "guest_pass_invalid" | "invalid_seat" | "map_not_found" | "map_revision_not_found" | "muted" | "no_offer" | "no_one_nearby" | "no_presenter" | "not_found" | "not_in_region" | "not_in_scope" | "not_in_stage" | "not_near_pod" | "not_on_open_floor" | "owner_offline" | "pod_evicted" | "pod_guest_limit" | "pod_locked" | "pod_not_owned" | "pod_unlocked" | "pod_decor_invalid" | "pod_decor_conflict" | "pod_decor_occupied" | "pod_decor_blocked_path" | "presenter_limit" | "presenter_taken" | "reaction_limit" | "reset_token_invalid" | "revision_overflow" | "room_timeout" | "share_request_full" | "spec_too_large" | "stage_queue_full" | "timed_out" | "too_long" | "undeliverable" | "unknown_session" | "unknown_target" | "join_required";
 export const WIRE_ERROR_CODES: readonly WireErrorCode[] = ["invite_invalid", "bad_username", "bad_password", "bad_name", "username_taken", "signup_failed", "bad_credentials", "banned", "auth_required", "no_account", "too_many_attempts", "unavailable", "space_full", "invalid_move", "rate_limited", "forbidden", "outbox_overflow", "unknown_version", "world_chat_disabled", "already_allowed", "already_presenting", "attachment_invalid", "attachment_not_found", "attachment_storage_full", "attachment_too_large", "attachment_unavailable", "bad_allowed_regions", "bad_duration", "bad_expiry", "bad_frame", "bad_json", "bad_kind", "bad_label", "bad_max_uses", "bad_spec", "bad_target", "bad_target_kind", "beyond_horizon", "booking_conflict", "booking_in_past", "claim_limit", "claim_not_inside", "claim_owned", "forgot_password_disabled", "group_too_large", "guest_pass_invalid", "invalid_seat", "map_not_found", "map_revision_not_found", "muted", "no_offer", "no_one_nearby", "no_presenter", "not_found", "not_in_region", "not_in_scope", "not_in_stage", "not_near_pod", "not_on_open_floor", "owner_offline", "pod_evicted", "pod_guest_limit", "pod_locked", "pod_not_owned", "pod_unlocked", "pod_decor_invalid", "pod_decor_conflict", "pod_decor_occupied", "pod_decor_blocked_path", "presenter_limit", "presenter_taken", "reaction_limit", "reset_token_invalid", "revision_overflow", "room_timeout", "share_request_full", "spec_too_large", "stage_queue_full", "timed_out", "too_long", "undeliverable", "unknown_session", "unknown_target", "join_required"];
 
-export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "error";
-export type ServerFrameKind = "welcome" | "map-update" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search-results" | "history-page" | "dm-threads" | "dm-history-page" | "typing" | "poke" | "claims" | "knock-out" | "knock-result" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "stage" | "share-event" | "bans" | "roles" | "moderation" | "sfu-grant" | "error";
-export type ClientFrameKind = "join" | "move" | "chat" | "whisper" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "history" | "dm-threads" | "dm-history" | "typing" | "poke" | "claim" | "release" | "pod-lock" | "knock" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "mod-action";
+export type FrameKind = "join" | "welcome" | "map-update" | "move" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "chat-search-results" | "history" | "history-page" | "dm-threads" | "dm-history" | "dm-history-page" | "typing" | "poke" | "claim" | "release" | "claims" | "pod-lock" | "knock" | "knock-out" | "knock-result" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "share-event" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "roles" | "mod-action" | "moderation" | "sfu-grant" | "roster-snapshot" | "draining" | "hb" | "error";
+export type ServerFrameKind = "welcome" | "map-update" | "presence" | "pose-batch" | "scope" | "convo-teardown" | "chat" | "whisper" | "chat-ack" | "chat-edit" | "chat-delete" | "reaction" | "chat-search-results" | "history-page" | "dm-threads" | "dm-history-page" | "typing" | "poke" | "claims" | "knock-out" | "knock-result" | "pod-decor" | "pod-decor-sync" | "offer" | "answer" | "ice" | "stage" | "share-event" | "bans" | "roles" | "moderation" | "sfu-grant" | "roster-snapshot" | "draining" | "hb" | "error";
+export type ClientFrameKind = "join" | "move" | "chat" | "whisper" | "chat-edit" | "chat-delete" | "reaction" | "chat-search" | "history" | "dm-threads" | "dm-history" | "typing" | "poke" | "claim" | "release" | "pod-lock" | "knock" | "pod-guest" | "pod-decor-set" | "pod-decor-reset" | "offer" | "answer" | "ice" | "media-state" | "status" | "stage" | "share-request" | "avatar" | "kick" | "ban" | "unban" | "bans" | "role" | "mod-action" | "hb";
 
 export interface AttachmentWire {
   height: number;
@@ -242,11 +245,22 @@ export interface DmThreadsPayload {
 export interface DmThreadsRequestPayload {
 }
 
+export interface DrainingPayload {
+  reason?: string;
+  reconnectMaxMs: number;
+  reconnectMinMs: number;
+}
+
 export interface ErrorPayload {
   code: string;
   /** Correlates chat/whisper rejections with the optimistic pending note's stable id; omitted on unrelated errors. */
   id?: string;
   message: string;
+}
+
+export interface HbPayload {
+  pong?: boolean;
+  ts: number;
 }
 
 export interface HistoryPagePayload {
@@ -273,8 +287,15 @@ export interface JoinPayload {
   /** Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]). Older servers ignore unknown fields; older clients omit the list and keep receiving per-mover `presence` movement frames. */
   capabilities?: string[];
   dir?: string;
+  /** Optional reconnect resume hints allowing the server to skip unchanged static snapshots when the client already holds them. */
+  resume?: JoinResumePayload | null;
   x: number;
   y: number;
+}
+
+export interface JoinResumePayload {
+  mapRev?: null | number;
+  scopeVersion?: null | number;
 }
 
 export interface KnockOutPayload {
@@ -553,6 +574,14 @@ export interface RoomTimeoutWire {
   timeoutMs?: number;
 }
 
+export interface RosterSnapshotPayload {
+  chunk: number;
+  complete?: boolean;
+  peers: PresencePayload[];
+  seq: number;
+  totalChunks: number;
+}
+
 export interface ScopePayload {
   /** Full snapshot: `joined` is the complete member list and the client REPLACES its scope instead of applying deltas. Absent on regular diff frames. */
   full?: boolean;
@@ -745,6 +774,9 @@ export type ServerFrame =
   | { v: number; t: "roles" } & RolesPayload
   | { v: number; t: "moderation" } & ModerationPayload
   | { v: number; t: "sfu-grant" } & SfuGrantPayload
+  | { v: number; t: "roster-snapshot" } & RosterSnapshotPayload
+  | { v: number; t: "draining" } & DrainingPayload
+  | { v: number; t: "hb" } & HbPayload
   | { v: number; t: "error" } & ErrorPayload;
 
 export interface ClientPayloadMap {
@@ -782,6 +814,7 @@ export interface ClientPayloadMap {
   bans: BansRequestPayload;
   role: RolePayload;
   "mod-action": ModActionPayload;
+  hb: HbPayload;
 }
 
 export type ClientFrame =
@@ -818,7 +851,8 @@ export type ClientFrame =
   | { v: number; t: "unban" } & ModPayload
   | { v: number; t: "bans" } & BansRequestPayload
   | { v: number; t: "role" } & RolePayload
-  | { v: number; t: "mod-action" } & ModActionPayload;
+  | { v: number; t: "mod-action" } & ModActionPayload
+  | { v: number; t: "hb" } & HbPayload;
 
 export type Frame =
   | { v: number; t: "join" } & JoinPayload
@@ -874,10 +908,13 @@ export type Frame =
   | { v: number; t: "mod-action" } & ModActionPayload
   | { v: number; t: "moderation" } & ModerationPayload
   | { v: number; t: "sfu-grant" } & SfuGrantPayload
+  | { v: number; t: "roster-snapshot" } & RosterSnapshotPayload
+  | { v: number; t: "draining" } & DrainingPayload
+  | { v: number; t: "hb" } & HbPayload
   | { v: number; t: "error" } & ErrorPayload;
 
 const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
-  JoinPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"capabilities":{"description":"Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]).\nOlder servers ignore unknown fields; older clients omit the list and\nkeep receiving per-mover `presence` movement frames.","items":{"type":"string"},"type":"array"},"dir":{"default":"","type":"string"},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["x","y"],"title":"JoinPayload","type":"object"},
+  JoinPayload: {"$defs":{"JoinResumePayload":{"description":"Optional reconnect resume metadata sent inside `JoinPayload`.","properties":{"mapRev":{"format":"uint32","minimum":0,"type":["integer","null"]},"scopeVersion":{"format":"uint64","minimum":0,"type":["integer","null"]}},"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"capabilities":{"description":"Additive protocol capabilities (e.g. [`POSE_BATCH_CAPABILITY`]).\nOlder servers ignore unknown fields; older clients omit the list and\nkeep receiving per-mover `presence` movement frames.","items":{"type":"string"},"type":"array"},"dir":{"default":"","type":"string"},"resume":{"anyOf":[{"$ref":"#/$defs/JoinResumePayload"},{"type":"null"}],"description":"Optional reconnect resume hints allowing the server to skip unchanged\nstatic snapshots when the client already holds them."},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["x","y"],"title":"JoinPayload","type":"object"},
   WelcomePayload: {"$defs":{"ClaimWire":{"properties":{"admitted":{"default":[],"description":"Durable handles currently admitted to a locked pod (RAM per\nlock episode; empty when unlocked/legacy).","items":{"type":"string"},"type":"array"},"locked":{"default":false,"description":"Pod lock state persisted with the claim (additive, legacy=false).","type":"boolean"},"owner":{"$ref":"#/$defs/OwnerWire"},"regionId":{"type":"string"}},"required":["regionId","owner"],"type":"object"},"OwnerWire":{"properties":{"hue":{"type":"string"},"name":{"type":"string"}},"required":["name","hue"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"capabilities":{"description":"Additive server-supported inbound protocol capabilities (e.g.\n[`WS_DEFLATE_CAPABILITY`]). Older clients ignore this field; older\nservers omit it so clients never send binary envelopes unannounced.","items":{"type":"string"},"type":"array"},"claims":{"items":{"$ref":"#/$defs/ClaimWire"},"type":"array"},"fixturesRef":{"default":null,"type":["string","null"]},"hue":{"type":"string"},"id":{"type":"string"},"isAdmin":{"type":"boolean"},"isGuest":{"default":false,"description":"Lowest-rank guest issued by a scoped guest pass (additive).","type":"boolean"},"isModerator":{"default":false,"description":"Durable co-moderator role granted by a keeper (additive).","type":"boolean"},"mapId":{"default":null,"description":"Layout v3 / Map Editor (additive, legacy peers may omit): active map\nid, revision and versioned fixtures URL for boot skew detection.","type":["string","null"]},"mapRef":{"type":"string"},"mapRev":{"default":null,"format":"uint32","minimum":0,"type":["integer","null"]},"mine":{"default":null,"description":"This account's own claimed pod regionId, if any. Selected server-side\nby username so duplicate display names cannot claim each other's home.","type":["string","null"]},"name":{"type":"string"},"style":{"default":"","description":"The participant's avatar model style (customizer); absent = default.","type":"string"}},"required":["id","name","hue","isAdmin","mapRef","claims"],"title":"WelcomePayload","type":"object"},
   MapUpdatePayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"S→C map revision update (Map Editor publish). All references are immutable\nversioned URLs `/maps/{mapId}/{mapRev}/{office,fixtures}.json`.","properties":{"fixturesRef":{"type":"string"},"mapId":{"type":"string"},"mapRef":{"type":"string"},"mapRev":{"format":"uint32","minimum":0,"type":"integer"}},"required":["mapId","mapRev","mapRef","fixturesRef"],"title":"MapUpdatePayload","type":"object"},
   MovePayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"dir":{"default":"","type":"string"},"run":{"default":false,"description":"The run cycle is a client-state flag that rides the move frames\n(run is carried on the wire, never inferred from\nnetwork sampling) and is re-broadcast on presence.","type":"boolean"},"seat":{"default":"","description":"Additive seat field: non-empty seat id = sitting on that seat\n(x/y remain the collision-free network/stand position); empty/omitted\n= standing (clears any seat). Server validates the seat id and nearby\nstand/seat anchor, then re-broadcasts it on presence.","type":"string"},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["x","y"],"title":"MovePayload","type":"object"},
@@ -935,6 +972,9 @@ const PAYLOAD_SCHEMAS: Record<string, Record<string, unknown>> = {
   ModActionPayload: {"$defs":{"ModerationAction":{"description":"Moderation sanction/lift actions (C→S `mod-action`).","oneOf":[{"enum":["unmute","untimeout"],"type":"string"},{"const":"mute","description":"Server-mute mic/share for an account (staff only).","type":"string"},{"const":"timeout","description":"Timed communications suspension (staff only).","type":"string"},{"const":"room_timeout","description":"Pod owner or staff removes/blocks a member from one claimed pod.","type":"string"},{"const":"room_clear","description":"Lift an active room timeout early.","type":"string"}]}},"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"action":{"$ref":"#/$defs/ModerationAction"},"duration_s":{"default":0,"description":"Seconds for Timeout/RoomTimeout (validated 1..=MODERATION_TIMEOUT_MAX).","format":"uint64","minimum":0,"type":"integer"},"region":{"default":"","description":"Claimed pod Region id for RoomTimeout/RoomClear.","type":"string"},"target":{"description":"Target account's durable username.","type":"string"}},"required":["action","target"],"title":"ModActionPayload","type":"object"},
   ModerationPayload: {"$defs":{"RoomTimeoutWire":{"description":"One active room timeout in the recipient's own moderation state.","properties":{"region":{"type":"string"},"timeoutMs":{"format":"uint64","minimum":0,"type":"integer"}},"required":["region","timeoutMs"],"type":"object"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Authoritative restrictions for the recipient (S→C `moderation`).","properties":{"muted":{"default":false,"type":"boolean"},"roomTimeouts":{"default":[],"description":"Active room-scoped blocks (region + remaining ms).","items":{"$ref":"#/$defs/RoomTimeoutWire"},"type":"array"},"timeoutMs":{"default":0,"description":"Remaining global timeout in ms (0 = none).","format":"uint64","minimum":0,"type":"integer"}},"title":"ModerationPayload","type":"object"},
   SfuGrantPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"S→C short-lived, role-scoped SFU grant (mirrors a LiveKit access\ntoken claim set). `canPublishSources` is strictly microphone + screen\nshare/audio — webcam camera video is permanently excluded.","properties":{"accessToken":{"description":"Signed LiveKit JWT, short-lived; never logged.","type":"string"},"canPublish":{"type":"boolean"},"canPublishSources":{"description":"Explicit publish allow-list (`microphone`, `screen_share`,\n`screen_share_audio`; never `camera`).","items":{"type":"string"},"type":"array"},"canSubscribe":{"type":"boolean"},"expiresAt":{"description":"Unix epoch seconds when the JWT expires.","format":"int64","type":"integer"},"grantId":{"description":"Unique grant id (revocation/bookkeeping correlation; never a secret).","type":"string"},"identity":{"description":"Unique LiveKit participant identity bound to this grant.","type":"string"},"room":{"description":"`(space_id, scope_id)` LiveKit room name.","type":"string"},"scopeId":{"description":"Logical voice scope id (`region:<regionId>`).","type":"string"},"url":{"description":"WebSocket URL of the self-hosted LiveKit Server sidecar.","type":"string"}},"required":["grantId","scopeId","room","identity","url","accessToken","expiresAt","canPublish","canSubscribe","canPublishSources"],"title":"SfuGrantPayload","type":"object"},
+  RosterSnapshotPayload: {"$defs":{"PresencePayload":{"properties":{"dir":{"type":"string"},"gone":{"description":"True on the removal frame: the participant left / was kicked / banned —\nclients must drop the avatar and its participant record. Additive since\nv1 (present absent = normal broadcast).","type":"boolean"},"guest":{"description":"Guest-pass visitor badge (lowest rank; additive, legacy=false).","type":"boolean"},"hue":{"type":"string"},"id":{"type":"string"},"mic":{"type":"boolean"},"muted":{"description":"Server-muted mic/share sanction (additive, legacy=false).","type":"boolean"},"name":{"type":"string"},"run":{"type":"boolean"},"seat":{"description":"Additive seat id while this Character is seated (empty = standing).","type":"string"},"share":{"type":"boolean"},"status":{"$ref":"#/$defs/PresenceStatus","description":"Availability state; additive, absent on legacy frames (= online)."},"status_text":{"description":"Short free-form status line; trimmed/validated server-side (≤64 glyphs).","type":"string"},"style":{"description":"The participant's avatar model style (customizer); absent = default.","type":"string"},"timed_out":{"description":"Active timed communications timeout (additive, legacy=false).","type":"boolean"},"uid":{"description":"Compact numeric participant alias used by `pose-batch` entries.\nAbsent/0 on removal frames and legacy peers.","format":"uint64","minimum":0,"type":"integer"},"username":{"description":"Durable account handle (matches GET /members); additive, empty on\nlegacy frames and removal frames.","type":"string"},"x":{"format":"double","type":"number"},"y":{"format":"double","type":"number"}},"required":["id","name","x","y","dir","hue"],"type":"object"},"PresenceStatus":{"description":"Additive availability state for presence. Legacy frames omit it\n(default = online). DND suppresses recipient-side notification alerts\nclient-side while messages/unread still arrive.","enum":["online","away","busy","dnd"],"type":"string"}},"$schema":"https://json-schema.org/draft/2020-12/schema","description":"S→C chunked peer roster snapshot emitted on join/resync for capable clients.","properties":{"chunk":{"format":"uint32","minimum":0,"type":"integer"},"complete":{"default":false,"type":"boolean"},"peers":{"items":{"$ref":"#/$defs/PresencePayload"},"type":"array"},"seq":{"format":"uint64","minimum":0,"type":"integer"},"totalChunks":{"format":"uint32","minimum":0,"type":"integer"}},"required":["seq","chunk","totalChunks","peers"],"title":"RosterSnapshotPayload","type":"object"},
+  DrainingPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"S→C graceful drain notice instructing clients to jitter reconnects.","properties":{"reason":{"default":"","type":"string"},"reconnectMaxMs":{"format":"uint64","minimum":0,"type":"integer"},"reconnectMinMs":{"format":"uint64","minimum":0,"type":"integer"}},"required":["reconnectMinMs","reconnectMaxMs"],"title":"DrainingPayload","type":"object"},
+  HbPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"Bidirectional application-level keepalive heartbeat payload.","properties":{"pong":{"default":false,"type":"boolean"},"ts":{"format":"uint64","minimum":0,"type":"integer"}},"required":["ts"],"title":"HbPayload","type":"object"},
   ErrorPayload: {"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"code":{"type":"string"},"id":{"description":"Correlates chat/whisper rejections with the optimistic pending note's\nstable id; omitted on unrelated errors.","type":"string"},"message":{"type":"string"}},"required":["code","message"],"title":"ErrorPayload","type":"object"},
 };
 
@@ -971,6 +1011,9 @@ const SERVER_FRAME_SHAPES: Record<ServerFrameKind, string> = {
   "roles": "RolesPayload",
   "moderation": "ModerationPayload",
   "sfu-grant": "SfuGrantPayload",
+  "roster-snapshot": "RosterSnapshotPayload",
+  "draining": "DrainingPayload",
+  "hb": "HbPayload",
   "error": "ErrorPayload",
 };
 
@@ -1028,6 +1071,9 @@ const FRAME_SHAPES: Record<FrameKind, readonly string[]> = {
   "mod-action": ["ModActionPayload"],
   "moderation": ["ModerationPayload"],
   "sfu-grant": ["SfuGrantPayload"],
+  "roster-snapshot": ["RosterSnapshotPayload"],
+  "draining": ["DrainingPayload"],
+  "hb": ["HbPayload"],
   "error": ["ErrorPayload"],
 };
 

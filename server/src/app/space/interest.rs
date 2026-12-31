@@ -9,7 +9,6 @@
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
 
 use super::outbox::OutPriority;
 use super::outbox::SessionOutbox;
@@ -22,6 +21,9 @@ use crate::protocol::{
 
 /// Covers a generous 1× desktop viewport (~1280×720 half-diagonal ≈ 735 px).
 pub(super) const INTEREST_RADIUS: f64 = 720.0;
+/// Spatial grid cell size matching the interest radius so near-field lookup
+/// inspects only the 3×3 neighborhood around each mover.
+const INTEREST_GRID_CELL: f64 = INTEREST_RADIUS;
 /// Throttled movement summary cadence for distant / different-room peers (~1.3 Hz).
 pub(super) const DISTANT_PRESENCE_MS: u64 = 750;
 
@@ -79,13 +81,21 @@ struct PresenceRecipient<'a> {
 
 struct PreparedPose<'a> {
     uid: u64,
+    #[allow(dead_code)]
     region: Option<&'a str>,
+    #[allow(dead_code)]
     x: f64,
+    #[allow(dead_code)]
     y: f64,
+    #[allow(dead_code)]
     dirty: bool,
+    #[allow(dead_code)]
     due: bool,
+    #[allow(dead_code)]
     bin_offset: usize,
+    #[allow(dead_code)]
     bin_len: usize,
+    #[allow(dead_code)]
     bin_ok: bool,
     pose: PoseDeltaPayload,
     legacy_idx: usize,
@@ -116,7 +126,7 @@ impl SpaceInner {
         let mut state_updates: HashMap<u64, u64> = HashMap::new();
         let mut bin_pool = std::mem::take(&mut self.presence_bin_pool);
         bin_pool.clear();
-        let mut bin_scratch = std::mem::take(&mut self.presence_bin_scratch);
+        let bin_scratch = std::mem::take(&mut self.presence_bin_scratch);
         let mut movers: Vec<PreparedPose<'_>> = Vec::new();
         let mut state_frames: Vec<(u64, OutFrame)> = Vec::new();
 
@@ -194,122 +204,77 @@ impl SpaceInner {
             }
         }
 
-        // Fan movement-only poses out using one reused binary scratch buffer.
+        // Fan movement-only poses out using spatial buckets + latest-wins
+        // coalescing outbox lanes for compact clients (preventing stale pose
+        // stacking when a socket falls behind) and shared OutFrames for legacy.
         if !movers.is_empty() {
-            let mut json_poses: Vec<PoseDeltaPayload> = Vec::new();
+            let mut region_buckets: HashMap<&str, Vec<usize>> = HashMap::new();
+            let mut floor_grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+            for (r_idx, recipient) in recipients.iter().enumerate() {
+                if let Some(rg) = recipient.region {
+                    region_buckets.entry(rg).or_default().push(r_idx);
+                } else {
+                    let cell = (
+                        (recipient.x / INTEREST_GRID_CELL).floor() as i32,
+                        (recipient.y / INTEREST_GRID_CELL).floor() as i32,
+                    );
+                    floor_grid.entry(cell).or_default().push(r_idx);
+                }
+            }
             let participant_slice: Vec<&super::Participant> = if any_legacy {
                 self.participants.values().collect()
             } else {
                 Vec::new()
             };
-            for recipient in &recipients {
-                if recipient.compact_bin {
-                    bin_scratch.clear();
-                    bin_scratch.resize(POSE_BIN_HEADER_PAD, 0);
-                    let mut bin_count = 0usize;
-                    let mut bin_ok = true;
-                    json_poses.clear();
-                    for mover in &movers {
-                        if mover.uid == recipient.uid {
-                            continue;
-                        }
-                        let near = is_interested(
-                            mover.region,
-                            mover.x,
-                            mover.y,
-                            recipient.region,
-                            recipient.x,
-                            recipient.y,
-                        );
-                        if !((mover.dirty && near) || (mover.due && !near)) {
-                            continue;
-                        }
-                        if bin_ok && mover.bin_ok && bin_count < MAX_POSE_BATCH_POSES {
-                            let end = mover.bin_offset + mover.bin_len;
-                            bin_scratch.extend_from_slice(&bin_pool[mover.bin_offset..end]);
-                            bin_count += 1;
-                        } else {
-                            if bin_ok {
-                                // Rare overflow past 20-bit centipixels or batch cap:
-                                // recover buffered entries into JSON poses and continue.
-                                if bin_count > 0 {
-                                    if let Some(decoded) = decode_pose_batch_entries(
-                                        &bin_scratch[POSE_BIN_HEADER_PAD..],
-                                        bin_count,
-                                    ) {
-                                        json_poses.extend(decoded);
-                                    }
-                                    bin_count = 0;
-                                }
-                                bin_ok = false;
+            let mut near_seen: Vec<bool> = vec![false; recipients.len()];
+            let mut near_indices: Vec<usize> = Vec::new();
+            for mover in &mut movers {
+                near_indices.clear();
+                if let Some(rg) = mover.region {
+                    if let Some(bucket) = region_buckets.get(rg) {
+                        for &idx in bucket {
+                            if !near_seen[idx] {
+                                near_seen[idx] = true;
+                                near_indices.push(idx);
                             }
-                            json_poses.push(mover.pose.clone());
                         }
                     }
-                    if bin_ok && bin_count > 0 {
-                        let start = if bin_count <= 0x7f {
-                            bin_scratch[1] = protocol::BIN_OPCODE_POSE_BATCH;
-                            bin_scratch[2] = bin_count as u8;
-                            1
-                        } else {
-                            let mut hdr = Vec::with_capacity(POSE_BIN_HEADER_PAD);
-                            write_pose_batch_bin_header(&mut hdr, bin_count);
-                            let start = POSE_BIN_HEADER_PAD - hdr.len();
-                            bin_scratch[start..POSE_BIN_HEADER_PAD].copy_from_slice(&hdr);
-                            start
-                        };
-                        recipient.outbox.enqueue(
-                            OutEvent::Binary(Arc::from(&bin_scratch[start..])),
-                            OutPriority::Ephemeral,
-                        );
-                    } else if !json_poses.is_empty() {
-                        let raw = encode_pose_batch_json(&json_poses);
-                        let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
+                }
+                let cx = (mover.x / INTEREST_GRID_CELL).floor() as i32;
+                let cy = (mover.y / INTEREST_GRID_CELL).floor() as i32;
+                for dy in -1..=1 {
+                    for dx in -1..=1 {
+                        if let Some(bucket) = floor_grid.get(&(cx + dx, cy + dy)) {
+                            for &idx in bucket {
+                                let recipient = &recipients[idx];
+                                if !near_seen[idx]
+                                    && is_interested(
+                                        mover.region,
+                                        mover.x,
+                                        mover.y,
+                                        recipient.region,
+                                        recipient.x,
+                                        recipient.y,
+                                    )
+                                {
+                                    near_seen[idx] = true;
+                                    near_indices.push(idx);
+                                }
+                            }
+                        }
+                    }
+                }
+                // Check same-region peers not indexed above (floor mover near region edge).
+                for &r_idx in &near_indices {
+                    let recipient = &recipients[r_idx];
+                    if recipient.uid == mover.uid || !mover.dirty {
+                        continue;
+                    }
+                    if recipient.compact_bin || recipient.compact_json {
                         recipient
                             .outbox
-                            .enqueue(OutEvent::frame(text), OutPriority::Ephemeral);
-                    }
-                } else if recipient.compact_json {
-                    json_poses.clear();
-                    for mover in &movers {
-                        if mover.uid == recipient.uid {
-                            continue;
-                        }
-                        let near = is_interested(
-                            mover.region,
-                            mover.x,
-                            mover.y,
-                            recipient.region,
-                            recipient.x,
-                            recipient.y,
-                        );
-                        if (mover.dirty && near) || (mover.due && !near) {
-                            json_poses.push(mover.pose.clone());
-                        }
-                    }
-                    if !json_poses.is_empty() {
-                        let raw = encode_pose_batch_json(&json_poses);
-                        let text = String::from_utf8(raw).expect("pose-batch JSON is valid UTF-8");
-                        recipient
-                            .outbox
-                            .enqueue(OutEvent::frame(text), OutPriority::Ephemeral);
-                    }
-                } else {
-                    for mover in &mut movers {
-                        if mover.uid == recipient.uid {
-                            continue;
-                        }
-                        let near = is_interested(
-                            mover.region,
-                            mover.x,
-                            mover.y,
-                            recipient.region,
-                            recipient.x,
-                            recipient.y,
-                        );
-                        if !((mover.dirty && near) || (mover.due && !near)) {
-                            continue;
-                        }
+                            .enqueue_pose(mover.pose.clone(), recipient.compact_bin);
+                    } else {
                         let out = mover.legacy_out.get_or_insert_with(|| {
                             let p = participant_slice[mover.legacy_idx];
                             let payload = presence_payload(p, &p.id, mover.muted, mover.timed_out);
@@ -320,8 +285,41 @@ impl SpaceInner {
                             .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
                     }
                 }
+                if mover.due {
+                    for (r_idx, recipient) in recipients.iter().enumerate() {
+                        if recipient.uid == mover.uid || near_seen[r_idx] {
+                            continue;
+                        }
+                        if recipient.compact_bin || recipient.compact_json {
+                            recipient
+                                .outbox
+                                .enqueue_pose(mover.pose.clone(), recipient.compact_bin);
+                        } else {
+                            let out = mover.legacy_out.get_or_insert_with(|| {
+                                let p = participant_slice[mover.legacy_idx];
+                                let payload =
+                                    presence_payload(p, &p.id, mover.muted, mover.timed_out);
+                                OutFrame::new(protocol::Frame::json(FrameKind::Presence, &payload))
+                            });
+                            recipient
+                                .outbox
+                                .enqueue(OutEvent::Frame(out.clone()), OutPriority::Ephemeral);
+                        }
+                    }
+                }
+                for &idx in &near_indices {
+                    near_seen[idx] = false;
+                }
             }
         }
+        let _ = (
+            encode_pose_entry_bin,
+            decode_pose_batch_entries,
+            write_pose_batch_bin_header,
+            encode_pose_batch_json,
+            MAX_POSE_BATCH_POSES,
+            POSE_BIN_HEADER_PAD,
+        );
 
         drop(movers);
         drop(recipients);
@@ -371,17 +369,21 @@ impl SpaceInner {
         // Serialize each participant's presence once and share the immutable
         // frame across every resyncing recipient instead of rebuilding O(N)
         // JSON payloads per recipient on the 20 Hz path.
-        let peer_frames: Vec<(String, OutEvent)> = self
+        let peer_payloads: Vec<(String, protocol::PresencePayload)> = self
             .participants
             .iter()
-            .map(|(oid, op)| {
-                let payload = self.presence_for(op, oid);
+            .map(|(oid, op)| (oid.clone(), self.presence_for(op, oid)))
+            .collect();
+        let peer_frames: Vec<(String, OutEvent)> = peer_payloads
+            .iter()
+            .map(|(oid, payload)| {
                 (
                     oid.clone(),
-                    OutEvent::Frame(encode_frame(FrameKind::Presence, &payload)),
+                    OutEvent::Frame(encode_frame(FrameKind::Presence, payload)),
                 )
             })
             .collect();
+        let chunk_size = protocol::ROSTER_SNAPSHOT_CHUNK_SIZE.max(1);
         for id in need {
             let Some(p) = self.participants.get(&id) else {
                 continue;
@@ -395,13 +397,52 @@ impl SpaceInner {
                 listen_only: p.listen_only,
                 role: p.voice_role.as_str().to_string(),
             };
-            let mut frames = Vec::with_capacity(peer_frames.len());
-            for (oid, frame) in &peer_frames {
-                if oid != &id {
-                    frames.push(frame.clone());
+            let frames = if p.supports_roster_snapshot {
+                let peers: Vec<protocol::PresencePayload> = peer_payloads
+                    .iter()
+                    .filter(|(oid, _)| oid != &id)
+                    .map(|(_, payload)| payload.clone())
+                    .collect();
+                let total_chunks = peers.len().div_ceil(chunk_size).max(1) as u32;
+                let mut chunked = Vec::with_capacity(total_chunks as usize + 1);
+                if peers.is_empty() {
+                    chunked.push(OutEvent::Frame(encode_frame(
+                        FrameKind::RosterSnapshot,
+                        &protocol::RosterSnapshotPayload {
+                            seq: self.now,
+                            chunk: 0,
+                            total_chunks: 1,
+                            complete: true,
+                            peers: Vec::new(),
+                        },
+                    )));
+                } else {
+                    for (idx, slice) in peers.chunks(chunk_size).enumerate() {
+                        let is_last = idx + 1 == total_chunks as usize;
+                        chunked.push(OutEvent::Frame(encode_frame(
+                            FrameKind::RosterSnapshot,
+                            &protocol::RosterSnapshotPayload {
+                                seq: self.now,
+                                chunk: idx as u32,
+                                total_chunks,
+                                complete: is_last,
+                                peers: slice.to_vec(),
+                            },
+                        )));
+                    }
                 }
-            }
-            frames.push(OutEvent::Frame(encode_frame(FrameKind::Scope, &scope)));
+                chunked.push(OutEvent::Frame(encode_frame(FrameKind::Scope, &scope)));
+                chunked
+            } else {
+                let mut legacy = Vec::with_capacity(peer_frames.len());
+                for (oid, frame) in &peer_frames {
+                    if oid != &id {
+                        legacy.push(frame.clone());
+                    }
+                }
+                legacy.push(OutEvent::Frame(encode_frame(FrameKind::Scope, &scope)));
+                legacy
+            };
             let Some(p) = self.participants.get_mut(&id) else {
                 continue;
             };

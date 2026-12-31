@@ -100,6 +100,86 @@ impl SequenceGate {
     }
 }
 
+/// Captures incremental claim/ban mutations so multi-node deployments never
+/// clobber concurrent writes with full-table `DELETE` + re-`INSERT`.
+struct DeltaBatch {
+    claims_upsert: Vec<ClaimRow>,
+    claims_delete: Vec<(String, String)>,
+    bans_upsert: Vec<BanRow>,
+    bans_delete: Vec<(String, String)>,
+}
+
+impl DeltaBatch {
+    fn is_empty(&self) -> bool {
+        self.claims_upsert.is_empty()
+            && self.claims_delete.is_empty()
+            && self.bans_upsert.is_empty()
+            && self.bans_delete.is_empty()
+    }
+}
+
+fn take_claim_deltas(
+    g: &mut SpaceInner,
+    last_written: &mut std::collections::HashMap<String, ClaimRow>,
+) -> (Vec<ClaimRow>, Vec<(String, String)>) {
+    let mut upserts = Vec::new();
+    let mut deletes = Vec::new();
+    for (region, row) in &g.claims {
+        let changed = match last_written.get(region) {
+            Some(prev) => {
+                prev.username != row.username
+                    || prev.name != row.name
+                    || prev.hue != row.hue
+                    || prev.locked != row.locked
+                    || prev.claimed_at != row.claimed_at
+                    || prev.space_id != row.space_id
+            }
+            None => true,
+        };
+        if changed {
+            upserts.push(row.clone());
+        }
+    }
+    for (region, prev) in last_written.iter() {
+        if !g.claims.contains_key(region) {
+            deletes.push((prev.space_id.clone(), region.clone()));
+        }
+    }
+    *last_written = g.claims.clone();
+    g.dirty_claims = false;
+    (upserts, deletes)
+}
+
+fn take_ban_deltas(
+    g: &mut SpaceInner,
+    last_written: &mut std::collections::HashMap<String, BanRow>,
+) -> (Vec<BanRow>, Vec<(String, String)>) {
+    let mut upserts = Vec::new();
+    let mut deletes = Vec::new();
+    for (username, row) in &g.bans {
+        let changed = match last_written.get(username) {
+            Some(prev) => {
+                prev.name != row.name
+                    || prev.hue != row.hue
+                    || prev.banned_at != row.banned_at
+                    || prev.space_id != row.space_id
+            }
+            None => true,
+        };
+        if changed {
+            upserts.push(row.clone());
+        }
+    }
+    for (username, prev) in last_written.iter() {
+        if !g.bans.contains_key(username) {
+            deletes.push((prev.space_id.clone(), username.clone()));
+        }
+    }
+    *last_written = g.bans.clone();
+    g.dirty_bans = false;
+    (upserts, deletes)
+}
+
 /// Owns all asynchronous and graceful-shutdown persistence coordination for `SpaceHandle`.
 pub(super) struct SpacePersistence {
     db: Db,
@@ -112,10 +192,26 @@ pub(super) struct SpacePersistence {
     audit_write: Arc<WriteGate>,
     style_write: Arc<WriteGate>,
     pod_decor_write: Arc<WriteGate>,
+    history_purge_write: Arc<WriteGate>,
+    last_claims: Arc<Mutex<std::collections::HashMap<String, ClaimRow>>>,
+    last_bans: Arc<Mutex<std::collections::HashMap<String, BanRow>>>,
 }
 
 impl SpacePersistence {
+    #[allow(dead_code)]
     pub(super) fn new(db: Db) -> Self {
+        Self::with_baseline(
+            db,
+            std::collections::HashMap::new(),
+            std::collections::HashMap::new(),
+        )
+    }
+
+    pub(super) fn with_baseline(
+        db: Db,
+        initial_claims: std::collections::HashMap<String, ClaimRow>,
+        initial_bans: std::collections::HashMap<String, BanRow>,
+    ) -> Self {
         Self {
             db,
             write_lock: Arc::new(tokio::sync::Mutex::new(())),
@@ -127,6 +223,9 @@ impl SpacePersistence {
             audit_write: Arc::new(WriteGate::default()),
             style_write: Arc::new(WriteGate::default()),
             pod_decor_write: Arc::new(WriteGate::default()),
+            history_purge_write: Arc::new(WriteGate::default()),
+            last_claims: Arc::new(Mutex::new(initial_claims)),
+            last_bans: Arc::new(Mutex::new(initial_bans)),
         }
     }
 
@@ -147,33 +246,66 @@ impl SpacePersistence {
         persist_styles: bool,
     ) {
         if g.dirty_claims && self.claims_write.try_begin() {
-            g.dirty_claims = false;
-            let rows = snapshot_claims(g);
-            let seq = self.claim_gate.allocate();
-            self.spawn_snapshot(
-                inner,
-                &self.claim_gate,
-                &self.claims_write,
-                seq,
-                "claims",
-                move |db| db.replace_claims(rows),
-                |g| g.dirty_claims = true,
-            );
+            let prev = self.last_claims.clone();
+            let mut last = prev.lock().unwrap().clone();
+            let (upserts, deletes) = take_claim_deltas(g, &mut last);
+            if !upserts.is_empty() || !deletes.is_empty() {
+                let seq = self.claim_gate.allocate();
+                let db_prev = self.last_claims.clone();
+                let next_baseline = last.clone();
+                self.spawn_snapshot(
+                    inner,
+                    &self.claim_gate,
+                    &self.claims_write,
+                    seq,
+                    "claims",
+                    move |db| {
+                        for (space_id, region_id) in deletes {
+                            db.delete_claim(&space_id, &region_id)?;
+                        }
+                        for row in upserts {
+                            db.upsert_claim(row)?;
+                        }
+                        *db_prev.lock().unwrap() = next_baseline;
+                        Ok(())
+                    },
+                    |g| g.dirty_claims = true,
+                );
+            } else {
+                // Nothing changed relative to the committed baseline; release the gate.
+                drop(self.claims_write.guard());
+            }
         }
 
         if g.dirty_bans && self.bans_write.try_begin() {
-            g.dirty_bans = false;
-            let rows = snapshot_bans(g);
-            let seq = self.ban_gate.allocate();
-            self.spawn_snapshot(
-                inner,
-                &self.ban_gate,
-                &self.bans_write,
-                seq,
-                "bans",
-                move |db| db.replace_bans(rows),
-                |g| g.dirty_bans = true,
-            );
+            let prev = self.last_bans.clone();
+            let mut last = prev.lock().unwrap().clone();
+            let (upserts, deletes) = take_ban_deltas(g, &mut last);
+            if !upserts.is_empty() || !deletes.is_empty() {
+                let seq = self.ban_gate.allocate();
+                let db_prev = self.last_bans.clone();
+                let next_baseline = last.clone();
+                self.spawn_snapshot(
+                    inner,
+                    &self.ban_gate,
+                    &self.bans_write,
+                    seq,
+                    "bans",
+                    move |db| {
+                        for (space_id, username) in deletes {
+                            db.delete_ban(&space_id, &username)?;
+                        }
+                        for row in upserts {
+                            db.upsert_ban(row)?;
+                        }
+                        *db_prev.lock().unwrap() = next_baseline;
+                        Ok(())
+                    },
+                    |g| g.dirty_bans = true,
+                );
+            } else {
+                drop(self.bans_write.guard());
+            }
         }
 
         if !g.pending_audit.is_empty() && self.audit_write.try_begin() {
@@ -201,6 +333,20 @@ impl SpacePersistence {
                     }
                 }
                 !failed
+            });
+        }
+
+        if !g.pending_history_purges.is_empty() && self.history_purge_write.try_begin() {
+            let rooms = std::mem::take(&mut g.pending_history_purges);
+            self.spawn_batch(&self.history_purge_write, move |db| {
+                let mut ok = true;
+                for room in rooms {
+                    if let Err(e) = db.purge_chat_history_room(&room) {
+                        ok = false;
+                        tracing::warn!(err = %e, %room, "locked pod history purge failed");
+                    }
+                }
+                ok
             });
         }
 
@@ -243,13 +389,34 @@ impl SpacePersistence {
         // Snapshot and allocate publication sequences under the same actor
         // lock so a concurrent mutation cannot allocate a newer sequence for
         // an older snapshot (or vice versa).
-        let (claims, bans, audits, styles, pod_decor_ops, claim_seq, ban_seq) = {
+        let (
+            delta,
+            claim_next,
+            ban_next,
+            audits,
+            styles,
+            history_purges,
+            pod_decor_ops,
+            claim_seq,
+            ban_seq,
+        ) = {
             let mut g = inner.lock().unwrap();
+            let mut c_last = self.last_claims.lock().unwrap().clone();
+            let mut b_last = self.last_bans.lock().unwrap().clone();
+            let (claims_upsert, claims_delete) = take_claim_deltas(&mut g, &mut c_last);
+            let (bans_upsert, bans_delete) = take_ban_deltas(&mut g, &mut b_last);
             (
-                snapshot_claims(&g),
-                snapshot_bans(&g),
+                DeltaBatch {
+                    claims_upsert,
+                    claims_delete,
+                    bans_upsert,
+                    bans_delete,
+                },
+                c_last,
+                b_last,
                 std::mem::take(&mut g.pending_audit),
                 std::mem::take(&mut g.pending_styles),
+                std::mem::take(&mut g.pending_history_purges),
                 std::mem::take(&mut g.pending_pod_decor),
                 self.claim_gate.allocate(),
                 self.ban_gate.allocate(),
@@ -257,23 +424,48 @@ impl SpacePersistence {
         };
         let _w = self.write_lock.lock().await;
         if self.claim_gate.accepts(claim_seq) {
-            match self.db.replace_claims(claims) {
-                Ok(()) => self.claim_gate.mark_written(claim_seq),
-                Err(e) => {
-                    tracing::error!(err = %e, "flush claims write failed");
-                    inner.lock().unwrap().dirty_claims = true;
+            let mut ok = true;
+            for (space_id, region_id) in &delta.claims_delete {
+                if let Err(e) = self.db.delete_claim(space_id, region_id) {
+                    tracing::error!(err = %e, "flush claims delete failed");
+                    ok = false;
                 }
+            }
+            for row in &delta.claims_upsert {
+                if let Err(e) = self.db.upsert_claim(row.clone()) {
+                    tracing::error!(err = %e, "flush claims upsert failed");
+                    ok = false;
+                }
+            }
+            if ok {
+                *self.last_claims.lock().unwrap() = claim_next;
+                self.claim_gate.mark_written(claim_seq);
+            } else {
+                inner.lock().unwrap().dirty_claims = true;
             }
         }
         if self.ban_gate.accepts(ban_seq) {
-            match self.db.replace_bans(bans) {
-                Ok(()) => self.ban_gate.mark_written(ban_seq),
-                Err(e) => {
-                    tracing::error!(err = %e, "flush bans write failed");
-                    inner.lock().unwrap().dirty_bans = true;
+            let mut ok = true;
+            for (space_id, username) in &delta.bans_delete {
+                if let Err(e) = self.db.delete_ban(space_id, username) {
+                    tracing::error!(err = %e, "flush bans delete failed");
+                    ok = false;
                 }
             }
+            for row in &delta.bans_upsert {
+                if let Err(e) = self.db.upsert_ban(row.clone()) {
+                    tracing::error!(err = %e, "flush bans upsert failed");
+                    ok = false;
+                }
+            }
+            if ok {
+                *self.last_bans.lock().unwrap() = ban_next;
+                self.ban_gate.mark_written(ban_seq);
+            } else {
+                inner.lock().unwrap().dirty_bans = true;
+            }
         }
+        let _ = delta.is_empty();
         for (actor, action, target, detail) in audits {
             if let Err(e) = self.db.audit(&actor, &action, &target, &detail) {
                 tracing::error!(err = %e, "flush audit write failed");
@@ -282,6 +474,11 @@ impl SpacePersistence {
         for (username, style) in styles {
             if let Err(e) = self.db.update_account_style(&username, &style) {
                 tracing::error!(err = %e, "flush look write failed");
+            }
+        }
+        for room in history_purges {
+            if let Err(e) = self.db.purge_chat_history_room(&room) {
+                tracing::warn!(err = %e, %room, "flush locked pod history purge failed");
             }
         }
         if !pod_decor_ops.is_empty() {

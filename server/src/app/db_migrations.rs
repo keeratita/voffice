@@ -346,6 +346,25 @@ const SQLITE_MIGRATIONS: &[(i64, &str)] = &[
         );
         "#,
     ),
+    (
+        13,
+        r#"
+        -- Atomic per-Space attachment quota counters and pluggable blob backend metadata.
+        CREATE TABLE IF NOT EXISTS attachment_quotas (
+            space_id TEXT PRIMARY KEY,
+            total_count INTEGER NOT NULL DEFAULT 0,
+            total_bytes INTEGER NOT NULL DEFAULT 0,
+            updated_at INTEGER NOT NULL DEFAULT 0
+        );
+        ALTER TABLE attachments ADD COLUMN storage_backend TEXT NOT NULL DEFAULT 'local';
+        ALTER TABLE attachments ADD COLUMN storage_key TEXT NOT NULL DEFAULT '';
+        ALTER TABLE attachments ADD COLUMN upload_status TEXT NOT NULL DEFAULT 'ready';
+        INSERT INTO attachment_quotas (space_id, total_count, total_bytes, updated_at)
+            SELECT space_id, COUNT(*), COALESCE(SUM(size), 0), 0
+            FROM attachments
+            GROUP BY space_id;
+        "#,
+    ),
 ];
 
 const POSTGRES_MIGRATIONS: &[(i64, &str)] = &[
@@ -672,6 +691,28 @@ const POSTGRES_MIGRATIONS: &[(i64, &str)] = &[
         );
         "#,
     ),
+    (
+        13,
+        r#"
+        -- Atomic per-Space attachment quota counters and pluggable blob backend metadata.
+        CREATE TABLE IF NOT EXISTS attachment_quotas (
+            space_id TEXT PRIMARY KEY,
+            total_count BIGINT NOT NULL DEFAULT 0,
+            total_bytes BIGINT NOT NULL DEFAULT 0,
+            updated_at BIGINT NOT NULL DEFAULT 0
+        );
+        ALTER TABLE attachments ADD COLUMN storage_backend TEXT NOT NULL DEFAULT 'local';
+        ALTER TABLE attachments ADD COLUMN storage_key TEXT NOT NULL DEFAULT '';
+        ALTER TABLE attachments ADD COLUMN upload_status TEXT NOT NULL DEFAULT 'ready';
+        INSERT INTO attachment_quotas (space_id, total_count, total_bytes, updated_at)
+            SELECT space_id, COUNT(*), COALESCE(SUM(size), 0), 0
+            FROM attachments
+            GROUP BY space_id
+            ON CONFLICT (space_id) DO UPDATE SET
+                total_count = EXCLUDED.total_count,
+                total_bytes = EXCLUDED.total_bytes;
+        "#,
+    ),
 ];
 
 const MYSQL_MIGRATIONS: &[(i64, &str)] = &[
@@ -988,6 +1029,25 @@ const MYSQL_MIGRATIONS: &[(i64, &str)] = &[
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         "#,
     ),
+    (
+        13,
+        r#"
+        -- Atomic per-Space attachment quota counters and pluggable blob backend metadata.
+        CREATE TABLE IF NOT EXISTS attachment_quotas (
+            space_id VARCHAR(64) PRIMARY KEY,
+            total_count BIGINT NOT NULL DEFAULT 0,
+            total_bytes BIGINT NOT NULL DEFAULT 0,
+            updated_at BIGINT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ALTER TABLE attachments ADD COLUMN storage_backend VARCHAR(32) NOT NULL DEFAULT 'local';
+        ALTER TABLE attachments ADD COLUMN storage_key VARCHAR(255) NOT NULL DEFAULT '';
+        ALTER TABLE attachments ADD COLUMN upload_status VARCHAR(16) NOT NULL DEFAULT 'ready';
+        REPLACE INTO attachment_quotas (space_id, total_count, total_bytes, updated_at)
+            SELECT space_id, COUNT(*), COALESCE(SUM(size), 0), 0
+            FROM attachments
+            GROUP BY space_id;
+        "#,
+    ),
 ];
 
 pub(super) fn scripts_for(dialect: Dialect) -> &'static [(i64, &'static str)] {
@@ -1242,7 +1302,28 @@ mod tests {
     fn migration_versions_align_across_all_dialects() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::MySql] {
             let versions: Vec<i64> = scripts_for(dialect).iter().map(|(v, _)| *v).collect();
-            assert_eq!(versions, (1..=12).collect::<Vec<_>>());
+            assert_eq!(versions, (1..=13).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn migration_thirteen_adds_attachment_quotas_and_blob_columns() {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::MySql] {
+            let sql = scripts_for(dialect)
+                .iter()
+                .find(|(v, _)| *v == 13)
+                .map(|(_, s)| *s)
+                .expect("migration 13 present");
+            for needle in [
+                "attachment_quotas",
+                "total_count",
+                "total_bytes",
+                "storage_backend",
+                "storage_key",
+                "upload_status",
+            ] {
+                assert!(sql.contains(needle), "{dialect:?} missing {needle}");
+            }
         }
     }
 

@@ -16,6 +16,10 @@ fn schemas() -> Vec<(&'static str, Value)> {
     }
     vec![
         ("JoinPayload", s!(JoinPayload)),
+        ("JoinResumePayload", s!(JoinResumePayload)),
+        ("RosterSnapshotPayload", s!(RosterSnapshotPayload)),
+        ("DrainingPayload", s!(DrainingPayload)),
+        ("HbPayload", s!(HbPayload)),
         ("WelcomePayload", s!(WelcomePayload)),
         ("MapUpdatePayload", s!(MapUpdatePayload)),
         ("MovePayload", s!(MovePayload)),
@@ -217,6 +221,12 @@ fn ts_optional(type_name: &str, field: &str) -> bool {
     matches!(
         (type_name, field),
         ("JoinPayload", "dir")
+            | ("JoinPayload", "resume")
+            | ("JoinResumePayload", "mapRev")
+            | ("JoinResumePayload", "scopeVersion")
+            | ("RosterSnapshotPayload", "complete")
+            | ("DrainingPayload", "reason")
+            | ("HbPayload", "pong")
             | ("WelcomePayload", "capabilities")
             | ("WelcomePayload", "mine")
             | ("WelcomePayload", "style")
@@ -394,6 +404,18 @@ fn emit_wire_ts() -> String {
     out.push_str(&format!(
         "export const WS_CLOSE_REPLACED = {};\n",
         WS_CLOSE_REPLACED
+    ));
+    out.push_str(&format!(
+        "export const WS_CLOSE_RESTART = {};\n",
+        WS_CLOSE_RESTART
+    ));
+    out.push_str(&format!(
+        "export const ROSTER_SNAPSHOT_CAPABILITY = {};\n",
+        ts_literal(&Value::String(ROSTER_SNAPSHOT_CAPABILITY.into()))
+    ));
+    out.push_str(&format!(
+        "export const ROSTER_SNAPSHOT_CHUNK_SIZE = {};\n",
+        ROSTER_SNAPSHOT_CHUNK_SIZE
     ));
     let stun = STUN_URLS
         .iter()

@@ -266,9 +266,8 @@ impl SpaceInner {
                 self.admitted.insert(r.region.clone(), guests);
             }
             self.clear_region_session(&r.region);
-            if let Err(e) = self.db.purge_chat_history_room(&r.region) {
-                tracing::warn!(err = %e, "locked pod history purge failed");
-            }
+            // Queue DB room history purge off the actor mutex (executed by SpacePersistence).
+            self.pending_history_purges.push(r.region.clone());
             if let Some(row) = self.claims.get_mut(&r.region) {
                 row.locked = true;
             }

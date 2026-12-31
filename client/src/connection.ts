@@ -1,16 +1,15 @@
-// WS transport: one session-bound WebSocket, Version-1 frames
-// built/parsed by `wire.ts`, join-first handshake, reconnect with jittered
+// WS transport facade: one session-bound WebSocket, Version-1 frames built and
+// parsed by `wire.ts`, join-first handshake, non-blocking urgent lane, app-level
+// heartbeat stall detection, server-hinted graceful drain jitter, and reconnect
 // backoff 1–30s.
 
 import {
-  BIN_OPCODE_DEFLATE_JSON,
-  BIN_OPCODE_POSE_BATCH,
   buildClientFrame,
-  LIMITS,
-  parseServerFrame,
   POSE_BATCH_CAPABILITY,
   POSE_BIN_CAPABILITY,
+  ROSTER_SNAPSHOT_CAPABILITY,
   WS_CLOSE_REPLACED,
+  WS_CLOSE_RESTART,
   WS_DEFLATE_CAPABILITY,
   WS_DEFLATE_MIN_BYTES,
 } from "./wire";
@@ -23,132 +22,28 @@ import type {
 } from "./wire";
 import type { ClientState } from "./state";
 import { CONNECTION_PAUSED_LABELS, CONNECTION_STATUS_LABELS } from "./connectionMessages";
-import { decodePoseBatchBinary, salvagePoseBatchFrame } from "./world/poseBatch";
+import { MoveThrottle } from "./world/moveThrottle";
+import {
+  decodeDeflatePayload,
+  decodePoseBinary,
+  deflateRawFrame,
+  isBinaryDeflateFrame,
+  isBinaryPoseFrame,
+  parseInboundText,
+  probeDeflateSupport,
+  type DecodedInbound,
+} from "./transport/frameCodec";
+import { isUrgentFrameKind, PreJoinQueue, QUEUE_TTL_MS } from "./transport/outboundQueue";
 
-const utf8Encoder = new TextEncoder();
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+export { QUEUE_TTL_MS };
 
-/** Capability probe must verify `deflate-raw` itself: browsers can expose
- * the stream constructor while rejecting the raw-deflate format, and
- * advertising the wrong capability makes the server compress frames this
- * client would then drop. */
-function supportsDeflateRawDecompression(): boolean {
-  if (typeof DecompressionStream !== "function") return false;
-  try {
-    new DecompressionStream("deflate-raw");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function supportsDeflateRawCompression(): boolean {
-  if (typeof CompressionStream !== "function") return false;
-  try {
-    new CompressionStream("deflate-raw");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function roundCentipx(value: number): number {
-  const rounded = Math.round(value * 100) / 100;
-  return rounded === 0 ? 0 : rounded;
-}
-
-type DeflateTransform = CompressionStream | DecompressionStream;
-
-/** Run one raw-deflate transform while draining its readable concurrently so
- * TransformStream backpressure cannot deadlock larger frames. Returns null on
- * stream failure, empty output, or exceeding `maxBytes`. */
-async function runDeflateTransform(
-  makeStream: () => DeflateTransform,
-  input: Uint8Array<ArrayBuffer>,
-  maxBytes?: number
-): Promise<Uint8Array | null> {
-  let failed = false;
-  try {
-    const stream = makeStream();
-    const writer = stream.writable.getWriter();
-    const writePromise = writer
-      .write(input)
-      .then(() => writer.close())
-      .catch(() => {
-        failed = true;
-      });
-    const reader = stream.readable.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (maxBytes !== undefined && total > maxBytes) {
-        failed = true;
-        await reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    await writePromise;
-    if (failed || total === 0) return null;
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return merged;
-  } catch {
-    return null;
-  }
-}
-
-/** Inflate a raw-deflate UTF-8 JSON envelope while enforcing a hard output cap
- * so malformed or adversarial payloads cannot expand past `maxBytes`. */
-async function inflateRawBounded(payload: Uint8Array, maxBytes: number): Promise<string | null> {
-  const copy = new Uint8Array(payload.byteLength);
-  copy.set(payload);
-  const merged = await runDeflateTransform(
-    () => new DecompressionStream("deflate-raw"),
-    copy,
-    maxBytes
-  );
-  if (!merged) return null;
-  try {
-    return utf8Decoder.decode(merged);
-  } catch {
-    return null;
-  }
-}
-
-/** Deflate an outbound JSON frame into `[0x02][raw-deflate]` if it strictly
- * shrinks; returns `null` otherwise so callers send plain UTF-8 text. */
-async function deflateRawFrame(text: string): Promise<ArrayBuffer | null> {
-  const raw = utf8Encoder.encode(text);
-  if (raw.byteLength < WS_DEFLATE_MIN_BYTES) return null;
-  const compressed = await runDeflateTransform(() => new CompressionStream("deflate-raw"), raw);
-  if (!compressed || compressed.byteLength + 1 >= raw.byteLength) return null;
-  const out = new Uint8Array(compressed.byteLength + 1);
-  out[0] = BIN_OPCODE_DEFLATE_JSON;
-  out.set(compressed, 1);
-  return out.buffer;
-}
-
-/** Transport lifecycle surfaced to the HUD: connecting until the server's
- * `welcome` lands, then live; a dropped socket retries with an incrementing
- * attempt counter, parks as offline while the browser reports no network, or
- * parks as replaced when another tab/device takes over the account's avatar. */
 export type ConnectionPhase = "connecting" | "live" | "reconnecting" | "offline" | "replaced";
 
 export interface ConnectionStatus {
   phase: ConnectionPhase;
-  /** Reconnect attempt number (0 while connecting, live, or replaced). */
   attempt: number;
 }
 
-/** Short, human-readable status copy shared by HUD chrome and tests. */
 export function connectionStatusLabel(status: ConnectionStatus): string {
   switch (status.phase) {
     case "connecting":
@@ -164,7 +59,6 @@ export function connectionStatusLabel(status: ConnectionStatus): string {
   }
 }
 
-/** Composer pause explanation while the transport is not live. */
 export function connectionPausedLabel(status: ConnectionStatus): string | null {
   switch (status.phase) {
     case "live":
@@ -183,62 +77,34 @@ export function connectionPausedLabel(status: ConnectionStatus): string | null {
 export interface WireCallbacks {
   onFrame(f: ServerFrame): void;
   onClose(kind: "normal" | "error" | "auth"): void;
-  /** Optional status stream (initial connect, live on welcome, retries, offline). */
   onStatus?(status: ConnectionStatus): void;
 }
 
 const MAX_BACKOFF_MS = 30_000;
-/** A socket that never acknowledges the join with a welcome is recycled. */
 const WELCOME_TIMEOUT_MS = 10_000;
-/** Frames queued before welcome are dropped on flush once older than this,
- * except latest-wins desired-state frames (`avatar`, `status`). Positions never
- * queue (`sendMove` drops pre-join). */
-export const QUEUE_TTL_MS = 5_000;
-// Leaves headroom below the server's 240-frame/s inbound burst for the join
-// frame and immediate desired-state reassertion on the same handshake.
-const MAX_QUEUED_FRAMES = 200;
 const WARN_THROTTLE_MS = 10_000;
-
-function isIdempotentStateKind(kind: string): boolean {
-  return kind === "avatar" || kind === "status";
-}
-
-interface QueuedFrame {
-  text: string;
-  kind: string;
-  queuedAt: number;
-}
-const MOVE_MIN_INTERVAL_MS = 33; // ≤30 moves/s — the server
-// coalesces excess, but at >60fps the client's local simulation would run
-// ahead of the server's accepted position until the teleport tolerance
-// trips and the server resyncs (rubber-banding; the run-home jog broke
-// exactly this way at 120fps). The client throttles its own moves so the
-// server's position always keeps up.
-/// The fastest legitimate move speed (run, 400 u/s) — the clamp below
-/// bounds every sent move to this × the time since the last send, so the
-/// server's speed check (400 × 1.2 tolerance) can never trip.
-const MAX_MOVE_SPEED = 400;
+const HEARTBEAT_INTERVAL_MS = 25_000;
+const HEARTBEAT_STALL_MS = 12_000;
+const HEARTBEAT_HIDDEN_STALL_MS = 45_000;
 
 export class Connection {
   private ws: WebSocket | null = null;
   private closed = false;
   private backoff = 1_000;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  /** True only after the server's `welcome` confirms the join. */
   private joined = false;
   private serverSupportsDeflate = false;
-  private readonly deflateSupport = {
-    compress: supportsDeflateRawCompression(),
-    decompress: supportsDeflateRawDecompression(),
-  };
+  private readonly deflateSupport = probeDeflateSupport();
   private welcomeTimer: ReturnType<typeof setTimeout> | null = null;
+  private hbTimer: ReturnType<typeof setInterval> | null = null;
+  private lastInboundAt = 0;
+  private lastHbSentAt = 0;
+  private drainingDelayRange: { minMs: number; maxMs: number } | null = null;
   private warnAt = new Map<string, number>();
   private decodeQueue: Promise<void> | null = null;
   private sendChain: Promise<void> | null = null;
-  private sendQueue: QueuedFrame[] = [];
-  private lastMoveAt = 0;
-  private lastSentX: number | null = null;
-  private lastSentY: number | null = null;
+  private readonly preJoinQueue = new PreJoinQueue();
+  private readonly moveThrottle = new MoveThrottle();
   private phase: ConnectionPhase = "connecting";
   private attempt = 0;
   private networkBound = false;
@@ -250,19 +116,16 @@ export class Connection {
     this.cb = cb;
   }
 
-  /** Current transport status (plain snapshot so callers can't mutate it). */
   get status(): ConnectionStatus {
     return { phase: this.phase, attempt: this.attempt };
   }
 
-  /** True only after the server's `welcome` frame landed on this socket. */
   isLive(): boolean {
     return this.phase === "live";
   }
 
-  /** Whether a pre-welcome desired-state frame is still queued for replay. */
   hasQueuedFrame(kind: string): boolean {
-    return this.sendQueue.some((queued) => queued.kind === kind);
+    return this.preJoinQueue.hasKind(kind);
   }
 
   private updateStatus(phase: ConnectionPhase, attempt = this.attempt, force = false): void {
@@ -288,8 +151,6 @@ export class Connection {
   private readonly onBrowserOnline = (): void => {
     if (this.closed) return;
     if (this.ws) {
-      // Socket survived a brief offlineblip: restore live if it is still
-      // joined, otherwise keep reporting the pending reconnect.
       if (this.ws.readyState === WebSocket.OPEN && this.joined) {
         this.updateStatus("live", 0);
       } else if (this.phase === "offline") {
@@ -323,18 +184,54 @@ export class Connection {
     this.networkBound = false;
   }
 
+  private startHeartbeat(ws: WebSocket): void {
+    this.stopHeartbeat();
+    this.lastInboundAt = Date.now();
+    this.lastHbSentAt = 0;
+    this.hbTimer = setInterval(() => {
+      if (this.closed || this.ws !== ws || !this.joined || ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      const now = Date.now();
+      const hidden = typeof document !== "undefined" && document.hidden === true;
+      const stallMs = hidden ? HEARTBEAT_HIDDEN_STALL_MS : HEARTBEAT_STALL_MS;
+      if (this.lastHbSentAt > this.lastInboundAt && now - this.lastHbSentAt >= stallMs) {
+        this.warnTransport("hb-stall", "heartbeat timed out; recycling stalled socket");
+        try {
+          ws.close();
+        } catch {
+          // already closed
+        }
+        return;
+      }
+      if (now - this.lastInboundAt >= HEARTBEAT_INTERVAL_MS - 500) {
+        this.lastHbSentAt = now;
+        this.safeSend(ws, buildClientFrame("hb", { ts: now, pong: false }));
+      }
+    }, Math.min(HEARTBEAT_INTERVAL_MS, 5_000));
+  }
+
+  private stopHeartbeat(): void {
+    if (this.hbTimer) {
+      clearInterval(this.hbTimer);
+      this.hbTimer = null;
+    }
+    this.lastHbSentAt = 0;
+  }
+
   connect(): void {
     this.closed = false;
     this.joined = false;
-    this.sendQueue = [];
+    this.drainingDelayRange = null;
+    this.preJoinQueue.clear();
     this.warnAt.clear();
     this.clearWelcomeTimer();
+    this.stopHeartbeat();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
     this.bindNetworkEvents();
-    // Drop any orphaned socket from a previous session before opening anew.
     const old = this.ws;
     this.ws = null;
     try {
@@ -357,20 +254,16 @@ export class Connection {
     this.serverSupportsDeflate = false;
     this.decodeQueue = null;
     this.sendChain = null;
+    this.drainingDelayRange = null;
     ws.onopen = () => {
       if (this.ws !== ws) return;
-      // The socket is open, but the room is live only after `welcome` lands.
-      // Keep backoff/attempt values and the pre-join queue intact until then
-      // so a refused join escalates retries and loses no queued frames.
       this.joined = false;
-      // the join re-anchors the server's position — the move clamp must
-      // start fresh (the first move after reconnect is measured from the
-      // join position, not the pre-drop last sent)
-      this.lastSentX = null;
-      this.lastSentY = null;
-      // Capability-gated protocol features: older servers ignore the extra
-      // join field; older clients omit it and keep receiving legacy presence.
-      const capabilities = [POSE_BATCH_CAPABILITY, POSE_BIN_CAPABILITY];
+      this.moveThrottle.reset();
+      const capabilities = [
+        POSE_BATCH_CAPABILITY,
+        POSE_BIN_CAPABILITY,
+        ROSTER_SNAPSHOT_CAPABILITY,
+      ];
       if (this.deflateSupport.decompress) capabilities.push(WS_DEFLATE_CAPABILITY);
       const sent = this.safeSend(
         ws,
@@ -379,6 +272,9 @@ export class Connection {
           y: this.state.meY,
           dir: "right",
           capabilities,
+          ...(this.state.mapRev
+            ? { resume: { mapRev: this.state.mapRev } }
+            : {}),
         })
       );
       if (!sent) {
@@ -403,35 +299,30 @@ export class Connection {
     };
     ws.onmessage = (ev: MessageEvent) => {
       if (this.ws !== ws) return;
+      this.lastInboundAt = Date.now();
       const data: unknown = ev.data;
       if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
         const bytes =
           data instanceof ArrayBuffer
             ? new Uint8Array(data)
             : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-        const opcode = bytes[0];
-        if (opcode === BIN_OPCODE_POSE_BATCH) {
+        if (isBinaryPoseFrame(bytes)) {
+          // Decode synchronously on the idle hot path; chain behind an in-flight
+          // deflate frame so `pose-bin` never overtakes a compressed `presence`.
           const run = () => {
             if (this.ws !== ws) return;
-            const poses = decodePoseBatchBinary(bytes, BIN_OPCODE_POSE_BATCH);
-            if (poses) this.deliverFrame({ v: 1, t: "pose-batch", poses });
-            else this.warnDecode("pose-bin");
+            this.handleDecoded(ws, decodePoseBinary(bytes));
           };
           if (this.decodeQueue) this.enqueueDecode(ws, run);
           else run();
           return;
         }
-        if (opcode === BIN_OPCODE_DEFLATE_JSON) {
-          // Copy synchronously in case the runtime reuses the backing view.
+        if (isBinaryDeflateFrame(bytes)) {
           const payload = bytes.slice(1);
           this.enqueueDecode(ws, async () => {
-            const text = await inflateRawBounded(payload, LIMITS.maxFrameBytes);
+            const decoded = await decodeDeflatePayload(payload);
             if (this.ws !== ws) return;
-            if (text === null) {
-              this.warnDecode("ws-deflate");
-              return;
-            }
-            this.dispatchText(text);
+            this.handleDecoded(ws, decoded);
           });
           return;
         }
@@ -441,16 +332,16 @@ export class Connection {
       if (this.decodeQueue) {
         this.enqueueDecode(ws, () => {
           if (this.ws !== ws) return;
-          this.dispatchText(text);
+          this.handleDecoded(ws, parseInboundText(text));
         });
         return;
       }
-      this.dispatchText(text);
+      this.handleDecoded(ws, parseInboundText(text));
     };
     ws.onclose = (ev?: CloseEvent) => {
-      // A stale socket from a previous session must never touch the new one.
       if (this.ws !== ws) return;
       this.clearWelcomeTimer();
+      this.stopHeartbeat();
       this.ws = null;
       this.joined = false;
       this.serverSupportsDeflate = false;
@@ -461,22 +352,22 @@ export class Connection {
           clearTimeout(this.reconnectTimer);
           this.reconnectTimer = null;
         }
-        this.sendQueue = [];
+        this.preJoinQueue.clear();
         this.updateStatus("replaced", 0);
-        // Treat takeover replacement like a normal close so media stops
-        // cleanly and does not silently re-arm on manual reconnect.
         this.cb.onClose("normal");
         return;
       }
       if (!this.closed) {
         const code = typeof ev?.code === "number" ? ev.code : 1006;
+        if (code === WS_CLOSE_RESTART && !this.drainingDelayRange) {
+          this.drainingDelayRange = { minMs: 500, maxMs: 5_000 };
+        }
         this.warnTransport(`close:${code}`, `WebSocket closed unexpectedly (code ${code})`);
         this.scheduleReconnect();
       }
       this.cb.onClose(this.closed ? "normal" : "error");
     };
     ws.onerror = () => {
-      // onclose follows; keep one payload-free diagnostic per throttle window.
       this.warnTransport("ws-error", "WebSocket transport error");
     };
   }
@@ -485,14 +376,21 @@ export class Connection {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     const nextAttempt = this.attempt + 1;
     if (this.browserOffline()) {
-      // Park until the browser fires `online`; retrying offline burns timers.
       this.updateStatus("offline", nextAttempt);
       return;
     }
     this.updateStatus("reconnecting", nextAttempt);
-    const jitter = Math.random() * 0.3 + 0.85; // ±15%
-    const delay = Math.min(this.backoff * jitter, MAX_BACKOFF_MS);
-    this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS);
+    let delay: number;
+    if (this.drainingDelayRange) {
+      const { minMs, maxMs } = this.drainingDelayRange;
+      this.drainingDelayRange = null;
+      const span = Math.max(0, maxMs - minMs);
+      delay = minMs + Math.random() * span;
+    } else {
+      const jitter = Math.random() * 0.3 + 0.85;
+      delay = Math.min(this.backoff * jitter, MAX_BACKOFF_MS);
+      this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS);
+    }
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (this.closed || this.ws) return;
@@ -511,7 +409,6 @@ export class Connection {
     }
   }
 
-  /** Throttled per-reason, payload-free transport diagnostics. */
   private warnTransport(key: string, message: string): void {
     const now = Date.now();
     const previous = this.warnAt.get(key);
@@ -545,55 +442,46 @@ export class Connection {
     }
   }
 
-  /** Flush queued pre-join frames only once the server has confirmed the
-   * join with a welcome; stale frames expire except latest desired-state
-   * frames (`avatar`/`status`) which are replayed once. */
   private flushQueued(): void {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN || !this.joined) return;
-    const now = Date.now();
-    const pending = this.sendQueue.splice(0);
-    // Replay latest desired state first so it cannot trail a burst of chat
-    // frames; the bounded queue keeps the whole flush under the server budget.
-    const ordered = [
-      ...pending.filter((queued) => isIdempotentStateKind(queued.kind)),
-      ...pending.filter((queued) => !isIdempotentStateKind(queued.kind)),
-    ];
+    const ordered = this.preJoinQueue.drainOrdered(Date.now());
     for (let i = 0; i < ordered.length; i++) {
-      const queued = ordered[i]!;
-      if (!isIdempotentStateKind(queued.kind) && now - queued.queuedAt >= QUEUE_TTL_MS) {
-        continue;
-      }
-      if (!this.safeSend(ws, queued.text)) {
-        // Keep unsent frames for the next handshake if the socket is dying.
-        this.sendQueue.unshift(...ordered.slice(i));
+      if (!this.safeSend(ws, ordered[i]!.text)) {
+        this.preJoinQueue.restoreFront(ordered.slice(i));
         break;
       }
     }
   }
 
-  private dispatchText(text: string): void {
-    let f: ServerFrame;
-    try {
-      f = parseServerFrame(text);
-    } catch {
-      // Ephemeral pose batches degrade per-entry instead of dropping a
-      // whole tick when one alias/coordinate is malformed.
-      const poses = salvagePoseBatchFrame(text);
-      if (poses) this.deliverFrame({ v: 1, t: "pose-batch", poses });
-      else this.warnDecode("frame-parse");
-      // Other garbage/unknown-version frames never wedge the client.
+  private handleDecoded(ws: WebSocket, decoded: DecodedInbound): void {
+    if (decoded.kind === "ignore") return;
+    if (decoded.kind === "error") {
+      this.warnDecode(decoded.reason);
+      return;
+    }
+    const f = decoded.frame;
+    if (f.t === "hb") {
+      if (!f.pong && this.ws === ws && ws.readyState === WebSocket.OPEN) {
+        this.safeSend(ws, buildClientFrame("hb", { ts: f.ts, pong: true }));
+      }
+      return;
+    }
+    if (f.t === "draining") {
+      const minMs = Math.max(100, Math.min(30_000, f.reconnectMinMs || 500));
+      const maxMs = Math.max(minMs, Math.min(60_000, f.reconnectMaxMs || 5_000));
+      this.drainingDelayRange = { minMs, maxMs };
+      this.deliverFrame(f);
       return;
     }
     let welcomed = false;
-    // The join handshake completes only when the server welcomes us —
-    // socket open alone does not mean the room is live.
-    if (f.t === "welcome" && this.ws) {
+    if (f.t === "welcome" && this.ws === ws) {
       this.clearWelcomeTimer();
       this.joined = true;
       this.backoff = 1_000;
       this.serverSupportsDeflate =
         Array.isArray(f.capabilities) && f.capabilities.includes(WS_DEFLATE_CAPABILITY);
+      this.startHeartbeat(ws);
       this.updateStatus("live", 0);
       welcomed = true;
     }
@@ -623,10 +511,14 @@ export class Connection {
     if (this.closed || this.phase === "replaced") return;
     const ws = this.ws;
     if (ws && ws.readyState === WebSocket.OPEN && this.joined) {
+      // Urgent frames (move, hb, WebRTC signaling, media-state) bypass the
+      // async deflate sendChain so large compressed payloads never stall them.
+      if (isUrgentFrameKind(kind)) {
+        this.safeSend(ws, text);
+        return;
+      }
       const shouldCompress =
         this.serverSupportsDeflate &&
-        kind !== "join" &&
-        kind !== "move" &&
         text.length >= WS_DEFLATE_MIN_BYTES &&
         this.deflateSupport.compress;
       if (shouldCompress || this.sendChain) {
@@ -660,22 +552,7 @@ export class Connection {
       }
       this.safeSend(ws, text);
     } else if (!this.joined) {
-      // Queued until the welcome handshake completes; Connection.close clears
-      // this so an intentional sign-out cannot leak frames into a later login.
-      // Entries timestamp themselves so stale non-idempotent frames expire on
-      // flush (QUEUE_TTL_MS) rather than flooding the fresh session. Latest
-      // desired-state frames keep only their newest value and never expire.
-      const idempotentState = isIdempotentStateKind(kind);
-      if (idempotentState) {
-        this.sendQueue = this.sendQueue.filter((queued) => queued.kind !== kind);
-        if (this.sendQueue.length >= MAX_QUEUED_FRAMES) {
-          const evict = this.sendQueue.findIndex((queued) => !isIdempotentStateKind(queued.kind));
-          if (evict >= 0) this.sendQueue.splice(evict, 1);
-        }
-      }
-      if (this.sendQueue.length < MAX_QUEUED_FRAMES) {
-        this.sendQueue.push({ text, kind, queuedAt: Date.now() });
-      }
+      this.preJoinQueue.push(text, kind, Date.now());
     }
   }
 
@@ -687,44 +564,12 @@ export class Connection {
     force = false,
     seat?: string
   ): void {
-    // pre-join moves are dropped, not queued: the join frame carries the
-    // position, and a queued burst would be rate-limited by the server
-    // (30/s) while the local sim ran ahead — the reconnect rubber-band
     if (!this.joined) return;
-    const now = Date.now();
-    if (!force && now - this.lastMoveAt < MOVE_MIN_INTERVAL_MS) return;
-    // Under load a stutter frame's advance used to ride the next
-    // send, so one move could exceed the server's speed cap (400 × 1.2)
-    // and get rejected — the resync snapped the avatar back and the
-    // occupancy chips read stale. Clamp the SENT position to at most
-    // run speed × time since the last send; the local position
-    // (rendering) is unaffected and the settle move (force) sends the
-    // real position — its step is bounded by the same clamp, so it
-    // always passes.
-    let sx = x;
-    let sy = y;
-    const lx = this.lastSentX;
-    const ly = this.lastSentY;
-    if (!force && lx !== null && ly !== null) {
-      const dx = x - lx;
-      const dy = y - ly;
-      const d = Math.hypot(dx, dy);
-      const maxStep = MAX_MOVE_SPEED * ((now - this.lastMoveAt) / 1000);
-      if (d > maxStep) {
-        sx = lx + (dx / d) * maxStep;
-        sy = ly + (dy / d) * maxStep;
-      }
-    }
-    sx = roundCentipx(sx);
-    sy = roundCentipx(sy);
-    this.lastMoveAt = now;
-    this.lastSentX = sx;
-    this.lastSentY = sy;
-    // Seat is included only on explicit sit/stand frames (a missing
-    // field is treated by the server as standing for legacy clients).
+    const clamped = this.moveThrottle.sample(x, y, Date.now(), force);
+    if (!clamped) return;
     this.sendClient("move", {
-      x: sx,
-      y: sy,
+      x: clamped.x,
+      y: clamped.y,
       dir,
       run,
       ...(seat !== undefined ? { seat } : {}),
@@ -747,32 +592,26 @@ export class Connection {
     });
   }
 
-  /** Edit an own sent note (server broadcasts the edited copy). */
   sendChatEdit(id: string, text: string): void {
     this.sendClient("chat-edit", { id, text });
   }
 
-  /** Delete an own sent note (server broadcasts + purges retention). */
   sendChatDelete(id: string): void {
     this.sendClient("chat-delete", { id });
   }
 
-  /** Raise hand for / cancel / yield the listen-only stage. */
   sendStage(action: "raise" | "cancel" | "yield"): void {
     this.sendClient("stage", { action });
   }
 
-  /** Request-to-present / cancel / approve / deny a share request. */
   sendShareRequest(action: "request" | "cancel" | "approve" | "deny", target = ""): void {
     this.sendClient("share-request", { action, target });
   }
 
-  /** Toggle an allowed emoji reaction on a public note. */
   sendReaction(target: string, emoji: string, add: boolean): void {
     this.sendClient("reaction", { target, emoji, add });
   }
 
-  /** Search retained DM thread history. */
   sendChatSearch(
     channel: "everyone" | "region",
     query: string,
@@ -802,7 +641,6 @@ export class Connection {
     });
   }
 
-  /** Fan out one group DM to explicit durable handles in a thread. */
   sendWhisperGroup(
     targets: string[],
     text: string,
@@ -821,12 +659,10 @@ export class Connection {
     });
   }
 
-  /** Request the signed-in account's persisted DM inbox summary. */
   sendDmThreadsRequest(): void {
     this.sendClient("dm-threads", {});
   }
 
-  /** Request one bounded history page for a DM / Group DM thread. */
   sendDmHistoryRequest(
     threadKey: string,
     options: { beforeTs?: number; beforeSeq?: number; limit?: number } = {}
@@ -839,7 +675,6 @@ export class Connection {
     });
   }
 
-  /** Ephemeral throttled typing cue inside Here or a DM thread. */
   sendTyping(scope: "region" | "nearby" | "dm", typing: boolean, threadKey = ""): void {
     this.sendClient("typing", {
       scope,
@@ -848,7 +683,6 @@ export class Connection {
     });
   }
 
-  /** Request a bounded chat history page (Everyone or current Region). */
   sendHistoryRequest(
     channel: "everyone" | "region",
     options: { room?: string; beforeTs?: number; beforeSeq?: number; limit?: number } = {}
@@ -874,27 +708,22 @@ export class Connection {
     this.sendClient("release", { region });
   }
 
-  /** Lock/unlock a claimed pod (owner, or keeper unlock). */
   sendPodLock(region: string, locked: boolean): void {
     this.sendClient("pod-lock", { region, locked });
   }
 
-  /** Knock on a nearby locked pod. */
   sendKnock(region: string): void {
     this.sendClient("knock", { region });
   }
 
-  /** Owner admits/denies/revokes a guest by durable username. */
   sendPodGuest(region: string, target: string, admitted: boolean): void {
     this.sendClient("pod-guest", { region, target, admitted });
   }
 
-  /** Live-commit a room-relative decoration overlay for the owned Home pod. */
   sendPodDecorSet(region: string, expectedRev: number, decor: PodDecorDoc): void {
     this.sendClient("pod-decor-set", { region, expectedRev, decor });
   }
 
-  /** Owner resets their Home pod decoration overlay back to default. */
   sendPodDecorReset(region: string, expectedRev?: number): void {
     this.sendClient("pod-decor-reset", {
       region,
@@ -918,12 +747,10 @@ export class Connection {
     this.sendClient("bans", {});
   }
 
-  /** Keeper grants/revokes a durable co-moderator role. */
   sendRoleAction(action: "grant" | "revoke", target: string): void {
     this.sendClient("role", { action, target });
   }
 
-  /** Staff mute/timeout or host/staff room timeout moderation action. */
   sendModAction(
     action: "mute" | "unmute" | "timeout" | "untimeout" | "room_timeout" | "room_clear",
     target: string,
@@ -946,18 +773,14 @@ export class Connection {
     this.sendClient(kind, { target, sdp, candidate });
   }
 
-  /** Our mic/share state rides presence so peers see it. */
   sendMediaState(mic: boolean, share: boolean): void {
     this.sendClient("media-state", { mic, share });
   }
 
-  /** Publish own availability + short status text via presence. */
   sendStatus(status: PresenceStatus, text: string): void {
     this.sendClient("status", { status, text });
   }
 
-  /** Avatar customization: style + hue ride
-   * presence so peers render the new look. */
   sendAvatar(style: string, hue: string): void {
     this.sendClient("avatar", { style, hue });
   }
@@ -968,8 +791,10 @@ export class Connection {
     this.serverSupportsDeflate = false;
     this.decodeQueue = null;
     this.sendChain = null;
-    this.sendQueue = [];
+    this.drainingDelayRange = null;
+    this.preJoinQueue.clear();
     this.clearWelcomeTimer();
+    this.stopHeartbeat();
     this.unbindNetworkEvents();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);

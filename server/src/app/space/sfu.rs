@@ -121,19 +121,52 @@ impl SpaceInner {
             }
         }
 
-        // 2) Mint/refresh desired grants. Any material change (scope/room,
-        //    canPublish, or near expiry) immediately revokes the old identity
-        //    and sends a fresh `SfuGrant` (new identity avoids duplicate races).
+        // 2) Mint/refresh desired grants. Permission-only changes update
+        //    LiveKit in place via `UpdateParticipant` when `SfuControl` is
+        //    installed so mutes/stage changes do not rotate identity or drop
+        //    active calls; scope changes and expiry still rotate cleanly.
         let refresh_margin = sfu::sfu_refresh_margin(cfg.ttl_seconds);
         for (id, (scope_id, room, can_publish)) in desired {
+            let mut update_in_place: Option<crate::app::ports::SfuPermissionUpdate> = None;
             let needs_new = match self.sfu_grants.get(&id) {
                 Some(state) => {
-                    state.scope_id != scope_id
-                        || state.can_publish != can_publish
+                    if state.scope_id != scope_id
                         || state.expires_at.saturating_sub(wall_now) <= refresh_margin
+                    {
+                        true
+                    } else if state.can_publish != can_publish {
+                        if self.has_sfu_control {
+                            update_in_place = Some(crate::app::ports::SfuPermissionUpdate {
+                                room: state.room.clone(),
+                                identity: state.identity.clone(),
+                                can_publish,
+                                can_subscribe: true,
+                                can_publish_sources: if can_publish {
+                                    sfu::SFU_PUBLISH_SOURCES
+                                        .iter()
+                                        .map(|s| (*s).to_string())
+                                        .collect()
+                                } else {
+                                    Vec::new()
+                                },
+                            });
+                            false
+                        } else {
+                            true
+                        }
+                    } else {
+                        false
+                    }
                 }
                 None => true,
             };
+            if let Some(update) = update_in_place {
+                if let Some(state) = self.sfu_grants.get_mut(&id) {
+                    state.can_publish = can_publish;
+                }
+                self.pending_sfu_updates.push(update);
+                continue;
+            }
             if !needs_new {
                 continue;
             }
@@ -205,18 +238,44 @@ impl SpaceHandle {
         *self.sfu_revoker.lock().unwrap() = Some(revoker);
     }
 
-    /// Hand queued Room Service revocations to the injected adapter outside
-    /// the actor lock; no-op when SFU is unconfigured/disabled.
-    pub(super) fn spawn_sfu_revokes(&self, cfg: Option<SfuConfig>, revokes: Vec<(String, String)>) {
-        if revokes.is_empty() {
+    /// Install the bounded async Room Service control worker (enables in-place
+    /// `UpdateParticipant` without identity rotation).
+    pub fn set_sfu_control(&self, control: Arc<dyn crate::app::ports::SfuControl>) {
+        *self.sfu_control.lock().unwrap() = Some(control);
+        self.inner.lock().unwrap().has_sfu_control = true;
+    }
+
+    /// Hand queued Room Service operations to the installed adapter outside the
+    /// actor lock; no-op when SFU is unconfigured/disabled.
+    pub(super) fn spawn_sfu_ops(
+        &self,
+        cfg: Option<SfuConfig>,
+        revokes: Vec<(String, String)>,
+        updates: Vec<crate::app::ports::SfuPermissionUpdate>,
+    ) {
+        if revokes.is_empty() && updates.is_empty() {
             return;
         }
-        let Some(cfg) = cfg else {
+        if cfg.is_none() {
             return;
-        };
-        let revoker = self.sfu_revoker.lock().unwrap().clone();
-        if let Some(revoker) = revoker {
-            revoker(cfg, revokes);
+        }
+        let control = self.sfu_control.lock().unwrap().clone();
+        if let Some(control) = control {
+            for (room, identity) in revokes {
+                Metrics::bump(&self.metrics, &MetricsKey::SfuControlOps);
+                control.enqueue(crate::app::ports::SfuControlOp::Remove { room, identity });
+            }
+            for update in updates {
+                Metrics::bump(&self.metrics, &MetricsKey::SfuControlOps);
+                control.enqueue(crate::app::ports::SfuControlOp::Update(update));
+            }
+            return;
+        }
+        if let Some(cfg) = cfg {
+            let revoker = self.sfu_revoker.lock().unwrap().clone();
+            if let Some(revoker) = revoker {
+                revoker(cfg, revokes);
+            }
         }
     }
 }

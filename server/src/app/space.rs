@@ -90,6 +90,7 @@ impl JoinClaimError {
 pub struct JoinCapabilities {
     pub pose_batch: bool,
     pub pose_bin: bool,
+    pub roster_snapshot: bool,
 }
 
 // World constants.
@@ -215,6 +216,8 @@ struct Participant {
     supports_pose_batch: bool,
     /// Client advertised binary batched walking poses (`pose-bin`).
     supports_pose_bin: bool,
+    /// Client advertised chunked `roster-snapshot` delivery.
+    supports_roster_snapshot: bool,
     /// Guest-pass Region geofence (none = whole office).
     allowed_regions: Option<HashSet<String>>,
     x: f64,
@@ -394,6 +397,8 @@ impl Participant {
 }
 
 struct SpaceInner {
+    space_id: crate::app::ports::SpaceId,
+    event_bus: Arc<dyn crate::app::ports::EventBus>,
     world: world::ActiveWorld,
     pepper: String,
     participants: HashMap<String, Participant>,
@@ -424,8 +429,8 @@ struct SpaceInner {
     /// Region id; wiped immediately when the room transitions to 0 occupants,
     /// on pod lock, and on restart.
     region_sessions: HashMap<String, VecDeque<RegionSessionNote>>,
-    /// Bounded RAM-only images for occupied Region / Nearby sessions.
-    ephemeral_attachments: chat::EphemeralAttachmentStore,
+    /// Bounded RAM-only images for occupied Region / Nearby sessions (shared outside lock).
+    ephemeral_attachments: crate::app::ephemeral_store::EphemeralAttachmentStore,
     /// Listen-only stage state per large-room Region: ordered speakers
     /// (≤STAGE_SPEAKERS), FIFO speaker queue (≤STAGE_QUEUE_MAX) and the set of
     /// speakers that voluntarily yielded this stage episode.
@@ -447,15 +452,20 @@ struct SpaceInner {
     next_sfu_refresh_at: i64,
     /// Set when non-scope state (e.g. expired timeout) requires SFU reconciliation.
     sfu_dirty: bool,
-    /// Pending LiveKit Room Service revocations (drained outside lock).
+    /// Pending LiveKit Room Service operations (drained outside lock).
     pending_sfu_revokes: Vec<(String, String)>,
+    pending_sfu_updates: Vec<crate::app::ports::SfuPermissionUpdate>,
+    /// True when an external `SfuControl` worker is installed (enables in-place UpdateParticipant).
+    has_sfu_control: bool,
+    /// Queued room chat-history purges flushed off the actor lock.
+    pending_history_purges: Vec<String>,
     bans: HashMap<String, BanRow>, // username → row (display name at ban time)
     /// RAM-only last accepted map coordinate per durable username; survives
     /// sign-out/re-login while the server runs, clears on restart (so a fresh
     /// server spawns everyone at the map spawn again).
     last_positions: HashMap<String, (f64, f64)>,
-    /// RAM-only offline direct messages addressed by durable username.
-    offline_whispers: whispers::WhisperInbox,
+    /// Bounded TTL offline direct-message inbox (RAM default, Redis list when configured).
+    offline_whispers: Arc<dyn crate::app::ports::WhisperInboxStore>,
     /// Account store handle for validating offline whisper recipients.
     db: Db,
     pending_offers: HashSet<(String, String)>, // (sender, target) at offer time
@@ -488,6 +498,7 @@ struct SpaceInner {
 impl SpaceInner {
     #[allow(clippy::too_many_arguments)]
     fn new(
+        space_id: crate::app::ports::SpaceId,
         map: Arc<MapDoc>,
         fixtures_json: Option<&str>,
         cfg: &Config,
@@ -496,6 +507,10 @@ impl SpaceInner {
         metrics: Arc<Metrics>,
         db: Db,
         outboxes: Arc<RwLock<HashMap<String, SessionOutbox>>>,
+        ephemeral_attachments: crate::app::ephemeral_store::EphemeralAttachmentStore,
+        offline_whispers: Arc<dyn crate::app::ports::WhisperInboxStore>,
+        event_bus: Arc<dyn crate::app::ports::EventBus>,
+        sfu_cfg: Option<crate::sfu::SfuConfig>,
     ) -> Self {
         let pepper = cfg.session_secret.clone();
         let max_participants = cfg.limits.max_participants;
@@ -521,6 +536,8 @@ impl SpaceInner {
         };
         let world = world::ActiveWorld::new(map, fixtures_json.or(db_fixtures.as_deref()));
         let mut inner = SpaceInner {
+            space_id,
+            event_bus,
             world,
             max_participants,
             outboxes,
@@ -542,7 +559,7 @@ impl SpaceInner {
             live_notes: HashMap::new(),
             live_note_order: VecDeque::new(),
             region_sessions: HashMap::new(),
-            ephemeral_attachments: chat::EphemeralAttachmentStore::default(),
+            ephemeral_attachments,
             stage_speakers: HashMap::new(),
             stage_queue: HashMap::new(),
             stage_yielded: HashMap::new(),
@@ -550,14 +567,17 @@ impl SpaceInner {
             share_grants: HashMap::new(),
             moderators: curator_set,
             restrictions: HashMap::new(),
-            sfu: crate::sfu::SfuConfig::from_env(),
+            sfu: sfu_cfg,
             sfu_grants: HashMap::new(),
             next_sfu_refresh_at: i64::MAX,
             sfu_dirty: false,
             pending_sfu_revokes: Vec::new(),
+            pending_sfu_updates: Vec::new(),
+            has_sfu_control: false,
+            pending_history_purges: Vec::new(),
             bans: ban_map,
             last_positions: HashMap::new(),
-            offline_whispers: whispers::WhisperInbox::new(),
+            offline_whispers,
             db,
             pending_offers: HashSet::new(),
             metrics,
@@ -728,6 +748,7 @@ impl SpaceInner {
                 // so a pose-bin-only client keeps legacy presence instead of
                 // receiving an unnegotiated frame shape.
                 supports_pose_bin: caps.pose_bin && caps.pose_batch,
+                supports_roster_snapshot: caps.roster_snapshot,
                 allowed_regions: guest_regions,
                 x,
                 y,
@@ -1267,9 +1288,12 @@ fn broadcast_gone(g: &mut SpaceInner, id: &str) {
 // Thread-safe handle facade, persistence scheduling, and deterministic step seam.
 
 pub struct SpaceHandle {
+    pub space_id: crate::app::ports::SpaceId,
     inner: Arc<Mutex<SpaceInner>>,
     outboxes: Arc<RwLock<HashMap<String, SessionOutbox>>>,
     snapshot: Arc<RwLock<Arc<SpaceSnapshot>>>,
+    ephemeral_store: crate::app::ephemeral_store::EphemeralAttachmentStore,
+    event_bus: Arc<dyn crate::app::ports::EventBus>,
     pub cfg: Arc<Config>,
     pub sessions: Store,
     pub metrics: Arc<Metrics>,
@@ -1278,6 +1302,8 @@ pub struct SpaceHandle {
     ws_registry: attach::WsRegistry,
     /// Injected Room Service revocation adapter (infra hook; None in bare tests).
     sfu_revoker: Arc<Mutex<Option<crate::sfu::SfuRevoker>>>,
+    /// Injected async Room Service worker supporting in-place permission updates.
+    sfu_control: Arc<Mutex<Option<Arc<dyn crate::app::ports::SfuControl>>>>,
 }
 
 impl SpaceHandle {
@@ -1312,9 +1338,49 @@ impl SpaceHandle {
         bans: Vec<BanRow>,
         db: Db,
     ) -> Self {
+        Self::with_services(
+            crate::app::ports::SpaceId::default(),
+            cfg,
+            map,
+            fixtures_json,
+            sessions,
+            claims,
+            bans,
+            db,
+            crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
+            Arc::new(crate::app::whisper_store::InMemoryWhisperInbox::new()),
+            Arc::new(crate::app::event_bus::LocalEventBus::default()),
+            crate::sfu::SfuConfig::from_env(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_services(
+        space_id: crate::app::ports::SpaceId,
+        cfg: Arc<Config>,
+        map: Arc<MapDoc>,
+        fixtures_json: Option<&str>,
+        sessions: Store,
+        claims: Vec<ClaimRow>,
+        bans: Vec<BanRow>,
+        db: Db,
+        ephemeral_store: crate::app::ephemeral_store::EphemeralAttachmentStore,
+        whisper_inbox: Arc<dyn crate::app::ports::WhisperInboxStore>,
+        event_bus: Arc<dyn crate::app::ports::EventBus>,
+        sfu_cfg: Option<crate::sfu::SfuConfig>,
+    ) -> Self {
         let shared = Arc::new(Metrics::default());
         let outboxes = Arc::new(RwLock::new(HashMap::new()));
+        let initial_claims: HashMap<String, ClaimRow> = claims
+            .iter()
+            .map(|r| (r.region_id.clone(), r.clone()))
+            .collect();
+        let initial_bans: HashMap<String, BanRow> = bans
+            .iter()
+            .map(|r| (r.username.clone(), r.clone()))
+            .collect();
         let inner = SpaceInner::new(
+            space_id.clone(),
             map,
             fixtures_json,
             &cfg,
@@ -1323,25 +1389,37 @@ impl SpaceHandle {
             shared.clone(),
             db.clone(),
             outboxes.clone(),
+            ephemeral_store.clone(),
+            whisper_inbox,
+            event_bus.clone(),
+            sfu_cfg,
         );
         let initial_snapshot = Arc::new(build_snapshot(&inner));
         SpaceHandle {
+            space_id,
             inner: Arc::new(Mutex::new(inner)),
             outboxes,
             snapshot: Arc::new(RwLock::new(initial_snapshot)),
+            ephemeral_store,
+            event_bus,
             cfg,
             sessions,
             metrics: shared,
             base: std::time::Instant::now(),
-            persistence: persist::SpacePersistence::new(db),
+            persistence: persist::SpacePersistence::with_baseline(db, initial_claims, initial_bans),
             ws_registry: attach::WsRegistry::default(),
             sfu_revoker: Arc::new(Mutex::new(None)),
+            sfu_control: Arc::new(Mutex::new(None)),
         }
+    }
+
+    pub fn event_bus(&self) -> Arc<dyn crate::app::ports::EventBus> {
+        self.event_bus.clone()
     }
 
     /// Unified post-lock commit for every `SpaceHandle` mutation: publishes the
     /// read snapshot when forced or dirty, schedules off-lock DB writes, wakes
-    /// pending outboxes, revokes banned sessions, and dispatches SFU revocations.
+    /// pending outboxes, revokes banned sessions, and dispatches SFU control ops.
     fn commit(
         &self,
         mut g: std::sync::MutexGuard<'_, SpaceInner>,
@@ -1351,6 +1429,7 @@ impl SpaceHandle {
         let revokes = std::mem::take(&mut g.pending_session_revokes);
         let sfu_cfg = g.sfu.clone();
         let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
+        let sfu_updates = std::mem::take(&mut g.pending_sfu_updates);
         if force_snapshot || g.snapshot_dirty {
             self.publish_snapshot(&mut g);
         }
@@ -1361,8 +1440,10 @@ impl SpaceHandle {
         notify_outboxes(to_notify);
         for username in revokes {
             self.sessions.revoke_all(&username);
+            self.event_bus
+                .publish(crate::app::ports::SpaceEvent::UserSessionsRevoked { username });
         }
-        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+        self.spawn_sfu_ops(sfu_cfg, sfu_revokes, sfu_updates);
     }
 
     /// Reserve one per-session WebSocket slot (enforced before the WS upgrade).
@@ -1708,8 +1789,40 @@ impl SpaceHandle {
             // moves straight to the RAM-restored position (like resync).
             let self_snap = presence_payload(p, &session.id, self_muted, self_timed_out);
             p.frame_with_priority(FrameKind::Presence, &self_snap, OutPriority::Protected);
-            for other in &others {
-                p.frame(FrameKind::Presence, other);
+            if p.supports_roster_snapshot {
+                let chunk_size = protocol::ROSTER_SNAPSHOT_CHUNK_SIZE.max(1);
+                let total_chunks = others.len().div_ceil(chunk_size).max(1) as u32;
+                if others.is_empty() {
+                    p.frame_with_priority(
+                        FrameKind::RosterSnapshot,
+                        &protocol::RosterSnapshotPayload {
+                            seq: now,
+                            chunk: 0,
+                            total_chunks: 1,
+                            complete: true,
+                            peers: Vec::new(),
+                        },
+                        OutPriority::Protected,
+                    );
+                } else {
+                    for (idx, slice) in others.chunks(chunk_size).enumerate() {
+                        p.frame_with_priority(
+                            FrameKind::RosterSnapshot,
+                            &protocol::RosterSnapshotPayload {
+                                seq: now,
+                                chunk: idx as u32,
+                                total_chunks,
+                                complete: idx + 1 == total_chunks as usize,
+                                peers: slice.to_vec(),
+                            },
+                            OutPriority::Protected,
+                        );
+                    }
+                }
+            } else {
+                for other in &others {
+                    p.frame(FrameKind::Presence, other);
+                }
             }
             p.dirty = true;
             p.outbox.clone()
@@ -1984,25 +2097,30 @@ fn now_ms(base: &std::time::Instant) -> u64 {
 
 fn build_snapshot(g: &SpaceInner) -> SpaceSnapshot {
     let mut occupancy: HashMap<String, usize> = HashMap::new();
+    let mut user_regions: HashMap<String, String> = HashMap::new();
     for p in g.participants.values() {
         if let Some(rg) = g.world.region_of(p.x, p.y) {
             *occupancy.entry(rg.id.clone()).or_insert(0) += 1;
+            user_regions.insert(p.username.clone(), rg.id.clone());
         }
     }
     SpaceSnapshot {
         map: g.world.map_doc(),
         known_desks: g.world.known_desks(),
         occupancy,
+        user_regions,
         banned: g.bans.keys().cloned().collect(),
         online_usernames: g.by_username.keys().cloned().collect(),
         moderators: g.moderators.iter().cloned().collect(),
     }
 }
 
+#[allow(dead_code)]
 fn snapshot_claims(g: &SpaceInner) -> Vec<ClaimRow> {
     g.claims.values().cloned().collect()
 }
 
+#[allow(dead_code)]
 fn snapshot_bans(g: &SpaceInner) -> Vec<BanRow> {
     g.bans.values().cloned().collect()
 }

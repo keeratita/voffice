@@ -1,12 +1,15 @@
-//! Chat image attachments:
-//! `POST /attachments` accepts raw image bytes (no multipart) from a signed-in
+//! Chat image attachments backed by the pluggable async [`BlobStore`] port:
+//! - `POST /attachments` accepts raw image bytes (no multipart) from a signed-in
 //!   session, sniffs PNG/JPEG/WebP magic + dimensions server-side, rejects
-//!   anything over 1 MiB or 4096px, and stores bounded bytes in SQLite.
-//! `GET /attachments/{id}` serves an uploaded image to any signed-in session
-//!   with nosniff + lockdown headers (immutable private cache).
-//!
-//! Chat messages reference an attachment id via the `chat` wire field; the
-//! server validates ownership/binding before broadcasting or persisting.
+//!   anything over 1 MiB or 4096px, and stores content-addressed bytes via the
+//!   configured blob store (`DATA_DIR/attachments/<sha256>` by default, or
+//!   S3-compatible object storage) with metadata and atomic quotas in SQL.
+//! - `POST /attachments/presign` & `POST /attachments/{id}/commit` provide a
+//!   two-step direct-to-cloud upload flow when an S3-compatible `BlobStore` is
+//!   configured (verifying magic bytes and dimensions before marking `ready`).
+//! - `GET /attachments/{id}` serves an uploaded image to authorized sessions
+//!   (uploader pre-bind or DM-thread member, zero staff override) using async
+//!   reads for local disk or short-lived presigned GET redirects for cloud.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,11 +18,15 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use serde::Deserialize;
 use serde_json::json;
 
 use crate::auth::{session_from_headers, AppState};
 use crate::db::{ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_EDGE, ATTACHMENT_MAX_PIXELS};
 use crate::messages::*;
+
+const PRESIGN_UPLOAD_TTL_SECS: u64 = 300;
+const PRESIGN_DOWNLOAD_TTL_SECS: u64 = 120;
 
 fn epoch_ms() -> i64 {
     SystemTime::now()
@@ -30,7 +37,7 @@ fn epoch_ms() -> i64 {
 
 /// Return `(mime, width, height)` for a supported image, deriving the type from
 /// the bytes (never trusting request headers) and bounding dimensions.
-fn sniff_image(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
+pub fn sniff_image(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
     let (mime, w, h) = if bytes.len() >= 24
         && bytes[..8] == [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
         && &bytes[12..16] == b"IHDR"
@@ -63,7 +70,7 @@ fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let n = bytes.len();
     while i + 3 < n {
         if bytes[i] != 0xff {
-            return None; // corrupt marker stream
+            return None;
         }
         while i < n && bytes[i] == 0xff {
             i += 1;
@@ -72,7 +79,7 @@ fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
         i += 1;
         match marker {
             0xd8 => continue,
-            0xd9 => return None, // EOI before SOF
+            0xd9 => return None,
             0x01 | 0xd0..=0xd7 => continue,
             _ => {}
         }
@@ -93,7 +100,7 @@ fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
             return Some((w, h));
         }
         if marker == 0xda {
-            return None; // scan data began without a frame header
+            return None;
         }
         i += seg_len;
     }
@@ -129,6 +136,264 @@ fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
             Some((w, h))
         }
         _ => None,
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PresignRequest {
+    pub mime: String,
+    pub size: usize,
+}
+
+/// Mint a direct-to-cloud presigned PUT URL when S3-compatible storage is
+/// configured. Returns `501` on local-disk deployments so callers fall back to
+/// `POST /attachments`.
+pub async fn presign_attachment(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<PresignRequest>,
+) -> Response {
+    let Some(session) = session_from_headers(&state, &headers) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": ERR_AUTH_REQUIRED })),
+        )
+            .into_response();
+    };
+    if session.is_guest() {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "error": ERR_FORBIDDEN,
+                "message": MSG_FORBIDDEN_GUEST_ATTACHMENT
+            })),
+        )
+            .into_response();
+    }
+    if !state.blobs.supports_presign() {
+        return (
+            StatusCode::NOT_IMPLEMENTED,
+            Json(json!({ "error": ERR_UNAVAILABLE, "backend": state.blobs.backend_name() })),
+        )
+            .into_response();
+    }
+    if !state
+        .login_limiter
+        .allow(&format!("upload:{}", session.username))
+    {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": ERR_RATE_LIMITED })),
+        )
+            .into_response();
+    }
+    if !matches!(req.mime.as_str(), "image/png" | "image/jpeg" | "image/webp")
+        || req.size == 0
+        || req.size > ATTACHMENT_MAX_BYTES
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error": ERR_ATTACHMENT_INVALID,
+                "message": MSG_ATTACHMENT_INVALID_UNSUPPORTED
+            })),
+        )
+            .into_response();
+    }
+    let key = format!(
+        "{}/pending/{}",
+        state.space_id.as_str(),
+        crate::session::new_id()
+    );
+    let presigned = match state
+        .blobs
+        .presign_put(&key, &req.mime, req.size, PRESIGN_UPLOAD_TTL_SECS)
+        .await
+    {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::error!(err = %e, "blob presign_put failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": ERR_UNAVAILABLE })),
+            )
+                .into_response();
+        }
+    };
+    match state.accounts.db().reserve_cloud_attachment(
+        state.space_id.as_str(),
+        &session.username,
+        &req.mime,
+        &key,
+        req.size as i64,
+        epoch_ms(),
+    ) {
+        Ok(Some(id)) => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": true,
+                "id": id,
+                "uploadUrl": presigned.url,
+                "method": presigned.method,
+                "expiresAt": presigned.expires_at,
+                "contentType": presigned.content_type,
+                "maxBytes": presigned.max_bytes,
+            })),
+        )
+            .into_response(),
+        Ok(None) => (
+            StatusCode::INSUFFICIENT_STORAGE,
+            Json(json!({
+                "error": ERR_ATTACHMENT_STORAGE_FULL,
+                "message": MSG_ATTACHMENT_STORAGE_FULL_PERSISTENT
+            })),
+        )
+            .into_response(),
+        Err(e) => {
+            tracing::error!(err = %e, "reserve cloud attachment failed");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": ERR_UNAVAILABLE })),
+            )
+                .into_response()
+        }
+    }
+}
+
+/// Verify an uploaded cloud object's size, magic bytes, and dimensions before
+/// transitioning the reservation from `pending` to `ready`.
+pub async fn commit_attachment(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    let Some(session) = session_from_headers(&state, &headers) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": ERR_AUTH_REQUIRED })),
+        )
+            .into_response();
+    };
+    let db = state.accounts.db();
+    let loc = match db.get_attachment_location(&id) {
+        Ok(Some(l)) => l,
+        Ok(None) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": ERR_ATTACHMENT_NOT_FOUND })),
+            )
+                .into_response()
+        }
+        Err(e) => {
+            tracing::error!(err = %e, "commit attachment lookup failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": ERR_UNAVAILABLE })),
+            )
+                .into_response();
+        }
+    };
+    if loc.owner_username != session.username || loc.upload_status != "pending" {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": ERR_FORBIDDEN })),
+        )
+            .into_response();
+    }
+    let meta = match state.blobs.head(&loc.storage_key).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(
+                json!({ "error": ERR_ATTACHMENT_INVALID, "message": MSG_ATTACHMENT_INVALID_EMPTY }),
+            ),
+        )
+            .into_response(),
+        Err(e) => {
+            tracing::error!(err = %e, "blob head failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": ERR_UNAVAILABLE })),
+            )
+                .into_response();
+        }
+    };
+    if meta.size == 0 || meta.size > ATTACHMENT_MAX_BYTES as u64 {
+        let _ = state.blobs.delete(&loc.storage_key).await;
+        let _ = db.delete_attachment_row(state.space_id.as_str(), &id, epoch_ms());
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(json!({
+                "error": ERR_ATTACHMENT_TOO_LARGE,
+                "message": MSG_ATTACHMENT_TOO_LARGE_LIMIT
+            })),
+        )
+            .into_response();
+    }
+    // Inspect object header bytes (64 KiB covers PNG IHDR, WebP VP8/L/X, and standard JPEG SOF).
+    let prefix = match state.blobs.get_prefix(&loc.storage_key, 65_536).await {
+        Ok(Some(bytes)) => bytes,
+        _ => {
+            let _ = state.blobs.delete(&loc.storage_key).await;
+            let _ = db.delete_attachment_row(state.space_id.as_str(), &id, epoch_ms());
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({
+                    "error": ERR_ATTACHMENT_INVALID,
+                    "message": MSG_ATTACHMENT_INVALID_UNSUPPORTED
+                })),
+            )
+                .into_response();
+        }
+    };
+    let Some((mime, width, height)) = sniff_image(&prefix) else {
+        let _ = state.blobs.delete(&loc.storage_key).await;
+        let _ = db.delete_attachment_row(state.space_id.as_str(), &id, epoch_ms());
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error": ERR_ATTACHMENT_INVALID,
+                "message": MSG_ATTACHMENT_INVALID_UNSUPPORTED
+            })),
+        )
+            .into_response();
+    };
+    match db.mark_attachment_ready(
+        state.space_id.as_str(),
+        &id,
+        crate::db::ReadyAttachment {
+            mime,
+            width,
+            height,
+            actual_size: meta.size as i64,
+            now_ms: epoch_ms(),
+        },
+    ) {
+        Ok(Some(ready)) => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": true,
+                "id": ready.id,
+                "mime": ready.mime,
+                "width": ready.width,
+                "height": ready.height,
+                "size": ready.size,
+            })),
+        )
+            .into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": ERR_ATTACHMENT_NOT_FOUND })),
+        )
+            .into_response(),
+        Err(e) => {
+            tracing::error!(err = %e, "mark attachment ready failed");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": ERR_UNAVAILABLE })),
+            )
+                .into_response()
+        }
     }
 }
 
@@ -270,8 +535,8 @@ pub async fn upload_attachment(
 }
 
 /// Authenticated image fetch: enforces strict uploader/DM-member ACLs (zero
-/// staff override) for SQLite images and live scope/room checks for ephemeral
-/// `Here` images.
+/// staff override). Uses async `BlobStore` reads for local disk and short-TTL
+/// presigned GET redirects for cloud storage backends.
 pub async fn get_attachment(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
@@ -304,7 +569,6 @@ pub async fn get_attachment(
             }
         }
         Ok(None) => {
-            // Check RAM-only ephemeral `Here` image store before returning 404.
             return match state.space.get_ephemeral_attachment(&id, &session.username) {
                 Ok(Some(stored)) => attachment_response(stored),
                 Err(_) => (
@@ -328,22 +592,97 @@ pub async fn get_attachment(
                 .into_response();
         }
     }
-    match db.get_attachment(&id) {
-        Ok(Some(stored)) => attachment_response(stored),
-        Ok(None) => (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": ERR_ATTACHMENT_NOT_FOUND })),
-        )
-            .into_response(),
-        Err(e) => {
-            tracing::error!(err = %e, "attachment load failed");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "error": ERR_UNAVAILABLE })),
+    let loc = match db.get_attachment_location(&id) {
+        Ok(Some(loc)) => loc,
+        Ok(None) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": ERR_ATTACHMENT_NOT_FOUND })),
             )
                 .into_response()
         }
+        Err(e) => {
+            tracing::error!(err = %e, "attachment location lookup failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": ERR_UNAVAILABLE })),
+            )
+                .into_response();
+        }
+    };
+    if loc.upload_status != "ready" {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": ERR_ATTACHMENT_NOT_FOUND })),
+        )
+            .into_response();
     }
+    if loc.storage_backend == "s3" && state.blobs.supports_presign() {
+        return match state
+            .blobs
+            .presign_get(&loc.storage_key, &loc.meta.mime, PRESIGN_DOWNLOAD_TTL_SECS)
+            .await
+        {
+            Ok(signed) => (
+                StatusCode::FOUND,
+                [
+                    (
+                        axum::http::header::LOCATION,
+                        HeaderValue::from_str(&signed.url).unwrap_or(HeaderValue::from_static("/")),
+                    ),
+                    (
+                        axum::http::header::CACHE_CONTROL,
+                        HeaderValue::from_static("private, no-store"),
+                    ),
+                ],
+                Bytes::new(),
+            )
+                .into_response(),
+            Err(e) => {
+                tracing::error!(err = %e, "blob presign_get failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": ERR_UNAVAILABLE })),
+                )
+                    .into_response()
+            }
+        };
+    }
+    let key = if !loc.sha256.is_empty() {
+        loc.sha256
+    } else {
+        loc.storage_key
+    };
+    if !key.is_empty() {
+        match state.blobs.get(&key).await {
+            Ok(Some(bytes)) => {
+                return attachment_response(crate::db::StoredAttachment {
+                    meta: loc.meta,
+                    bytes,
+                })
+            }
+            Ok(None) if loc.legacy_bytes.is_empty() => {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "error": ERR_ATTACHMENT_NOT_FOUND })),
+                )
+                    .into_response()
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tracing::error!(err = %e, "async blob load failed");
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": ERR_UNAVAILABLE })),
+                )
+                    .into_response();
+            }
+        }
+    }
+    attachment_response(crate::db::StoredAttachment {
+        meta: loc.meta,
+        bytes: loc.legacy_bytes,
+    })
 }
 
 fn attachment_response(stored: crate::db::StoredAttachment) -> Response {
@@ -404,14 +743,13 @@ mod tests {
     #[test]
     fn sniffs_jpeg_sof_dimensions() {
         let mut b = vec![0xff, 0xd8];
-        b.extend_from_slice(&[0xff, 0xe0]); // APP0
+        b.extend_from_slice(&[0xff, 0xe0]);
         b.extend_from_slice(&[0, 4, 0, 0]);
         b.extend_from_slice(&[0xff, 0xc0, 0, 11, 8]);
         b.extend_from_slice(&480u16.to_be_bytes());
         b.extend_from_slice(&640u16.to_be_bytes());
         b.extend_from_slice(&[3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
         assert_eq!(sniff_image(&b), Some(("image/jpeg", 640, 480)));
-        // Truncated marker length is rejected.
         assert_eq!(sniff_image(&b[..8]), None);
     }
 
@@ -421,8 +759,8 @@ mod tests {
         vp8x[..4].copy_from_slice(b"RIFF");
         vp8x[8..12].copy_from_slice(b"WEBP");
         vp8x[12..16].copy_from_slice(b"VP8X");
-        vp8x[24..27].copy_from_slice(&[0x7f, 0x02, 0x00]); // 640-1
-        vp8x[27..30].copy_from_slice(&[0xdf, 0x01, 0x00]); // 480-1
+        vp8x[24..27].copy_from_slice(&[0x7f, 0x02, 0x00]);
+        vp8x[27..30].copy_from_slice(&[0xdf, 0x01, 0x00]);
         assert_eq!(sniff_image(&vp8x), Some(("image/webp", 640, 480)));
 
         let mut vp8l = vec![0u8; 25];

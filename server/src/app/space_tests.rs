@@ -851,6 +851,7 @@ fn space_sends_pose_bin_and_deflated_frames_only_to_capable_peers() {
     let caps = JoinCapabilities {
         pose_batch: true,
         pose_bin: true,
+        roster_snapshot: false,
     };
     h.join_at_with_caps(&a, 100, 300.0, 300.0, caps).unwrap();
     h.join_at_with_caps(&b, 100, 320.0, 300.0, caps).unwrap();
@@ -1514,4 +1515,126 @@ async fn flush_persists_queued_pod_decor_and_reload_respects_decor_and_sfu_revok
             .any(|(r, id)| r == "room-old" && id == "alice-old"),
         "reload dispatches SFU revocations through the adapter"
     );
+}
+
+#[test]
+fn outbox_coalesces_stale_poses_per_uid_into_single_latest_batch() {
+    let h = test_handle();
+    h.join_at(&session(), 100, 1250.0, 520.0).unwrap();
+    participant_with_empty_outbox(&h);
+    {
+        let g = h.inner.lock().unwrap();
+        let p = g.participants.get("p1").unwrap();
+        for step in 0..5 {
+            p.outbox.enqueue_pose(
+                crate::protocol::PoseDeltaPayload {
+                    u: 42,
+                    x: 100.0 + step as f64,
+                    y: 200.0,
+                    d: 1,
+                    r: true,
+                },
+                true,
+            );
+        }
+        p.outbox.enqueue_pose(
+            crate::protocol::PoseDeltaPayload {
+                u: 99,
+                x: 300.0,
+                y: 400.0,
+                d: -1,
+                r: false,
+            },
+            true,
+        );
+    }
+    assert_eq!(
+        h.metrics
+            .outbox_poses_coalesced
+            .load(std::sync::atomic::Ordering::Relaxed),
+        4
+    );
+    let drained = h.drain("p1").unwrap();
+    assert_eq!(drained.len(), 1, "all coalesced poses pack into one batch");
+    let OutEvent::Binary(bytes) = &drained[0] else {
+        panic!("expected binary pose batch");
+    };
+    let decoded = crate::protocol::decode_pose_batch_bin(bytes).expect("valid pose-bin");
+    assert_eq!(decoded.len(), 2);
+    let p42 = decoded.iter().find(|p| p.u == 42).unwrap();
+    assert_eq!(p42.x, 104.0);
+}
+
+#[test]
+fn roster_snapshot_join_breaks_legacy_per_frame_ceiling() {
+    let mut cfg = (*test_handle().cfg).clone();
+    cfg.limits.max_participants = 300;
+    let h = {
+        let map = Arc::new(crate::map::MapDoc::load(&cfg.map_file).unwrap());
+        let db = crate::db::Db::open(&cfg.data_dir).unwrap();
+        let sessions = Store::from_db(db.clone());
+        Arc::new(SpaceHandle::with_db(
+            Arc::new(cfg),
+            map,
+            sessions,
+            vec![],
+            vec![],
+            db,
+        ))
+    };
+    let now = std::time::SystemTime::now();
+    let mk = |i: usize| Session {
+        id: format!("p_{i}"),
+        username: format!("user{i}"),
+        name: format!("User {i}"),
+        hue: "hsl(30,55%,45%)".into(),
+        is_admin: false,
+        created: now,
+        expires: now + std::time::Duration::from_secs(3600),
+    };
+    let caps = JoinCapabilities {
+        pose_batch: true,
+        pose_bin: true,
+        roster_snapshot: true,
+    };
+    for i in 0..140 {
+        h.join_at_with_caps(&mk(i), 100 + i as u64, 1250.0, 520.0, caps)
+            .unwrap();
+        let _ = h.drain(&format!("p_{i}"));
+    }
+    h.join_at_with_caps(&mk(140), 500, 1250.0, 520.0, caps)
+        .unwrap();
+    let drained = h.drain("p_140").unwrap();
+    let snaps: Vec<crate::protocol::RosterSnapshotPayload> = drained
+        .iter()
+        .filter_map(|ev| match ev {
+            OutEvent::Frame(t) => {
+                let f = crate::protocol::Frame::parse(t.as_bytes()).ok()?;
+                (f.kind == FrameKind::RosterSnapshot)
+                    .then(|| f.payload::<crate::protocol::RosterSnapshotPayload>().ok())?
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(snaps.len() >= 3, "140 peers split across 64-peer chunks");
+    let total_peers: usize = snaps.iter().map(|s| s.peers.len()).sum();
+    assert_eq!(total_peers, 140);
+    assert!(snaps.last().unwrap().complete);
+}
+
+#[test]
+fn delta_claims_and_bans_persist_without_full_table_replace() {
+    let h = test_handle();
+    h.seed_ban("banned_user");
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(h.flush());
+    let loaded = h.db().load_bans().unwrap();
+    assert!(loaded.iter().any(|b| b.username == "banned_user"));
+    h.db()
+        .delete_ban(crate::persistence::SPACE_ID, "banned_user")
+        .unwrap();
+    assert!(h.db().load_bans().unwrap().is_empty());
 }

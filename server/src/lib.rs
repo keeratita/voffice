@@ -16,8 +16,11 @@ pub mod infra;
 pub mod messages;
 pub mod protocol;
 
-pub use app::{accounts, db, limits, persistence, redis, session, sfu, space};
+pub use app::{
+    accounts, db, ephemeral_store, event_bus, limits, persistence, ports, redis, redis_async,
+    session, sfu, space, whisper_store,
+};
 pub use infra::{
-    attachments, auth, bookings, config, guest, http_gzip, invites, map, map_compiler, maps,
+    attachments, auth, blob, bookings, config, guest, http_gzip, invites, map, map_compiler, maps,
     members, metrics, reset, rtc, wire_codec, ws,
 };

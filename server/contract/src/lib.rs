@@ -157,6 +157,15 @@ pub enum FrameKind {
     /// Short-lived role-scoped SFU join grant (S→C; additive).
     #[serde(rename = "sfu-grant")]
     SfuGrant,
+    /// S→C chunked roster snapshot for capable clients (capability
+    /// `roster-snapshot`), removing the per-participant outbox frame ceiling.
+    #[serde(rename = "roster-snapshot")]
+    RosterSnapshot,
+    /// S→C graceful drain notification emitted before restart close (`1012`).
+    Draining,
+    /// Bidirectional application-level heartbeat so browser clients can detect
+    /// silent half-open disconnects invisible to WebSocket protocol pings.
+    Hb,
     Error,
 }
 
@@ -268,6 +277,62 @@ pub struct JoinPayload {
     /// keep receiving per-mover `presence` movement frames.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub capabilities: Vec<String>,
+    /// Optional reconnect resume hints allowing the server to skip unchanged
+    /// static snapshots when the client already holds them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<JoinResumePayload>,
+}
+
+/// Optional reconnect resume metadata sent inside `JoinPayload`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct JoinResumePayload {
+    #[serde(default, rename = "mapRev", skip_serializing_if = "Option::is_none")]
+    pub map_rev: Option<u32>,
+    #[serde(
+        default,
+        rename = "scopeVersion",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub scope_version: Option<u64>,
+}
+
+/// Capability advertised in `JoinPayload.capabilities` for chunked
+/// `roster-snapshot` initial/resync delivery.
+pub const ROSTER_SNAPSHOT_CAPABILITY: &str = "roster-snapshot";
+/// Maximum number of peers packed into one `roster-snapshot` frame.
+pub const ROSTER_SNAPSHOT_CHUNK_SIZE: usize = 64;
+/// Standard RFC 6455 Service Restart close code used during graceful drains.
+pub const WS_CLOSE_RESTART: u16 = 1012;
+
+/// S→C chunked peer roster snapshot emitted on join/resync for capable clients.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct RosterSnapshotPayload {
+    pub seq: u64,
+    pub chunk: u32,
+    #[serde(rename = "totalChunks")]
+    pub total_chunks: u32,
+    #[serde(default)]
+    pub complete: bool,
+    pub peers: Vec<PresencePayload>,
+}
+
+/// S→C graceful drain notice instructing clients to jitter reconnects.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct DrainingPayload {
+    #[serde(rename = "reconnectMinMs")]
+    pub reconnect_min_ms: u64,
+    #[serde(rename = "reconnectMaxMs")]
+    pub reconnect_max_ms: u64,
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// Bidirectional application-level keepalive heartbeat payload.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct HbPayload {
+    pub ts: u64,
+    #[serde(default)]
+    pub pong: bool,
 }
 
 /// Capability advertised in `JoinPayload.capabilities` for batched compact
@@ -2318,6 +2383,24 @@ pub const FRAME_SPECS: &[FrameSpec] = &[
         valid_shapes: &["SfuGrantPayload"],
     },
     FrameSpec {
+        kind: FrameKind::RosterSnapshot,
+        direction: Direction::ServerToClient,
+        ts_payload: "RosterSnapshotPayload",
+        valid_shapes: &["RosterSnapshotPayload"],
+    },
+    FrameSpec {
+        kind: FrameKind::Draining,
+        direction: Direction::ServerToClient,
+        ts_payload: "DrainingPayload",
+        valid_shapes: &["DrainingPayload"],
+    },
+    FrameSpec {
+        kind: FrameKind::Hb,
+        direction: Direction::Bidirectional,
+        ts_payload: "HbPayload",
+        valid_shapes: &["HbPayload"],
+    },
+    FrameSpec {
         kind: FrameKind::Error,
         direction: Direction::ServerToClient,
         ts_payload: "ErrorPayload",
@@ -2380,6 +2463,9 @@ impl FrameKind {
         Self::ModAction,
         Self::Moderation,
         Self::SfuGrant,
+        Self::RosterSnapshot,
+        Self::Draining,
+        Self::Hb,
         Self::Error,
     ];
 
@@ -2438,6 +2524,9 @@ impl FrameKind {
             Self::ModAction => "mod-action",
             Self::Moderation => "moderation",
             Self::SfuGrant => "sfu-grant",
+            Self::RosterSnapshot => "roster-snapshot",
+            Self::Draining => "draining",
+            Self::Hb => "hb",
             Self::Error => "error",
         }
     }
@@ -2457,6 +2546,7 @@ pub fn golden_fixtures() -> WireFixture {
                 y: 466.0,
                 dir: "right".into(),
                 capabilities: vec![POSE_BATCH_CAPABILITY.into()],
+                resume: None,
             },
         ),
         sample(
@@ -3250,6 +3340,47 @@ pub fn golden_fixtures() -> WireFixture {
                     rev: 1,
                     decor: PodDecorDoc::default(),
                 }],
+            },
+        ),
+        sample(
+            FrameKind::RosterSnapshot,
+            &RosterSnapshotPayload {
+                seq: 1,
+                chunk: 0,
+                total_chunks: 1,
+                complete: true,
+                peers: vec![PresencePayload {
+                    id: "p_2".into(),
+                    name: "Lee".into(),
+                    x: 540.0,
+                    y: 218.0,
+                    dir: "right".into(),
+                    hue: "hsl(140,55%,45%)".into(),
+                    uid: 2,
+                    ..PresencePayload::default()
+                }],
+            },
+        ),
+        sample(
+            FrameKind::Draining,
+            &DrainingPayload {
+                reconnect_min_ms: 500,
+                reconnect_max_ms: 5000,
+                reason: "restart".into(),
+            },
+        ),
+        sample(
+            FrameKind::Hb,
+            &HbPayload {
+                ts: 1_700_000_000_000,
+                pong: false,
+            },
+        ),
+        sample(
+            FrameKind::Hb,
+            &HbPayload {
+                ts: 1_700_000_000_000,
+                pong: true,
             },
         ),
         sample(

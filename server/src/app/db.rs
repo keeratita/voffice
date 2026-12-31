@@ -31,7 +31,7 @@ pub use db_sql::{redact_url, DatabaseBackend, DatabaseSettings};
 mod db_accounts;
 #[path = "db_attachments.rs"]
 mod db_attachments;
-pub use db_attachments::attachment_dir;
+pub use db_attachments::{attachment_dir, ReadyAttachment};
 #[path = "db_chat.rs"]
 mod db_chat;
 #[path = "db_collab.rs"]

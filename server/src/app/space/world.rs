@@ -39,6 +39,7 @@ pub(super) struct ActiveWorld {
     pod_decor: HashMap<String, PodDecorState>,
     pod_decor_solids: Vec<Wall>,
     pod_decor_removed_solids: Vec<Wall>,
+    pod_decor_removed_seats: HashSet<String>,
     pod_decor_seats: HashMap<String, SeatPoint>,
 }
 
@@ -64,6 +65,7 @@ impl ActiveWorld {
             pod_decor: HashMap::new(),
             pod_decor_solids: Vec::new(),
             pod_decor_removed_solids: Vec::new(),
+            pod_decor_removed_seats: HashSet::new(),
             pod_decor_seats: HashMap::new(),
         }
     }
@@ -115,7 +117,10 @@ impl ActiveWorld {
 
     /// Overlay-aware seat lookup (base Map seats + placed Home pod furniture seats).
     pub(super) fn seat(&self, id: &str) -> Option<&SeatPoint> {
-        self.map.seat(id).or_else(|| self.pod_decor_seats.get(id))
+        if self.pod_decor_removed_seats.contains(id) {
+            return None;
+        }
+        self.pod_decor_seats.get(id).or_else(|| self.map.seat(id))
     }
 
     pub(super) fn region_of(&self, x: f64, y: f64) -> Option<&Region> {
@@ -209,6 +214,7 @@ impl ActiveWorld {
                             decor,
                             solids_global: validated.solids_global,
                             removed_base_solids: validated.removed_base_solids,
+                            removed_seat_ids: validated.removed_seat_ids,
                             seats: validated.seats,
                         },
                     );
@@ -268,6 +274,7 @@ impl ActiveWorld {
                 decor: decor.clone(),
                 solids_global: validated.solids_global,
                 removed_base_solids: validated.removed_base_solids,
+                removed_seat_ids: validated.removed_seat_ids,
                 seats: validated.seats,
             },
         );
@@ -353,6 +360,7 @@ impl ActiveWorld {
                 if let Some(entry) = self.pod_decor.get_mut(&region) {
                     entry.solids_global = validated.solids_global;
                     entry.removed_base_solids = validated.removed_base_solids;
+                    entry.removed_seat_ids = validated.removed_seat_ids;
                     entry.seats = validated.seats;
                 }
                 continue;
@@ -376,12 +384,15 @@ impl ActiveWorld {
     fn rebuild_pod_decor_indexes(&mut self) {
         self.pod_decor_solids.clear();
         self.pod_decor_removed_solids.clear();
+        self.pod_decor_removed_seats.clear();
         self.pod_decor_seats.clear();
         for state in self.pod_decor.values() {
             self.pod_decor_solids
                 .extend_from_slice(&state.solids_global);
             self.pod_decor_removed_solids
                 .extend_from_slice(&state.removed_base_solids);
+            self.pod_decor_removed_seats
+                .extend(state.removed_seat_ids.iter().cloned());
             for (k, v) in &state.seats {
                 self.pod_decor_seats.insert(k.clone(), v.clone());
             }

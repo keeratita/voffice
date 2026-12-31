@@ -8,8 +8,10 @@ import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
 import {
   buildPodDecorSeats,
   buildPodDecorSolids,
+  describePodDecorClearSummary,
   emptyPodDecorDoc,
   extractPodBaseProps,
+  isPodDecorCustomized,
   podEditableBounds,
   validatePodDecor,
 } from "./podDecor";
@@ -159,6 +161,55 @@ describe("podDecor contract & geometry parity", () => {
         pod1,
         base
       ).ok
+    ).toBe(false);
+  });
+
+  it("lets the base chair move by hiding the fixture chair and placing a ground chair", () => {
+    const pod1 = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
+    const base = extractPodBaseProps(pod1, FIXTURES);
+    const chairLocal = {
+      x: base.chair!.x - pod1.x,
+      y: base.chair!.y - pod1.y,
+    };
+    const overlapping = {
+      ...emptyPodDecorDoc(),
+      ground: [
+        { id: "chair1", object: "chair", accent: "coral", facing: "north", x: chairLocal.x, y: chairLocal.y },
+      ],
+    };
+    expect(validatePodDecor(overlapping, pod1, base).ok).toBe(false);
+
+    const moved = { ...overlapping, hideBaseChair: true };
+    expect(validatePodDecor(moved, pod1, base).ok).toBe(true);
+    expect(moved.hideBaseChair).toBe(true);
+  });
+
+  it("validates baseDeskPos inside pod floor and away from doorway, plant, and chair", () => {
+    const pod6 = MAP_DOC.rooms.find((r) => r.id === "pod6")!;
+    const base = extractPodBaseProps(pod6, FIXTURES);
+    const moved = { ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 140 } };
+    expect(validatePodDecor(moved, pod6, base).ok).toBe(true);
+    expect(isPodDecorCustomized(moved)).toBe(true);
+    expect(describePodDecorClearSummary(moved)).toContain("Moved pod desk");
+
+    // Overlapping east doorway keep-out rejected.
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 100, y: 60 } }, pod6, base).ok
+    ).toBe(false);
+    // Overlapping pod6 chair rejected unless base chair is hidden.
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 76 } }, pod6, base).ok
+    ).toBe(false);
+    expect(
+      validatePodDecor(
+        { ...emptyPodDecorDoc(), hideBaseChair: true, baseDeskPos: { x: 64, y: 76 } },
+        pod6,
+        base
+      ).ok
+    ).toBe(true);
+    // Outside north wall rejected.
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 40 } }, pod6, base).ok
     ).toBe(false);
   });
 });

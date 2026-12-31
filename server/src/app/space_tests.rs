@@ -1253,6 +1253,159 @@ fn pod_decor_validates_hidden_base_props() {
     assert!(g.world.validate_pod_decor("pod1", &dup_doc).is_err());
 }
 
+#[test]
+fn pod_decor_base_chair_move_is_additive_and_safe_for_old_docs() {
+    let h = test_handle();
+    let g = h.inner.lock().unwrap();
+
+    // Legacy rows omit the additive field; serde defaults it to false and the
+    // serialized form stays byte-compatible for unchanged pods.
+    let legacy: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "floorTheme": "sage"
+    }))
+    .unwrap();
+    assert!(!legacy.hide_base_chair);
+    assert!(g.world.validate_pod_decor("pod1", &legacy).is_ok());
+    let legacy_json = serde_json::to_string(&legacy).unwrap();
+    assert!(!legacy_json.contains("hideBaseChair"));
+
+    // Leaving the fixed fixture chair in place blocks a ground chair at the same spot.
+    let blocked: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "ground": [{ "id": "chair1", "object": "chair", "accent": "coral", "facing": "north", "x": 64, "y": 87 }]
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod1", &blocked).is_err());
+
+    // Additive hideBaseChair opts into the movable custom chair and serializes only when true.
+    let moved: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hideBaseChair": true,
+        "ground": [{ "id": "chair1", "object": "chair", "accent": "coral", "facing": "north", "x": 64, "y": 87 }]
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod1", &moved).is_ok());
+    let moved_json = serde_json::to_string(&moved).unwrap();
+    assert!(moved_json.contains("\"hideBaseChair\":true"));
+
+    // Hiding the default chair alone is also a valid intermediate state.
+    let hid_only: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "hideBaseChair": true
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod1", &hid_only).is_ok());
+}
+
+#[test]
+fn pod_decor_base_desk_move_validates_and_updates_solids() {
+    let h = test_handle();
+    let mut g = h.inner.lock().unwrap();
+
+    // Omitted when unset for byte-compatible legacy docs.
+    let legacy: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "floorTheme": "sand"
+    }))
+    .unwrap();
+    assert!(legacy.base_desk_pos.is_none());
+    assert!(!serde_json::to_string(&legacy)
+        .unwrap()
+        .contains("baseDeskPos"));
+
+    // Doorway keep-out and chair overlap are rejected.
+    let door_blocked: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskPos": { "x": 100, "y": 60 }
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod6", &door_blocked).is_err());
+
+    let chair_blocked: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskPos": { "x": 64, "y": 76 }
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod6", &chair_blocked).is_err());
+
+    // Valid move removes the original desk solid and blocks the new desk spot.
+    let moved: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskPos": { "x": 64, "y": 140 }
+    }))
+    .unwrap();
+    assert!(g.world.blocked(184.0, 1169.0));
+    assert!(!g.world.blocked(184.0, 1255.0));
+    g.world
+        .apply_pod_decor("pod6", "alice", 0, moved, &[])
+        .unwrap();
+    assert!(!g.world.blocked(184.0, 1169.0));
+    assert!(g.world.blocked(184.0, 1255.0));
+}
+
+#[tokio::test]
+async fn pod_decor_moving_base_chair_swaps_its_seat_and_reset_restores_it() {
+    let h = test_handle();
+    let alice = pod_member("p_alice", "alice", false);
+    h.join_at(&alice, 10, 184.0, 355.0).unwrap();
+    h.handle_at(
+        20,
+        "p_alice",
+        crate::protocol::Frame::new(FrameKind::Claim, serde_json::json!({ "region": "pod1" })),
+    );
+    let _ = out_frames(&h, "p_alice");
+
+    let decor = serde_json::json!({
+        "v": 1,
+        "hideBaseChair": true,
+        "ground": [{ "id": "chair1", "object": "chair", "accent": "coral", "facing": "north", "x": 64, "y": 87 }]
+    });
+    h.handle_at(
+        40,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorSet,
+            serde_json::json!({ "region": "pod1", "expectedRev": 0, "decor": decor }),
+        ),
+    );
+    let frames = out_frames(&h, "p_alice");
+    assert!(
+        !frames.iter().any(|f| f.kind == FrameKind::Error),
+        "moving the base chair must validate without errors"
+    );
+    {
+        let g = h.inner.lock().unwrap();
+        assert_eq!(g.world.pod_decor_rev("pod1"), Some(1));
+        assert!(
+            g.world.seat("pod1_chair-seat").is_none(),
+            "the fixture chair seat is removed when the base chair is hidden"
+        );
+        assert!(
+            g.world.seat("pd_pod1_chair1-seat").is_some(),
+            "the movable chair publishes its own seat"
+        );
+    }
+
+    h.handle_at(
+        50,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorReset,
+            serde_json::json!({ "region": "pod1", "expectedRev": 1 }),
+        ),
+    );
+    let _ = out_frames(&h, "p_alice");
+    {
+        let g = h.inner.lock().unwrap();
+        assert!(
+            g.world.seat("pod1_chair-seat").is_some(),
+            "reset restores the fixture chair seat"
+        );
+        assert!(g.world.seat("pd_pod1_chair1-seat").is_none());
+    }
+}
+
 #[tokio::test]
 async fn flush_persists_queued_pod_decor_and_reload_respects_decor_and_sfu_revokes() {
     let h = test_handle();

@@ -115,4 +115,37 @@ describe("patchPodDecorRect", () => {
     const cy = Math.round(chair.y - 6);
     expect(frame.data[cy * frame.width + cx]).toBe(before.data[cy * frame.width + cx]);
   });
+
+  it("renders a moved base desk and shifts its default tabletop props with it", () => {
+    const images = stubImages();
+    const composed = composeStackMap(MAP_DOC, FIXTURES, images, { background: "paperShade" });
+    const frame = composed.render();
+    const propZ = new Float32Array(composed.scene.stage.zBuf);
+    const room = MAP_DOC.rooms.find((r) => r.id === "pod6")!;
+    const desk = FIXTURES.props.find((p) => p.id === "pod6_desk")!;
+    const monitor = FIXTURES.props.find((p) => p.id === "pod6_desk_monitor")!;
+    const targetY = 140;
+    const deskDy = targetY - (desk.y - room.y);
+
+    patchPodDecorRect(
+      {
+        doc: MAP_DOC,
+        fixtures: FIXTURES,
+        images,
+        fullScene: composed.scene,
+        mapFrame: frame,
+        mapCanvas: null,
+        propZ,
+      },
+      "pod6",
+      { ...emptyPodDecorDoc(), baseDeskPos: { x: desk.x - room.x, y: targetY } }
+    );
+
+    const movedMonitorX = Math.round(monitor.x);
+    const movedMonitorY = Math.round(monitor.y + deskDy - 12);
+    expect(propZ[movedMonitorY * frame.width + movedMonitorX]).toBeGreaterThan(POD_EMPTY_Z + 1e8);
+    expect(
+      propZ[Math.round(room.y + targetY - 20) * frame.width + Math.round(desk.x)]
+    ).toBeGreaterThan(POD_EMPTY_Z + 1e8);
+  });
 });

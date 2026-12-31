@@ -206,13 +206,23 @@ export class OfficeUiController {
       regionNameOf: (id) => controller.regionNameOf(id),
       toast: (text, hue) => controller.toast(text, hue),
       applyPodDecorVisual: (region, decor) => controller.scene.applyPodDecorVisual(region, decor),
-      focusPodCamera: (room) => controller.scene.focusPodCamera(room),
+      focusPodCamera: (room, insets) => controller.scene.focusPodCamera(room, insets),
+      focusWorldPoint: (wx, wy, insets) => controller.scene.focusWorldPoint?.(wx, wy, insets),
+      screenToWorld: (cx, cy) => controller.scene.cameraToWorld(cx, cy),
       setGhostOverlay: (ghost) => controller.scene.setPodDecorGhost(ghost),
     });
     this.scene.setPodDecorInput?.({
-      onMove: (wx, wy) => this.podDecorController.handlePointerMove(wx, wy),
+      onPointerDown: (wx, wy, cx, cy) =>
+        this.podDecorController.handlePointerDown(wx, wy, cx, cy),
+      onMove: (wx, wy, cx, cy) => this.podDecorController.handlePointerMove(wx, wy, cx, cy),
+      onPointerUp: (wx, wy, cx, cy) =>
+        this.podDecorController.handlePointerUp(wx, wy, cx, cy),
+      onPointerCancel: () => this.podDecorController.handlePointerCancel(),
       onClick: (wx, wy) => this.podDecorController.handleWorldClick(wx, wy),
       onWorldImagesUpdated: () => this.podDecorController.onWorldImagesUpdated(),
+      onScreenProjection: (l, t, w, h, vl, vt, vw, vh) =>
+        this.podDecorController.updateSelectedScreenProjection(l, t, w, h, vl, vt, vw, vh),
+      onClearScreenProjection: () => this.podDecorController.clearSelectedScreenProjection(),
     });
 
     customizerBridge.setCompositor(this.characterCompositor);

@@ -121,13 +121,18 @@ import {
   zoomLadder,
 } from "../zoom";
 
-import { clonePodDecorDoc } from "../podDecor";
+import { rebuildPodDecorGeometry } from "./pod-decor-scene";
 import {
-  drawPodDecorGhostOverlay,
-  patchPodDecorRoom,
-  rebuildPodDecorGeometry,
-  replayPodDecorRooms,
-} from "./pod-decor-scene";
+  applyPodDecorSceneVisual,
+  computePodFocus,
+  computeWorldFocus,
+  drawScenePodGhost,
+  projectPodSelection,
+  replayPodDecorScene,
+  type PodDecorInputHooks,
+  type PodDecorSceneContext,
+  type PodFocusTarget,
+} from "./office-scene-pod-decor";
 import {
   readAllocationStats,
   readAuditMap,
@@ -140,7 +145,7 @@ import {
   type AllocationStatsSnapshot,
   type CharacterStateSnapshot,
 } from "./office-scene-debug";
-import type { PodDecorGhostState } from "./pod-decor-controller";
+import type { PodDecorGhostState } from "./pod-decor-ghost-state";
 import type { PodDecorDoc } from "../wire";
 import {
   CHAR_H,
@@ -192,11 +197,7 @@ export class OfficeScene {
   private appliedPodDecor = new Map<string, PodDecorDoc>();
   private podDecorGfx: CanvasGraphics | null = null;
   private podDecorGhost: PodDecorGhostState | null = null;
-  private podDecorInput: {
-    onMove(wx: number, wy: number): boolean;
-    onClick(wx: number, wy: number): boolean;
-    onWorldImagesUpdated?(): void;
-  } | null = null;
+  private podDecorInput: PodDecorInputHooks | null = null;
   private propsById = new Map<string, { object: string; label?: string }>();
   private images: WorldBakedImages = {};
   private composed: ComposedMap | null = null;
@@ -260,6 +261,7 @@ export class OfficeScene {
   private readonly dustScratch: OverlayScratch = makeOverlayScratch();
   private readonly overlayViewport = { width: 0, height: 0, margin: 96 };
   private readonly screenScratch = { x: 0, y: 0 };
+  private readonly screenScratchBr = { x: 0, y: 0 };
   private readonly avatarRenderHost: AvatarRenderHost = {
     compositor: () => this.compositor,
     composed: () => this.composed,
@@ -425,98 +427,87 @@ export class OfficeScene {
     return this.images;
   }
 
-  setPodDecorInput(
-    hooks: {
-      onMove(wx: number, wy: number): boolean;
-      onClick(wx: number, wy: number): boolean;
-      onWorldImagesUpdated?(): void;
-    } | null
-  ): void {
+  setPodDecorInput(hooks: PodDecorInputHooks | null): void {
     this.podDecorInput = hooks;
   }
 
   setPodDecorGhost(ghost: PodDecorGhostState | null): void {
     this.podDecorGhost = ghost;
-    this.drawPodDecorGhost();
+    drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+    this.syncPodDecorProjection();
   }
 
-  focusPodCamera(room: Room): void {
-    const z = Math.max(2, Math.min(ZOOM_MAX, Math.round(this.fitScale() * 3) || 2));
-    this.debugFocus(room.x + room.w / 2, room.y + room.h / 2, z);
+  focusPodCamera(
+    room: Room,
+    insets: { right: number; bottom: number } = { right: 0, bottom: 0 },
+  ): void {
+    this.applyPodFocus(computePodFocus(room, this.cam.width, this.cam.height, this.fitScale(), insets));
+  }
+
+  focusWorldPoint(
+    wx: number,
+    wy: number,
+    insets: { right: number; bottom: number } = { right: 0, bottom: 0 },
+  ): void {
+    this.applyPodFocus(computeWorldFocus(wx, wy, this.fitScale(), this.cam.zoom, insets));
+  }
+
+  private applyPodFocus(focus: PodFocusTarget): void {
+    if (!this.debugFocus(focus.x, focus.y, focus.zoom)) return;
+    this.clampCameraScroll(this.cam);
+    this.camX = this.cam.scrollX;
+    this.camY = this.cam.scrollY;
+    this.syncPodDecorProjection();
   }
 
   applyPodDecorVisual(regionId: string, decor: PodDecorDoc | null): void {
-    if (decor) {
-      this.appliedPodDecor.set(regionId, clonePodDecorDoc(decor));
-    } else {
-      this.appliedPodDecor.delete(regionId);
-    }
-    if (!this.doc || !this.composed || !this.mapFrame) return;
-    const room = patchPodDecorRoom(
-      {
-        doc: this.doc,
-        fixtures: this.fixtures,
-        images: this.images,
-        composed: this.composed,
-        mapFrame: this.mapFrame,
-        mapCanvas: this.mapCanvas ?? null,
-        propZ: this.propZ,
+    applyPodDecorSceneVisual(this.podDecorSceneContext(), regionId, decor);
+  }
+
+  private podDecorSceneContext(): PodDecorSceneContext {
+    return {
+      doc: this.doc ?? null, fixtures: this.fixtures, images: this.images,
+      composed: this.composed, mapFrame: this.mapFrame, mapCanvas: this.mapCanvas ?? null,
+      propZ: this.propZ, applied: this.appliedPodDecor,
+      afterPatch: (room) => {
+        this.propRevision++; this.wallRowCache.clear(); this.viewStore.invalidateAll();
+        this.rebuildEffectivePodGeometry(room);
       },
-      regionId,
-      decor
-    );
-    if (!room) return;
-    this.propRevision++;
-    this.wallRowCache.clear();
-    this.viewStore.invalidateAll();
-    this.rebuildEffectivePodGeometry(room);
+      afterReplay: () => {
+        this.propRevision++; this.viewStore.invalidateAll(); this.rebuildEffectivePodGeometry();
+      },
+    };
   }
 
   private replayAllPodDecor(): void {
-    if (!this.composed || !this.mapFrame || !this.doc) return;
-    const patched = replayPodDecorRooms(
-      {
-        doc: this.doc,
-        fixtures: this.fixtures,
-        images: this.images,
-        composed: this.composed,
-        mapFrame: this.mapFrame,
-        mapCanvas: this.mapCanvas ?? null,
-        propZ: this.propZ,
-      },
-      this.appliedPodDecor
-    );
-    if (patched) {
-      this.propRevision++;
-      this.viewStore.invalidateAll();
-      this.rebuildEffectivePodGeometry();
-    }
+    replayPodDecorScene(this.podDecorSceneContext());
   }
 
   private rebuildEffectivePodGeometry(changedRoom?: Room): void {
     const merged = rebuildPodDecorGeometry({
-      doc: this.doc,
-      fixtures: this.fixtures,
-      baseWalls: this.baseWalls,
-      walls: this.walls,
-      nav: this.nav,
-      baseSeats: this.baseSeats,
-      applied: this.appliedPodDecor,
-      changedRoom,
+      doc: this.doc, fixtures: this.fixtures, baseWalls: this.baseWalls, walls: this.walls,
+      nav: this.nav, baseSeats: this.baseSeats, applied: this.appliedPodDecor, changedRoom,
     });
     if (!merged) return;
     this.seats = merged;
-    if (this.controller) {
-      this.controller.setSeats(merged);
-      if (this.controller.seated && !merged.byId.has(this.controller.seated.id)) {
-        this.controller.standUp();
-        this.notifyLocalSeat();
-      }
-    }
+    const ctrl = this.controller;
+    if (!ctrl) return;
+    ctrl.setSeats(merged);
+    if (ctrl.seated && !merged.byId.has(ctrl.seated.id)) { ctrl.standUp(); this.notifyLocalSeat(); }
   }
 
-  private drawPodDecorGhost(): void {
-    drawPodDecorGhostOverlay(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+  private syncPodDecorProjection(): void {
+    const canvasRect = this.canvas?.getBoundingClientRect() ?? null;
+    const proj = projectPodSelection(
+      this.podDecorGhost?.selectedRect ?? null, canvasRect, this.overviewMode,
+      this.cam.width, this.cam.height,
+      (x, y, out) => this.worldToScreen(x, y, out), this.screenScratch, this.screenScratchBr,
+    );
+    if (!proj) { this.podDecorInput?.onClearScreenProjection?.(); return; }
+    this.podDecorInput?.onScreenProjection?.(
+      proj.left, proj.top, proj.width, proj.height,
+      proj.viewportLeft, proj.viewportTop, proj.viewportWidth, proj.viewportHeight,
+    );
   }
 
   applyMapPackage(doc: MapDoc, fixtures: LayoutFixtures): void {
@@ -806,6 +797,13 @@ export class OfficeScene {
         onZoomKey: (dir) => this.zoomStep(dir),
         onZoomAt: (factor, px, py, follow) => this.zoomAt(factor, px, py, follow),
         onWheelZoom: (factor, px, py) => this.wheelZoom(factor, px, py),
+        onDragStart: (wx, wy, p) =>
+          this.podDecorInput?.onPointerDown?.(wx, wy, p.clientX, p.clientY) ?? false,
+        onDragMove: (wx, wy, p) =>
+          this.podDecorInput?.onMove(wx, wy, p.clientX, p.clientY) ?? false,
+        onDragEnd: (wx, wy, p) =>
+          this.podDecorInput?.onPointerUp?.(wx, wy, p.clientX, p.clientY) ?? false,
+        onDragCancel: () => this.podDecorInput?.onPointerCancel?.(),
         onWorldClick: (wx, wy, p) => this.handleWorldClick(wx, wy, p),
         onHover: (p) => this.updatePointerHover(p),
         onClearHover: () => this.clearPointerHover(),
@@ -1508,7 +1506,10 @@ export class OfficeScene {
     );
     this.drawRegionBorder();
     drawTargetMarkerOverlay(this.markerGfx, this.hoveredSeat, this.controller);
-    if (this.podDecorGhost) this.drawPodDecorGhost();
+    if (this.podDecorGhost) {
+      drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+      this.syncPodDecorProjection();
+    }
     if (this.overviewMode) {
       this.overview.update();
     }
@@ -1768,7 +1769,7 @@ export class OfficeScene {
   private updatePointerHover(p: CanvasPointerEvent): void {
     if (!this.seats || !this.canvas) return;
     const w = this.screenToWorld(p.x, p.y);
-    if (this.podDecorInput?.onMove(w.x, w.y)) {
+    if (this.podDecorInput?.onMove(w.x, w.y, p.clientX, p.clientY)) {
       this.hoveredSeat = null;
       this.hideTooltip();
       return;

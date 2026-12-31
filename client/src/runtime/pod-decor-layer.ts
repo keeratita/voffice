@@ -234,11 +234,28 @@ export function patchPodDecorRect(
     supportHeights.set(id, { x: lx, y: ly, h: vol.h, yaw });
   };
 
+  let deskDx = 0;
+  let deskDy = 0;
   if (base.desk) {
     const lp = toLocalRoomProp(base.desk, room);
-    placeGround(lp.id, lp.object, lp.x, lp.y, lp.w, lp.h, lp.facing, lp.solid, lp.variant, lp.accent);
+    const dx = decor?.baseDeskPos ? decor.baseDeskPos.x - lp.x : 0;
+    const dy = decor?.baseDeskPos ? decor.baseDeskPos.y - lp.y : 0;
+    deskDx = dx;
+    deskDy = dy;
+    placeGround(
+      lp.id,
+      lp.object,
+      lp.x + dx,
+      lp.y + dy,
+      lp.w,
+      lp.h,
+      lp.facing,
+      lp.solid,
+      lp.variant,
+      lp.accent
+    );
   }
-  if (base.chair) {
+  if (base.chair && !decor?.hideBaseChair) {
     const lp = toLocalRoomProp(base.chair, room);
     const defaultAccent = accentForProp(base.chair, target.fixtures)?.accent;
     placeGround(
@@ -338,7 +355,7 @@ export function patchPodDecorRect(
       const lp = toLocalRoomProp(tp, room);
       const vol = resolveTabletopVolume(lp.object, lp.variant, target.fixtures, lp.id, regionId);
       if (!vol) continue;
-      localScene.place(lp.id, vol, lp.x, lp.y, {
+      localScene.place(lp.id, vol, lp.x + deskDx, lp.y + deskDy, {
         z: tabletopZ(deskSup.h),
         yaw: lp.yaw,
         radius: 8,

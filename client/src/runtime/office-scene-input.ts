@@ -20,6 +20,10 @@ export interface SceneInputCallbacks {
   onZoomKey(dir: 1 | -1): void;
   onZoomAt(factor: number, px: number, py: number, follow: boolean): void;
   onWheelZoom(factor: number, px: number, py: number): void;
+  onDragStart?(wx: number, wy: number, p: CanvasPointerEvent): boolean;
+  onDragMove?(wx: number, wy: number, p: CanvasPointerEvent): boolean;
+  onDragEnd?(wx: number, wy: number, p: CanvasPointerEvent): boolean;
+  onDragCancel?(): void;
   onWorldClick(wx: number, wy: number, p: CanvasPointerEvent): void;
   onHover(p: CanvasPointerEvent): void;
   onClearHover(): void;
@@ -43,6 +47,7 @@ export function createSceneInput(
 ): SceneInputController {
   let panLast: { x: number; y: number } | null = null;
   let pointerDown: { x: number; y: number; button: number } | null = null;
+  let draggingEntity = false;
   let pinchStartDist = 1;
   let pinchStartZoom = 1;
   let suppressTapUntil = 0;
@@ -55,6 +60,10 @@ export function createSceneInput(
     clearGesture() {
       panLast = null;
       pointerDown = null;
+      if (draggingEntity) {
+        draggingEntity = false;
+        cb.onDragCancel?.();
+      }
       ctrl.panning = false;
       cb.getCanvas()?.classList.remove("panning");
       cb.onClearHover();
@@ -83,6 +92,10 @@ export function createSceneInput(
     const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     if (dist < 1) return;
     event.preventDefault();
+    if (draggingEntity) {
+      draggingEntity = false;
+      cb.onDragCancel?.();
+    }
     ctrl.pinching = true;
     pinchStartDist = dist;
     pinchStartZoom = cb.getCam().zoom;
@@ -137,6 +150,17 @@ export function createSceneInput(
       if (ctrl.pinching) return;
       cb.onInteract();
       input.capturePointer(p.pointerId);
+      if (p.button === 0 && !cb.isOverviewMode() && !isTyping() && cb.onDragStart) {
+        const w = cb.screenToWorld(p.x, p.y);
+        if (cb.onDragStart(w.x, w.y, p)) {
+          draggingEntity = true;
+          panLast = null;
+          pointerDown = null;
+          ctrl.panning = false;
+          cb.onClearHover();
+          return;
+        }
+      }
       panLast = { x: p.x, y: p.y };
       ctrl.panning = false;
       pointerDown = { x: p.x, y: p.y, button: p.button };
@@ -144,6 +168,11 @@ export function createSceneInput(
     onPointerMove: (p) => {
       if (ctrl.pinching) {
         cb.onClearHover();
+        return;
+      }
+      if (draggingEntity) {
+        const w = cb.screenToWorld(p.x, p.y);
+        cb.onDragMove?.(w.x, w.y, p);
         return;
       }
       if (!p.isDown || !panLast) {
@@ -173,6 +202,12 @@ export function createSceneInput(
       ctrl.panTarget.y -= dy / zoom;
     },
     onPointerUp: (p) => {
+      if (draggingEntity) {
+        draggingEntity = false;
+        const w = cb.screenToWorld(p.x, p.y);
+        cb.onDragEnd?.(w.x, w.y, p);
+        return;
+      }
       const wasPanning = ctrl.panning;
       const down = pointerDown;
       panLast = null;

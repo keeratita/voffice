@@ -10,6 +10,8 @@
 //  - click-to-walk uses Nav.findPath (goal-cell endpoint exemption + exact
 //    target), then string-pull smoothing; click a seat -> walk to its stand
 //    point -> sit; moving/clicking while seated stands up at the stand point;
+//  - blocked or >10s auto-walk targets stay pending and warp directly to the
+//    destination, reporting `warped` so the scene can send an explicit warp;
 //  - stop near a seat -> auto-sit after 120 ms idle (suppressed for 320 ms
 //    after standing up); seat glide is an interruptible ≤280 ms ease-out from
 //    the interaction contract (instant snap under reduced motion);
@@ -46,6 +48,9 @@ export const CHARACTER_WAYPOINT_EPS = 1.6;
 /** Max automatic path recalculations when a click-to-walk step is blocked
  * without making progress (smoothed retry, then unsmoothed A* grid path). */
 export const CHARACTER_MAX_PATH_REPLANS = 2;
+/** Auto-walk/run fallback window before warping directly to an unreachable or
+ * slow destination (blocked doors, sealed rooms, long cross-map routes). */
+export const CHARACTER_WARP_TIMEOUT_MS = 10_000;
 
 export interface CharacterControllerContext {
   /** Collision set (structural walls + furniture SOLIDS). */
@@ -79,6 +84,8 @@ export interface CharacterInput {
 
 export interface CharacterStepResult {
   moved: boolean;
+  /** True when the auto-walk timeout/blocked fallback warped to its target. */
+  warped: boolean;
   dirChanged: boolean;
   /** Started a sit (auto-sit or click arrival): seat entered. */
   satDown: SeatFixture | null;
@@ -160,6 +167,8 @@ export class CharacterController {
   private target: CharacterTarget | null = null;
   private path: Pt[] | null = null;
   private pathIdx = 0;
+  private pathElapsedMs = 0;
+  private pathBlocked = false;
   private replanCount = 0;
   private lastReplanX = 0;
   private lastReplanY = 0;
@@ -238,6 +247,8 @@ export class CharacterController {
     this.target = null;
     this.path = null;
     this.pathIdx = 0;
+    this.pathElapsedMs = 0;
+    this.pathBlocked = false;
     this.replanCount = 0;
   }
 
@@ -266,10 +277,7 @@ export class CharacterController {
     this.clearPath();
     const from = { x: fromX, y: fromY, z: this.z };
     const to = { x: seat.sx, y: seat.sy, z: seat.sitZ };
-    if (
-      this.reduced() ||
-      Math.hypot(to.x - from.x, to.y - from.y) <= 0.5
-    ) {
+    if (this.reduced() || Math.hypot(to.x - from.x, to.y - from.y) <= 0.5) {
       this.x = to.x;
       this.y = to.y;
       this.z = to.z;
@@ -355,7 +363,12 @@ export class CharacterController {
     return moved.x || moved.y;
   }
 
-  private stepTowards(tx: number, ty: number, speed: number, dtMs: number): {
+  private stepTowards(
+    tx: number,
+    ty: number,
+    speed: number,
+    dtMs: number
+  ): {
     moved: boolean;
     reached: boolean;
     dx: number;
@@ -372,15 +385,25 @@ export class CharacterController {
     const ny = this.y + uy * step;
     const flags = { x: false, y: false };
     const moved = this.stepCollision(nx, ny, flags);
-    return { moved, reached: Math.hypot(tx - this.x, ty - this.y) <= CHARACTER_WAYPOINT_EPS, dx: ux, dy: uy };
+    return {
+      moved,
+      reached: Math.hypot(tx - this.x, ty - this.y) <= CHARACTER_WAYPOINT_EPS,
+      dx: ux,
+      dy: uy,
+    };
   }
 
   /** Advance the controller by dtMs with axis intent + run flag. */
-  step(dtMsRaw: number, input: CharacterInput, opts: { allowAutoSit?: boolean } = {}): CharacterStepResult {
+  step(
+    dtMsRaw: number,
+    input: CharacterInput,
+    opts: { allowAutoSit?: boolean } = {}
+  ): CharacterStepResult {
     const dtMs = clamp(dtMsRaw, 0, 50);
     const dt = dtMs / 1000;
     const result: CharacterStepResult = {
       moved: false,
+      warped: false,
       dirChanged: false,
       satDown: null,
       glideFinished: false,
@@ -457,7 +480,22 @@ export class CharacterController {
     // 3. Click-to-walk path: consume waypoints at walk speed (run if SHIFT is
     //    held in the input); recalculate if blocked mid-walk, stop at the last
     //    waypoint, then sit if it was a seat target or let idle auto-sit fire.
-    if (this.path && this.target) {
+    //    Unreachable or >10s auto travel falls back to an explicit warp target.
+    if (this.target) {
+      const target = this.target;
+      this.pathElapsedMs += dtMs;
+      if (this.pathBlocked) {
+        if (this.moving || this.walkPhase !== 0) {
+          this.moving = false;
+          this.walkPhase = 0;
+          result.stopped = true;
+        }
+        if (this.pathElapsedMs >= CHARACTER_WARP_TIMEOUT_MS) {
+          return this.warpToTarget(target, result);
+        }
+        result.seated = this.seated;
+        return result;
+      }
       const speed = input.run ? this.runSpeed : this.walkSpeed;
       let mv = { moved: false, reached: false, dx: 0, dy: 0 };
       for (;;) {
@@ -493,15 +531,28 @@ export class CharacterController {
         mv = this.stepTowards(wp.x, wp.y, speed, dtMs);
         if (mv.moved) break;
         if (!this.replanBlockedPath()) {
-          // Still unnavigable after replanning: abandon cleanly.
-          this.clearPath();
+          // No route survived the obstacle: hold the target and let the
+          // 10-second auto-travel fallback warp there.
+          this.path = [];
+          this.pathIdx = 0;
+          this.pathBlocked = true;
           this.moving = false;
           this.walkPhase = 0;
           result.stopped = true;
+          if (this.pathElapsedMs >= CHARACTER_WARP_TIMEOUT_MS) {
+            return this.warpToTarget(target, result);
+          }
+          result.seated = this.seated;
           return result;
         }
       }
       if (!mv.reached || mv.moved) {
+        if (
+          this.pathElapsedMs >= CHARACTER_WARP_TIMEOUT_MS &&
+          Math.hypot(this.x - target.x, this.y - target.y) > CHARACTER_WAYPOINT_EPS
+        ) {
+          return this.warpToTarget(target, result);
+        }
         if (
           this.replanCount > 0 &&
           Math.hypot(this.x - this.lastReplanX, this.y - this.lastReplanY) > CHARACTER_WAYPOINT_EPS
@@ -548,14 +599,35 @@ export class CharacterController {
     return result;
   }
 
+  private warpToTarget(target: CharacterTarget, result: CharacterStepResult): CharacterStepResult {
+    const dx = target.x - this.x;
+    const dy = target.y - this.y;
+    const previousDir = this.dir;
+    this.x = target.x;
+    this.y = target.y;
+    this.z = 0;
+    this.clearPath();
+    this.moving = false;
+    this.walkPhase = 0;
+    this.idleMs = 0;
+    if (dx !== 0 || dy !== 0) this.dir = chooseCharacterDirection(dx, dy, this.dir);
+    result.warped = true;
+    result.moved = true;
+    result.moving = false;
+    result.dirChanged = this.dir !== previousDir;
+    result.seated = this.seated;
+    if (target.seatId) {
+      const seat = this.ctx.seats.byId.get(target.seatId);
+      if (seat && this.sitOn(seat)) {
+        result.satDown = seat;
+        result.seated = seat;
+      }
+    }
+    return result;
+  }
+
   private buildPath(tx: number, ty: number, smooth: boolean): Pt[] | null {
-    const raw = this.ctx.nav.findPath(
-      this.ctx.walls as Wall[],
-      this.x,
-      this.y,
-      tx,
-      ty
-    );
+    const raw = this.ctx.nav.findPath(this.ctx.walls as Wall[], this.x, this.y, tx, ty);
     if (!raw || raw.length === 0) return null;
     // Prepend the exact start BEFORE smoothing so string-pulling validates
     // (start -> waypoint) instead of overwriting pts[0] across a corner.
@@ -587,11 +659,13 @@ export class CharacterController {
   /** Plan + start a click-to-walk path to an exact target (goal-cell endpoint
    * exemption and exact target come from Nav.findPath + string pull). */
   walkTo(tx: number, ty: number, seatId: string | null = null): boolean {
+    if (blocked(this.ctx.walls as Wall[], tx, ty, CHARACTER_COLLIDER)) return false;
     const pts = this.buildPath(tx, ty, true);
-    if (!pts) return false;
-    this.path = pts;
+    this.path = pts ?? [];
     this.pathIdx = 0;
     this.replanCount = 0;
+    this.pathElapsedMs = 0;
+    this.pathBlocked = !pts;
     this.target = { x: tx, y: ty, seatId };
     this.idleMs = 0;
     return true;

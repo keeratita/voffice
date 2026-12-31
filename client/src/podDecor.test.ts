@@ -90,22 +90,28 @@ describe("podDecor contract & geometry parity", () => {
     );
   });
 
-  it("rejects wide whiteboard across pod8 north door while allowing flanking clock", () => {
+  it("allows wall items across pod8 north door and still enforces north-wall fit", () => {
     const pod8 = MAP_DOC.rooms.find((r) => r.id === "pod8")!;
     const base = extractPodBaseProps(pod8, FIXTURES);
-    const wide = {
+    // A 44×20 plaque spans the centered north doorway gap inside the wall band.
+    const plaque = {
       ...emptyPodDecorDoc(),
-      wall: [{ id: "wb1", object: "whiteboard", variant: "plan", x: 10, y: 2 }],
+      wall: [{ id: "wpl1", object: "wall_plaque", variant: "focus", x: 54, y: 2 }],
     };
-    expect(validatePodDecor(wide, pod8, base).ok).toBe(false);
+    expect(validatePodDecor(plaque, pod8, base).ok).toBe(true);
     const clock = {
       ...emptyPodDecorDoc(),
       wall: [{ id: "ck1", object: "wall_clock", variant: "morning", x: 10, y: 2 }],
     };
     expect(validatePodDecor(clock, pod8, base).ok).toBe(true);
+    const tooTall = {
+      ...emptyPodDecorDoc(),
+      wall: [{ id: "wb1", object: "whiteboard", variant: "plan", x: 10, y: 2 }],
+    };
+    expect(validatePodDecor(tooTall, pod8, base).ok).toBe(false);
   });
 
-  it("validates furniture, doorway keep-out, occupant overlap, and cushion-aligned dynamic seats", () => {
+  it("validates furniture, occupant overlap, and cushion-aligned dynamic seats", () => {
     const pod1 = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
     const base = extractPodBaseProps(pod1, FIXTURES);
     const doc = {
@@ -131,12 +137,13 @@ describe("podDecor contract & geometry parity", () => {
     expect(seat.hasBackrest).toBe(true);
     expect(seat.standX).toBeCloseTo(seat.sx + 32, 6);
 
-    // Solid blocking east doorway rejected.
+    // Solid furniture may cover the doorway; auto-walk warp fallback covers
+    // the resulting access edge case.
     const blockedDoor = {
       ...emptyPodDecorDoc(),
       ground: [{ id: "lamp2", object: "floor_lamp", x: 120, y: 84 }],
     };
-    expect(validatePodDecor(blockedDoor, pod1, base).ok).toBe(false);
+    expect(validatePodDecor(blockedDoor, pod1, base).ok).toBe(true);
 
     // Solid placed on live participant rejected as occupied.
     const occupied = validatePodDecor(doc, pod1, base, [], [{ x: 148, y: 388 }]);
@@ -190,7 +197,34 @@ describe("podDecor contract & geometry parity", () => {
     expect(moved.hideBaseChair).toBe(true);
   });
 
-  it("validates baseDeskPos inside pod floor and away from doorway, plant, and chair", () => {
+  it("allows every ground decoration to rotate and rotates the base desk with tabletop-bound offsets", () => {
+    for (const [id, entry] of Object.entries(POD_DECOR_CATALOG.objects)) {
+      if (entry.surface === "ground") expect(entry.allowsFacing, `${id} rotatable`).toBe(true);
+    }
+    const pod6 = MAP_DOC.rooms.find((r) => r.id === "pod6")!;
+    const base = extractPodBaseProps(pod6, FIXTURES);
+    const rotated = {
+      ...emptyPodDecorDoc(),
+      baseDeskFacing: "west" as const,
+      baseDeskPos: { x: 94, y: 76 },
+    };
+    expect(validatePodDecor(rotated, pod6, base).ok).toBe(true);
+    expect(isPodDecorCustomized(rotated)).toBe(true);
+    expect(describePodDecorClearSummary(rotated)).toContain("Rotated pod desk");
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskFacing: "diagonal" as never }, pod6, base)
+        .ok
+    ).toBe(false);
+    // Rotated desk support uses swapped width/depth: a wide monitor still fits
+    // once its own footprint rotates with the desk.
+    const withMonitor = {
+      ...rotated,
+      tabletop: [{ id: "t1", object: "monitor_wide", support: base.desk!.id, dx: 8, dy: 0 }],
+    };
+    expect(validatePodDecor(withMonitor, pod6, base).ok).toBe(true);
+  });
+
+  it("validates baseDeskPos inside pod floor and away from plant and chair", () => {
     const pod6 = MAP_DOC.rooms.find((r) => r.id === "pod6")!;
     const base = extractPodBaseProps(pod6, FIXTURES);
     const moved = { ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 140 } };
@@ -198,10 +232,10 @@ describe("podDecor contract & geometry parity", () => {
     expect(isPodDecorCustomized(moved)).toBe(true);
     expect(describePodDecorClearSummary(moved)).toContain("Moved pod desk");
 
-    // Overlapping east doorway keep-out rejected.
+    // A desk may sit over the east doorway approach without rejection.
     expect(
       validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 100, y: 60 } }, pod6, base).ok
-    ).toBe(false);
+    ).toBe(true);
     // Overlapping pod6 chair rejected unless base chair is hidden.
     expect(
       validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 76 } }, pod6, base).ok

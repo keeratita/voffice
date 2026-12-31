@@ -1078,7 +1078,7 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
     for bad in [
         serde_json::json!({ "v": 1, "rug": { "pattern": "border", "theme": "coral", "x": 16, "y": 140, "w": 64, "h": 40 } }),
         serde_json::json!({ "v": 1, "ground": [{ "id": "f1", "object": "fountain", "x": 60, "y": 100 }] }),
-        serde_json::json!({ "v": 1, "ground": [{ "id": "l2", "object": "floor_lamp", "x": 120, "y": 80 }] }),
+        serde_json::json!({ "v": 1, "ground": [{ "id": "l2", "object": "floor_lamp", "x": 140, "y": 80 }] }),
     ] {
         h.handle_at(
             70,
@@ -1209,22 +1209,36 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
 }
 
 #[test]
-fn pod8_north_door_rejects_wide_whiteboard_but_allows_flanking_clock() {
+fn pod8_north_door_allows_wall_items_and_doorway_furniture() {
     let h = test_handle();
     let g = h.inner.lock().unwrap();
-    let wide_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+    // A plaque spans the centered pod8 north doorway and still fits the wall band.
+    let spanning_wall: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "wall": [{ "id": "wpl1", "object": "wall_plaque", "variant": "focus", "x": 54, "y": 2 }]
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod8", &spanning_wall).is_ok());
+
+    // A whiteboard taller than the 26px wall band is still refused for bounds.
+    let tall_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "wall": [{ "id": "wb1", "object": "whiteboard", "variant": "plan", "x": 10, "y": 2 }]
     }))
     .unwrap();
-    assert!(g.world.validate_pod_decor("pod8", &wide_doc).is_err());
+    assert!(g.world.validate_pod_decor("pod8", &tall_doc).is_err());
 
-    let clock_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
-        "v": 1,
-        "wall": [{ "id": "ck1", "object": "wall_clock", "variant": "morning", "x": 10, "y": 2 }]
-    }))
-    .unwrap();
-    assert!(g.world.validate_pod_decor("pod8", &clock_doc).is_ok());
+    let doorway_furniture: crate::protocol::PodDecorDoc =
+        serde_json::from_value(serde_json::json!({
+            "v": 1,
+            "hideBasePlant": true,
+            "ground": [{ "id": "lamp-door", "object": "floor_lamp", "x": 120, "y": 84 }]
+        }))
+        .unwrap();
+    assert!(g
+        .world
+        .validate_pod_decor("pod1", &doorway_furniture)
+        .is_ok());
 }
 
 #[test]
@@ -1311,17 +1325,19 @@ fn pod_decor_base_desk_move_validates_and_updates_solids() {
     }))
     .unwrap();
     assert!(legacy.base_desk_pos.is_none());
-    assert!(!serde_json::to_string(&legacy)
-        .unwrap()
-        .contains("baseDeskPos"));
+    assert!(legacy.base_desk_facing.is_none());
+    let legacy_json = serde_json::to_string(&legacy).unwrap();
+    assert!(!legacy_json.contains("baseDeskPos"));
+    assert!(!legacy_json.contains("baseDeskFacing"));
 
-    // Doorway keep-out and chair overlap are rejected.
-    let door_blocked: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+    // A desk may cover the doorway approach (auto-travel warp covers trapped
+    // access), while chair overlap is still rejected.
+    let doorway_covered: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "baseDeskPos": { "x": 100, "y": 60 }
     }))
     .unwrap();
-    assert!(g.world.validate_pod_decor("pod6", &door_blocked).is_err());
+    assert!(g.world.validate_pod_decor("pod6", &doorway_covered).is_ok());
 
     let chair_blocked: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
@@ -1343,6 +1359,32 @@ fn pod_decor_base_desk_move_validates_and_updates_solids() {
         .unwrap();
     assert!(!g.world.blocked(184.0, 1169.0));
     assert!(g.world.blocked(184.0, 1255.0));
+
+    // Invalid facings are refused; a rotated desk at an in-bounds clear slot
+    // validates with the swapped tabletop support envelope.
+    let bad_facing: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskFacing": "diagonal"
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod6", &bad_facing).is_err());
+    let unplaced_rotation: crate::protocol::PodDecorDoc =
+        serde_json::from_value(serde_json::json!({
+            "v": 1,
+            "baseDeskFacing": "west"
+        }))
+        .unwrap();
+    assert!(g
+        .world
+        .validate_pod_decor("pod6", &unplaced_rotation)
+        .is_err());
+    let rotated: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskPos": { "x": 94, "y": 76 },
+        "baseDeskFacing": "west"
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod6", &rotated).is_ok());
 }
 
 #[tokio::test]

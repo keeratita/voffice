@@ -84,7 +84,12 @@ class Boot {
   }
 
   /** Fetch a published immutable map revision and swap it in place. */
-  private queueMapUpdate(info: { mapId: string; mapRev: number; mapRef: string; fixturesRef: string }): void {
+  private queueMapUpdate(info: {
+    mapId: string;
+    mapRev: number;
+    mapRef: string;
+    fixturesRef: string;
+  }): void {
     this.mapUpdateChain = this.mapUpdateChain
       .then(async () => {
         if (info.mapId === this.loadedMapId && info.mapRev === this.loadedMapRev) return;
@@ -104,8 +109,7 @@ class Boot {
         });
         this.hud.applyMapPackage(doc.rooms, doc.regions ?? []);
         const debug = (window as unknown as Record<string, unknown>)["__voffice"] as
-          | { fixtures?: LayoutFixtures; doc?: MapDoc }
-          | undefined;
+          { fixtures?: LayoutFixtures; doc?: MapDoc } | undefined;
         if (debug) {
           debug.fixtures = fixtures;
           debug.doc = doc;
@@ -188,6 +192,10 @@ class Boot {
       onMove: (x, y, dir, run) => {
         dismissOnboardingHint();
         this.conn.sendMove(x, y, dir, run);
+      },
+      onWarp: (x, y, dir) => {
+        dismissOnboardingHint();
+        this.conn.sendWarp(x, y, dir);
       },
       onSeat: (seatId, x, y, dir, run) => this.conn.sendMove(x, y, dir, run, true, seatId ?? ""),
       onSettled: (x, y) => {

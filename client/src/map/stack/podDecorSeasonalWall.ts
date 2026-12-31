@@ -261,6 +261,221 @@ function drawCozyNeonSign(): PixelBuffer {
   return buf;
 }
 
+function drawWovenTapestry(): PixelBuffer {
+  const buf = createPixelBuffer(44, 34, 0);
+  rect(buf, 3, 1, 38, 2, "woodDark");
+  px(buf, 2, 1, "brass");
+  px(buf, 41, 1, "brass");
+  rect(buf, 5, 3, 34, 27, "coralDark");
+  rect(buf, 6, 4, 32, 25, "coralFront");
+  for (let y = 6; y < 28; y += 5) {
+    rect(buf, 7, y, 30, 2, y % 10 === 1 ? "amber" : "mint");
+    for (let x = 8; x < 36; x += 4) px(buf, x, y + 1, "paperShade");
+  }
+  for (let x = 10; x < 34; x += 4) {
+    rect(buf, x, 25, 3, 1, "brassHi");
+    px(buf, x + 1, 29, "amber");
+  }
+  for (let x = 4; x <= 39; x += 3) px(buf, x, 22, "sand");
+  rect(buf, 14, 10, 16, 12, "sage");
+  rect(buf, 17, 8, 10, 8, "sageHi");
+  return buf;
+}
+
+function drawMacrameHanging(): PixelBuffer {
+  const buf = createPixelBuffer(24, 34, 0);
+  rect(buf, 2, 1, 20, 2, "woodDark");
+  px(buf, 1, 2, "brass");
+  px(buf, 22, 2, "brass");
+  for (let x = 5; x <= 18; x += 2) {
+    rect(buf, x, 3, 1, 6, "sand");
+    px(buf, x + 1, 7, "sandDark");
+  }
+  rect(buf, 4, 9, 16, 2, "milk");
+  for (let x = 6; x <= 18; x += 2) {
+    rect(buf, x, 11, 1, 8, "sandHi");
+    rect(buf, x + 1, 12, 1, 4, "sandDark");
+  }
+  rect(buf, 8, 19, 8, 2, "milk");
+  for (let x = 9; x <= 15; x += 2) rect(buf, x, 21, 1, 10, "sand");
+  rect(buf, 9, 31, 7, 2, "amberFront");
+  px(buf, 12, 31, "brass");
+  return buf;
+}
+
+function drawWallCalendar(): PixelBuffer {
+  const buf = createPixelBuffer(28, 24, 0);
+  rect(buf, 2, 1, 24, 3, "coral");
+  rect(buf, 4, 2, 6, 1, "coralHi");
+  for (let x = 6; x <= 22; x += 4) rect(buf, x, 0, 1, 3, "brass");
+  rect(buf, 1, 4, 26, 19, "paper");
+  rect(buf, 1, 4, 26, 4, "coralDark");
+  rect(buf, 3, 9, 22, 12, "board");
+  for (let y = 9; y < 21; y += 3) rect(buf, 3, y, 6, 1, "paper");
+  for (let x = 3; x < 25; x += 6) rect(buf, x, 9, 1, 12, "paper");
+  rect(buf, 16, 10, 3, 3, "coral");
+  rect(buf, 22, 16, 2, 2, "sageDark");
+  rect(buf, 10, 16, 3, 3, "amber");
+  px(buf, 16, 16, "inkDark");
+  return buf;
+}
+
+function drawQuotePrint(): PixelBuffer {
+  const buf = createPixelBuffer(30, 26, 0);
+  rect(buf, 0, 0, 30, 26, "woodDark");
+  rect(buf, 1, 1, 28, 24, "woodFront");
+  rect(buf, 3, 3, 24, 20, "paper");
+  rect(buf, 4, 4, 22, 18, "board");
+  for (let i = 0; i < 4; i++) rect(buf, 8, 8 + i * 3, 15 + (i % 2) * 2, 1, "inkDark");
+  rect(buf, 6, 6, 3, 5, "brass");
+  px(buf, 7, 7, "paper");
+  rect(buf, 20, 7, 3, 5, "brass");
+  px(buf, 21, 8, "paper");
+  rect(buf, 12, 20, 6, 1, "coral");
+  px(buf, 4, 4, "brassHi");
+  px(buf, 25, 21, "brassDark");
+  return buf;
+}
+
+function drawRoundMirror(): PixelBuffer {
+  const buf = createPixelBuffer(26, 26, 0);
+  for (let y = 0; y < 26; y++) {
+    for (let x = 0; x < 26; x++) {
+      const d = Math.hypot(x - 12.5, y - 12.5);
+      if (d > 11.4 && d <= 12.6) px(buf, x, y, "inkDark");
+      else if (d > 10.1 && d <= 11.4) px(buf, x, y, x + y < 24 ? "brassHi" : "brass");
+      else if (d <= 10.1) px(buf, x, y, x < 10 && y < 12 ? "glassHi" : "glassA");
+    }
+  }
+  for (const [x, y] of [
+    [6, 8],
+    [7, 7],
+    [8, 6],
+    [9, 5],
+    [17, 16],
+    [18, 17],
+  ])
+    px(buf, x, y, "milk");
+  px(buf, 12, 12, "brass");
+  return buf;
+}
+
+function drawDigitalWallClock(): PixelBuffer {
+  const buf = createPixelBuffer(30, 16, 0);
+  rect(buf, 1, 0, 28, 16, "inkDark");
+  rect(buf, 2, 2, 26, 12, "ink");
+  const digits: Record<string, string[]> = {
+    "1": ["010", "110", "010", "010", "111"],
+    "2": ["111", "001", "111", "100", "111"],
+    "5": ["111", "100", "111", "001", "111"],
+    ":": ["000", "010", "000", "010", "000"],
+  };
+  const text = "12:55";
+  let x = 4;
+  for (const ch of text) {
+    const rows = digits[ch];
+    if (!rows) continue;
+    for (let gy = 0; gy < 5; gy++) {
+      for (let gx = 0; gx < 3; gx++)
+        if (rows[gy]![gx] === "1") rect(buf, x + gx * 2, 4 + gy * 2, 2, 2, "screenGlow");
+    }
+    x += ch === ":" ? 4 : 7;
+  }
+  rect(buf, 2, 14, 26, 1, "metalDark");
+  px(buf, 26, 3, "coralHi");
+  return buf;
+}
+
+function drawGalleryLedge(): PixelBuffer {
+  const buf = createPixelBuffer(46, 20, 0);
+  rect(buf, 0, 15, 46, 2, "wood");
+  rect(buf, 0, 17, 46, 2, "woodFront");
+  px(buf, 0, 15, "woodHi");
+  rect(buf, 4, 5, 10, 10, "inkDark");
+  rect(buf, 5, 6, 8, 8, "coralHi");
+  rect(buf, 7, 8, 4, 4, "amber");
+  rect(buf, 17, 2, 12, 13, "inkDark");
+  rect(buf, 18, 3, 10, 11, "paper");
+  rect(buf, 20, 6, 6, 1, "blueFront");
+  rect(buf, 20, 8, 4, 1, "boardShade");
+  rect(buf, 31, 7, 8, 8, "brassDark");
+  rect(buf, 32, 8, 6, 6, "sage");
+  rect(buf, 39, 4, 5, 11, "inkDark");
+  rect(buf, 40, 5, 3, 9, "mintHi");
+  px(buf, 41, 7, "coralHi");
+  for (const bx of [7, 26, 43]) rect(buf, bx, 15, 1, 3, "woodDark");
+  return buf;
+}
+
+function drawUtensilRack(): PixelBuffer {
+  const buf = createPixelBuffer(40, 14, 0);
+  rect(buf, 1, 2, 38, 3, "woodDark");
+  rect(buf, 2, 2, 36, 1, "woodFront");
+  rect(buf, 5, 0, 2, 4, "brass");
+  rect(buf, 33, 0, 2, 4, "brass");
+  const hangs: Array<[number, StackToken, StackToken]> = [
+    [8, "metal", "metalDark"],
+    [14, "ink", "wood"],
+    [20, "metal", "coral"],
+    [26, "wood", "metalHi"],
+    [31, "brass", "metalDark"],
+  ];
+  for (const [hx, a, b] of hangs) {
+    rect(buf, hx, 5, 1, 3, "metalDark");
+    px(buf, hx, 8, a);
+    rect(buf, hx - 1, 9, 3, 4, b);
+  }
+  rect(buf, 18, 9, 5, 3, "ink");
+  rect(buf, 19, 10, 3, 1, "glassHi");
+  rect(buf, 29, 9, 4, 4, "board");
+  rect(buf, 30, 9, 2, 1, "amber");
+  return buf;
+}
+
+function drawHerbWallPlanter(): PixelBuffer {
+  const buf = createPixelBuffer(32, 24, 0);
+  rect(buf, 4, 14, 24, 8, "woodFront");
+  rect(buf, 5, 15, 22, 6, "wood");
+  rect(buf, 5, 15, 22, 1, "woodHi");
+  rect(buf, 3, 22, 26, 1, "woodDark");
+  for (let x = 5; x <= 25; x += 5) px(buf, x, 19, "brass");
+  const herbs: Array<[number, number, StackToken, StackToken]> = [
+    [7, 9, "sage", "sageHi"],
+    [13, 7, "mint", "mintHi"],
+    [18, 10, "sageFront", "sageHi"],
+    [24, 8, "sage", "mintHi"],
+  ];
+  for (const [x, h, col, hi] of herbs) {
+    rect(buf, x, 14 - h, 2, h, col);
+    rect(buf, x - 1, 9 - Math.floor(h / 2), 2, 3, col);
+    rect(buf, x + 2, 7, 2, 3, hi);
+  }
+  for (let x = 2; x < 30; x += 7) {
+    rect(buf, x, 16, 3, 4, "pot");
+    px(buf, x + 1, 16, "potHi");
+  }
+  return buf;
+}
+
+function drawRetroPoster(): PixelBuffer {
+  const buf = createPixelBuffer(28, 36, 0);
+  rect(buf, 0, 0, 28, 36, "paperShade");
+  rect(buf, 2, 2, 24, 30, "amberHi");
+  rect(buf, 3, 3, 22, 7, "coral");
+  for (let y = 10; y < 31; y++) {
+    for (let x = 3; x < 25; x++) {
+      if (y < 18 && (x - 14) * (x - 14) + (y - 10) * (y - 10) < 45) rect(buf, x, y, 1, 1, "glow");
+      else if (y >= 18 && y < 26 && x > 3 + (31 - y)) rect(buf, x, y, 1, 1, "sageDark");
+      else if (y >= 22 && x > 12 && y >= 30 - Math.floor((x - 12) * 0.7))
+        rect(buf, x, y, 1, 1, "blueFront");
+    }
+  }
+  rect(buf, 5, 30, 18, 2, "coralDark");
+  rect(buf, 8, 2, 3, 2, "coralHi");
+  rect(buf, 2, 33, 24, 1, "woodDark");
+  return buf;
+}
+
 const WALL_BUILDERS: Record<string, (variant: string | undefined) => PixelBuffer> = {
   christmas_wreath: drawWreath,
   stocking_row: () => drawStockingRow(),
@@ -275,6 +490,16 @@ const WALL_BUILDERS: Record<string, (variant: string | undefined) => PixelBuffer
   pennant_banner: () => drawPennantBanner(),
   hanging_vine_planter: () => drawHangingVinePlanter(),
   cozy_neon_sign: () => drawCozyNeonSign(),
+  woven_tapestry: () => drawWovenTapestry(),
+  macrame_hanging: () => drawMacrameHanging(),
+  wall_calendar: () => drawWallCalendar(),
+  quote_print: () => drawQuotePrint(),
+  round_mirror: () => drawRoundMirror(),
+  digital_wall_clock: () => drawDigitalWallClock(),
+  gallery_ledge: () => drawGalleryLedge(),
+  utensil_rack: () => drawUtensilRack(),
+  herb_wall_planter: () => drawHerbWallPlanter(),
+  retro_poster: () => drawRetroPoster(),
 };
 
 export function hasSeasonalWallArt(object: string): boolean {

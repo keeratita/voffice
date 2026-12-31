@@ -79,8 +79,9 @@ Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
    zoom/pan, fullscreen and Picture-in-Picture).
 6. **Pods and moderation** — claim one Home pod, lock/knock/admit/revoke guests, decorate it
    live (drag catalog cards straight onto floor, wall or desk surfaces, filter seasonal/cozy
-   packs, and move the base desk or hide/replace the base chair while keeping doorways and
-   seats reachable), and use room moderation from the owner drawer; staff use the Filing
+   packs, and move the base desk or hide/replace the base chair; if decor blocks access or
+   an auto-walk route exceeds 10 seconds, the Character warps to the destination), and use
+   room moderation from the owner drawer; staff use the Filing
    Cabinet for roles, invites, bans, mutes, communication timeouts and room timeouts.
 7. **Failure and recovery** — reconnect state, offline chat pause, explicit retry of failed
    sends, non-blocking placeholders for lazy assets, and typed refusal toasts. Control focus

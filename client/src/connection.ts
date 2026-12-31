@@ -188,27 +188,30 @@ export class Connection {
     this.stopHeartbeat();
     this.lastInboundAt = Date.now();
     this.lastHbSentAt = 0;
-    this.hbTimer = setInterval(() => {
-      if (this.closed || this.ws !== ws || !this.joined || ws.readyState !== WebSocket.OPEN) {
-        return;
-      }
-      const now = Date.now();
-      const hidden = typeof document !== "undefined" && document.hidden === true;
-      const stallMs = hidden ? HEARTBEAT_HIDDEN_STALL_MS : HEARTBEAT_STALL_MS;
-      if (this.lastHbSentAt > this.lastInboundAt && now - this.lastHbSentAt >= stallMs) {
-        this.warnTransport("hb-stall", "heartbeat timed out; recycling stalled socket");
-        try {
-          ws.close();
-        } catch {
-          // already closed
+    this.hbTimer = setInterval(
+      () => {
+        if (this.closed || this.ws !== ws || !this.joined || ws.readyState !== WebSocket.OPEN) {
+          return;
         }
-        return;
-      }
-      if (now - this.lastInboundAt >= HEARTBEAT_INTERVAL_MS - 500) {
-        this.lastHbSentAt = now;
-        this.safeSend(ws, buildClientFrame("hb", { ts: now, pong: false }));
-      }
-    }, Math.min(HEARTBEAT_INTERVAL_MS, 5_000));
+        const now = Date.now();
+        const hidden = typeof document !== "undefined" && document.hidden === true;
+        const stallMs = hidden ? HEARTBEAT_HIDDEN_STALL_MS : HEARTBEAT_STALL_MS;
+        if (this.lastHbSentAt > this.lastInboundAt && now - this.lastHbSentAt >= stallMs) {
+          this.warnTransport("hb-stall", "heartbeat timed out; recycling stalled socket");
+          try {
+            ws.close();
+          } catch {
+            // already closed
+          }
+          return;
+        }
+        if (now - this.lastInboundAt >= HEARTBEAT_INTERVAL_MS - 500) {
+          this.lastHbSentAt = now;
+          this.safeSend(ws, buildClientFrame("hb", { ts: now, pong: false }));
+        }
+      },
+      Math.min(HEARTBEAT_INTERVAL_MS, 5_000)
+    );
   }
 
   private stopHeartbeat(): void {
@@ -259,11 +262,7 @@ export class Connection {
       if (this.ws !== ws) return;
       this.joined = false;
       this.moveThrottle.reset();
-      const capabilities = [
-        POSE_BATCH_CAPABILITY,
-        POSE_BIN_CAPABILITY,
-        ROSTER_SNAPSHOT_CAPABILITY,
-      ];
+      const capabilities = [POSE_BATCH_CAPABILITY, POSE_BIN_CAPABILITY, ROSTER_SNAPSHOT_CAPABILITY];
       if (this.deflateSupport.decompress) capabilities.push(WS_DEFLATE_CAPABILITY);
       const sent = this.safeSend(
         ws,
@@ -272,9 +271,7 @@ export class Connection {
           y: this.state.meY,
           dir: "right",
           capabilities,
-          ...(this.state.mapRev
-            ? { resume: { mapRev: this.state.mapRev } }
-            : {}),
+          ...(this.state.mapRev ? { resume: { mapRev: this.state.mapRev } } : {}),
         })
       );
       if (!sent) {
@@ -573,6 +570,21 @@ export class Connection {
       dir,
       run,
       ...(seat !== undefined ? { seat } : {}),
+    });
+  }
+
+  /** Explicit auto-travel fallback relocation; bypasses throttle clamping while
+   * still passing through the server's destination/bounds/gates checks. */
+  sendWarp(x: number, y: number, dir: "right" | "left"): void {
+    if (!this.joined) return;
+    const rounded = this.moveThrottle.sample(x, y, Date.now(), true);
+    if (!rounded) return;
+    this.sendClient("move", {
+      x: rounded.x,
+      y: rounded.y,
+      dir,
+      run: false,
+      warp: true,
     });
   }
 

@@ -375,6 +375,7 @@ async fn moderation_ban_unban_audit_rows_reach_sqlite_with_masked_log_contract()
             dir: "right".into(),
             run: false,
             seat: String::new(),
+            warp: false,
         },
     );
 }

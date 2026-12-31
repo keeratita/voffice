@@ -15,10 +15,18 @@ import type { LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
 import { STACK_LIFT } from "../map/stack/volumes";
 import type { Room, Wall } from "../map/types";
 import {
+  baseDeskFacing,
+  baseDeskFootprintLocal,
   baseDeskPosLocal,
+  baseTabletopCenterLocal,
+  baseTabletopOffset,
+  defaultDeskFacing,
   gridSnap,
   makeDecorItemId,
   orientedFootprint,
+  podEditableBounds,
+  rotateDeskOffset,
+  validatePodDecor,
   type PodBaseProps,
 } from "../podDecor";
 import type { PodDecorDoc } from "../wire";
@@ -393,7 +401,7 @@ export function resolvePodDecorSelection(
             base.desk.variant,
             base.desk.accent,
             base.desk.id,
-            base.desk.facing,
+            baseDeskFacing(base, doc),
             pos.x,
             pos.y
           );
@@ -403,14 +411,52 @@ export function resolvePodDecorSelection(
           return pos ? { x: room.x + pos.x, y: room.y + pos.y } : null;
         },
         footprintAt: (targetDoc) => {
-          const pos = baseDeskPosLocal(room, base, targetDoc);
-          if (!base.desk || !pos) return null;
-          return {
-            x: room.x + pos.x - base.desk.w / 2,
-            y: room.y + pos.y - base.desk.h / 2,
-            w: base.desk.w,
-            h: base.desk.h,
+          const local = baseDeskFootprintLocal(room, base, targetDoc);
+          if (!local) return null;
+          return { x: room.x + local.x, y: room.y + local.y, w: local.w, h: local.h };
+        },
+        rotate: (next) => {
+          if (!base.desk) return { changed: false };
+          const current = baseDeskFacing(base, next);
+          const facing = nextFacing(current);
+          next.baseDeskFacing = facing === defaultDeskFacing(base) ? null : facing;
+          for (const tp of next.tabletop ?? []) {
+            if (tp.support !== base.desk.id) continue;
+            const rotated = rotateDeskOffset(tp.dx, tp.dy, current, facing);
+            tp.dx = rotated.x;
+            tp.dy = rotated.y;
+          }
+          if (validatePodDecor(next, room, base).ok) return { changed: true };
+          // A rotated desk is deeper than its default wall-aligned footprint;
+          // slide it to the nearest clear grid position instead of refusing rotation.
+          const bounds = podEditableBounds(room);
+          const size = orientedFootprint(base.desk.object, facing);
+          const origin = baseDeskPosLocal(room, base, next) ?? {
+            x: base.desk.x - room.x,
+            y: base.desk.y - room.y,
           };
+          const defaultCenter = { x: base.desk.x - room.x, y: base.desk.y - room.y };
+          const minX = bounds.floor.x + size.w / 2;
+          const maxX = bounds.floor.x + bounds.floor.w - size.w / 2;
+          const minY = bounds.floor.y + size.h / 2;
+          const maxY = bounds.floor.y + bounds.floor.h - size.h / 2;
+          const candidates: Array<{ x: number; y: number; d: number }> = [];
+          for (let x = Math.ceil(minX / 4) * 4; x <= maxX + 0.001; x += 4) {
+            for (let y = Math.ceil(minY / 4) * 4; y <= maxY + 0.001; y += 4) {
+              candidates.push({ x, y, d: (x - origin.x) ** 2 + (y - origin.y) ** 2 });
+            }
+          }
+          candidates.sort((a, b) => a.d - b.d);
+          const originalPos = next.baseDeskPos ?? null;
+          for (const candidate of candidates) {
+            next.baseDeskPos =
+              candidate.x === defaultCenter.x && candidate.y === defaultCenter.y
+                ? null
+                : { x: candidate.x, y: candidate.y };
+            if (validatePodDecor(next, room, base).ok) return { changed: true };
+          }
+          next.baseDeskPos = originalPos;
+          return { changed: true };
         },
         nudge: (next, dx, dy) => {
           const pos = baseDeskPosLocal(room, base, next);
@@ -419,8 +465,10 @@ export function resolvePodDecorSelection(
         },
         moveTo: (next, lx, ly) => setDeskPos(next, lx, ly),
         restore: (next) => {
-          if (!next.baseDeskPos) return false;
+          const changed = !!(next.baseDeskPos || next.baseDeskFacing);
+          if (!changed) return false;
           next.baseDeskPos = null;
+          next.baseDeskFacing = null;
           return true;
         },
       };
@@ -624,45 +672,35 @@ export function resolvePodDecorSelection(
         exists: () => base.tabletop.some((p) => p.id === sel.id),
         isHidden: () => (doc.hiddenBaseProps ?? []).includes(sel.id),
         rect: () => {
-          const deskPos = baseDeskPosLocal(room, base, doc);
-          if (!base.desk || !deskPos) return null;
+          if (!base.desk) return null;
           const tp = base.tabletop.find((p) => p.id === sel.id);
           if (!tp || (doc.hiddenBaseProps ?? []).includes(tp.id)) return null;
+          const center = baseTabletopCenterLocal(room, base, doc, tp);
+          if (!center) return null;
           const deskH = ctx.supportHeight(doc, base, base.desk.id);
-          // Offset default tabletop props by the base desk displacement so they ride along.
-          const deskDx = deskPos.x - (base.desk.x - room.x);
-          const deskDy = deskPos.y - (base.desk.y - room.y);
-          return ctx.visualRectTabletop(
-            tp.object,
-            tp.variant,
-            tp.id,
-            tp.x - room.x + deskDx,
-            tp.y - room.y + deskDy,
-            deskH
-          );
+          return ctx.visualRectTabletop(tp.object, tp.variant, tp.id, center.x, center.y, deskH);
         },
         anchor: () => {
-          const deskPos = baseDeskPosLocal(room, base, doc);
-          if (!base.desk || !deskPos) return null;
+          if (!base.desk) return null;
           const tp = base.tabletop.find((p) => p.id === sel.id);
           if (!tp || (doc.hiddenBaseProps ?? []).includes(tp.id)) return null;
+          const center = baseTabletopCenterLocal(room, base, doc, tp);
+          if (!center) return null;
           const deskH = ctx.supportHeight(doc, base, base.desk.id);
-          // Offset default tabletop props by the base desk displacement so they ride along.
-          const deskDx = deskPos.x - (base.desk.x - room.x);
-          const deskDy = deskPos.y - (base.desk.y - room.y);
-          return { x: tp.x + deskDx, y: tp.y + deskDy - deskH * STACK_LIFT };
+          return { x: room.x + center.x, y: room.y + center.y - deskH * STACK_LIFT };
         },
         update: (next, patch) => {
           if (!base.desk || (doc.hiddenBaseProps ?? []).includes(sel.id)) return { changed: false };
           const tp = base.tabletop.find((p) => p.id === sel.id);
           if (!tp) return { changed: false };
+          const off = baseTabletopOffset(base, next, tp);
           return promoteBaseTabletop(
             next,
             base.desk.id,
             tp,
             assignments(),
-            Math.round(tp.x - base.desk.x),
-            Math.round(tp.y - base.desk.y),
+            Math.round(off.x),
+            Math.round(off.y),
             patch.variant
           );
         },
@@ -670,13 +708,14 @@ export function resolvePodDecorSelection(
           if (!base.desk || (doc.hiddenBaseProps ?? []).includes(sel.id)) return { changed: false };
           const tp = base.tabletop.find((p) => p.id === sel.id);
           if (!tp) return { changed: false };
+          const off = baseTabletopOffset(base, next, tp);
           return promoteBaseTabletop(
             next,
             base.desk.id,
             tp,
             assignments(),
-            Math.round(tp.x - base.desk.x) + Math.round(dx / 2),
-            Math.round(tp.y - base.desk.y) + Math.round(dy / 2)
+            Math.round(off.x) + Math.round(dx / 2),
+            Math.round(off.y) + Math.round(dy / 2)
           );
         },
         moveTo: (next, lx, ly) => {

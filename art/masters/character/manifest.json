@@ -1,7 +1,7 @@
 {
  "schema": "voffice-art-manifest/1",
  "family": "character",
- "description": "Full HD Character master family: every canonical gender-aware head/top/bottom/shoe and accessory layer set authored as 4x layered RGBA masters (base + tonal detail), deterministically assembled into the canonical 11,160-frame atlas (40 local frames per layer set).",
+ "description": "Full HD Character master family: every canonical gender-aware head/top/bottom/shoe and accessory layer set authored as 4x layered RGBA masters (base + tonal detail), deterministically assembled into the canonical 12,680-frame atlas (40 local frames per layer set).",
  "supersample": 4,
  "bake": {
   "sampler": "palette-vote",
@@ -7591,6 +7591,264 @@
    }
   },
   {
+   "id": "character.top.masc.rain_slicker",
+   "name": "Character top layer set — Rain slicker (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_23_rain_slicker_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_23_rain_slicker_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 23,
+    "id": "rain_slicker",
+    "name": "Rain slicker"
+   }
+  },
+  {
+   "id": "character.top.masc.hawaiian_shirt",
+   "name": "Character top layer set — Hawaiian shirt (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_24_hawaiian_shirt_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_24_hawaiian_shirt_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 24,
+    "id": "hawaiian_shirt",
+    "name": "Hawaiian shirt"
+   }
+  },
+  {
+   "id": "character.top.masc.rugby_jersey",
+   "name": "Character top layer set — Rugby jersey (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_25_rugby_jersey_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_25_rugby_jersey_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 25,
+    "id": "rugby_jersey",
+    "name": "Rugby jersey"
+   }
+  },
+  {
+   "id": "character.top.masc.denim_jacket",
+   "name": "Character top layer set — Denim jacket (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_26_denim_jacket_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_26_denim_jacket_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 26,
+    "id": "denim_jacket",
+    "name": "Denim jacket"
+   }
+  },
+  {
+   "id": "character.top.masc.quilted_parka",
+   "name": "Character top layer set — Quilted parka (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_27_quilted_parka_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_27_quilted_parka_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 27,
+    "id": "quilted_parka",
+    "name": "Quilted parka"
+   }
+  },
+  {
+   "id": "character.top.masc.cropped_cardigan",
+   "name": "Character top layer set — Cropped cardigan (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_28_cropped_cardigan_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_28_cropped_cardigan_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 28,
+    "id": "cropped_cardigan",
+    "name": "Cropped cardigan"
+   }
+  },
+  {
    "id": "character.top.fem.hoodie",
    "name": "Character top layer set — Hoodie (Feminine)",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -8580,6 +8838,264 @@
    }
   },
   {
+   "id": "character.top.fem.rain_slicker",
+   "name": "Character top layer set — Rain slicker (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_23_rain_slicker_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_23_rain_slicker_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 23,
+    "id": "rain_slicker",
+    "name": "Rain slicker"
+   }
+  },
+  {
+   "id": "character.top.fem.hawaiian_shirt",
+   "name": "Character top layer set — Hawaiian shirt (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_24_hawaiian_shirt_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_24_hawaiian_shirt_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 24,
+    "id": "hawaiian_shirt",
+    "name": "Hawaiian shirt"
+   }
+  },
+  {
+   "id": "character.top.fem.rugby_jersey",
+   "name": "Character top layer set — Rugby jersey (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_25_rugby_jersey_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_25_rugby_jersey_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 25,
+    "id": "rugby_jersey",
+    "name": "Rugby jersey"
+   }
+  },
+  {
+   "id": "character.top.fem.denim_jacket",
+   "name": "Character top layer set — Denim jacket (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_26_denim_jacket_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_26_denim_jacket_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 26,
+    "id": "denim_jacket",
+    "name": "Denim jacket"
+   }
+  },
+  {
+   "id": "character.top.fem.quilted_parka",
+   "name": "Character top layer set — Quilted parka (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_27_quilted_parka_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_27_quilted_parka_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 27,
+    "id": "quilted_parka",
+    "name": "Quilted parka"
+   }
+  },
+  {
+   "id": "character.top.fem.cropped_cardigan",
+   "name": "Character top layer set — Cropped cardigan (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_28_cropped_cardigan_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_28_cropped_cardigan_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 28,
+    "id": "cropped_cardigan",
+    "name": "Cropped cardigan"
+   }
+  },
+  {
    "id": "character.bottom.masc.jeans",
    "name": "Character bottom layer set — Jeans (Masculine)",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -9265,6 +9781,178 @@
     "style": 15,
     "id": "costume_skirt",
     "name": "Costume skirt"
+   }
+  },
+  {
+   "id": "character.bottom.masc.board_shorts",
+   "name": "Character bottom layer set — Board shorts (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_masc_16_board_shorts_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_masc_16_board_shorts_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "masc",
+    "style": 16,
+    "id": "board_shorts",
+    "name": "Board shorts"
+   }
+  },
+  {
+   "id": "character.bottom.masc.tulle_skirt",
+   "name": "Character bottom layer set — Tulle skirt (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_masc_17_tulle_skirt_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_masc_17_tulle_skirt_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "masc",
+    "style": 17,
+    "id": "tulle_skirt",
+    "name": "Tulle skirt"
+   }
+  },
+  {
+   "id": "character.bottom.masc.hakama",
+   "name": "Character bottom layer set — Hakama (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_masc_18_hakama_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_masc_18_hakama_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "masc",
+    "style": 18,
+    "id": "hakama",
+    "name": "Hakama"
+   }
+  },
+  {
+   "id": "character.bottom.masc.palazzo_pants",
+   "name": "Character bottom layer set — Palazzo pants (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_masc_19_palazzo_pants_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_masc_19_palazzo_pants_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "masc",
+    "style": 19,
+    "id": "palazzo_pants",
+    "name": "Palazzo pants"
    }
   },
   {
@@ -9956,6 +10644,178 @@
    }
   },
   {
+   "id": "character.bottom.fem.board_shorts",
+   "name": "Character bottom layer set — Board shorts (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_fem_16_board_shorts_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_fem_16_board_shorts_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "fem",
+    "style": 16,
+    "id": "board_shorts",
+    "name": "Board shorts"
+   }
+  },
+  {
+   "id": "character.bottom.fem.tulle_skirt",
+   "name": "Character bottom layer set — Tulle skirt (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_fem_17_tulle_skirt_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_fem_17_tulle_skirt_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "fem",
+    "style": 17,
+    "id": "tulle_skirt",
+    "name": "Tulle skirt"
+   }
+  },
+  {
+   "id": "character.bottom.fem.hakama",
+   "name": "Character bottom layer set — Hakama (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_fem_18_hakama_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_fem_18_hakama_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "fem",
+    "style": 18,
+    "id": "hakama",
+    "name": "Hakama"
+   }
+  },
+  {
+   "id": "character.bottom.fem.palazzo_pants",
+   "name": "Character bottom layer set — Palazzo pants (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_fem_19_palazzo_pants_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_fem_19_palazzo_pants_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "fem",
+    "style": 19,
+    "id": "palazzo_pants",
+    "name": "Palazzo pants"
+   }
+  },
+  {
    "id": "character.shoe.masc.sneakers",
    "name": "Character shoe layer set — Sneakers (Masculine)",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -10469,6 +11329,178 @@
     "style": 11,
     "id": "embroidered_flats",
     "name": "Embroidered flats"
+   }
+  },
+  {
+   "id": "character.shoe.masc.platform_boots",
+   "name": "Character shoe layer set — Platform boots (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_12_platform_boots_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_12_platform_boots_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 12,
+    "id": "platform_boots",
+    "name": "Platform boots"
+   }
+  },
+  {
+   "id": "character.shoe.masc.trail_runners",
+   "name": "Character shoe layer set — Trail runners (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_13_trail_runners_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_13_trail_runners_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 13,
+    "id": "trail_runners",
+    "name": "Trail runners"
+   }
+  },
+  {
+   "id": "character.shoe.masc.ballet_flats",
+   "name": "Character shoe layer set — Ballet flats (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_14_ballet_flats_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_14_ballet_flats_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 14,
+    "id": "ballet_flats",
+    "name": "Ballet flats"
+   }
+  },
+  {
+   "id": "character.shoe.masc.espadrilles",
+   "name": "Character shoe layer set — Espadrilles (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_15_espadrilles_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_15_espadrilles_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 15,
+    "id": "espadrilles",
+    "name": "Espadrilles"
    }
   },
   {
@@ -10988,6 +12020,178 @@
    }
   },
   {
+   "id": "character.shoe.fem.platform_boots",
+   "name": "Character shoe layer set — Platform boots (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_12_platform_boots_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_12_platform_boots_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 12,
+    "id": "platform_boots",
+    "name": "Platform boots"
+   }
+  },
+  {
+   "id": "character.shoe.fem.trail_runners",
+   "name": "Character shoe layer set — Trail runners (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_13_trail_runners_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_13_trail_runners_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 13,
+    "id": "trail_runners",
+    "name": "Trail runners"
+   }
+  },
+  {
+   "id": "character.shoe.fem.ballet_flats",
+   "name": "Character shoe layer set — Ballet flats (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_14_ballet_flats_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_14_ballet_flats_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 14,
+    "id": "ballet_flats",
+    "name": "Ballet flats"
+   }
+  },
+  {
+   "id": "character.shoe.fem.espadrilles",
+   "name": "Character shoe layer set — Espadrilles (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_15_espadrilles_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_15_espadrilles_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 15,
+    "id": "espadrilles",
+    "name": "Espadrilles"
+   }
+  },
+  {
    "id": "character.glasses.round",
    "name": "Character glasses overlay layer set — Round",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -11447,6 +12651,174 @@
     "kind": "glasses",
     "style": 11,
     "name": "Festival shades"
+   }
+  },
+  {
+   "id": "character.glasses.rimless",
+   "name": "Character glasses overlay layer set — Rimless",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_12_rimless_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_12_rimless_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 12,
+    "name": "Rimless"
+   }
+  },
+  {
+   "id": "character.glasses.heart",
+   "name": "Character glasses overlay layer set — Heart glasses",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_13_heart_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_13_heart_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 13,
+    "name": "Heart glasses"
+   }
+  },
+  {
+   "id": "character.glasses.butterfly",
+   "name": "Character glasses overlay layer set — Butterfly",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_14_butterfly_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_14_butterfly_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 14,
+    "name": "Butterfly"
+   }
+  },
+  {
+   "id": "character.glasses.pince_nez",
+   "name": "Character glasses overlay layer set — Pince-nez",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_15_pince_nez_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_15_pince_nez_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 15,
+    "name": "Pince-nez"
    }
   },
   {
@@ -12078,12 +13450,264 @@
     "style": 15,
     "name": "Lion hood"
    }
+  },
+  {
+   "id": "character.hat.top_hat",
+   "name": "Character hat overlay layer set — Top hat",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_16_top_hat_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_16_top_hat_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 16,
+    "name": "Top hat"
+   }
+  },
+  {
+   "id": "character.hat.chef_toque",
+   "name": "Character hat overlay layer set — Chef toque",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_17_chef_toque_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_17_chef_toque_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 17,
+    "name": "Chef toque"
+   }
+  },
+  {
+   "id": "character.hat.sailor_cap",
+   "name": "Character hat overlay layer set — Sailor cap",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_18_sailor_cap_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_18_sailor_cap_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 18,
+    "name": "Sailor cap"
+   }
+  },
+  {
+   "id": "character.hat.ski_helmet",
+   "name": "Character hat overlay layer set — Ski helmet",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_19_ski_helmet_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_19_ski_helmet_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 19,
+    "name": "Ski helmet"
+   }
+  },
+  {
+   "id": "character.hat.flower_crown",
+   "name": "Character hat overlay layer set — Flower crown",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_20_flower_crown_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_20_flower_crown_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 20,
+    "name": "Flower crown"
+   }
+  },
+  {
+   "id": "character.hat.bunny_ears",
+   "name": "Character hat overlay layer set — Bunny ears",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_21_bunny_ears_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_21_bunny_ears_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 21,
+    "name": "Bunny ears"
+   }
   }
  ],
  "assemblies": [
   {
    "id": "character.atlas",
-   "name": "Character canonical layered atlas (11,160 cells, 40 local frames per layer set)",
+   "name": "Character canonical layered atlas (12,680 cells, 40 local frames per layer set)",
    "owner": "Client layered Character compositor + customizer; runtime compositor owns layer ordering, union ink outline, accessory overlays and palette recolouring.",
    "deliveryClass": "boot-critical",
    "dependencies": [],
@@ -12095,7 +13719,7 @@
    "frameW": 32,
    "frameH": 46,
    "cols": 16,
-   "frameCount": 11160,
+   "frameCount": 12680,
    "groups": [
     "heads",
     "tops",
@@ -13697,6 +15321,66 @@
      }
     },
     {
+     "artifact": "character.top.masc.rain_slicker",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 23,
+      "id": "rain_slicker",
+      "name": "Rain slicker"
+     }
+    },
+    {
+     "artifact": "character.top.masc.hawaiian_shirt",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 24,
+      "id": "hawaiian_shirt",
+      "name": "Hawaiian shirt"
+     }
+    },
+    {
+     "artifact": "character.top.masc.rugby_jersey",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 25,
+      "id": "rugby_jersey",
+      "name": "Rugby jersey"
+     }
+    },
+    {
+     "artifact": "character.top.masc.denim_jacket",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 26,
+      "id": "denim_jacket",
+      "name": "Denim jacket"
+     }
+    },
+    {
+     "artifact": "character.top.masc.quilted_parka",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 27,
+      "id": "quilted_parka",
+      "name": "Quilted parka"
+     }
+    },
+    {
+     "artifact": "character.top.masc.cropped_cardigan",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 28,
+      "id": "cropped_cardigan",
+      "name": "Cropped cardigan"
+     }
+    },
+    {
      "artifact": "character.top.fem.hoodie",
      "group": "tops",
      "data": {
@@ -13927,6 +15611,66 @@
      }
     },
     {
+     "artifact": "character.top.fem.rain_slicker",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 23,
+      "id": "rain_slicker",
+      "name": "Rain slicker"
+     }
+    },
+    {
+     "artifact": "character.top.fem.hawaiian_shirt",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 24,
+      "id": "hawaiian_shirt",
+      "name": "Hawaiian shirt"
+     }
+    },
+    {
+     "artifact": "character.top.fem.rugby_jersey",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 25,
+      "id": "rugby_jersey",
+      "name": "Rugby jersey"
+     }
+    },
+    {
+     "artifact": "character.top.fem.denim_jacket",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 26,
+      "id": "denim_jacket",
+      "name": "Denim jacket"
+     }
+    },
+    {
+     "artifact": "character.top.fem.quilted_parka",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 27,
+      "id": "quilted_parka",
+      "name": "Quilted parka"
+     }
+    },
+    {
+     "artifact": "character.top.fem.cropped_cardigan",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 28,
+      "id": "cropped_cardigan",
+      "name": "Cropped cardigan"
+     }
+    },
+    {
      "artifact": "character.bottom.masc.jeans",
      "group": "bottoms",
      "data": {
@@ -14084,6 +15828,46 @@
       "style": 15,
       "id": "costume_skirt",
       "name": "Costume skirt"
+     }
+    },
+    {
+     "artifact": "character.bottom.masc.board_shorts",
+     "group": "bottoms",
+     "data": {
+      "gender": "masc",
+      "style": 16,
+      "id": "board_shorts",
+      "name": "Board shorts"
+     }
+    },
+    {
+     "artifact": "character.bottom.masc.tulle_skirt",
+     "group": "bottoms",
+     "data": {
+      "gender": "masc",
+      "style": 17,
+      "id": "tulle_skirt",
+      "name": "Tulle skirt"
+     }
+    },
+    {
+     "artifact": "character.bottom.masc.hakama",
+     "group": "bottoms",
+     "data": {
+      "gender": "masc",
+      "style": 18,
+      "id": "hakama",
+      "name": "Hakama"
+     }
+    },
+    {
+     "artifact": "character.bottom.masc.palazzo_pants",
+     "group": "bottoms",
+     "data": {
+      "gender": "masc",
+      "style": 19,
+      "id": "palazzo_pants",
+      "name": "Palazzo pants"
      }
     },
     {
@@ -14247,6 +16031,46 @@
      }
     },
     {
+     "artifact": "character.bottom.fem.board_shorts",
+     "group": "bottoms",
+     "data": {
+      "gender": "fem",
+      "style": 16,
+      "id": "board_shorts",
+      "name": "Board shorts"
+     }
+    },
+    {
+     "artifact": "character.bottom.fem.tulle_skirt",
+     "group": "bottoms",
+     "data": {
+      "gender": "fem",
+      "style": 17,
+      "id": "tulle_skirt",
+      "name": "Tulle skirt"
+     }
+    },
+    {
+     "artifact": "character.bottom.fem.hakama",
+     "group": "bottoms",
+     "data": {
+      "gender": "fem",
+      "style": 18,
+      "id": "hakama",
+      "name": "Hakama"
+     }
+    },
+    {
+     "artifact": "character.bottom.fem.palazzo_pants",
+     "group": "bottoms",
+     "data": {
+      "gender": "fem",
+      "style": 19,
+      "id": "palazzo_pants",
+      "name": "Palazzo pants"
+     }
+    },
+    {
      "artifact": "character.shoe.masc.sneakers",
      "group": "shoes",
      "data": {
@@ -14364,6 +16188,46 @@
       "style": 11,
       "id": "embroidered_flats",
       "name": "Embroidered flats"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.platform_boots",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 12,
+      "id": "platform_boots",
+      "name": "Platform boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.trail_runners",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 13,
+      "id": "trail_runners",
+      "name": "Trail runners"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.ballet_flats",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 14,
+      "id": "ballet_flats",
+      "name": "Ballet flats"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.espadrilles",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 15,
+      "id": "espadrilles",
+      "name": "Espadrilles"
      }
     },
     {
@@ -14487,6 +16351,46 @@
      }
     },
     {
+     "artifact": "character.shoe.fem.platform_boots",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 12,
+      "id": "platform_boots",
+      "name": "Platform boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.fem.trail_runners",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 13,
+      "id": "trail_runners",
+      "name": "Trail runners"
+     }
+    },
+    {
+     "artifact": "character.shoe.fem.ballet_flats",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 14,
+      "id": "ballet_flats",
+      "name": "Ballet flats"
+     }
+    },
+    {
+     "artifact": "character.shoe.fem.espadrilles",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 15,
+      "id": "espadrilles",
+      "name": "Espadrilles"
+     }
+    },
+    {
      "artifact": "character.glasses.round",
      "group": "accessories",
      "data": {
@@ -14583,6 +16487,42 @@
       "kind": "glasses",
       "style": 11,
       "name": "Festival shades"
+     }
+    },
+    {
+     "artifact": "character.glasses.rimless",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 12,
+      "name": "Rimless"
+     }
+    },
+    {
+     "artifact": "character.glasses.heart",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 13,
+      "name": "Heart glasses"
+     }
+    },
+    {
+     "artifact": "character.glasses.butterfly",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 14,
+      "name": "Butterfly"
+     }
+    },
+    {
+     "artifact": "character.glasses.pince_nez",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 15,
+      "name": "Pince-nez"
      }
     },
     {
@@ -14719,6 +16659,60 @@
       "style": 15,
       "name": "Lion hood"
      }
+    },
+    {
+     "artifact": "character.hat.top_hat",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 16,
+      "name": "Top hat"
+     }
+    },
+    {
+     "artifact": "character.hat.chef_toque",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 17,
+      "name": "Chef toque"
+     }
+    },
+    {
+     "artifact": "character.hat.sailor_cap",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 18,
+      "name": "Sailor cap"
+     }
+    },
+    {
+     "artifact": "character.hat.ski_helmet",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 19,
+      "name": "Ski helmet"
+     }
+    },
+    {
+     "artifact": "character.hat.flower_crown",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 20,
+      "name": "Flower crown"
+     }
+    },
+    {
+     "artifact": "character.hat.bunny_ears",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 21,
+      "name": "Bunny ears"
+     }
     }
    ],
    "metadata": {
@@ -14784,7 +16778,7 @@
     "standAnchorRow": 41,
     "sitContactRow": 34,
     "catalogSource": "art/hero/customization.json",
-    "catalogSha256": "7ed2178d3c7afadd3433403c76af37630f738cff784be7b0bca3651207b5dbc2",
+    "catalogSha256": "f11c816a3de35bfdf5fceea9f7d68ba8eb398c9fc99e006c931cd53034a9ada0",
     "customization": {
      "genders": [
       {
@@ -14965,6 +16959,22 @@
       {
        "id": "embroidered_flats",
        "name": "Embroidered flats"
+      },
+      {
+       "id": "platform_boots",
+       "name": "Platform boots"
+      },
+      {
+       "id": "trail_runners",
+       "name": "Trail runners"
+      },
+      {
+       "id": "ballet_flats",
+       "name": "Ballet flats"
+      },
+      {
+       "id": "espadrilles",
+       "name": "Espadrilles"
       }
      ],
      "glassesStyles": [
@@ -15015,6 +17025,22 @@
       {
        "id": "festival_shades",
        "name": "Festival shades"
+      },
+      {
+       "id": "rimless",
+       "name": "Rimless"
+      },
+      {
+       "id": "heart",
+       "name": "Heart glasses"
+      },
+      {
+       "id": "butterfly",
+       "name": "Butterfly"
+      },
+      {
+       "id": "pince_nez",
+       "name": "Pince-nez"
       }
      ],
      "hatStyles": [
@@ -15081,6 +17107,30 @@
       {
        "id": "lion_hood",
        "name": "Lion hood"
+      },
+      {
+       "id": "top_hat",
+       "name": "Top hat"
+      },
+      {
+       "id": "chef_toque",
+       "name": "Chef toque"
+      },
+      {
+       "id": "sailor_cap",
+       "name": "Sailor cap"
+      },
+      {
+       "id": "ski_helmet",
+       "name": "Ski helmet"
+      },
+      {
+       "id": "flower_crown",
+       "name": "Flower crown"
+      },
+      {
+       "id": "bunny_ears",
+       "name": "Bunny ears"
       }
      ],
      "groups": {
@@ -16974,6 +19024,30 @@
        "genders": [
         "fem"
        ]
+      },
+      {
+       "id": "rain_slicker",
+       "name": "Rain slicker"
+      },
+      {
+       "id": "hawaiian_shirt",
+       "name": "Hawaiian shirt"
+      },
+      {
+       "id": "rugby_jersey",
+       "name": "Rugby jersey"
+      },
+      {
+       "id": "denim_jacket",
+       "name": "Denim jacket"
+      },
+      {
+       "id": "quilted_parka",
+       "name": "Quilted parka"
+      },
+      {
+       "id": "cropped_cardigan",
+       "name": "Cropped cardigan"
       }
      ],
      "bottomStyles": [
@@ -17040,17 +19114,33 @@
       {
        "id": "costume_skirt",
        "name": "Costume skirt"
+      },
+      {
+       "id": "board_shorts",
+       "name": "Board shorts"
+      },
+      {
+       "id": "tulle_skirt",
+       "name": "Tulle skirt"
+      },
+      {
+       "id": "hakama",
+       "name": "Hakama"
+      },
+      {
+       "id": "palazzo_pants",
+       "name": "Palazzo pants"
       }
      ]
     },
     "componentCounts": {
      "heads": 153,
-     "tops": 44,
-     "bottoms": 32,
-     "shoes": 24,
-     "accessories": 26,
-     "layerSets": 279,
-     "frameCount": 11160
+     "tops": 56,
+     "bottoms": 40,
+     "shoes": 32,
+     "accessories": 36,
+     "layerSets": 317,
+     "frameCount": 12680
     },
     "compositionRules": {
      "structuralOrder": [
@@ -18476,6 +20566,54 @@
       ]
      },
      {
+      "artifact": "character.top.masc.rain_slicker",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.hawaiian_shirt",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.rugby_jersey",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.denim_jacket",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.quilted_parka",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.cropped_cardigan",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.top.fem.hoodie",
       "group": "tops",
       "layers": [
@@ -18660,6 +20798,54 @@
       ]
      },
      {
+      "artifact": "character.top.fem.rain_slicker",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.hawaiian_shirt",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.rugby_jersey",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.denim_jacket",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.quilted_parka",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.cropped_cardigan",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.bottom.masc.jeans",
       "group": "bottoms",
       "layers": [
@@ -18781,6 +20967,38 @@
      },
      {
       "artifact": "character.bottom.masc.costume_skirt",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.masc.board_shorts",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.masc.tulle_skirt",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.masc.hakama",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.masc.palazzo_pants",
       "group": "bottoms",
       "layers": [
        "base",
@@ -18916,6 +21134,38 @@
       ]
      },
      {
+      "artifact": "character.bottom.fem.board_shorts",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.fem.tulle_skirt",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.fem.hakama",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.fem.palazzo_pants",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.shoe.masc.sneakers",
       "group": "shoes",
       "layers": [
@@ -19005,6 +21255,38 @@
      },
      {
       "artifact": "character.shoe.masc.embroidered_flats",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.platform_boots",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.trail_runners",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.ballet_flats",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.espadrilles",
       "group": "shoes",
       "layers": [
        "base",
@@ -19108,6 +21390,38 @@
       ]
      },
      {
+      "artifact": "character.shoe.fem.platform_boots",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.fem.trail_runners",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.fem.ballet_flats",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.fem.espadrilles",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.glasses.round",
       "group": "accessories",
       "layers": [
@@ -19189,6 +21503,38 @@
      },
      {
       "artifact": "character.glasses.festival_shades",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.rimless",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.heart",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.butterfly",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.pince_nez",
       "group": "accessories",
       "layers": [
        "base",
@@ -19309,6 +21655,54 @@
      },
      {
       "artifact": "character.hat.lion_hood",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.top_hat",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.chef_toque",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.sailor_cap",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.ski_helmet",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.flower_crown",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.bunny_ears",
       "group": "accessories",
       "layers": [
        "base",

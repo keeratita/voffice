@@ -248,6 +248,38 @@ describe("move throttle (≤30/s)", () => {
     expect(ws.sent[1]).toContain('"run":false');
   });
 
+  test("sendWarp bypasses throttle clamping and flags the move as an auto-travel warp", () => {
+    vi.useFakeTimers();
+    const conn = makeConn();
+    conn.connect();
+    const ws = welcomeSocket();
+    ws.sent.length = 0;
+    conn.sendMove(100, 100, "right", false); // anchor
+    conn.sendWarp(240, 150, "left");
+    expect(ws.sent).toHaveLength(2);
+    const sent = JSON.parse(String(ws.sent[1])) as {
+      t: string;
+      x: number;
+      y: number;
+      dir: string;
+      run: boolean;
+      warp?: boolean;
+    };
+    expect(sent).toMatchObject({
+      t: "move",
+      x: 240,
+      y: 150,
+      dir: "left",
+      run: false,
+      warp: true,
+    });
+    // The warp position becomes the new throttle anchor.
+    vi.advanceTimersByTime(33);
+    conn.sendMove(246, 150, "left", false);
+    const next = JSON.parse(String(ws.sent[2])) as { x: number };
+    expect(next.x).toBe(246);
+  });
+
   test("a move larger than the speed cap is clamped (B12)", () => {
     vi.useFakeTimers();
     const conn = makeConn();

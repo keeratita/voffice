@@ -5,7 +5,7 @@
 import { SIDE_WALL_WIDTH } from "./contracts/layout-rules.generated";
 import { POD_DECOR_CATALOG } from "./contracts/pod-decor.generated";
 import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
-import { COLLIDER, roomDoors } from "./map/geometry";
+import { COLLIDER } from "./map/geometry";
 import { deriveSeatAnchor } from "./map/seatAnchor";
 import type { Room, Wall } from "./map/types";
 import { northFaceHeight } from "./map/stack/backdrop";
@@ -20,10 +20,105 @@ import type {
   PodWallItemWire,
 } from "./wire";
 
-export const DOOR_KEEP_OUT_DEPTH = 32;
 export const WALL_BAND_PAD = 2;
-export const BFS_CELL = 16;
 export const COLLIDER_R = COLLIDER;
+
+const DESK_FACINGS = ["south", "west", "north", "east"] as const;
+export type DeskFacing = (typeof DESK_FACINGS)[number];
+
+export function isValidDeskFacing(value: string | null | undefined): value is DeskFacing {
+  return (
+    value === null || value === undefined || (DESK_FACINGS as readonly string[]).includes(value)
+  );
+}
+
+/** Authored facing of the base pod desk; used as the unrotated default. */
+export function defaultDeskFacing(base: PodBaseProps): DeskFacing {
+  const authored = base.desk?.facing ?? "south";
+  return (DESK_FACINGS as readonly string[]).includes(authored)
+    ? (authored as DeskFacing)
+    : "south";
+}
+
+/** Effective base-desk facing for the persisted decor overlay. */
+export function baseDeskFacing(
+  base: PodBaseProps,
+  doc: PodDecorDoc | null | undefined
+): DeskFacing {
+  const override = doc?.baseDeskFacing;
+  return typeof override === "string" && (DESK_FACINGS as readonly string[]).includes(override)
+    ? (override as DeskFacing)
+    : defaultDeskFacing(base);
+}
+
+/** Rotate a screen-space offset from one cardinal desk facing to another. */
+export function rotateDeskOffset(
+  dx: number,
+  dy: number,
+  from: DeskFacing,
+  to: DeskFacing
+): { x: number; y: number } {
+  const yawOf = (facing: DeskFacing): number => {
+    switch (facing) {
+      case "south":
+        return 0;
+      case "west":
+        return 90;
+      case "north":
+        return 180;
+      case "east":
+        return 270;
+    }
+  };
+  const delta = (((yawOf(to) - yawOf(from)) % 360) + 360) % 360;
+  if (delta === 0) return { x: dx, y: dy };
+  if (delta === 90) return { x: -dy, y: dx };
+  if (delta === 180) return { x: -dx, y: -dy };
+  return { x: dy, y: -dx };
+}
+
+/** Footprint of the base desk in its current orientation (room-local coordinates). */
+export function baseDeskFootprintLocal(
+  room: Room,
+  base: PodBaseProps,
+  doc: PodDecorDoc | null | undefined
+): Wall | null {
+  if (!base.desk) return null;
+  const pos = baseDeskPosLocal(room, base, doc);
+  if (!pos) return null;
+  const facing = baseDeskFacing(base, doc);
+  const size = orientedFootprint(base.desk.object, facing);
+  return {
+    x: pos.x - size.w / 2,
+    y: pos.y - size.h / 2,
+    w: size.w,
+    h: size.h,
+  };
+}
+
+/** Rotated screen-space offset of an authored base-tabletop prop relative to desk center. */
+export function baseTabletopOffset(
+  base: PodBaseProps,
+  doc: PodDecorDoc | null | undefined,
+  tp: PropFixture
+): { x: number; y: number } {
+  if (!base.desk) return { x: 0, y: 0 };
+  const dx = tp.x - base.desk.x;
+  const dy = tp.y - base.desk.y;
+  return rotateDeskOffset(dx, dy, defaultDeskFacing(base), baseDeskFacing(base, doc));
+}
+
+export function baseTabletopCenterLocal(
+  room: Room,
+  base: PodBaseProps,
+  doc: PodDecorDoc | null | undefined,
+  tp: PropFixture
+): { x: number; y: number } | null {
+  const deskPos = baseDeskPosLocal(room, base, doc);
+  if (!deskPos || !base.desk) return null;
+  const off = baseTabletopOffset(base, doc, tp);
+  return { x: deskPos.x + off.x, y: deskPos.y + off.y };
+}
 
 export type PodDecorObjectId = keyof typeof POD_DECOR_CATALOG.objects;
 
@@ -32,8 +127,6 @@ export interface PodDecorBounds {
   northFace: number;
   floor: Wall;
   wall: Wall;
-  doorKeepOuts: Wall[];
-  northDoorGaps: Array<[number, number]>;
 }
 
 export interface PodBaseProps {
@@ -48,7 +141,7 @@ export interface PodBaseProps {
 export interface PodDecorValidation {
   ok: boolean;
   reason?: string;
-  code?: "pod_decor_invalid" | "pod_decor_occupied" | "pod_decor_blocked_path";
+  code?: "pod_decor_invalid" | "pod_decor_occupied";
 }
 
 export interface PodDecorBucketCapacity {
@@ -105,6 +198,7 @@ export function describePodDecorClearSummary(doc: PodDecorDoc | null | undefined
   if (doc.baseChairAccent) items.push(POD_DECOR_LABELS.clearSummary.podChairColor);
   if (doc.basePlantVariant) items.push(POD_DECOR_LABELS.clearSummary.basePlantStyle);
   if (doc.baseDeskPos) items.push(POD_DECOR_LABELS.clearSummary.movedPodDesk);
+  if (doc.baseDeskFacing) items.push(POD_DECOR_LABELS.clearSummary.rotatedPodDesk);
   const groundCount = doc.ground?.length ?? 0;
   if (groundCount > 0) items.push(POD_DECOR_LABELS.clearSummary.floorItems(groundCount));
   const wallCount = doc.wall?.length ?? 0;
@@ -206,32 +300,6 @@ export function podDecorCapacityBadge(
     : null;
 }
 
-/** Return only local-room doorway keep-out rects within `margin` px of `localRect`. */
-export function relevantDoorKeepOuts(bounds: PodDecorBounds, localRect: Wall, margin = 12): Wall[] {
-  const expanded: Wall = {
-    x: localRect.x - margin,
-    y: localRect.y - margin,
-    w: localRect.w + margin * 2,
-    h: localRect.h + margin * 2,
-  };
-  return bounds.doorKeepOuts.filter((k) => rectsOverlap(expanded, k));
-}
-
-/** Return local-room north-door wall keep-out rects within `margin` px of `localWallRect`. */
-export function relevantNorthDoorGaps(
-  bounds: PodDecorBounds,
-  localWallRect: Wall,
-  margin = 8
-): Wall[] {
-  const out: Wall[] = [];
-  for (const [g0, g1] of bounds.northDoorGaps) {
-    if (localWallRect.x - margin < g1 && localWallRect.x + localWallRect.w + margin > g0) {
-      out.push({ x: g0, y: bounds.wall.y, w: g1 - g0, h: bounds.wall.h });
-    }
-  }
-  return out;
-}
-
 export function emptyPodDecorDoc(): PodDecorDoc {
   return {
     v: 1,
@@ -243,6 +311,7 @@ export function emptyPodDecorDoc(): PodDecorDoc {
     hideBasePlant: false,
     hideBaseChair: false,
     baseDeskPos: null,
+    baseDeskFacing: null,
     hiddenBaseProps: [],
     wall: [],
     tabletop: [],
@@ -261,6 +330,7 @@ export function clonePodDecorDoc(doc: PodDecorDoc): PodDecorDoc {
     hideBasePlant: !!doc.hideBasePlant,
     hideBaseChair: !!doc.hideBaseChair,
     baseDeskPos: doc.baseDeskPos ? { x: doc.baseDeskPos.x, y: doc.baseDeskPos.y } : null,
+    baseDeskFacing: doc.baseDeskFacing ?? null,
     hiddenBaseProps: [...(doc.hiddenBaseProps ?? [])],
     wall: (doc.wall ?? []).map((w) => ({ ...w })),
     tabletop: (doc.tabletop ?? []).map((t) => ({ ...t })),
@@ -272,34 +342,6 @@ export function clonePodDecorDoc(doc: PodDecorDoc): PodDecorDoc {
 export function podEditableBounds(room: Room): PodDecorBounds {
   const nf = Math.min(room.h, northFaceHeight(room.kind, room.northFace));
   const sw = SIDE_WALL_WIDTH;
-  const doorKeepOuts: Wall[] = [];
-  const northDoorGaps: Array<[number, number]> = [];
-  // Reserve DOOR_KEEP_OUT_DEPTH inside each doorway so solid furniture cannot block entry.
-  for (const d of roomDoors(room)) {
-    const offset = d.offset ?? 0;
-    const cx = room.w / 2 + offset;
-    const cy = room.h / 2 + offset;
-    if (d.side === "north") {
-      doorKeepOuts.push({ x: cx - d.width / 2, y: nf, w: d.width, h: DOOR_KEEP_OUT_DEPTH });
-      northDoorGaps.push([cx - d.width / 2, cx + d.width / 2]);
-    } else if (d.side === "south") {
-      doorKeepOuts.push({
-        x: cx - d.width / 2,
-        y: room.h - DOOR_KEEP_OUT_DEPTH,
-        w: d.width,
-        h: DOOR_KEEP_OUT_DEPTH,
-      });
-    } else if (d.side === "west") {
-      doorKeepOuts.push({ x: sw, y: cy - d.width / 2, w: DOOR_KEEP_OUT_DEPTH, h: d.width });
-    } else if (d.side === "east") {
-      doorKeepOuts.push({
-        x: room.w - sw - DOOR_KEEP_OUT_DEPTH,
-        y: cy - d.width / 2,
-        w: DOOR_KEEP_OUT_DEPTH,
-        h: d.width,
-      });
-    }
-  }
   return {
     room: { x: room.x, y: room.y, w: room.w, h: room.h },
     northFace: nf,
@@ -315,8 +357,6 @@ export function podEditableBounds(room: Room): PodDecorBounds {
       w: Math.max(0, room.w - 2 * WALL_BAND_PAD),
       h: Math.max(0, nf - 2 * WALL_BAND_PAD),
     },
-    doorKeepOuts,
-    northDoorGaps,
   };
 }
 
@@ -459,74 +499,6 @@ export function buildPodDecorSolids(room: Room, decor: PodDecorDoc): Wall[] {
   return out;
 }
 
-// Verify every reachable seat stand point remains connected to a doorway keep-out on the BFS grid.
-function bfsReachable(
-  bounds: PodDecorBounds,
-  solidsLocal: Wall[],
-  targetsLocal: Array<[number, number]>
-): boolean {
-  const cols = Math.max(1, Math.floor(bounds.floor.w / BFS_CELL));
-  const rows = Math.max(1, Math.floor(bounds.floor.h / BFS_CELL));
-  const center = (cx: number, cy: number): [number, number] => [
-    bounds.floor.x + (cx + 0.5) * BFS_CELL,
-    bounds.floor.y + (cy + 0.5) * BFS_CELL,
-  ];
-  const isBlocked = (cx: number, cy: number): boolean => {
-    const [px, py] = center(cx, cy);
-    return solidsLocal.some((s) => circleOverlapsRect(px, py, COLLIDER_R - 1, s));
-  };
-  const visited = new Uint8Array(cols * rows);
-  const queue: Array<[number, number]> = [];
-  for (let cy = 0; cy < rows; cy++) {
-    for (let cx = 0; cx < cols; cx++) {
-      const [px, py] = center(cx, cy);
-      const inSeed = bounds.doorKeepOuts.some(
-        (d) => px >= d.x && px <= d.x + d.w && py >= d.y && py <= d.y + d.h
-      );
-      if (inSeed && !isBlocked(cx, cy)) {
-        const idx = cy * cols + cx;
-        if (!visited[idx]) {
-          visited[idx] = 1;
-          queue.push([cx, cy]);
-        }
-      }
-    }
-  }
-  if (queue.length === 0) return false;
-  while (queue.length > 0) {
-    const [cx, cy] = queue.shift()!;
-    for (const [dx, dy] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ] as const) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-      const idx = ny * cols + nx;
-      if (visited[idx] || isBlocked(nx, ny)) continue;
-      visited[idx] = 1;
-      queue.push([nx, ny]);
-    }
-  }
-  for (const [tx, ty] of targetsLocal) {
-    let ok = false;
-    for (let cy = 0; cy < rows && !ok; cy++) {
-      for (let cx = 0; cx < cols; cx++) {
-        if (!visited[cy * cols + cx]) continue;
-        const [px, py] = center(cx, cy);
-        if (Math.hypot(px - tx, py - ty) <= BFS_CELL + COLLIDER_R + 4) {
-          ok = true;
-          break;
-        }
-      }
-    }
-    if (!ok) return false;
-  }
-  return true;
-}
-
 export function validatePodDecor(
   doc: PodDecorDoc,
   room: Room,
@@ -564,6 +536,14 @@ export function validatePodDecor(
       };
     }
     seenHidden.add(id);
+  }
+
+  if (
+    doc.baseDeskFacing !== null &&
+    doc.baseDeskFacing !== undefined &&
+    !isValidDeskFacing(doc.baseDeskFacing)
+  ) {
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.invalidDeskFacing };
   }
 
   const bounds = podEditableBounds(room);
@@ -626,11 +606,6 @@ export function validatePodDecor(
         reason: POD_DECOR_ERRORS.wallItemNorthWall,
       };
     }
-    for (const [g0, g1] of bounds.northDoorGaps) {
-      if (r.x < g1 && r.x + r.w > g0) {
-        return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.cantCoverDoorway };
-      }
-    }
     if (wallRects.some((w) => rectsOverlap(r, w))) {
       return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsWallItem };
     }
@@ -640,25 +615,32 @@ export function validatePodDecor(
   const fixedSolids: Wall[] = [];
   if (!doc.hideBasePlant && base.plant) fixedSolids.push(localRectOf(room, base.plant));
   const chairRect = base.chair && !doc.hideBaseChair ? localRectOf(room, base.chair) : null;
-  if (doc.baseDeskPos) {
+  const deskFacingChanged = !!base.desk && baseDeskFacing(base, doc) !== defaultDeskFacing(base);
+  const deskChanged = !!doc.baseDeskPos || deskFacingChanged;
+  if (deskChanged) {
     if (!base.desk) {
       return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.noDefaultDesk };
     }
-    if (!Number.isFinite(doc.baseDeskPos.x) || !Number.isFinite(doc.baseDeskPos.y)) {
+    if (
+      doc.baseDeskPos &&
+      (!Number.isFinite(doc.baseDeskPos.x) || !Number.isFinite(doc.baseDeskPos.y))
+    ) {
       return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.invalidDeskPosition };
     }
     const baseDeskLocal = localRectOf(room, base.desk);
+    const deskPos = doc.baseDeskPos ?? {
+      x: baseDeskLocal.x + baseDeskLocal.w / 2,
+      y: baseDeskLocal.y + baseDeskLocal.h / 2,
+    };
+    const deskSize = orientedFootprint(base.desk.object, baseDeskFacing(base, doc));
     const movedLocal: Wall = {
-      x: doc.baseDeskPos.x - baseDeskLocal.w / 2,
-      y: doc.baseDeskPos.y - baseDeskLocal.h / 2,
-      w: baseDeskLocal.w,
-      h: baseDeskLocal.h,
+      x: deskPos.x - deskSize.w / 2,
+      y: deskPos.y - deskSize.h / 2,
+      w: deskSize.w,
+      h: deskSize.h,
     };
     if (!rectInside(movedLocal, bounds.floor)) {
       return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.deskOutsideFloor };
-    }
-    if (bounds.doorKeepOuts.some((k) => rectsOverlap(movedLocal, k))) {
-      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.keepDoorwayClear };
     }
     if (fixedSolids.some((s) => rectsOverlap(movedLocal, s))) {
       return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsFurniture };
@@ -692,18 +674,17 @@ export function validatePodDecor(
   }
   const customSolids: Wall[] = [];
   const seatRects: Wall[] = [];
-  const supports = new Map<string, { w: number; h: number; cap: number }>();
-  if (base.desk)
+  const supports = new Map<string, { w: number; h: number; cap: number; quarterTurn: boolean }>();
+  if (base.desk) {
+    const facing = baseDeskFacing(base, doc);
+    const deskSize = orientedFootprint(base.desk.object, facing);
     supports.set(base.desk.id, {
-      w: base.desk.w,
-      h: base.desk.h,
+      w: deskSize.w,
+      h: deskSize.h,
       cap: LIMITS.podDecorMaxDeskItems,
+      quarterTurn: facing === "east" || facing === "west",
     });
-  const bfsTargets: Array<[number, number]> = [];
-  if (base.chairSeat && !doc.hideBaseChair) {
-    bfsTargets.push([base.chairSeat.standX - room.x, base.chairSeat.standY - room.y]);
   }
-
   for (const item of (doc.ground ?? []) as PodGroundItemWire[]) {
     if (!item.id || seenIds.has(item.id))
       return {
@@ -740,9 +721,6 @@ export function validatePodDecor(
       return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsDeskChair };
     }
     if (prop.solid) {
-      if (bounds.doorKeepOuts.some((k) => rectsOverlap(r, k))) {
-        return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.keepDoorwayClear };
-      }
       if (seatRects.some((s) => rectsOverlap(r, s))) {
         return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsSeating };
       }
@@ -765,17 +743,17 @@ export function validatePodDecor(
         };
       }
       customSolids.push(r);
-      if (entry.supportsTabletop) supports.set(item.id, { w, h, cap: LIMITS.podDecorMaxSideItems });
+      if (entry.supportsTabletop) {
+        const quarterTurn =
+          !!prop.footprintRotates && (item.facing === "east" || item.facing === "west");
+        supports.set(item.id, { w, h, cap: LIMITS.podDecorMaxSideItems, quarterTurn });
+      }
     } else {
       if (seatRects.some((s) => rectsOverlap(r, s))) {
         return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsSeating };
       }
       seatRects.push(r);
     }
-  }
-
-  for (const s of buildPodDecorSeats(room.id, room, doc)) {
-    bfsTargets.push([s.standX - room.x, s.standY - room.y]);
   }
 
   const supportCounts = new Map<string, number>();
@@ -807,9 +785,11 @@ export function validatePodDecor(
         reason: POD_DECOR_ERRORS.maxItemsOnSurface(sup.cap),
       };
     supportCounts.set(item.support, nextCount);
+    const itemW = sup.quarterTurn ? prop.footprint.h : prop.footprint.w;
+    const itemH = sup.quarterTurn ? prop.footprint.w : prop.footprint.h;
     if (
-      Math.abs(item.dx) + prop.footprint.w / 2 > sup.w / 2 + 0.01 ||
-      Math.abs(item.dy) + prop.footprint.h / 2 > sup.h / 2 + 0.01
+      Math.abs(item.dx) + itemW / 2 > sup.w / 2 + 0.01 ||
+      Math.abs(item.dy) + itemH / 2 > sup.h / 2 + 0.01
     ) {
       return {
         ok: false,
@@ -819,15 +799,6 @@ export function validatePodDecor(
     }
   }
 
-  if (customSolids.length > 0 || (doc.ground ?? []).length > 0 || doc.baseDeskPos) {
-    if (!bfsReachable(bounds, [...fixedSolids, ...customSolids], bfsTargets)) {
-      return {
-        ok: false,
-        code: "pod_decor_blocked_path",
-        reason: POD_DECOR_ERRORS.clearPathFromDoor,
-      };
-    }
-  }
   return { ok: true };
 }
 

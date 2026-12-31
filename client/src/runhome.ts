@@ -1,9 +1,10 @@
 // Run-home jog: A* over the 16px walk grid + string pulling (nav.ts),
 // then walked waypoint-by-waypoint through the SAME collision resolver as
 // walking — axis-separated (`blocked`) so the jog slides along walls and
-// never cuts a corner or penetrates a wall. There is deliberately NO
-// straight-line fallback: no path → the caller refuses (stays put + says
-// why). Pacing uses `max(600ms, len/340)`
+// never cuts a corner or penetrates a wall. No path returns null so the
+// scene can hold the target and apply its explicit 10-second auto-travel
+// warp fallback instead of cutting a straight line through collision. Pacing
+// uses `max(600ms, len/340)`
 // animating below the server's jog-cap validation ceiling (340 u/s), so
 // every run-home move the client sends is accepted.
 
@@ -53,7 +54,7 @@ export interface RunHomePlan {
   jogSpeed: number;
 }
 
-/// Build the jog plan; `null` = no path (caller refuses, never cuts walls).
+/// Build the jog plan; `null` means no path (caller applies warp fallback).
 export function planRunHome(
   nav: Nav,
   walls: Wall[],
@@ -115,12 +116,8 @@ export function stepRunHome(
       continue;
     }
     const take = Math.min(stepLen, d);
-    const mv = blocked(walls, x + (dxp / d) * take, y, COLLIDER)
-      ? x
-      : x + (dxp / d) * take;
-    const my = blocked(walls, mv, y + (dyp / d) * take, COLLIDER)
-      ? y
-      : y + (dyp / d) * take;
+    const mv = blocked(walls, x + (dxp / d) * take, y, COLLIDER) ? x : x + (dxp / d) * take;
+    const my = blocked(walls, mv, y + (dyp / d) * take, COLLIDER) ? y : y + (dyp / d) * take;
     if (mv === x && my === y) {
       if (++stuck > 8) {
         wp++;

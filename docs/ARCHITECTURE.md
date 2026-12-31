@@ -69,7 +69,7 @@ everything up front.
   overview mode fits the whole floor plan with logical Region labels.
 - **Characters** — layered 2D pixel sprites (bodies, clothing, hair, accessories, including
   seasonal styles and `Winter`/`Spooky`/`Lunar` presets) compose from baked atlases; looks
-  serialize as compact `c2<base36>` tokens (with legacy `c1` decode) inside the existing avatar `style` field. The
+  serialize as compact `c3<base36>` tokens (with legacy `c2`/`c1` decode) inside the existing avatar `style` field. The
   controller handles keyboard movement, click-to-walk pathing, seat routing, sit/stand glides
   and auto-sit. Build-only `layerRoles` metadata is omitted from shipped
   `character_sheet.json` to keep baked metadata within budget.
@@ -123,12 +123,14 @@ the ≥2 vCPU parity SFU sidecar described in `ops/README.md`.
 The Home pod decorator is a lazy-loaded folio rail (`client/src/app/pod-decor/`) backed by
 `PodDecorController`, a pure per-kind selection strategy table (`pod-decor-selection.ts`),
 and a framework-free `CatalogDragController` (`pod-decor-catalog-drag.ts`). Owners can drag
-cards straight from the catalog onto the pod or click to arm placement, filter 114 objects
-(50 floor, 19 wall, 45 desk) across Everyday, Christmas, Halloween, CNY and Cozy packs, and
-reposition the default desk (`baseDeskPos`, preserving its fixture ID and moving tabletop
-items with it) or hide/restore the default chair (`hideBaseChair`). Validation in
-`client/src/podDecor.ts` mirrors `server/src/app/space/pod_decor.rs` (including doorway
-keep-out, clear walking paths, and up to 8 wall items).
+cards straight from the catalog onto the pod or click to arm placement, filter 170 objects
+(74 floor, 29 wall, 67 desk) across Everyday, Christmas, Halloween, CNY and Cozy packs, and
+reposition or rotate the default desk (`baseDeskPos`/`baseDeskFacing`, preserving its fixture
+ID and moving tabletop items with it) or hide/restore the default chair (`hideBaseChair`). Validation in
+`client/src/podDecor.ts` mirrors `server/src/app/space/pod_decor.rs` (object/variant
+allowlists, bounds, collision, and up to 8 wall items). Doorways and seats may be covered;
+click-to-walk/run uses a server-validated explicit warp fallback after 10 seconds for
+unreachable or blocked routes.
 
 The Map Editor is a lazy-loaded browser workspace that edits a declarative `LayoutSpec`
 with undo/redo, snapping, diagnostics, walk testing and publishing through the server's

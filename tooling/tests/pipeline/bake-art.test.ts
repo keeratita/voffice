@@ -203,7 +203,7 @@ test("bakeAll is deterministic: repeated in-memory runs are byte-identical", () 
   for (const k of a.previews.keys()) assert.ok(a.previews.get(k).equals(b.previews.get(k)), k);
 });
 
-test("character atlas contract matches canonical catalog, 11160 frames, 279 gendered layer sets", () => {
+test("character atlas contract matches canonical catalog, 12680 frames, 317 gendered layer sets", () => {
   const meta = JSON.parse(
     fs.readFileSync(path.join(BAKED_DIR, "character/character_sheet.json"), "utf8")
   );
@@ -215,13 +215,13 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
   assert.equal(meta.kind, "cell-atlas");
   assert.equal(meta.width, 512);
   assert.ok(meta.packedFrameCount > 0 && meta.packedFrameCount < meta.frameCount);
-  assert.equal(meta.frameMap.length, 11160);
+  assert.equal(meta.frameMap.length, 12680);
   assert.equal(meta.rows, Math.ceil(meta.packedFrameCount / 16));
   assert.equal(meta.height, meta.rows * 46);
   assert.equal(meta.frameW, 32);
   assert.equal(meta.frameH, 46);
   assert.equal(meta.cols, 16);
-  assert.equal(meta.frameCount, 11160);
+  assert.equal(meta.frameCount, 12680);
   assert.deepEqual(meta.customization, custom);
   assert.equal(meta.catalogSource, "art/hero/customization.json");
   assert.equal(
@@ -231,18 +231,18 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
       .update(fs.readFileSync(path.join(ROOT, "art/hero/customization.json")))
       .digest("hex")
   );
-  assert.equal(meta.componentCounts.layerSets, 279);
+  assert.equal(meta.componentCounts.layerSets, 317);
   assert.equal(meta.componentCounts.heads, 153);
-  assert.equal(meta.componentCounts.tops, 44);
-  assert.equal(meta.componentCounts.bottoms, 32);
-  assert.equal(meta.componentCounts.shoes, 24);
-  assert.equal(meta.componentCounts.accessories, 26);
+  assert.equal(meta.componentCounts.tops, 56);
+  assert.equal(meta.componentCounts.bottoms, 40);
+  assert.equal(meta.componentCounts.shoes, 32);
+  assert.equal(meta.componentCounts.accessories, 36);
   const hero = JSON.parse(fs.readFileSync(path.join(ROOT, "art/hero/out/hero_sheet.json"), "utf8"));
   assert.equal(meta.heads.length, 153);
-  assert.equal(meta.tops.length, 44);
-  assert.equal(meta.bottoms.length, 32);
-  assert.equal(meta.shoes.length, 24);
-  assert.equal(meta.accessories.length, 26);
+  assert.equal(meta.tops.length, 56);
+  assert.equal(meta.bottoms.length, 40);
+  assert.equal(meta.shoes.length, 32);
+  assert.equal(meta.accessories.length, 36);
   assert.deepEqual(
     meta.heads.map((h) => ({ gender: h.gender, hair: h.hair, eyes: h.eyes })),
     hero.heads.map((h) => ({ gender: h.gender, hair: h.hair, eyes: h.eyes }))
@@ -334,6 +334,12 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
       "Skeleton tee",
       "Tang jacket",
       "Qipao",
+      "Rain slicker",
+      "Hawaiian shirt",
+      "Rugby jersey",
+      "Denim jacket",
+      "Quilted parka",
+      "Cropped cardigan",
     ]
   );
   assert.deepEqual(
@@ -355,6 +361,10 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
       "Leggings",
       "Festive trousers",
       "Costume skirt",
+      "Board shorts",
+      "Tulle skirt",
+      "Hakama",
+      "Palazzo pants",
     ]
   );
   assert.deepEqual(
@@ -372,6 +382,10 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
       "Fur boots",
       "Buckle boots",
       "Embroidered flats",
+      "Platform boots",
+      "Trail runners",
+      "Ballet flats",
+      "Espadrilles",
     ]
   );
   assert.deepEqual(
@@ -393,6 +407,10 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
       "Snow goggles",
       "Spooky mask",
       "Festival shades",
+      "Rimless",
+      "Heart glasses",
+      "Butterfly",
+      "Pince-nez",
     ]
   );
   assert.deepEqual(
@@ -414,6 +432,12 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
       "Pumpkin hood",
       "Mandarin cap",
       "Lion hood",
+      "Top hat",
+      "Chef toque",
+      "Sailor cap",
+      "Ski helmet",
+      "Flower crown",
+      "Bunny ears",
     ]
   );
   assert.deepEqual(
@@ -423,11 +447,11 @@ test("character atlas contract matches canonical catalog, 11160 frames, 279 gend
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, "art/masters/character/manifest.json"), "utf8")
   );
-  assert.equal(manifest.artifacts.length, 279);
+  assert.equal(manifest.artifacts.length, 317);
   assert.ok(manifest.artifacts.every((a) => a.buildOnly === true && a.output.frameCount === 40));
   assert.equal(manifest.assemblies.length, 1);
-  assert.equal(manifest.assemblies[0].sources.length, 279);
-  assert.equal(new Set(manifest.assemblies[0].sources.map((s) => s.artifact)).size, 279);
+  assert.equal(manifest.assemblies[0].sources.length, 317);
+  assert.equal(new Set(manifest.assemblies[0].sources.map((s) => s.artifact)).size, 317);
   assert.ok(meta.palette.ink);
   assert.ok(Object.keys(meta.basePalette).length === 49);
   assert.ok(meta.gate.distinctColors <= 256);
@@ -523,6 +547,12 @@ test("character composition honours presets, extreme combos, gender remap, Kimon
     "head",
   ]);
   assert.deepEqual(structuralLayerKeys({ ...sunny, bottomStyle: 15 }), [
+    "shoes",
+    "bottom",
+    "top",
+    "head",
+  ]);
+  assert.deepEqual(structuralLayerKeys({ ...sunny, bottomStyle: 17 }), [
     "shoes",
     "bottom",
     "top",

@@ -110,6 +110,24 @@ function isFem() {
   return OPTS.gender === "fem";
 }
 
+// Recolour existing opaque pixels in a rectangular region, leaving the
+// silhouette untouched. Used by additive decor patterns layered over base cuts.
+function restyle(b, y0, y1, x0, x1, fn) {
+  const ya = Math.max(0, y0);
+  const yb = Math.min(CH - 1, y1);
+  const xa = Math.max(0, x0);
+  const xb = Math.min(CW - 1, x1);
+  for (let y = ya; y <= yb; y++) {
+    for (let x = xa; x <= xb; x++) {
+      const i = y * CW + x;
+      const px = b.px[i];
+      if ((px >>> 24) === 0) continue;
+      const c = fn(x, y, px);
+      if (c) b.px[i] = typeof c === "string" ? P.col(PAL[c]) : P.col(c);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 8-frame walk cycle kinematics (hand-tuned integer table for smooth rhythm)
 // ---------------------------------------------------------------------------
@@ -2810,6 +2828,132 @@ function drawTopSideDetails(b, style, yt, hemY) {
   }
 }
 
+const NEW_TOP_BASE = { 23: 13, 24: 4, 25: 15, 26: 9, 27: 16, 28: 7 };
+
+function drawNewTopDecor(b, style, cfg, yt, hemY) {
+  const wide = cfg.view === "S" || cfg.view === "N";
+  const xr = wide ? 20 : 19;
+  if (style === 23) {
+    // Rain slicker: glossy placket, bright metal snaps and reflective hem stripe.
+    restyle(b, yt, hemY, 8, 23, (x, y) => {
+      if (y === hemY) return "tealHi";
+      if ((x + 0) === 15 && wide && (y === yt || y === hemY - 1)) return "hoodHi";
+      if ((Flags(wide, y, yt, 2) && x === 15) || (!wide && x === 17 && (y - yt) % 2 === 0)) return "cord";
+      if (y === yt + 1 && wide && x >= 12 && x <= 19) return "hoodHi";
+      return null;
+    });
+    if (wide) {
+      for (const dy of [2, 5, 7]) p(b, 15, yt + dy, PAL.glassHi);
+    } else {
+      for (const dy of [2, 5, 7]) p(b, 17, yt + dy, PAL.glassHi);
+    }
+    for (const [dx, dy] of [[0, 3], [3, 6], [-3, 4]]) p(b, wide ? 11 + dx : 13 + dx, yt + dy, PAL.tealHi);
+    return;
+  }
+  if (style === 24) {
+    // Hawaiian shirt: tropical floral clusters scattered across the garment.
+    restyle(b, yt, hemY, 7, 24, (x, y) => {
+      const k = (x * 2 + y * 3) % 11;
+      if (k === 0) return "hatHi";
+      if (k === 1 && ((x + y) % 2) === 0) return "tealHi";
+      if (k === 5) return "irisHi";
+      if (k === 6) return "teal";
+      if (k === 8) return "badge";
+      if (y === yt && ((wide && x >= 14 && x <= 17) || (!wide && x >= 16 && x <= 18))) return "skin";
+      return null;
+    });
+    if (wide) {
+      for (const [fx, fy, c] of [[12, 3, "hatHi"], [18, 5, "tealHi"], [14, 7, "irisHi"], [19, 2, "teal"]]) {
+        p(b, fx, yt + fy, PAL[c === "teal" ? "tealHi" : c]);
+      }
+    } else {
+      for (const [fx, fy] of [[14, 3], [18, 6]]) p(b, fx, yt + fy, PAL.hatHi);
+    }
+    return;
+  }
+  if (style === 25) {
+    // Rugby jersey: bold contrasting hoops, crisp collar and chest crest.
+    restyle(b, yt, hemY, 7, 24, (x, y) => {
+      const row = y - yt;
+      if (row === 0) return "hoodDark";
+      if (row === 1) return "badge";
+      if (row % 4 === 0) return "teal";
+      if (row % 4 === 1) return "hoodHi";
+      if (row === hemY - yt) return "hoodDark";
+      return null;
+    });
+    if (wide) {
+      const cx = cfg.view === "S" ? 15 : 15;
+      p(b, cx, yt + 4, PAL.badge);
+      p(b, cx + 1, yt + 4, PAL.badge);
+      p(b, cx, yt + 5, PAL.badge);
+      p(b, cx + 1, yt + 5, PAL.badge);
+      p(b, cx - 1, yt + 6, PAL.badge);
+      p(b, cx + 2, yt + 6, PAL.badge);
+    } else {
+      p(b, 16, yt + 5, PAL.badge);
+      p(b, 17, yt + 5, PAL.badge);
+    }
+    return;
+  }
+  if (style === 26) {
+    // Denim jacket: contrast topstitching, brass buttons and patch pockets.
+    restyle(b, yt, hemY, 7, 24, (x, y) => {
+      if (y === hemY || y === yt + 1) return "hoodDark";
+      if (y > yt + 2 && y < hemY && ((wide && (x === 12 || x === 19)) || (!wide && x === 16))) return "glassHi";
+      if (wide && y >= yt + 4 && y <= yt + 6 && (x === 11 || x === 20)) return "hoodHi";
+      return null;
+    });
+    if (wide) {
+      for (const by of [2, 4, 6]) p(b, 15, yt + by, PAL.glassHi);
+      hrow(b, yt + 6, 11, 14, PAL.hoodDark);
+      if (cfg.view === "S") hrow(b, yt + 6, 17, 20, PAL.hoodDark);
+    } else {
+      for (const by of [2, 4, 6]) p(b, 17, yt + by, PAL.glassHi);
+      p(b, 17, yt + 6, PAL.hoodDark);
+    }
+    return;
+  }
+  if (style === 27) {
+    // Quilted parka: diamond stitched baffles sturdy toggles.
+    restyle(b, yt, hemY, 7, 24, (x, y) => {
+      if (y === hemY) return "teal";
+      if (y === yt) return "hoodHi";
+      const a = (x + y) % 4;
+      const d = (x - y + 400) % 4;
+      if (a === 0) return "cord";
+      if (d === 0) return "hoodDark";
+      if (a === 2 && d === 2) return "hoodLit";
+      return null;
+    });
+    for (const by of [2, 5, 8]) {
+      if (by <= hemY - yt) {
+        const bx = wide ? 15 : 17;
+        p(b, bx, yt + by, PAL.badge);
+        p(b, bx + (wide ? 1 : 0), yt + by, PAL.glassLit);
+      }
+    }
+    return;
+  }
+  if (style === 28) {
+    // Cropped cardigan: bright ribbed hem, patch pockets and novelty buttons.
+    restyle(b, yt, hemY, 7, 24, (x, y) => {
+      if (y === hemY || y === hemY - 1) return ((x + y) % 2 === 0 ? "hatHi" : "hat");
+      if (y === yt) return "hoodHi";
+      if (wide && y >= yt + 4 && y <= yt + 6 && (x <= 13 || x >= 18)) return "teal";
+      if (!wide && x >= 13 && x <= 15 && y >= yt + 4 && y <= yt + 6) return "teal";
+      return null;
+    });
+    const bx = wide ? 15 : 17;
+    for (const by of [2, 4, 6]) p(b, bx, yt + by, PAL.glassHi);
+    return;
+  }
+}
+
+function Flags(wide, y, yt, step) {
+  return wide && ((y - yt) % step === 0);
+}
+
 function topCell(style, localIdx, gender = "masc") {
   const cfg = localFrameConfig(localIdx);
   if (!cfg) return new P.Buf(CW, CH);
@@ -2818,25 +2962,27 @@ function topCell(style, localIdx, gender = "masc") {
     const b = new P.Buf(CW, CH);
     const yt = cfg.sit ? 24 : (20 + cfg.bob);
     const hemY = cfg.sit ? (cfg.view === "N" ? 31 : 32) : (yt + 9);
-    const accent = style === 3 ? [yt + 4, yt + 5] : null;
+    const baseStyle = NEW_TOP_BASE[style] ?? style;
+    const accent = baseStyle === 3 ? [yt + 4, yt + 5] : null;
 
     if (cfg.view === "S") {
       drawTorsoBaseFront(b, yt, hemY, false);
-      drawTopFrontDetails(b, style, yt, hemY);
-      drawArmFrontStyled(b, "L", yt, cfg.sit ? 0 : pose.armL, style, { back: false, sit: cfg.sit, accentRows: accent });
-      drawArmFrontStyled(b, "R", yt, cfg.sit ? 0 : pose.armR, style, { back: false, sit: cfg.sit, accentRows: accent });
+      drawTopFrontDetails(b, baseStyle, yt, hemY);
+      drawArmFrontStyled(b, "L", yt, cfg.sit ? 0 : pose.armL, baseStyle, { back: false, sit: cfg.sit, accentRows: accent });
+      drawArmFrontStyled(b, "R", yt, cfg.sit ? 0 : pose.armR, baseStyle, { back: false, sit: cfg.sit, accentRows: accent });
     } else if (cfg.view === "N") {
       drawTorsoBaseFront(b, yt, hemY, true);
-      drawTopBackDetails(b, style, yt, hemY);
-      drawArmFrontStyled(b, "L", yt, cfg.sit ? 0 : pose.armL, style, { back: true, sit: cfg.sit, accentRows: accent });
-      drawArmFrontStyled(b, "R", yt, cfg.sit ? 0 : pose.armR, style, { back: true, sit: cfg.sit, accentRows: accent });
+      drawTopBackDetails(b, baseStyle, yt, hemY);
+      drawArmFrontStyled(b, "L", yt, cfg.sit ? 0 : pose.armL, baseStyle, { back: true, sit: cfg.sit, accentRows: accent });
+      drawArmFrontStyled(b, "R", yt, cfg.sit ? 0 : pose.armR, baseStyle, { back: true, sit: cfg.sit, accentRows: accent });
     } else {
       // E (or mirrored for W): far arm peeks behind/front of torso, then torso, then near arm!
-      if (!cfg.sit) drawFarArmSide(b, yt, style, pose.farArm, pose.farLift);
+      if (!cfg.sit) drawFarArmSide(b, yt, baseStyle, pose.farArm, pose.farLift);
       drawTorsoBaseSide(b, yt, hemY);
-      drawTopSideDetails(b, style, yt, hemY);
-      drawNearArmSide(b, yt, style, cfg.sit ? 0 : pose.armSwing, cfg.sit ? 0 : pose.armLift, cfg.sit);
+      drawTopSideDetails(b, baseStyle, yt, hemY);
+      drawNearArmSide(b, yt, baseStyle, cfg.sit ? 0 : pose.armSwing, cfg.sit ? 0 : pose.armLift, cfg.sit);
     }
+    if (baseStyle !== style) drawNewTopDecor(b, style, cfg, yt, hemY);
     return cfg.mirror ? mirrorBuf(b) : b;
   });
 }
@@ -3328,34 +3474,100 @@ function drawSeatedBottomSide(b, style) {
   }
 }
 
+const NEW_BOTTOM_BASE = { 16: 2, 17: 3, 18: 7, 19: 1 };
+
+function drawNewBottomDecor(b, style, cfg) {
+  if (style === 16) {
+    // Board shorts: bold contrast waistband, side piping and twisted drawcord.
+    restyle(b, 24, 40, 0, CW - 1, (x, y) => {
+      if (y === 28) return "teal";
+      if (y === 29) return "jeansLit";
+      if (y === 31 && x % 3 === 0) return "badge";
+      if (y === 34 && ((x + y) % 2 === 0)) return "jeansHi";
+      return null;
+    });
+    p(b, 14, 30, PAL.badge); p(b, 17, 30, PAL.badge);
+    p(b, 15, 31, PAL.badge); p(b, 16, 31, PAL.badge);
+    return;
+  }
+  if (style === 17) {
+    // Tulle skirt: layered sheer ruffles with satin waist ribbon and sparkles.
+    restyle(b, 24, 40, 0, CW - 1, (x, y) => {
+      if (y === 29) return "hatHi";
+      if (y >= 31 && y <= 36) {
+        if (y % 2 === 0) return (x + y) % 3 === 0 ? "jeansHi" : "badge";
+        if (y === 34) return "jeansLit";
+        if (y === 35) return "jeansHi";
+      }
+      if ((x * 3 + y * 5) % 17 === 0 && y >= 30) return "badge";
+      return null;
+    });
+    p(b, 15, 29, PAL.badge); p(b, 16, 29, PAL.badge);
+    p(b, 14, 30, PAL.hatHi); p(b, 17, 30, PAL.hatHi);
+    return;
+  }
+  if (style === 18) {
+    // Hakama: sharp box pleats, wide waist ties and a formal hem bar.
+    restyle(b, 24, 40, 0, CW - 1, (x, y) => {
+      if (y === 28 || y === 29) return "jeansDark";
+      if (y >= 30) {
+        if (x % 3 === 0) return "jeansDark";
+        if (x % 3 === 1) return "jeansHi";
+        if (y === 36) return "jeansDark";
+      }
+      return null;
+    });
+    p(b, 15, 31, PAL.badge); p(b, 16, 31, PAL.badge);
+    p(b, 13, 32, PAL.hatHi); p(b, 18, 32, PAL.hatHi);
+    return;
+  }
+  if (style === 19) {
+    // Palazzo pants: fluid vertical stripes and a soft sash waist.
+    restyle(b, 24, 40, 0, CW - 1, (x, y) => {
+      if (y === 28) return "teal";
+      if (y === 29) return "hatHi";
+      if (y >= 30) {
+        if (x % 4 === 0) return "jeansHi";
+        if (x % 4 === 2) return "jeansDark";
+        if (y === 34) return "irisHi";
+      }
+      return null;
+    });
+    p(b, 14, 30, PAL.teal); p(b, 17, 30, PAL.teal);
+    return;
+  }
+}
+
 function bottomCell(style, localIdx, gender = "masc") {
   const cfg = localFrameConfig(localIdx);
   if (!cfg) return new P.Buf(CW, CH);
   const pose = poseOfLocal(localIdx);
-  return withOpts({ bottom: style, gender }, () => {
+  const baseStyle = NEW_BOTTOM_BASE[style] ?? style;
+  return withOpts({ bottom: baseStyle, gender }, () => {
     const b = new P.Buf(CW, CH);
     const fem = isFem();
     if (cfg.sit) {
-      if (cfg.view === "S") drawSeatedBottomFront(b, style);
-      else if (cfg.view === "N") drawSeatedBottomBack(b, style);
-      else drawSeatedBottomSide(b, style);
+      if (cfg.view === "S") drawSeatedBottomFront(b, baseStyle);
+      else if (cfg.view === "N") drawSeatedBottomBack(b, baseStyle);
+      else drawSeatedBottomSide(b, baseStyle);
     } else if (cfg.view === "S" || cfg.view === "N") {
       const back = cfg.view === "N";
-      if (style === 3 || style === 9 || style === 10 || style === 15) {
-        drawSkirtFront(b, pose, back, style);
+      if ([3, 9, 10, 15, 17].includes(baseStyle)) {
+        drawSkirtFront(b, pose, back, baseStyle);
       } else {
         drawPelvisFront(b, back);
         if (fem) {
-          drawLegColFront(b, 12, 3, pose.legL, true, style);
-          drawLegColFront(b, 17, 3, pose.legR, false, style);
+          drawLegColFront(b, 12, 3, pose.legL, true, baseStyle);
+          drawLegColFront(b, 17, 3, pose.legR, false, baseStyle);
         } else {
-          drawLegColFront(b, 11, 3, pose.legL, true, style);
-          drawLegColFront(b, 18, 3, pose.legR, false, style);
+          drawLegColFront(b, 11, 3, pose.legL, true, baseStyle);
+          drawLegColFront(b, 18, 3, pose.legR, false, baseStyle);
         }
       }
     } else {
-      drawLegsSide(b, pose.legSwing, style);
+      drawLegsSide(b, pose.legSwing, baseStyle);
     }
+    if (baseStyle !== style) drawNewBottomDecor(b, style, cfg);
     return cfg.mirror ? mirrorBuf(b) : b;
   });
 }
@@ -3363,7 +3575,53 @@ function bottomCell(style, localIdx, gender = "masc") {
 // ---------------------------------------------------------------------------
 // SHOES (4 polished styles × Masc/Fem × S/N/E/W stand/walk + sitS/sitN/sitE/sitW)
 // ---------------------------------------------------------------------------
+const NEW_SHOE_BASE = { 12: 1, 13: 0, 14: 5, 15: 2 };
+
+function decorateExpandedShoe(b, style) {
+  const sole = P.col(PAL.sole);
+  const soleShade = P.col(PAL.soleShade);
+  const shoe = P.col(PAL.shoe);
+  const shoeLit = P.col(PAL.shoeLit);
+  const badge = P.col(PAL.badge);
+  restyle(b, 0, CH - 1, 0, CW - 1, (x, y, px) => {
+    if (style === 12) {
+      // Platform boots: chunky dark outsole with brass hardware glints.
+      if (px === sole || px === soleShade) return "ink";
+      if (px === shoeLit && (x + y) % 3 === 0) return "glassHi";
+      return null;
+    }
+    if (style === 13) {
+      // Trail runners: grippy amber rubber with bright laces/accent overlays.
+      if (px === sole || px === soleShade) return "iris";
+      if (px === badge) return "hatHi";
+      if (px === shoeLit && y % 2 === 0) return "irisHi";
+      return null;
+    }
+    if (style === 14) {
+      // Ballet flats: rosy ribbon bow replacing the buckle with soft sole.
+      if (px === badge) return "hatHi";
+      if (px === soleShade) return "hat";
+      if (px === shoeLit && (x + y) % 4 === 0) return "hatHi";
+      return null;
+    }
+    if (style === 15) {
+      // Espadrilles: jute rope sole and woven canvas cross-hatch.
+      if (px === sole || px === soleShade) return "iris";
+      if (px === shoe && (x + y) % 4 === 0) return "badge";
+      if (px === shoeLit && (x + y) % 4 === 0) return "irisHi";
+      return null;
+    }
+    return null;
+  });
+}
+
 function drawShoeFrontStyled(b, x0, w, sy, lit, style) {
+  const baseStyle = NEW_SHOE_BASE[style];
+  if (baseStyle !== undefined) {
+    drawShoeFrontStyled(b, x0, w, sy, lit, baseStyle);
+    decorateExpandedShoe(b, style);
+    return;
+  }
   const x1 = x0 + w - 1;
   if (style === 4) {
     // High-tops: tall ankle shaft with cream collar/laces + rubber toe cap + thick sole
@@ -3516,6 +3774,12 @@ function drawShoeFrontStyled(b, x0, w, sy, lit, style) {
 }
 
 function drawShoeBackStyled(b, x0, w, sy, lit, style) {
+  const baseStyle = NEW_SHOE_BASE[style];
+  if (baseStyle !== undefined) {
+    drawShoeBackStyled(b, x0, w, sy, lit, baseStyle);
+    decorateExpandedShoe(b, style);
+    return;
+  }
   const x1 = x0 + w - 1;
   if (style === 4) {
     for (let y = sy - 3; y <= sy; y++) {
@@ -3620,6 +3884,12 @@ function drawShoeBackStyled(b, x0, w, sy, lit, style) {
 }
 
 function drawShoeSideStyled(b, legX, sy, near, style) {
+  const baseStyle = NEW_SHOE_BASE[style];
+  if (baseStyle !== undefined) {
+    drawShoeSideStyled(b, legX, sy, near, baseStyle);
+    decorateExpandedShoe(b, style);
+    return;
+  }
   // Facing RIGHT (+x toes)
   const fem = isFem();
   const x0 = legX - 1;
@@ -3737,6 +4007,12 @@ function drawShoeSideStyled(b, legX, sy, near, style) {
 
 // ---- Seated Shoes: sitS (front toes), sitN (FIXED rear heels!), sitE (pointing EAST!) ----
 function drawSeatedShoesFront(b, style) {
+  const baseStyle = NEW_SHOE_BASE[style];
+  if (baseStyle !== undefined) {
+    drawSeatedShoesFront(b, baseStyle);
+    decorateExpandedShoe(b, style);
+    return;
+  }
   const fem = isFem();
   const pairs = fem ? [[10, 4, true], [18, 4, false]] : [[9, 4, true], [19, 4, false]];
   for (const [bx, w, lit] of pairs) {
@@ -3807,6 +4083,12 @@ function drawSeatedShoesBack(b, style) {
 }
 
 function drawSeatedShoesSide(b, style) {
+  const baseStyle = NEW_SHOE_BASE[style];
+  if (baseStyle !== undefined) {
+    drawSeatedShoesSide(b, baseStyle);
+    decorateExpandedShoe(b, style);
+    return;
+  }
   // TRUE SIDE-PROFILE SEATED SHOES (sitE — pointing RIGHT / East! Mirrored for sitW!)
   // Heel sits cleanly under shin at x=19, toe extends distinctly EAST to x=22..23!
   const x0 = 19;
@@ -3908,6 +4190,78 @@ function shoeCell(style, localIdx, gender = "masc") {
 // ---------------------------------------------------------------------------
 function drawGlassesFront(b, yoff, style) {
   const g = (x, yy, c) => p(b, x, yy + yoff, c);
+  if (style === 12) {
+    // Rimless: almost-invisible silver mounts, clear bridge and tiny nose pads.
+    for (const bx of [9, 17]) {
+      hrow(b, 13 + yoff, bx + 1, bx + 4, PAL.glassHi);
+      g(bx + 1, 13, PAL.glassHi); g(bx + 4, 13, PAL.glass);
+      g(bx, 14, PAL.glassHi); g(bx, 15, PAL.glass);
+      g(bx + 5, 14, PAL.glass); g(bx + 5, 15, PAL.glass);
+      hrow(b, 16 + yoff, bx + 1, bx + 4, PAL.glass);
+      g(bx + 2, 14, PAL.glassHi); g(bx + 4, 15, PAL.glassHi);
+    }
+    g(15, 14, PAL.glassHi); g(16, 14, PAL.glassHi);
+    g(15, 17, PAL.glassLit); g(16, 17, PAL.glassLit);
+    return;
+  }
+  if (style === 13) {
+    // Heart glasses: rosy heart-shaped frames with glossy dark lenses.
+    const heart = ["0110110", "1111111", "1111111", "0111110", "0011100"];
+    for (const bx of [6, 17]) {
+      for (let ry = 0; ry < heart.length; ry++) {
+        for (let rx = 0; rx < 7; rx++) {
+          if (heart[ry][rx] !== "1") continue;
+          const edge =
+            ry === 0 || ry === heart.length - 1 ||
+            heart[ry - 1]?.[rx] !== "1" || heart[ry + 1]?.[rx] !== "1" ||
+            heart[ry][rx - 1] !== "1" || heart[ry][rx + 1] !== "1";
+          const c = edge ? (ry <= 1 ? PAL.hatHi : PAL.hat) : (ry >= 3 ? PAL.lensDark : PAL.lens);
+          g(bx + rx, 12 + ry, c);
+        }
+      }
+      g(bx + 2, 14, PAL.lensHi); g(bx + 3, 14, PAL.lensHi);
+    }
+    g(13, 14, PAL.hatHi); g(16, 14, PAL.hatHi);
+    g(7, 11, PAL.badge); g(22, 11, PAL.badge);
+    return;
+  }
+  if (style === 14) {
+    // Butterfly glasses: flared wing frames with lilac rim highlights.
+    for (const [bx, isLeft] of [[8, true], [17, false]]) {
+      const outer = isLeft ? bx - 2 : bx + 7;
+      g(outer, 12, PAL.glassHi); g(isLeft ? outer + 1 : outer - 1, 12, PAL.glassLit);
+      hrow(b, 13 + yoff, bx, bx + 5, PAL.glassDark);
+      g(isLeft ? bx - 1 : bx + 6, 13, PAL.glassHi);
+      g(isLeft ? bx - 2 : bx + 7, 12, PAL.glassHi);
+      for (let ry = 14; ry <= 16; ry++) {
+        g(bx, ry, PAL.glassDark); g(bx + 5, ry, PAL.glassDark);
+        for (let rx = 1; rx <= 4; rx++) g(bx + rx, ry, ry === 16 ? PAL.lensDark : PAL.lens);
+      }
+      g(bx + 1, 14, PAL.lensHi); g(bx + 2, 14, PAL.lensHi);
+      hrow(b, 17 + yoff, bx + 1, bx + 4, PAL.glassDark);
+      g(isLeft ? bx - 1 : bx + 6, 15, PAL.glassHi);
+    }
+    g(15, 14, PAL.glassHi); g(16, 14, PAL.glassHi);
+    g(6, 12, PAL.glassHi); g(25, 12, PAL.glassHi);
+    return;
+  }
+  if (style === 15) {
+    // Pince-nez: paired small round frames pinched onto the nose with chain.
+    for (const cx of [12, 19]) {
+      for (let ry = 12; ry <= 18; ry++) {
+        for (let rx = 9; rx <= 22; rx++) {
+          const d = Math.hypot(rx - cx, ry - 15);
+          if (d > 2.4 && d <= 3.3) g(rx, ry, d > 3.0 ? PAL.glassLit : PAL.glassDark);
+          else if (d <= 2.4 && Math.abs(rx - cx) <= 1 && ry === 15) g(rx, ry, PAL.lensHi);
+        }
+      }
+    }
+    g(15, 14, PAL.glassHi); g(16, 14, PAL.glassLit);
+    g(15, 15, PAL.glassHi); g(16, 15, PAL.glassLit);
+    g(23, 16, PAL.glassLit); g(24, 17, PAL.glass); g(23, 19, PAL.glassLit);
+    g(22, 18, PAL.glass); g(22, 20, PAL.glassLit);
+    return;
+  }
   if (style === 4) {
     // Aviator: teardrop tinted lenses with double wire bridge
     hrow(b, 13 + yoff, 10, 21, PAL.glassLit);
@@ -4090,6 +4444,56 @@ function drawGlassesFront(b, yoff, style) {
 function drawGlassesSide(b, yoff, style) {
   // Aligned cleanly over the new cute rounded side-profile eye (x=17..21, y=13..17)!
   const g = (x, yy, c) => p(b, x, yy + yoff, c);
+  if (style === 12) {
+    hrow(b, 13 + yoff, 18, 21, PAL.glassHi);
+    g(18, 14, PAL.glassHi); g(21, 14, PAL.glass);
+    g(18, 16, PAL.glassHi); g(21, 16, PAL.glass);
+    g(19, 14, PAL.glassHi); g(20, 16, PAL.glassHi);
+    hrow(b, 17 + yoff, 18, 21, PAL.glass);
+    g(16, 17, PAL.glassLit);
+    return;
+  }
+  if (style === 13) {
+    const heart = ["01110", "11111", "11111", "01110", "00100"];
+    for (let ry = 0; ry < 5; ry++) {
+      for (let rx = 0; rx < 5; rx++) {
+        if (heart[ry][rx] !== "1") continue;
+        const edge =
+          ry === 0 || ry === 4 || heart[ry - 1]?.[rx] !== "1" ||
+          heart[ry + 1]?.[rx] !== "1" || heart[ry][rx - 1] !== "1" || heart[ry][rx + 1] !== "1";
+        g(17 + rx, 12 + ry, edge ? (ry <= 1 ? PAL.hatHi : PAL.hat) : (ry >= 3 ? PAL.lensDark : PAL.lens));
+      }
+    }
+    g(19, 14, PAL.lensHi);
+    hrow(b, 14 + yoff, 13, 16, PAL.hatHi);
+    return;
+  }
+  if (style === 14) {
+    hrow(b, 13 + yoff, 17, 21, PAL.glassDark);
+    g(18, 13, PAL.glassHi); g(22, 11, PAL.glassHi); g(21, 12, PAL.glassLit);
+    g(16, 12, PAL.glassHi); g(23, 12, PAL.glassHi);
+    for (let ry = 14; ry <= 16; ry++) {
+      g(17, ry, PAL.glassDark); g(21, ry, PAL.glassDark);
+      for (let rx = 18; rx <= 20; rx++) g(rx, ry, ry === 16 ? PAL.lensDark : PAL.lens);
+    }
+    g(18, 14, PAL.lensHi); g(19, 14, PAL.lensHi);
+    hrow(b, 17 + yoff, 18, 20, PAL.glassDark);
+    hrow(b, 14 + yoff, 13, 16, PAL.glassLit);
+    return;
+  }
+  if (style === 15) {
+    const cx = 19;
+    for (let ry = 12; ry <= 18; ry++) {
+      for (let rx = 16; rx <= 22; rx++) {
+        const d = Math.hypot(rx - cx, ry - 15);
+        if (d > 2.2 && d <= 3.1) g(rx, ry, d > 2.8 ? PAL.glassLit : PAL.glassDark);
+        else if (d <= 2.2 && ry === 15) g(rx, ry, PAL.lensHi);
+      }
+    }
+    g(16, 14, PAL.glassLit); hrow(b, 14 + yoff, 13, 15, PAL.glassHi);
+    g(15, 17, PAL.glassLit); g(14, 19, PAL.glass); g(13, 21, PAL.glassLit);
+    return;
+  }
   if (style === 4) {
     hrow(b, 13 + yoff, 17, 21, PAL.glassLit);
     g(18, 13, PAL.glassHi);
@@ -4645,6 +5049,147 @@ function drawLionHood(b, yoff, view) {
   }
 }
 
+function drawTopHat(b, yoff, view) {
+  const side = view === "E";
+  const xl = side ? 9 : 10, xr = side ? 22 : 21;
+  hrow(b, 10 + yoff, xl - 2, xr + 2, PAL.ink);
+  hrow(b, 9 + yoff, xl - 1, xr + 1, PAL.hat);
+  hrow(b, 9 + yoff, xl - 1, xl + 4, PAL.hatHi);
+  hrow(b, 8 + yoff, xl, xr, PAL.hatDark);
+  for (let y = 1; y <= 7; y++) {
+    const inset = y === 1 ? 3 : 1;
+    hrow(b, y + yoff, xl + inset, xr - inset, PAL.hat);
+  }
+  hrow(b, 2 + yoff, xl + 2, xr - 4, PAL.hatLit);
+  hrow(b, 1 + yoff, xl + 3, xr - 5, PAL.hatHi);
+  hrow(b, 7 + yoff, xl + 1, xr - 1, PAL.teal);
+  if (view === "S") {
+    hrow(b, 7 + yoff, 14, 17, PAL.hatHi);
+    p(b, 15, 7 + yoff, PAL.tealHi); p(b, 16, 7 + yoff, PAL.tealHi);
+  } else if (side) {
+    p(b, 20, 7 + yoff, PAL.hatHi); p(b, 21, 7 + yoff, PAL.tealHi);
+  }
+  hrow(b, 6 + yoff, xl + 1, xr - 1, PAL.hatDark);
+}
+
+function drawChefToque(b, yoff, view) {
+  const side = view === "E";
+  // Puffy pleated crown with flared top ridge.
+  const puffs = side
+    ? [[1, 11, 18], [2, 9, 21], [3, 8, 22], [4, 8, 22], [5, 9, 21], [6, 9, 21]]
+    : [[1, 12, 19], [2, 10, 21], [3, 8, 23], [4, 8, 23], [5, 9, 23], [6, 9, 22]];
+  for (const [yy, a, b2] of puffs) hrow(b, yy + yoff, a, b2, PAL.badge);
+  hrow(b, 2 + yoff, side ? 10 : 11, side ? 16 : 17, PAL.glassHi);
+  hrow(b, 3 + yoff, side ? 14 : 14, side ? 21 : 20, PAL.hatLit);
+  for (const vx of side ? [11, 15, 19] : [11, 15, 19, 22]) vcol(b, vx, 2 + yoff, 6 + yoff, PAL.hatLit);
+  hrow(b, 6 + yoff, side ? 9 : 9, side ? 22 : 22, PAL.glassHi);
+  // Folded hat band
+  hrow(b, 7 + yoff, side ? 9 : 9, side ? 22 : 22, PAL.hat);
+  hrow(b, 8 + yoff, side ? 8 : 8, side ? 22 : 23, PAL.hatDark);
+  hrow(b, 8 + yoff, side ? 9 : 9, side ? 12 : 12, PAL.hatHi);
+}
+
+function drawSailorCap(b, yoff, view) {
+  const side = view === "E";
+  const rows = side
+    ? [[3, 11, 18], [4, 9, 20], [5, 8, 21], [6, 8, 21]]
+    : [[3, 12, 19], [4, 10, 21], [5, 9, 22], [6, 9, 22]];
+  for (const [yy, a, b2] of rows) hrow(b, yy + yoff, a, b2, PAL.badge);
+  hrow(b, 4 + yoff, side ? 10 : 11, side ? 15 : 16, PAL.glassHi);
+  hrow(b, 6 + yoff, side ? 8 : 9, side ? 21 : 22, PAL.teal);
+  hrow(b, 7 + yoff, side ? 8 : 9, side ? 22 : 23, PAL.glassDark);
+  hrow(b, 8 + yoff, side ? 8 : 9, side ? 23 : 23, PAL.ink);
+  if (view === "S") {
+    hrow(b, 6 + yoff, 14, 17, PAL.tealHi);
+    p(b, 15, 5 + yoff, PAL.hatHi); p(b, 16, 5 + yoff, PAL.hatHi);
+    p(b, 13, 9 + yoff, PAL.teal); p(b, 14, 10 + yoff, PAL.teal);
+    p(b, 18, 9 + yoff, PAL.teal);
+  } else if (side) {
+    p(b, 20, 6 + yoff, PAL.tealHi);
+    hrow(b, 8 + yoff, 6, 8, PAL.teal); hrow(b, 9 + yoff, 5, 7, PAL.teal);
+  }
+}
+
+function drawSkiHelmet(b, yoff, view) {
+  const side = view === "E";
+  const rows = side
+    ? [[2, 11, 18], [3, 9, 20], [4, 8, 21], [5, 7, 22], [6, 7, 22], [7, 7, 22], [8, 8, 22], [9, 9, 21]]
+    : [[2, 12, 19], [3, 10, 21], [4, 8, 23], [5, 7, 24], [6, 7, 24], [7, 7, 24], [8, 8, 23], [9, 9, 22]];
+  for (const [yy, a, b2] of rows) hrow(b, yy + yoff, a, b2, PAL.hat);
+  hrow(b, 3 + yoff, side ? 10 : 11, side ? 16 : 17, PAL.hatHi);
+  hrow(b, 4 + yoff, side ? 9 : 10, side ? 14 : 15, PAL.hatLit);
+  hrow(b, 6 + yoff, side ? 7 : 7, side ? 22 : 24, PAL.hatDark);
+  // Goggle strap wraps the helmet crown and reads clearly from every view.
+  hrow(b, 6 + yoff, side ? 7 : 7, side ? 22 : 24, PAL.lensDark);
+  hrow(b, 6 + yoff, side ? 9 : 10, side ? 12 : 14, PAL.lensHi);
+  if (view === "S") {
+    hrow(b, 8 + yoff, 10, 21, PAL.glassHi);
+    hrow(b, 9 + yoff, 12, 19, PAL.glassHi);
+    hrow(b, 9 + yoff, 14, 17, PAL.lens);
+  } else if (side) {
+    hrow(b, 5 + yoff, 6, 8, PAL.lensDark);
+    hrow(b, 5 + yoff, 6, 7, PAL.lensHi);
+  } else {
+    hrow(b, 8 + yoff, 11, 20, PAL.hatDark);
+  }
+}
+
+function drawFlowerCrown(b, yoff, view) {
+  const side = view === "E";
+  const xl = side ? 6 : 7, xr = side ? 23 : 24;
+  hrow(b, 8 + yoff, xl, xr, PAL.hatTrim);
+  hrow(b, 9 + yoff, xl + 1, xr - 1, PAL.hatDark);
+  const flowers = side
+    ? [[8, PAL.hatHi], [13, PAL.tealHi], [18, PAL.hatLit], [22, PAL.badge]]
+    : [[8, PAL.hatHi], [12, PAL.tealHi], [16, PAL.hatLit], [21, PAL.badge], [24, PAL.hatHi]];
+  for (const [fx, outer] of flowers) {
+    hrow(b, 7 + yoff, fx - 1, fx + 1, outer);
+    p(b, fx, 6 + yoff, outer); p(b, fx - 1, 8 + yoff, outer); p(b, fx + 1, 8 + yoff, outer);
+    p(b, fx, 7 + yoff, PAL.irisHi); p(b, fx, 8 + yoff, PAL.hatDark);
+    p(b, fx + 2, 8 + yoff, PAL.teal);
+  }
+  if (!side) {
+    p(b, 15, 5 + yoff, PAL.badge); p(b, 16, 5 + yoff, PAL.glassHi);
+  }
+}
+
+function drawBunnyEars(b, yoff, view) {
+  const side = view === "E";
+  const xl = side ? 7 : 8, xr = side ? 21 : 23;
+  hrow(b, 8 + yoff, xl, xr, PAL.hat);
+  hrow(b, 8 + yoff, xl + 1, xl + 5, PAL.hatHi);
+  hrow(b, 9 + yoff, xl, xr, PAL.hatDark);
+  if (side) {
+    // Tall upright ears near the crown.
+    hrow(b, 1 + yoff, 12, 14, PAL.hatHi);
+    hrow(b, 2 + yoff, 11, 15, PAL.hat);
+    hrow(b, 3 + yoff, 11, 15, PAL.hat);
+    hrow(b, 4 + yoff, 11, 15, PAL.hatLit);
+    hrow(b, 5 + yoff, 12, 14, PAL.hat);
+    hrow(b, 6 + yoff, 12, 14, PAL.hat);
+    p(b, 13, 3 + yoff, PAL.blush); p(b, 13, 4 + yoff, PAL.blush); p(b, 13, 5 + yoff, PAL.blush);
+    hrow(b, 2 + yoff, 18, 20, PAL.hat);
+    hrow(b, 3 + yoff, 18, 20, PAL.hatHi);
+    hrow(b, 4 + yoff, 18, 20, PAL.hat);
+    hrow(b, 5 + yoff, 18, 20, PAL.hatLit);
+    hrow(b, 6 + yoff, 18, 20, PAL.hatDark);
+    p(b, 19, 3 + yoff, PAL.blush);
+  } else {
+    for (const [cx, flip] of [[11, -1], [20, 1]]) {
+      hrow(b, 1 + yoff, cx, cx + 1, PAL.hatHi);
+      hrow(b, 2 + yoff, cx - 1, cx + 2, PAL.hat);
+      hrow(b, 3 + yoff, cx - 1, cx + 2, PAL.hat);
+      hrow(b, 4 + yoff, cx - 1, cx + 2, PAL.hatLit);
+      hrow(b, 5 + yoff, cx, cx + 1, PAL.hat);
+      hrow(b, 6 + yoff, cx, cx + 1, PAL.hat);
+      hrow(b, 7 + yoff, cx, cx + 1, PAL.hatDark);
+      p(b, cx + (flip > 0 ? 0 : 1), 3 + yoff, PAL.blush);
+      p(b, cx + (flip > 0 ? 0 : 1), 4 + yoff, PAL.blush);
+      p(b, cx + (flip > 0 ? 0 : 1), 5 + yoff, PAL.blush);
+    }
+  }
+}
+
 function accessoryCell(kind, style, localIdx) {
   const cfg = localFrameConfig(localIdx);
   const b = new P.Buf(CW, CH);
@@ -4669,6 +5214,12 @@ function accessoryCell(kind, style, localIdx) {
     else if (style === 13) drawPumpkinHood(b, yoff, cfg.view);
     else if (style === 14) drawMandarinCap(b, yoff, cfg.view);
     else if (style === 15) drawLionHood(b, yoff, cfg.view);
+    else if (style === 16) drawTopHat(b, yoff, cfg.view);
+    else if (style === 17) drawChefToque(b, yoff, cfg.view);
+    else if (style === 18) drawSailorCap(b, yoff, cfg.view);
+    else if (style === 19) drawSkiHelmet(b, yoff, cfg.view);
+    else if (style === 20) drawFlowerCrown(b, yoff, cfg.view);
+    else if (style === 21) drawBunnyEars(b, yoff, cfg.view);
     outlineCell(b, PAL.ink);
   }
   return cfg.mirror ? mirrorBuf(b) : b;
@@ -4699,7 +5250,7 @@ function composeWhole(localIdx, opt = {}) {
   const shoes = shoeCell(OPTS.shoes, localIdx, g);
   const top = topCell(OPTS.top, localIdx, g);
   const head = headCell(OPTS.hair, OPTS.eyes, localIdx, g);
-  for (const layer of ([3, 9, 10, 15].includes(OPTS.bottom) ? [shoes, bottom, top, head] : [bottom, shoes, top, head])) {
+  for (const layer of ([3, 9, 10, 15, 17].includes(OPTS.bottom) ? [shoes, bottom, top, head] : [bottom, shoes, top, head])) {
     overlay(layer);
   }
   outlineCell(b, PAL.ink);

@@ -245,7 +245,13 @@ describe("PodDecorController direct manipulation and safety", () => {
     expect(podDecorBridge.draggingItem()).toBe(false);
     expect(podDecorBridge.doc()?.hideBaseChair).toBe(true);
     const promoted = podDecorBridge.doc()?.ground?.find((item) => item.object === "chair");
-    expect(promoted).toMatchObject({ object: "chair", accent: "coral", facing: "north", x: 108, y: 132 });
+    expect(promoted).toMatchObject({
+      object: "chair",
+      accent: "coral",
+      facing: "north",
+      x: 108,
+      y: 132,
+    });
     expect(podDecorBridge.selection()).toEqual({ kind: "ground", id: promoted!.id });
     controller.close();
   });
@@ -312,7 +318,13 @@ describe("PodDecorController catalog drag-to-pod", () => {
     expect(podDecorBridge.draggingItem()).toBe(false);
     expect(podDecorBridge.activeTool()).toBeNull();
     const placed = podDecorBridge.doc()?.ground?.[0];
-    expect(placed).toMatchObject({ object: "armchair", accent: "coral", facing: "west", x: 104, y: 140 });
+    expect(placed).toMatchObject({
+      object: "armchair",
+      accent: "coral",
+      facing: "west",
+      x: 104,
+      y: 140,
+    });
     expect(podDecorBridge.selection()).toEqual({ kind: "ground", id: placed!.id });
     expect(podDecorBridge.recentObjects()[0]).toMatchObject({ kind: "ground", object: "armchair" });
     controller.close();
@@ -431,6 +443,15 @@ describe("PodDecorController movable base desk", () => {
     controller.nudgeSelected(4, 0);
     expect(podDecorBridge.doc()?.baseDeskPos).toEqual({ x: origLocalX + 4, y: origLocalY });
     controller.nudgeSelected(-4, 0);
+    expect(podDecorBridge.doc()?.baseDeskPos).toBeNull();
+
+    // Rotating the desk at its wall-aligned default slides it to a clear slot
+    // and Reset returns it to the authored center and facing.
+    controller.rotateSelected();
+    expect(podDecorBridge.doc()?.baseDeskFacing).toBe("west");
+    expect(podDecorBridge.doc()?.baseDeskPos).not.toBeNull();
+    controller.restoreSelected();
+    expect(podDecorBridge.doc()?.baseDeskFacing).toBeNull();
     expect(podDecorBridge.doc()?.baseDeskPos).toBeNull();
     controller.close();
   });

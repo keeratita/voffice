@@ -3,10 +3,10 @@
 //! Ownership is strictly separate from `MapDoc`: only the Home pod's current
 //! owner may edit or reset its decor, while the decor itself persists across
 //! release and ban (cleared only on explicit owner reset or when a Keeper map
-//! edit removes the pod room). Bounds, door keep-outs and BFS walkability are
-//! derived from the physical `Room` rect (never `Region`).
+//! edit removes the pod room). Bounds and desk support envelopes are derived
+//! from the physical `Room` rect (never `Region`).
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 
 use super::*;
 use crate::db::PodDecorRow;
@@ -21,9 +21,7 @@ use voffice_contract::{
     derive_seat_anchor, pod_decor_catalog, DecorObjectSpec, PodDecorCatalogDef,
 };
 
-const DOOR_KEEP_OUT_DEPTH: f64 = 32.0;
 const WALL_BAND_PAD: f64 = 2.0;
-const BFS_CELL: f64 = 16.0;
 const POD_DECOR_MAX_GROUND: usize = limits::POD_DECOR_MAX_GROUND;
 const POD_DECOR_MAX_WALL: usize = limits::POD_DECOR_MAX_WALL;
 const POD_DECOR_MAX_TABLETOP: usize = limits::POD_DECOR_MAX_TABLETOP;
@@ -46,6 +44,7 @@ pub(super) struct PodBaseInfo {
     pub(super) desk_id: Option<String>,
     pub(super) desk_rect_global: Option<Wall>,
     pub(super) desk_rect_local: Option<Wall>,
+    pub(super) desk_facing: Option<String>,
     pub(super) chair_rect_local: Option<Wall>,
     pub(super) chair_stand_local: Option<(f64, f64)>,
     pub(super) chair_seat_id: Option<String>,
@@ -75,7 +74,6 @@ pub(super) enum PendingPodDecorWrite {
 struct PodBounds {
     floor: Wall,
     wall: Wall,
-    north_face: f64,
 }
 
 fn pod_bounds(room: &Room) -> PodBounds {
@@ -94,73 +92,7 @@ fn pod_bounds(room: &Room) -> PodBounds {
             w: (room.w - 2.0 * WALL_BAND_PAD).max(0.0),
             h: (nf - 2.0 * WALL_BAND_PAD).max(0.0),
         },
-        north_face: nf,
     }
-}
-
-fn room_doors(room: &Room) -> Vec<(String, f64, f64)> {
-    if !room.doors.is_empty() {
-        return room
-            .doors
-            .iter()
-            .map(|d| (d.side.clone(), d.width, d.offset))
-            .collect();
-    }
-    if !room.door.is_empty() && room.door_w > 0.0 {
-        vec![(room.door.clone(), room.door_w, 0.0)]
-    } else {
-        Vec::new()
-    }
-}
-
-/// Keep-out bands extend inward from each doorway so furniture cannot block
-/// entry or eliminate BFS seed cells.
-fn door_keep_outs(room: &Room, bounds: &PodBounds) -> Vec<Wall> {
-    let mut out = Vec::new();
-    let sw = rules::SIDE_WALL_WIDTH;
-    for (side, width, offset) in room_doors(room) {
-        let cx = room.w / 2.0 + offset;
-        let cy = room.h / 2.0 + offset;
-        match side.as_str() {
-            "north" => out.push(Wall {
-                x: cx - width / 2.0,
-                y: bounds.north_face,
-                w: width,
-                h: DOOR_KEEP_OUT_DEPTH,
-            }),
-            "south" => out.push(Wall {
-                x: cx - width / 2.0,
-                y: room.h - DOOR_KEEP_OUT_DEPTH,
-                w: width,
-                h: DOOR_KEEP_OUT_DEPTH,
-            }),
-            "west" => out.push(Wall {
-                x: sw,
-                y: cy - width / 2.0,
-                w: DOOR_KEEP_OUT_DEPTH,
-                h: width,
-            }),
-            "east" => out.push(Wall {
-                x: room.w - sw - DOOR_KEEP_OUT_DEPTH,
-                y: cy - width / 2.0,
-                w: DOOR_KEEP_OUT_DEPTH,
-                h: width,
-            }),
-            _ => {}
-        }
-    }
-    out
-}
-
-fn north_door_gaps(room: &Room) -> Vec<(f64, f64)> {
-    room_doors(room)
-        .into_iter()
-        .filter(|(side, _, _)| side == "north")
-        .map(|(_, width, offset)| {
-            let cx = room.w / 2.0 + offset;
-            (cx - width / 2.0, cx + width / 2.0)
-        })
-        .collect()
 }
 
 fn rects_overlap(a: Wall, b: Wall) -> bool {
@@ -236,88 +168,6 @@ fn build_item_seats(
     out
 }
 
-fn bfs_reachable(
-    room: &Room,
-    bounds: &PodBounds,
-    solids_local: &[Wall],
-    targets_local: &[(f64, f64)],
-) -> bool {
-    let cols = (bounds.floor.w / BFS_CELL).floor().max(1.0) as usize;
-    let rows = (bounds.floor.h / BFS_CELL).floor().max(1.0) as usize;
-    let cell_center = |cx: usize, cy: usize| -> (f64, f64) {
-        (
-            bounds.floor.x + (cx as f64 + 0.5) * BFS_CELL,
-            bounds.floor.y + (cy as f64 + 0.5) * BFS_CELL,
-        )
-    };
-    let blocked_cell = |cx: usize, cy: usize| -> bool {
-        let (px, py) = cell_center(cx, cy);
-        // 1 px tolerance avoids false negatives when grid centers clip a solid edge.
-        solids_local
-            .iter()
-            .any(|s| circle_overlaps_rect(px, py, COLLIDER - 1.0, s.x, s.y, s.w, s.h))
-    };
-    let mut visited = vec![false; cols * rows];
-    let mut queue = VecDeque::new();
-    let seed_area = door_keep_outs(room, bounds);
-    for cy in 0..rows {
-        for cx in 0..cols {
-            let (px, py) = cell_center(cx, cy);
-            let in_seed = seed_area
-                .iter()
-                .any(|d| px >= d.x && px <= d.x + d.w && py >= d.y && py <= d.y + d.h);
-            if in_seed && !blocked_cell(cx, cy) {
-                let idx = cy * cols + cx;
-                if !visited[idx] {
-                    visited[idx] = true;
-                    queue.push_back((cx, cy));
-                }
-            }
-        }
-    }
-    if queue.is_empty() {
-        return false;
-    }
-    while let Some((cx, cy)) = queue.pop_front() {
-        for (dx, dy) in [(-1isize, 0), (1, 0), (0, -1), (0, 1)] {
-            let nx = cx as isize + dx;
-            let ny = cy as isize + dy;
-            if nx < 0 || ny < 0 || nx >= cols as isize || ny >= rows as isize {
-                continue;
-            }
-            let (ux, uy) = (nx as usize, ny as usize);
-            let idx = uy * cols + ux;
-            if visited[idx] || blocked_cell(ux, uy) {
-                continue;
-            }
-            visited[idx] = true;
-            queue.push_back((ux, uy));
-        }
-    }
-    for &(tx, ty) in targets_local {
-        let mut reachable = false;
-        for cy in 0..rows {
-            for cx in 0..cols {
-                if !visited[cy * cols + cx] {
-                    continue;
-                }
-                let (px, py) = cell_center(cx, cy);
-                if (px - tx).hypot(py - ty) <= BFS_CELL + COLLIDER + 4.0 {
-                    reachable = true;
-                    break;
-                }
-            }
-            if reachable {
-                break;
-            }
-        }
-        if !reachable {
-            return false;
-        }
-    }
-    true
-}
-
 /// Extract per-pod base prop rectangles/anchors and bookable desk IDs from
 /// `layout-fixtures.json` in a single pass.
 pub(super) fn parse_fixtures_metadata(
@@ -372,6 +222,7 @@ pub(super) fn parse_fixtures_metadata(
                 info.desk_id = Some(id.to_string());
                 info.desk_rect_global = Some(global);
                 info.desk_rect_local = Some(local);
+                info.desk_facing = p.get("facing").and_then(|v| v.as_str()).map(str::to_string);
             } else if obj == "chair" && info.chair_rect_local.is_none() {
                 info.chair_rect_local = Some(local);
                 if let Some(seats) = seats_val {
@@ -424,6 +275,11 @@ pub(super) fn validate_pod_decor(
     }
     if decor.v != 1 {
         return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+    }
+    if let Some(facing) = decor.base_desk_facing.as_deref() {
+        if !valid_facing(facing) {
+            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+        }
     }
     if let Some(theme) = decor.floor_theme.as_deref() {
         if !cat.floor_themes.contains(theme) {
@@ -485,7 +341,6 @@ pub(super) fn validate_pod_decor(
     }
 
     let mut seen_ids: HashSet<&str> = HashSet::new();
-    let north_gaps = north_door_gaps(room);
     let mut wall_rects: Vec<Wall> = Vec::new();
     if !decor.hide_base_wall_art {
         if let Some(base_wall) = base.wall_art_rect_local {
@@ -493,17 +348,8 @@ pub(super) fn validate_pod_decor(
         }
     }
     for item in &decor.wall {
-        validate_wall_item(
-            item,
-            cat,
-            &bounds,
-            &north_gaps,
-            &mut seen_ids,
-            &mut wall_rects,
-        )?;
+        validate_wall_item(item, cat, &bounds, &mut seen_ids, &mut wall_rects)?;
     }
-
-    let keep_outs = door_keep_outs(room, &bounds);
     let mut removed_base_solids = Vec::new();
     let mut removed_seat_ids = Vec::new();
     if decor.hide_base_chair {
@@ -527,26 +373,51 @@ pub(super) fn validate_pod_decor(
         fixed_solids_local.push(plant_local);
     }
 
-    // Shifting the base desk projects a removal of `base_desk_global` plus a
-    // dynamic solid at `moved_global` while leaving `base.desk_id` unchanged so
-    // base and custom tabletop props shift with the desk on render.
-    if let Some(pos) = decor.base_desk_pos.as_ref() {
+    // Shifting or rotating the base desk projects a removal of
+    // `base_desk_global` plus a dynamic solid at the effective desk rect while
+    // leaving `base.desk_id` unchanged so tabletop props stay attached.
+    let base_desk_facing = base.desk_facing.as_deref().unwrap_or("south");
+    let desk_facing = decor
+        .base_desk_facing
+        .as_deref()
+        .unwrap_or(base_desk_facing);
+    let desk_quarter_turn = matches!(desk_facing, "east" | "west");
+    let desk_facing_changed = desk_facing != base_desk_facing;
+    if decor.base_desk_pos.is_some() || desk_facing_changed {
         let (Some(base_desk_local), Some(base_desk_global)) =
             (base.desk_rect_local, base.desk_rect_global)
         else {
             return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
         };
-        if !pos.x.is_finite() || !pos.y.is_finite() {
-            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
-        }
+        let desk_w = if desk_quarter_turn {
+            base_desk_local.h
+        } else {
+            base_desk_local.w
+        };
+        let desk_h = if desk_quarter_turn {
+            base_desk_local.w
+        } else {
+            base_desk_local.h
+        };
+        let (cx, cy) = match decor.base_desk_pos.as_ref() {
+            Some(pos) => {
+                if !pos.x.is_finite() || !pos.y.is_finite() {
+                    return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+                }
+                (pos.x, pos.y)
+            }
+            None => (
+                base_desk_local.x + base_desk_local.w / 2.0,
+                base_desk_local.y + base_desk_local.h / 2.0,
+            ),
+        };
         let moved_local = Wall {
-            x: pos.x - base_desk_local.w / 2.0,
-            y: pos.y - base_desk_local.h / 2.0,
-            w: base_desk_local.w,
-            h: base_desk_local.h,
+            x: cx - desk_w / 2.0,
+            y: cy - desk_h / 2.0,
+            w: desk_w,
+            h: desk_h,
         };
         if !rect_inside(moved_local, bounds.floor)
-            || keep_outs.iter().any(|k| rects_overlap(moved_local, *k))
             || fixed_solids_local
                 .iter()
                 .any(|s| rects_overlap(moved_local, *s))
@@ -586,22 +457,21 @@ pub(super) fn validate_pod_decor(
     } else if let Some(desk) = base.desk_rect_local {
         fixed_solids_local.push(desk);
     }
-    let mut placed_supports: HashMap<&str, (f64, f64, usize)> = HashMap::new();
-    // Preserve the base desk ID and dimensions after shifting so tabletop props
-    // referenced by `support == desk_id` stay attached without re-keying.
+    let mut placed_supports: HashMap<&str, (f64, f64, usize, bool)> = HashMap::new();
+    // Preserve the base desk ID and dimensions after shifting/rotating so
+    // tabletop props referenced by `support == desk_id` stay attached.
     if let (Some(desk_id), Some(desk_rect)) = (base.desk_id.as_deref(), base.desk_rect_local) {
+        let (dw, dh) = if desk_quarter_turn {
+            (desk_rect.h, desk_rect.w)
+        } else {
+            (desk_rect.w, desk_rect.h)
+        };
         placed_supports.insert(
             desk_id,
-            (desk_rect.w, desk_rect.h, POD_DECOR_MAX_DESK_ITEMS),
+            (dw, dh, POD_DECOR_MAX_DESK_ITEMS, desk_quarter_turn),
         );
     }
     let mut seats: HashMap<String, SeatPoint> = HashMap::new();
-    let mut bfs_targets: Vec<(f64, f64)> = Vec::new();
-    if !decor.hide_base_chair {
-        if let Some(stand) = base.chair_stand_local {
-            bfs_targets.push(stand);
-        }
-    }
     let mut seat_rects_local: Vec<Wall> = Vec::new();
 
     for item in &decor.ground {
@@ -648,9 +518,7 @@ pub(super) fn validate_pod_decor(
             return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
         }
         if spec.solid {
-            if keep_outs.iter().any(|k| rects_overlap(rect, *k))
-                || seat_rects_local.iter().any(|s| rects_overlap(rect, *s))
-            {
+            if seat_rects_local.iter().any(|s| rects_overlap(rect, *s)) {
                 return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
             }
             if let Some(chair) = chair_rect_local {
@@ -676,7 +544,15 @@ pub(super) fn validate_pod_decor(
             custom_solids_local.push(rect);
             custom_solids_global.push(global);
             if spec.supports_tabletop {
-                placed_supports.insert(item.id.as_str(), (w, h, POD_DECOR_MAX_SIDE_ITEMS));
+                placed_supports.insert(
+                    item.id.as_str(),
+                    (
+                        w,
+                        h,
+                        POD_DECOR_MAX_SIDE_ITEMS,
+                        item_quarter_turn(spec, item.facing.as_deref()),
+                    ),
+                );
             }
         } else {
             if seat_rects_local.iter().any(|s| rects_overlap(rect, *s)) {
@@ -690,9 +566,6 @@ pub(super) fn validate_pod_decor(
             seat_rects_local.push(rect);
             if !spec.seats.is_empty() {
                 let item_seats = build_item_seats(&room.id, room, item, spec);
-                for sp in item_seats.values() {
-                    bfs_targets.push((sp.stand_x - room.x, sp.stand_y - room.y));
-                }
                 seats.extend(item_seats);
             }
         }
@@ -709,16 +582,6 @@ pub(super) fn validate_pod_decor(
         )?;
     }
 
-    // Local BFS reachability runs when custom solids exist, a new seat stand
-    // point is added, or the default desk moved.
-    if !custom_solids_local.is_empty() || !seats.is_empty() || decor.base_desk_pos.is_some() {
-        let mut all_solids_local = fixed_solids_local;
-        all_solids_local.extend_from_slice(&custom_solids_local);
-        if !bfs_reachable(room, &bounds, &all_solids_local, &bfs_targets) {
-            return Err(err(ERR_POD_DECOR_BLOCKED_PATH, MSG_POD_DECOR_BLOCKED_PATH));
-        }
-    }
-
     Ok(ValidatedDecor {
         solids_global: custom_solids_global,
         removed_base_solids,
@@ -731,7 +594,6 @@ fn validate_wall_item<'a>(
     item: &'a PodWallItemWire,
     cat: &PodDecorCatalogDef,
     bounds: &PodBounds,
-    north_gaps: &[(f64, f64)],
     seen_ids: &mut HashSet<&'a str>,
     wall_rects: &mut Vec<Wall>,
 ) -> Result<(), ErrorPayload> {
@@ -761,11 +623,6 @@ fn validate_wall_item<'a>(
     if !rect_inside(rect, bounds.wall) {
         return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
     }
-    for &(g0, g1) in north_gaps {
-        if rect.x < g1 && rect.x + rect.w > g0 {
-            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
-        }
-    }
     if wall_rects.iter().any(|w| rects_overlap(rect, *w)) {
         return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
     }
@@ -773,10 +630,14 @@ fn validate_wall_item<'a>(
     Ok(())
 }
 
+fn item_quarter_turn(spec: &DecorObjectSpec, facing: Option<&str>) -> bool {
+    spec.footprint_rotates && matches!(facing, Some("east") | Some("west"))
+}
+
 fn validate_tabletop_item<'a>(
     item: &'a PodTabletopItemWire,
     cat: &PodDecorCatalogDef,
-    placed_supports: &HashMap<&str, (f64, f64, usize)>,
+    placed_supports: &HashMap<&str, (f64, f64, usize, bool)>,
     support_counts: &mut HashMap<&'a str, usize>,
     seen_ids: &mut HashSet<&'a str>,
 ) -> Result<(), ErrorPayload> {
@@ -797,7 +658,7 @@ fn validate_tabletop_item<'a>(
             return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
         }
     }
-    let Some(&(sw, sh, cap)) = placed_supports.get(item.support.as_str()) else {
+    let Some(&(sw, sh, cap, quarter_turn)) = placed_supports.get(item.support.as_str()) else {
         return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
     };
     let count = support_counts.entry(item.support.as_str()).or_insert(0);
@@ -806,9 +667,12 @@ fn validate_tabletop_item<'a>(
         return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
     }
     const EPS: f64 = 0.01;
-    if item.dx.abs() + spec.w / 2.0 > sw / 2.0 + EPS
-        || item.dy.abs() + spec.h / 2.0 > sh / 2.0 + EPS
-    {
+    let (iw, ih) = if quarter_turn {
+        (spec.h, spec.w)
+    } else {
+        (spec.w, spec.h)
+    };
+    if item.dx.abs() + iw / 2.0 > sw / 2.0 + EPS || item.dy.abs() + ih / 2.0 > sh / 2.0 + EPS {
         return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
     }
     Ok(())

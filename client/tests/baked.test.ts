@@ -73,7 +73,9 @@ describe("baked delivery manifest contract", () => {
       }
     }
     for (const a of bootCriticalArtifacts()) {
-      expect(a.dependencies.every((d) => artifactById(d)?.deliveryClass === "boot-critical")).toBe(true);
+      expect(a.dependencies.every((d) => artifactById(d)?.deliveryClass === "boot-critical")).toBe(
+        true
+      );
     }
   });
 
@@ -121,44 +123,99 @@ describe("baked delivery manifest contract", () => {
       fs.readFileSync(path.join(BAKED_DIR, "character/character_sheet.json"), "utf8")
     );
     const catalog = JSON.parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, "../../art/hero/customization.json"), "utf8")
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, "../../art/hero/customization.json"),
+        "utf8"
+      )
     );
     expect(meta.kind).toBe("cell-atlas");
     expect(meta.frameW).toBe(32);
     expect(meta.frameH).toBe(46);
     expect(meta.cols).toBe(16);
-    expect(meta.frameCount).toBe(11160);
+    expect(meta.frameCount).toBe(12680);
     expect(meta.packedFrameCount).toBeGreaterThan(0);
     expect(meta.packedFrameCount).toBeLessThan(meta.frameCount);
-    expect(meta.frameMap.length).toBe(11160);
+    expect(meta.frameMap.length).toBe(12680);
     expect(meta.rows).toBe(Math.ceil(meta.packedFrameCount / 16));
     expect(meta.width).toBe(512);
     expect(meta.height).toBe(meta.rows * 46);
     expect(meta.componentCounts).toEqual({
-      heads: 153, tops: 44, bottoms: 32, shoes: 24, accessories: 26, layerSets: 279, frameCount: 11160,
+      heads: 153,
+      tops: 56,
+      bottoms: 40,
+      shoes: 32,
+      accessories: 36,
+      layerSets: 317,
+      frameCount: 12680,
     });
     expect(meta.heads.length).toBe(153);
-    expect(meta.tops.length).toBe(44);
-    expect(meta.bottoms.length).toBe(32);
-    expect(meta.shoes.length).toBe(24);
-    expect(meta.accessories.length).toBe(26);
+    expect(meta.tops.length).toBe(56);
+    expect(meta.bottoms.length).toBe(40);
+    expect(meta.shoes.length).toBe(32);
+    expect(meta.accessories.length).toBe(36);
     expect(Object.keys(meta.frames)).toEqual(["S", "N", "E", "W", "sitS", "sitN", "sitE", "sitW"]);
     expect(meta.standAnchorRow).toBe(41);
     expect(meta.sitContactRow).toBe(34);
     expect(meta.basePalette).toEqual(meta.palette);
     expect(meta.customization).toEqual(catalog);
     expect(catalog.hairStyles.map((h: { name: string }) => h.name)).toEqual([
-      "Tousled", "Long waves", "Short crop", "Bob", "Buzz", "High ponytail", "Top bun", "Curly", "Dreadlocks", "Regent",
-      "Spiky", "Side part", "Twin tails", "Pixie cut", "Side braid",
+      "Tousled",
+      "Long waves",
+      "Short crop",
+      "Bob",
+      "Buzz",
+      "High ponytail",
+      "Top bun",
+      "Curly",
+      "Dreadlocks",
+      "Regent",
+      "Spiky",
+      "Side part",
+      "Twin tails",
+      "Pixie cut",
+      "Side braid",
     ]);
     expect(catalog.topStyles.map((h: { name: string }) => h.name)).toEqual([
-      "Hoodie", "T-shirt", "Tank top", "Sweater", "Button shirt", "Kimono", "Blouse",
-      "Cardigan", "Polo", "Blazer", "Vest", "Turtleneck",
-      "Varsity jacket", "Trench coat", "Flannel", "Jersey", "Poncho",
-      "Santa coat", "Holiday sweater", "Witch cloak", "Skeleton tee", "Tang jacket", "Qipao",
+      "Hoodie",
+      "T-shirt",
+      "Tank top",
+      "Sweater",
+      "Button shirt",
+      "Kimono",
+      "Blouse",
+      "Cardigan",
+      "Polo",
+      "Blazer",
+      "Vest",
+      "Turtleneck",
+      "Varsity jacket",
+      "Trench coat",
+      "Flannel",
+      "Jersey",
+      "Poncho",
+      "Santa coat",
+      "Holiday sweater",
+      "Witch cloak",
+      "Skeleton tee",
+      "Tang jacket",
+      "Qipao",
+      "Rain slicker",
+      "Hawaiian shirt",
+      "Rugby jersey",
+      "Denim jacket",
+      "Quilted parka",
+      "Cropped cardigan",
     ]);
     expect(catalog.presets.map((p: { name: string }) => p.name)).toEqual([
-      "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura", "Winter", "Spooky", "Lunar",
+      "Sunny",
+      "Mint",
+      "Sky",
+      "Rose",
+      "Indigo",
+      "Sakura",
+      "Winter",
+      "Spooky",
+      "Lunar",
     ]);
     expect(meta.gate.distinctColors).toBeLessThanOrEqual(256);
     expect(meta.gate.partialAlpha).toBe(0);
@@ -170,18 +227,41 @@ describe("baked delivery manifest contract", () => {
     expect(wood.width).toBe(64);
     expect(wood.height).toBe(64);
     expect(wood.tile).toEqual({ size: 64, repeat: "xy", pattern: "staggered-16px-planks" });
-    const carpet = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "world/floor_carpets.json"), "utf8"));
-    expect(carpet.tiles.map((t: { id: string }) => t.id)).toEqual(["mint", "coral", "blue", "sage", "amber", "sand"]);
+    const carpet = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "world/floor_carpets.json"), "utf8")
+    );
+    expect(carpet.tiles.map((t: { id: string }) => t.id)).toEqual([
+      "mint",
+      "coral",
+      "blue",
+      "sage",
+      "amber",
+      "sand",
+    ]);
     const wall = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "world/wall_panel.json"), "utf8"));
     expect(wall.tile).toEqual({ w: 64, h: 32, repeat: "x" });
     expect(wall.wallBands.face).toEqual([6, 25]);
-    const sign = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "world/decals_signage.json"), "utf8"));
+    const sign = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "world/decals_signage.json"), "utf8")
+    );
     expect(sign.cells.map((c: { id: string }) => c.id)).toEqual([
-      "arrow_right", "arrow_left", "arrow_up", "arrow_down", "coffee_cup", "door_arch",
+      "arrow_right",
+      "arrow_left",
+      "arrow_up",
+      "arrow_down",
+      "coffee_cup",
+      "door_arch",
     ]);
-    const mats = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "world/prop_material_patterns.json"), "utf8"));
+    const mats = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "world/prop_material_patterns.json"), "utf8")
+    );
     expect(mats.materials.map((m: { id: string }) => m.id)).toEqual([
-      "wood", "fabric", "metal", "ceramic", "screen", "foliage",
+      "wood",
+      "fabric",
+      "metal",
+      "ceramic",
+      "screen",
+      "foliage",
     ]);
     expect(
       mats.materials.every(
@@ -192,29 +272,51 @@ describe("baked delivery manifest contract", () => {
   });
 
   test("HUD chrome contracts honour the decorative-only boundary and DOM/CSS text ownership", () => {
-    const panel = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/panel_frame_9slice.json"), "utf8"));
+    const panel = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "hud/panel_frame_9slice.json"), "utf8")
+    );
     expect(panel.kind).toBe("nine-slice");
     expect(panel.slice).toEqual({ left: 8, right: 8, top: 8, bottom: 8 });
     expect(panel.owner).toMatch(/DOM\/CSS/);
     expect(panel.palette.paper).toEqual([247, 239, 223]);
     expect(panel.palette.brass).toEqual([201, 151, 62]);
-    const chip = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/chip_frame_9slice.json"), "utf8"));
+    const chip = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "hud/chip_frame_9slice.json"), "utf8")
+    );
     expect(chip.transparentCentre).toBe(true);
     expect(chip.slice).toEqual({ left: 6, right: 6, top: 6, bottom: 6 });
-    const button = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/button_frame_9slice.json"), "utf8"));
+    const button = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "hud/button_frame_9slice.json"), "utf8")
+    );
     expect(button.transparentCentre).toBe(true);
     const icons = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/icons_sheet.json"), "utf8"));
     expect(icons.icons.map((i: { id: string }) => i.id)).toEqual([
-      "mic", "share", "run_home", "customize", "account",
+      "mic",
+      "share",
+      "run_home",
+      "customize",
+      "account",
     ]);
     expect(icons.icons.every((i: { w: number; h: number }) => i.w === 24 && i.h === 24)).toBe(true);
-    const skeleton = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/skeleton_frame_9slice.json"), "utf8"));
+    const skeleton = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "hud/skeleton_frame_9slice.json"), "utf8")
+    );
     expect(skeleton.placeholder).toBe(true);
     const divider = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/divider.json"), "utf8"));
     expect(divider.repeat).toBe("x");
-    const ornament = JSON.parse(fs.readFileSync(path.join(BAKED_DIR, "hud/ornament_corner.json"), "utf8"));
+    const ornament = JSON.parse(
+      fs.readFileSync(path.join(BAKED_DIR, "hud/ornament_corner.json"), "utf8")
+    );
     expect(ornament.orientation).toBe("top-left");
-    for (const id of ["hud.panel_frame_9slice", "hud.chip_frame_9slice", "hud.button_frame_9slice", "hud.divider", "hud.ornament.corner", "hud.icons.sheet", "hud.skeleton_frame_9slice"]) {
+    for (const id of [
+      "hud.panel_frame_9slice",
+      "hud.chip_frame_9slice",
+      "hud.button_frame_9slice",
+      "hud.divider",
+      "hud.ornament.corner",
+      "hud.icons.sheet",
+      "hud.skeleton_frame_9slice",
+    ]) {
       expect(artifactById(id)).toBeDefined();
     }
   });
@@ -245,12 +347,18 @@ describe("baked delivery manifest contract", () => {
     const base = JSON.parse(JSON.stringify(deliveryManifest)) as DeliveryManifest;
     const dup = JSON.parse(JSON.stringify(base)) as DeliveryManifest;
     dup.artifacts.push({ ...dup.artifacts[0] });
-    expect(validateDeliveryManifest(dup).some((p) => p.includes("duplicate artifact id"))).toBe(true);
+    expect(validateDeliveryManifest(dup).some((p) => p.includes("duplicate artifact id"))).toBe(
+      true
+    );
     const badDep = JSON.parse(JSON.stringify(base)) as DeliveryManifest;
     badDep.artifacts[0].dependencies = ["missing.artifact"];
-    expect(validateDeliveryManifest(badDep).some((p) => p.includes("unknown dependency"))).toBe(true);
+    expect(validateDeliveryManifest(badDep).some((p) => p.includes("unknown dependency"))).toBe(
+      true
+    );
     const badClass = JSON.parse(JSON.stringify(base)) as DeliveryManifest;
     (badClass.artifacts[0] as { deliveryClass: string }).deliveryClass = "soon";
-    expect(validateDeliveryManifest(badClass).some((p) => p.includes("invalid deliveryClass"))).toBe(true);
+    expect(
+      validateDeliveryManifest(badClass).some((p) => p.includes("invalid deliveryClass"))
+    ).toBe(true);
   });
 });

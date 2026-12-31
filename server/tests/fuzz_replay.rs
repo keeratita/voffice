@@ -219,6 +219,7 @@ async fn committed_move_corpus_and_extreme_coordinates_replay_without_panic() {
             dir: "right".into(),
             run: true,
             seat: String::new(),
+            warp: false,
         };
         if let Ok(value) = serde_json::to_value(&payload) {
             let frame = Frame::new(FrameKind::Move, value);

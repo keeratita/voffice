@@ -155,7 +155,7 @@ function lookFrame(look, localIdx, rmap) {
   const ss = shoesByKey.get(`${gender}-${look.shoeStyle || 0}`);
   if (!hs || !ts || !bs || !ss) throw new Error("Unknown layer combo in look: " + JSON.stringify(look));
   const out = new P.Buf(L.CW, L.CH);
-  const isSkirt = [3, 9, 10, 15].includes(look.bottomStyle || 0);
+  const isSkirt = [3, 9, 10, 15, 17].includes(look.bottomStyle || 0);
   for (const set of (isSkirt ? [ss, bs, ts, hs] : [bs, ss, ts, hs])) overlayInto(out, set.bufs[localIdx]);
   L.outlineCell(out, L.PAL.ink);
   if (look.glassesStyle > 0) {

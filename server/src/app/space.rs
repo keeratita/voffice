@@ -928,7 +928,8 @@ impl SpaceInner {
         }
         let frame = match inbound {
             FastInbound::Move(m) => {
-                return self.handle_move_fields(session_id, m.x, m.y, &m.dir, m.run, &m.seat, now);
+                return self
+                    .handle_move_fields(session_id, m.x, m.y, &m.dir, m.run, &m.seat, m.warp, now);
             }
             FastInbound::Frame(frame) => frame,
         };

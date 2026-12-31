@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Deterministic 4x layered HD Character master authorer (art/masters/character/).
 //
-// Generates all 249 build-only 4x layered component master sheets (base + tonal
+// Generates all 317 build-only 4x layered component master sheets (base + tonal
 // detail) and `art/masters/character/manifest.json` from the canonical codixel
 // pixel-art definitions in `art/hero/hero_lib.js` + `art/hero/customization.json`:
 //   - 153 gender-aware heads (masc 9x9 + fem 8x9)
-//   - 33 gender-aware tops (masc 16 + fem 17, Kimono feminine-only)
-//   - 28 gender-aware bottoms (masc 14 + fem 14)
-//   - 18 gender-aware shoes (masc 9 + fem 9)
-//   - 17 accessory overlays (8 glasses + 9 hats)
+//   - 56 gender-aware tops (28 styles; Kimono and Qipao feminine-only)
+//   - 40 gender-aware bottoms (20 styles per gender)
+//   - 32 gender-aware shoes (16 styles per gender)
+//   - 36 accessory overlays (15 glasses + 21 hats)
 //   × 40 local frames per layer set (S/N/E/W stand+8 walk, sitS, sitN, sitE, sitW)
-//   = 9,960 cells packed into `character.atlas`.
+//   = 12,680 cells packed into `character.atlas`.
 //
 // CLI:
 //   node scripts/author_character_masters.mjs --write

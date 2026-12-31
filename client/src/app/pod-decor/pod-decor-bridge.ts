@@ -147,7 +147,6 @@ export class PodDecorBridge {
   readonly doc = signal<PodDecorDoc | null>(null);
   readonly baseDeskId = signal<string | null>(null);
   readonly supports = signal<Array<{ id: string; label: string }>>([]);
-  readonly hasNorthDoor = signal(false);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
   readonly saving = signal(false);
@@ -333,7 +332,6 @@ export class PodDecorBridge {
     this.doc.set(null);
     this.baseDeskId.set(null);
     this.supports.set([]);
-    this.hasNorthDoor.set(false);
     this.canUndo.set(false);
     this.canRedo.set(false);
     this.saving.set(false);

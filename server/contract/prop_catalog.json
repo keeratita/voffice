@@ -5,7 +5,8 @@
     "footprint": {
       "w": 72,
       "h": 28
-    }
+    },
+    "footprintRotates": true
   },
   "desk_bank": {
     "surface": "ground",
@@ -180,7 +181,8 @@
           "backrest": true
         }
       }
-    ]
+    ],
+    "footprintRotates": true
   },
   "armchair": {
     "surface": "ground",
@@ -279,7 +281,8 @@
           "backrest": false
         }
       }
-    ]
+    ],
+    "footprintRotates": true
   },
   "plant_large": {
     "surface": "ground",
@@ -287,7 +290,8 @@
     "footprint": {
       "w": 26,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "plant_small": {
     "surface": "ground",
@@ -295,7 +299,8 @@
     "footprint": {
       "w": 20,
       "h": 14
-    }
+    },
+    "footprintRotates": true
   },
   "cabinet": {
     "surface": "ground",
@@ -303,7 +308,8 @@
     "footprint": {
       "w": 26,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "bookshelf": {
     "surface": "ground",
@@ -320,7 +326,8 @@
     "footprint": {
       "w": 18,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "water_cooler": {
     "surface": "ground",
@@ -472,7 +479,8 @@
     "footprint": {
       "w": 20,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "bin": {
     "surface": "ground",
@@ -817,7 +825,8 @@
     "footprint": {
       "w": 30,
       "h": 24
-    }
+    },
+    "footprintRotates": true
   },
   "garden_bench": {
     "surface": "ground",
@@ -1280,7 +1289,8 @@
     "footprint": {
       "w": 24,
       "h": 20
-    }
+    },
+    "footprintRotates": true
   },
   "coat_rack": {
     "surface": "ground",
@@ -1296,7 +1306,8 @@
     "footprint": {
       "w": 22,
       "h": 14
-    }
+    },
+    "footprintRotates": true
   },
   "record_player": {
     "surface": "ground",
@@ -1304,7 +1315,8 @@
     "footprint": {
       "w": 30,
       "h": 18
-    }
+    },
+    "footprintRotates": true
   },
   "air_purifier": {
     "surface": "ground",
@@ -1320,7 +1332,8 @@
     "footprint": {
       "w": 18,
       "h": 14
-    }
+    },
+    "footprintRotates": true
   },
   "cat_tree": {
     "surface": "ground",
@@ -1328,7 +1341,8 @@
     "footprint": {
       "w": 26,
       "h": 22
-    }
+    },
+    "footprintRotates": true
   },
   "round_table": {
     "surface": "ground",
@@ -1344,7 +1358,8 @@
     "footprint": {
       "w": 32,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "drafting_desk": {
     "surface": "ground",
@@ -1352,7 +1367,8 @@
     "footprint": {
       "w": 44,
       "h": 24
-    }
+    },
+    "footprintRotates": true
   },
   "christmas_tree": {
     "surface": "ground",
@@ -1360,7 +1376,8 @@
     "footprint": {
       "w": 30,
       "h": 26
-    }
+    },
+    "footprintRotates": true
   },
   "gift_stack": {
     "surface": "ground",
@@ -1368,7 +1385,8 @@
     "footprint": {
       "w": 22,
       "h": 18
-    }
+    },
+    "footprintRotates": true
   },
   "snowman_plush": {
     "surface": "ground",
@@ -1376,7 +1394,8 @@
     "footprint": {
       "w": 20,
       "h": 18
-    }
+    },
+    "footprintRotates": true
   },
   "fireplace_faux": {
     "surface": "ground",
@@ -1384,7 +1403,8 @@
     "footprint": {
       "w": 44,
       "h": 18
-    }
+    },
+    "footprintRotates": true
   },
   "nutcracker": {
     "surface": "ground",
@@ -1456,7 +1476,8 @@
     "footprint": {
       "w": 24,
       "h": 20
-    }
+    },
+    "footprintRotates": true
   },
   "cauldron": {
     "surface": "ground",
@@ -1464,7 +1485,8 @@
     "footprint": {
       "w": 22,
       "h": 20
-    }
+    },
+    "footprintRotates": true
   },
   "ghost_lamp": {
     "surface": "ground",
@@ -1472,7 +1494,8 @@
     "footprint": {
       "w": 18,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "scarecrow_stand": {
     "surface": "ground",
@@ -1480,7 +1503,8 @@
     "footprint": {
       "w": 22,
       "h": 18
-    }
+    },
+    "footprintRotates": true
   },
   "tombstone_prop": {
     "surface": "ground",
@@ -1488,7 +1512,8 @@
     "footprint": {
       "w": 18,
       "h": 12
-    }
+    },
+    "footprintRotates": true
   },
   "bat_garland": {
     "surface": "wall",
@@ -1552,7 +1577,8 @@
     "footprint": {
       "w": 24,
       "h": 20
-    }
+    },
+    "footprintRotates": true
   },
   "blossom_tree": {
     "surface": "ground",
@@ -1560,7 +1586,8 @@
     "footprint": {
       "w": 26,
       "h": 22
-    }
+    },
+    "footprintRotates": true
   },
   "cny_floor_lantern": {
     "surface": "ground",
@@ -1568,7 +1595,8 @@
     "footprint": {
       "w": 18,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "lion_head_stand": {
     "surface": "ground",
@@ -1576,7 +1604,8 @@
     "footprint": {
       "w": 24,
       "h": 20
-    }
+    },
+    "footprintRotates": true
   },
   "fortune_scroll_stand": {
     "surface": "ground",
@@ -1584,7 +1613,8 @@
     "footprint": {
       "w": 38,
       "h": 12
-    }
+    },
+    "footprintRotates": true
   },
   "cny_lantern_row": {
     "surface": "wall",
@@ -1648,7 +1678,8 @@
     "footprint": {
       "w": 18,
       "h": 16
-    }
+    },
+    "footprintRotates": true
   },
   "tea_floor_table": {
     "surface": "ground",
@@ -1656,7 +1687,8 @@
     "footprint": {
       "w": 40,
       "h": 24
-    }
+    },
+    "footprintRotates": true
   },
   "plushie_mascot": {
     "surface": "ground",
@@ -1713,5 +1745,473 @@
       "w": 10,
       "h": 10
     }
+  },
+  "woven_tapestry": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 44,
+      "h": 34
+    }
+  },
+  "macrame_hanging": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 24,
+      "h": 34
+    }
+  },
+  "wall_calendar": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 28,
+      "h": 24
+    }
+  },
+  "quote_print": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 30,
+      "h": 26
+    }
+  },
+  "round_mirror": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 26,
+      "h": 26
+    }
+  },
+  "digital_wall_clock": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 30,
+      "h": 16
+    }
+  },
+  "gallery_ledge": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 46,
+      "h": 20
+    }
+  },
+  "utensil_rack": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 40,
+      "h": 14
+    }
+  },
+  "herb_wall_planter": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 32,
+      "h": 24
+    }
+  },
+  "retro_poster": {
+    "surface": "wall",
+    "solid": false,
+    "footprint": {
+      "w": 28,
+      "h": 36
+    }
+  },
+  "desk_organizer": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 16,
+      "h": 10
+    }
+  },
+  "stapler": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 12,
+      "h": 8
+    }
+  },
+  "tape_dispenser": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "calculator": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 12
+    }
+  },
+  "photo_frame": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "charging_pad": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "pocket_speaker": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "hourglass": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "scent_diffuser": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 10
+    }
+  },
+  "name_plate": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 18,
+      "h": 8
+    }
+  },
+  "film_camera": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "rubber_duck": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "crystal_prism": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 10
+    }
+  },
+  "mini_fan": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "coffee_grinder": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 10
+    }
+  },
+  "puzzle_cube": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "chess_set": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 22,
+      "h": 14
+    }
+  },
+  "microscope": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 12
+    }
+  },
+  "stamp_holder": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 8,
+      "h": 8
+    }
+  },
+  "card_deck": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 8
+    }
+  },
+  "mini_aquarium": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 16,
+      "h": 10
+    }
+  },
+  "desk_humidifier": {
+    "surface": "tabletop",
+    "solid": false,
+    "footprint": {
+      "w": 10,
+      "h": 10
+    }
+  },
+  "locker_unit": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 16
+    },
+    "footprintRotates": true
+  },
+  "shoe_rack": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 14
+    },
+    "footprintRotates": true
+  },
+  "umbrella_stand": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 14,
+      "h": 14
+    }
+  },
+  "laundry_basket": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 16
+    },
+    "footprintRotates": true
+  },
+  "rolled_yoga_mat": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 10,
+      "h": 26
+    },
+    "footprintRotates": true
+  },
+  "standing_desk": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 52,
+      "h": 26
+    },
+    "footprintRotates": true
+  },
+  "pet_bed": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 30,
+      "h": 26
+    },
+    "footprintRotates": true
+  },
+  "cat_scratch_post": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 14,
+      "h": 14
+    }
+  },
+  "pet_carrier": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 22,
+      "h": 18
+    },
+    "footprintRotates": true
+  },
+  "filing_cabinet": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 20
+    },
+    "footprintRotates": true
+  },
+  "printer_cart": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 28,
+      "h": 20
+    },
+    "footprintRotates": true
+  },
+  "rolling_cart": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 30,
+      "h": 18
+    },
+    "footprintRotates": true
+  },
+  "drying_rack": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 28,
+      "h": 14
+    },
+    "footprintRotates": true
+  },
+  "tool_bench": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 44,
+      "h": 22
+    },
+    "footprintRotates": true
+  },
+  "art_easel": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 26,
+      "h": 20
+    },
+    "footprintRotates": true
+  },
+  "floor_globe": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 20,
+      "h": 20
+    }
+  },
+  "studio_speaker": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 16,
+      "h": 16
+    }
+  },
+  "space_heater": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 18,
+      "h": 14
+    },
+    "footprintRotates": true
+  },
+  "retro_radio": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 24,
+      "h": 14
+    },
+    "footprintRotates": true
+  },
+  "meditation_mat": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 32,
+      "h": 22
+    },
+    "footprintRotates": true
+  },
+  "vinyl_crate": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 22,
+      "h": 16
+    },
+    "footprintRotates": true
+  },
+  "popup_tent": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 34,
+      "h": 28
+    },
+    "footprintRotates": true
+  },
+  "pillow_pile": {
+    "surface": "ground",
+    "solid": false,
+    "footprint": {
+      "w": 24,
+      "h": 20
+    },
+    "footprintRotates": true
+  },
+  "picnic_basket": {
+    "surface": "ground",
+    "solid": true,
+    "footprint": {
+      "w": 20,
+      "h": 16
+    },
+    "footprintRotates": true
   }
 }

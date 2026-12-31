@@ -12,7 +12,7 @@ impl SpaceInner {
         let m: MovePayload = frame
             .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOVE))?;
-        self.handle_move_fields(id, m.x, m.y, &m.dir, m.run, &m.seat, now)
+        self.handle_move_fields(id, m.x, m.y, &m.dir, m.run, &m.seat, m.warp, now)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -24,6 +24,7 @@ impl SpaceInner {
         dir: &str,
         run: bool,
         seat_raw: &str,
+        warp: bool,
         now: u64,
     ) -> Result<(), ErrorPayload> {
         // Validate an optional seat reference before rate/position work so
@@ -103,51 +104,65 @@ impl SpaceInner {
         let dist = (x - px).hypot(y - py);
         let mut next_budget = move_budget;
         if dist > 0.0 {
-            let dt = now.saturating_sub(last_at).max(1) as f64;
-            let elapsed_allowance = RUN_U_PER_MS * SPEED_TOLERANCE * dt;
-            // Per-frame ceiling: an isolated fast frame is refused even when
-            // accumulated budget is available, so elapsed idle time cannot be
-            // spent as a single teleport-sized step.
-            if dist > TELEPORT_PX || dist > elapsed_allowance.max(MOVE_FRAME_STEP_MAX_PX) {
+            if warp {
+                // Explicit auto-travel fallback: the destination passed bounds,
+                // collision and region gates above; skip interpolation speed and
+                // swept-path checks and recharge the movement bucket so ordinary
+                // walking resumes cleanly from the new location.
+                next_budget = MOVE_BUDGET_MAX_PX;
                 tracing::debug!(
                     sid = %mask_name(&self.pepper, id),
                     from_x = px, from_y = py, to_x = x, to_y = y,
-                    dist, dt, speed = dist / dt,
-                    "move rejected (teleport or speed)"
+                    dist,
+                    "accepted fallback warp"
                 );
-                self.resync(id);
-                return Ok(());
-            }
-            // Compressed/batched delivery makes consecutive frames arrive a
-            // few milliseconds apart even though the client paced them at the
-            // supported rate. Refill by elapsed time and charge distance from
-            // a capped bucket so a short burst is accepted while sustained
-            // average speed stays bounded by the tolerated run ceiling.
-            let available = (move_budget + elapsed_allowance).min(MOVE_BUDGET_MAX_PX);
-            if dist > available {
-                tracing::debug!(
-                    sid = %mask_name(&self.pepper, id),
-                    from_x = px, from_y = py, to_x = x, to_y = y,
-                    dist, dt, available,
-                    "move rejected (speed budget)"
-                );
-                self.resync(id);
-                return Ok(());
-            }
-            next_budget = available - dist;
-            // Swept collision: endpoint-only checks let a crafted client hop
-            // across a thin wall. Domain helper samples every <=5px (< collider
-            // radius/2) along the segment so no wall slab/corner can be tunneled.
-            if swept_blocked(px, py, x, y, SWEEP_STEP, |sx, sy| {
-                self.world.blocked(sx, sy)
-            }) {
-                tracing::debug!(
-                    sid = %mask_name(&self.pepper, id),
-                    from_x = px, from_y = py, to_x = x, to_y = y,
-                    "move rejected (swept wall)"
-                );
-                self.resync(id);
-                return Ok(());
+            } else {
+                let dt = now.saturating_sub(last_at).max(1) as f64;
+                let elapsed_allowance = RUN_U_PER_MS * SPEED_TOLERANCE * dt;
+                // Per-frame ceiling: an isolated fast frame is refused even when
+                // accumulated budget is available, so elapsed idle time cannot be
+                // spent as a single teleport-sized step.
+                if dist > TELEPORT_PX || dist > elapsed_allowance.max(MOVE_FRAME_STEP_MAX_PX) {
+                    tracing::debug!(
+                        sid = %mask_name(&self.pepper, id),
+                        from_x = px, from_y = py, to_x = x, to_y = y,
+                        dist, dt, speed = dist / dt,
+                        "move rejected (teleport or speed)"
+                    );
+                    self.resync(id);
+                    return Ok(());
+                }
+                // Compressed/batched delivery makes consecutive frames arrive a
+                // few milliseconds apart even though the client paced them at the
+                // supported rate. Refill by elapsed time and charge distance from
+                // a capped bucket so a short burst is accepted while sustained
+                // average speed stays bounded by the tolerated run ceiling.
+                let available = (move_budget + elapsed_allowance).min(MOVE_BUDGET_MAX_PX);
+                if dist > available {
+                    tracing::debug!(
+                        sid = %mask_name(&self.pepper, id),
+                        from_x = px, from_y = py, to_x = x, to_y = y,
+                        dist, dt, available,
+                        "move rejected (speed budget)"
+                    );
+                    self.resync(id);
+                    return Ok(());
+                }
+                next_budget = available - dist;
+                // Swept collision: endpoint-only checks let a crafted client hop
+                // across a thin wall. Domain helper samples every <=5px (< collider
+                // radius/2) along the segment so no wall slab/corner can be tunneled.
+                if swept_blocked(px, py, x, y, SWEEP_STEP, |sx, sy| {
+                    self.world.blocked(sx, sy)
+                }) {
+                    tracing::debug!(
+                        sid = %mask_name(&self.pepper, id),
+                        from_x = px, from_y = py, to_x = x, to_y = y,
+                        "move rejected (swept wall)"
+                    );
+                    self.resync(id);
+                    return Ok(());
+                }
             }
         }
         let old_region_id = self.world.region_of(px, py).map(|r| r.id.as_str());

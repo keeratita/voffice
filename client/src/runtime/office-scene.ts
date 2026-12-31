@@ -64,6 +64,7 @@ import {
 } from "../map/stack/characterCompositor";
 import { RunDustSystem } from "../map/stack/runDust";
 import {
+  CHARACTER_WARP_TIMEOUT_MS,
   CharacterController,
   chooseCharacterDirection,
   wireFacingForCharacter,
@@ -245,6 +246,8 @@ export class OfficeScene {
   private jogWp = 0;
   private jogStuck = 0;
   private jogPlan: ReturnType<typeof planRunHome> | null = null;
+  private jogElapsedMs = 0;
+  private jogTarget: { x: number; y: number } | null = null;
   private localWasMoving = false;
   /** Accidental share-exit guard — movement pauses while pinned. */
   private movementPinned = false;
@@ -1538,7 +1541,14 @@ export class OfficeScene {
     const netY = ctrl.networkY;
     const wireDir = wireFacingForCharacter(ctrl.dir, st.meFacing);
 
-    if (res.moved) {
+    if (res.warped) {
+      st.meX = netX; st.meY = netY; st.meFacing = wireDir; st.meRun = false;
+      this.localWasMoving = false;
+      this.runDust.resetCadence();
+      this.hud.onWarp?.(netX, netY, wireDir);
+      this.hud.regionSign?.();
+      this.panTarget = null; this.following = true;
+    } else if (res.moved) {
       // The local simulation owns state while walking; server echoes for self
       // reconcile through updateAvatarMotion, never per idle frame.
       st.meX = netX;
@@ -1600,7 +1610,7 @@ export class OfficeScene {
       const targetY = ctrl.y;
       const wantX = targetX - this.cam.width / 2;
       const wantY = targetY - this.cam.height / 2;
-      const f = 1 - Math.exp(-dt * (res.moving ? 14 : 6));
+      const f = res.warped ? 1 : 1 - Math.exp(-dt * (res.moving ? 14 : 6));
       cam.scrollX += (wantX - cam.scrollX) * f;
       cam.scrollY += (wantY - cam.scrollY) * f;
       this.clampCameraScroll(cam);
@@ -1785,8 +1795,10 @@ export class OfficeScene {
     if (!this.runningHome) return;
     this.runningHome = false;
     this.jogPlan = null;
+    this.jogTarget = null;
     this.jogWp = 0;
     this.jogStuck = 0;
+    this.jogElapsedMs = 0;
     this.localWasMoving = false;
     this.runDust.resetCadence();
     this.hud.onRunHomeEnd();
@@ -1802,26 +1814,54 @@ export class OfficeScene {
       this.notifyLocalSeat();
     }
     const plan = planRunHome(this.nav, this.walls, st.meX, st.meY, toX, toY);
-    if (!plan) return false;
     this.runningHome = true;
     this.jogPlan = plan;
     this.jogWp = 0;
     this.jogStuck = 0;
+    this.jogElapsedMs = 0;
+    this.jogTarget = { x: toX, y: toY };
     this.localWasMoving = true;
     this.hud.onRunHomeStart();
     return true;
   }
 
+  /** Server-authoritative fallback teleport for a blocked/overdue run home. */
+  private warpRunHome(): void {
+    const target = this.jogTarget;
+    if (!target) { this.cancelRunHome(); return; }
+    const st = this.hud.state;
+    const dir: WireFacing = target.x >= st.meX ? "right" : "left";
+    st.meX = target.x; st.meY = target.y; st.meFacing = dir; st.meRun = false;
+    this.runningHome = false; this.jogPlan = null; this.jogTarget = null;
+    this.jogWp = 0; this.jogStuck = 0; this.jogElapsedMs = 0; this.localWasMoving = false;
+    this.runDust.resetCadence();
+    this.controller?.driveKinematic(target.x, target.y, "S", false, false, 0);
+    this.hud.onWarp?.(target.x, target.y, dir);
+    this.hud.regionSign?.();
+    this.hud.onRunHomeEnd();
+    this.following = true; this.panTarget = null;
+    if (!this.overviewMode) {
+      const cam = this.cameras.main;
+      cam.scrollX = target.x - cam.width / 2; cam.scrollY = target.y - cam.height / 2;
+      this.clampCameraScroll(cam);
+      this.camX = cam.scrollX; this.camY = cam.scrollY;
+    }
+  }
+
   private stepJog(dt: number): void {
     const st = this.hud.state;
     const plan = this.jogPlan;
+    this.jogElapsedMs += dt * 1000;
     if (!plan) {
-      this.runningHome = false;
+      // No route to the pod (e.g. doorway decor blocked it): wait for the
+      // 10-second fallback window, then warp home.
+      if (this.jogElapsedMs >= CHARACTER_WARP_TIMEOUT_MS) this.warpRunHome();
       return;
     }
     const prevX = st.meX;
     const prevY = st.meY;
     const r = stepRunHome(this.walls, plan, st.meX, st.meY, this.jogWp, this.jogStuck, dt);
+    if (!r.done && this.jogElapsedMs >= CHARACTER_WARP_TIMEOUT_MS) { this.warpRunHome(); return; }
     st.meX = r.x;
     st.meY = r.y;
     this.jogWp = r.wp;

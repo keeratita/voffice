@@ -15,6 +15,7 @@ import {
   computePodDecorCapacity,
   describePodDecorClearSummary,
   isPodDecorCustomized,
+  podDecorCapacityBlockReason,
   type PodDecorBucketCapacity,
   type PodDecorSupportCapacity,
 } from "../../podDecor";
@@ -30,6 +31,7 @@ import {
   buildPodInventory,
   buildSelectedInspector,
   buildToolControlSpec,
+  cardKey,
   cardMatchesQuery,
   DECOR_THEME_FILTERS,
   isStartingLookActive,
@@ -47,6 +49,7 @@ import {
   type StartingLook,
   type ToolControlSpec,
 } from "./pod-decor-catalog";
+import { CatalogDragController, type CatalogDragVisualState } from "./pod-decor-catalog-drag";
 import {
   computePopoverLayout,
   type PopoverAnchoredPlacement,
@@ -82,30 +85,6 @@ interface SheetDragState {
   moved: boolean;
 }
 
-interface CatalogDragSession {
-  pointerId: number;
-  pointerType: string;
-  card: CatalogCard;
-  cardKey: string;
-  originEl: HTMLElement | null;
-  startX: number;
-  startY: number;
-  clientX: number;
-  clientY: number;
-  active: boolean;
-  overWorld: boolean;
-  holdTimer: ReturnType<typeof setTimeout> | null;
-}
-
-interface CatalogDragVisualState {
-  readonly card: CatalogCard;
-  readonly cardKey: string;
-  readonly pointerType: string;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly overWorld: boolean;
-}
-
 interface CatalogDragPreview {
   readonly title: string;
   readonly thumb: string | null;
@@ -121,10 +100,6 @@ interface CatalogDragPreview {
 const RAIL_INSET = 364;
 const POPOVER_DEFAULT_WIDTH = 304;
 const POPOVER_DEFAULT_HEIGHT = 320;
-const CATALOG_DRAG_THRESHOLD_PX = 6;
-const CATALOG_TOUCH_HOLD_MS = 220;
-const CATALOG_TOUCH_CANCEL_PX = 8;
-const CATALOG_SUPPRESS_CLICK_MS = 300;
 const PHONE_MEDIA = "(max-width: 720px), (pointer: coarse) and (max-height: 520px)";
 
 function nextSheetState(state: SheetState): SheetState {
@@ -196,8 +171,21 @@ export class PodDecorPanelComponent {
   private popoverObserver: ResizeObserver | null = null;
   private sheetDrag: SheetDragState | null = null;
   private suppressSheetClick = false;
-  private catalogDragSession: CatalogDragSession | null = null;
-  private suppressClickUntil = 0;
+  private readonly catalogDragCtrl = new CatalogDragController({
+    isOpen: () => this.bridge.open(),
+    isBlocked: (card) => !!this.cardBlockReason(card),
+    isOverWorld: (x, y) => this.isPointOverWorld(x, y),
+    onStart: (card, originEl, overWorld, x, y) => {
+      const tool = makeToolFromCard(card, this.activeSupportId() || undefined);
+      const started = this.bridge.startCatalogDrag(tool, overWorld, x, y);
+      if (started && originEl) this.pendingOrigin = originEl;
+      return started;
+    },
+    onUpdate: (overWorld, x, y) => this.bridge.updateCatalogDrag(overWorld, x, y),
+    onEnd: (overWorld, x, y) => this.bridge.endCatalogDrag(overWorld, x, y),
+    onCancel: () => this.bridge.cancelCatalogDrag(),
+    onVisualChange: (state) => this.catalogDrag.set(state),
+  });
 
   private readonly onWindowResize = (): void => {
     if (typeof window === "undefined") return;
@@ -215,10 +203,10 @@ export class PodDecorPanelComponent {
 
   private readonly onDocumentKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;
-    if (this.catalogDragSession?.active) {
+    if (this.catalogDragCtrl.isActive()) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      this.clearCatalogDragSession(true);
+      this.catalogDragCtrl.cancel(true);
       return;
     }
     if (this.resetPromptOpen()) {
@@ -232,62 +220,6 @@ export class PodDecorPanelComponent {
       event.stopImmediatePropagation();
       this.overflowOpen.set(false);
     }
-  };
-
-  private readonly onCatalogPointerMove = (event: PointerEvent): void => {
-    const session = this.catalogDragSession;
-    if (!session || event.pointerId !== session.pointerId) return;
-    session.clientX = event.clientX;
-    session.clientY = event.clientY;
-    if (!session.active) {
-      const dist = Math.hypot(event.clientX - session.startX, event.clientY - session.startY);
-      if (session.pointerType === "touch") {
-        if (dist >= CATALOG_TOUCH_CANCEL_PX) this.clearCatalogDragSession(false);
-        return;
-      }
-      if (dist < CATALOG_DRAG_THRESHOLD_PX) return;
-      this.activateCatalogDrag();
-      return;
-    }
-    event.preventDefault();
-    const overWorld = this.isPointOverWorld(event.clientX, event.clientY);
-    session.overWorld = overWorld;
-    this.bridge.updateCatalogDrag(overWorld, event.clientX, event.clientY);
-    this.catalogDrag.set({
-      card: session.card,
-      cardKey: session.cardKey,
-      pointerType: session.pointerType,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      overWorld,
-    });
-  };
-
-  private readonly onCatalogPointerUp = (event: PointerEvent): void => {
-    const session = this.catalogDragSession;
-    if (!session || event.pointerId !== session.pointerId) return;
-    const wasActive = session.active;
-    const overWorld = wasActive ? this.isPointOverWorld(event.clientX, event.clientY) : false;
-    this.clearCatalogDragSession(false);
-    if (!wasActive) return;
-    this.suppressClickUntil = Date.now() + CATALOG_SUPPRESS_CLICK_MS;
-    this.bridge.endCatalogDrag(overWorld, event.clientX, event.clientY);
-  };
-
-  private readonly onCatalogPointerCancel = (event: PointerEvent): void => {
-    const session = this.catalogDragSession;
-    if (!session || event.pointerId !== session.pointerId) return;
-    this.clearCatalogDragSession(true);
-  };
-
-  private readonly onCatalogWindowBlur = (): void => {
-    if (!this.catalogDragSession) return;
-    this.clearCatalogDragSession(true);
-  };
-
-  private readonly onCatalogTouchMove = (event: TouchEvent): void => {
-    if (!this.catalogDragSession?.active) return;
-    event.preventDefault();
   };
 
   constructor() {
@@ -305,14 +237,14 @@ export class PodDecorPanelComponent {
         document.removeEventListener("click", this.onDocumentClick);
         document.removeEventListener("keydown", this.onDocumentKeyDown, true);
       }
-      this.clearCatalogDragSession(true);
+      this.catalogDragCtrl.destroy();
       this.popoverObserver?.disconnect();
       this.popoverObserver = null;
     });
 
     effect(() => {
-      if (!this.bridge.open() && this.catalogDragSession) {
-        this.clearCatalogDragSession(false);
+      if (!this.bridge.open()) {
+        this.catalogDragCtrl.cancel(false);
       }
     });
 
@@ -529,24 +461,14 @@ export class PodDecorPanelComponent {
 
   readonly fullReasonForCurrentTab = computed<string | null>(() => {
     const tab = this.bridge.tab();
-    const cap = this.placementCapacity();
-    if (!cap) return null;
-    if (tab === "floor" && cap.full) {
-      return `Floor limit reached (${cap.used}/${cap.max}) — remove a floor item to place another.`;
-    }
-    if (tab === "wall" && cap.full) {
-      return `Wall limit reached (${cap.used}/${cap.max}) — remove a wall item to place another.`;
-    }
-    if (tab === "desk") {
-      if (cap.full) {
-        return `Desk limit reached (${cap.used}/${cap.max}) — remove a desk item first.`;
-      }
-      const support = this.activeSupportCapacity();
-      if (support?.full) {
-        return `${support.label} is full (${support.used}/${support.max}) — remove an item from it first.`;
-      }
-    }
-    return null;
+    if (tab === "room") return null;
+    const kind = tab === "floor" ? "ground" : tab === "wall" ? "wall" : "tabletop";
+    const reason = podDecorCapacityBlockReason(
+      this.capacity(),
+      kind,
+      kind === "tabletop" ? this.activeSupportId() : null
+    );
+    return reason && !reason.endsWith(".") ? `${reason}.` : reason;
   });
 
   readonly inspector = computed<SelectedInspector | null>(() => {
@@ -700,15 +622,19 @@ export class PodDecorPanelComponent {
     return out.slice(0, 6);
   });
 
+  private readonly cardsByKey = computed<Map<string, CatalogCard>>(
+    () => new Map(this.allCards().map((card) => [cardKey(card), card]))
+  );
+
   readonly favoriteCards = computed<readonly CatalogCard[]>(() => {
-    const byKey = new Map(this.allCards().map((card) => [`${card.kind}:${card.object}`, card]));
+    const byKey = this.cardsByKey();
     return this.prefs()
       .favorites.map((key) => byKey.get(key))
       .filter((card): card is CatalogCard => !!card);
   });
 
   readonly recentCards = computed<readonly CatalogCard[]>(() => {
-    const byKey = new Map(this.allCards().map((card) => [`${card.kind}:${card.object}`, card]));
+    const byKey = this.cardsByKey();
     return this.recentKeys()
       .map((key) => byKey.get(key))
       .filter((card): card is CatalogCard => !!card);
@@ -789,11 +715,11 @@ export class PodDecorPanelComponent {
   }
 
   isDraggingCard(card: CatalogCard): boolean {
-    return this.catalogDrag()?.cardKey === `${card.kind}:${card.object}`;
+    return this.catalogDrag()?.cardKey === cardKey(card);
   }
 
   isFavorite(card: CatalogCard): boolean {
-    return this.favoriteKeys().has(`${card.kind}:${card.object}`);
+    return this.favoriteKeys().has(cardKey(card));
   }
 
   supportCapacity(id: string): PodDecorSupportCapacity | null {
@@ -801,33 +727,15 @@ export class PodDecorPanelComponent {
   }
 
   supportBlockReason(id: string): string | null {
-    const support = this.supportCapacity(id);
-    const cap = this.capacity().tabletop;
-    if (cap.full) return `Desk limit reached (${cap.used}/${cap.max})`;
-    if (support?.full) {
-      return `${support.label} is full (${support.used}/${support.max}) — remove an item from it first`;
-    }
-    return null;
+    return podDecorCapacityBlockReason(this.capacity(), "tabletop", id);
   }
 
   cardBlockReason(card: CatalogCard): string | null {
-    const cap = this.capacity();
-    if (card.kind === "wall" && cap.wall.full) {
-      return `Wall limit reached (${cap.wall.used}/${cap.wall.max}) — remove a wall item to place another`;
-    }
-    if (card.kind === "ground" && cap.floor.full) {
-      return `Floor limit reached (${cap.floor.used}/${cap.floor.max}) — remove a floor item to place another`;
-    }
-    if (card.kind === "tabletop") {
-      if (cap.tabletop.full) {
-        return `Desk limit reached (${cap.tabletop.used}/${cap.tabletop.max}) — remove a desk item first`;
-      }
-      const support = this.activeSupportCapacity();
-      if (support?.full) {
-        return `${support.label} is full (${support.used}/${support.max}) — remove an item from it first`;
-      }
-    }
-    return null;
+    return podDecorCapacityBlockReason(
+      this.capacity(),
+      card.kind,
+      card.kind === "tabletop" ? this.activeSupportId() : null
+    );
   }
 
   onTabClick(tab: PodDecorTab): void {
@@ -859,7 +767,7 @@ export class PodDecorPanelComponent {
   }
 
   toggleFavorite(card: CatalogCard): void {
-    const key = `${card.kind}:${card.object}`;
+    const key = cardKey(card);
     const prefs = this.prefs();
     const favorites = prefs.favorites.includes(key)
       ? prefs.favorites.filter((item) => item !== key)
@@ -893,95 +801,12 @@ export class PodDecorPanelComponent {
     return true;
   }
 
-  private activateCatalogDrag(): void {
-    const session = this.catalogDragSession;
-    if (!session || session.active) return;
-    if (session.holdTimer !== null) {
-      clearTimeout(session.holdTimer);
-      session.holdTimer = null;
-    }
-    const overWorld = this.isPointOverWorld(session.clientX, session.clientY);
-    const tool = makeToolFromCard(session.card, this.activeSupportId() || undefined);
-    if (!this.bridge.startCatalogDrag(tool, overWorld, session.clientX, session.clientY)) {
-      this.clearCatalogDragSession(false);
-      return;
-    }
-    if (session.originEl) this.pendingOrigin = session.originEl;
-    session.active = true;
-    session.overWorld = overWorld;
-    if (session.pointerType === "touch" && typeof window !== "undefined") {
-      window.addEventListener("touchmove", this.onCatalogTouchMove, { passive: false });
-    }
-    this.catalogDrag.set({
-      card: session.card,
-      cardKey: session.cardKey,
-      pointerType: session.pointerType,
-      clientX: session.clientX,
-      clientY: session.clientY,
-      overWorld,
-    });
-  }
-
-  private clearCatalogDragSession(notifyBridge: boolean): void {
-    const session = this.catalogDragSession;
-    if (!session) return;
-    const wasActive = session.active;
-    if (session.holdTimer !== null) {
-      clearTimeout(session.holdTimer);
-      session.holdTimer = null;
-    }
-    if (typeof window !== "undefined") {
-      window.removeEventListener("pointermove", this.onCatalogPointerMove);
-      window.removeEventListener("pointerup", this.onCatalogPointerUp);
-      window.removeEventListener("pointercancel", this.onCatalogPointerCancel);
-      window.removeEventListener("blur", this.onCatalogWindowBlur);
-      window.removeEventListener("touchmove", this.onCatalogTouchMove);
-    }
-    this.catalogDragSession = null;
-    this.catalogDrag.set(null);
-    if (notifyBridge && wasActive) {
-      this.suppressClickUntil = Date.now() + CATALOG_SUPPRESS_CLICK_MS;
-      this.bridge.cancelCatalogDrag();
-    }
-  }
-
   onCardPointerDown(card: CatalogCard, event: PointerEvent): void {
-    if (event.button > 0 || this.cardBlockReason(card) || !this.bridge.open()) return;
-    if (this.catalogDragSession) return;
-    this.suppressClickUntil = 0;
-    const pointerType = event.pointerType || "mouse";
-    const session: CatalogDragSession = {
-      pointerId: event.pointerId,
-      pointerType,
-      card,
-      cardKey: `${card.kind}:${card.object}`,
-      originEl: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
-      startX: event.clientX,
-      startY: event.clientY,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      active: false,
-      overWorld: false,
-      holdTimer: null,
-    };
-    this.catalogDragSession = session;
-    if (typeof window !== "undefined") {
-      window.addEventListener("pointermove", this.onCatalogPointerMove);
-      window.addEventListener("pointerup", this.onCatalogPointerUp);
-      window.addEventListener("pointercancel", this.onCatalogPointerCancel);
-      window.addEventListener("blur", this.onCatalogWindowBlur);
-    }
-    if (pointerType === "touch") {
-      session.holdTimer = setTimeout(() => this.activateCatalogDrag(), CATALOG_TOUCH_HOLD_MS);
-    }
+    this.catalogDragCtrl.onPointerDown(card, cardKey(card), event);
   }
 
   placeCard(card: CatalogCard, event?: Event): void {
-    if (Date.now() < this.suppressClickUntil) {
-      this.suppressClickUntil = 0;
-      return;
-    }
-    this.suppressClickUntil = 0;
+    if (this.catalogDragCtrl.consumeSuppressedClick()) return;
     if (event) this.rememberOrigin(event.currentTarget);
     const tool = makeToolFromCard(card, this.activeSupportId() || undefined);
     this.bridge.selectTool(tool);

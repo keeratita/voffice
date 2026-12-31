@@ -11,11 +11,7 @@ import {
   type WorldBakedImages,
 } from "../map/stack";
 import type { Nav } from "../nav";
-import {
-  buildPodDecorSeats,
-  buildPodDecorSolids,
-  extractPodBaseProps,
-} from "../podDecor";
+import { buildPodDecorSeats, buildPodDecorSolids, extractPodBaseProps } from "../podDecor";
 import type { PodDecorDoc } from "../wire";
 import type { CanvasGraphics } from "./canvas-graphics";
 import type { PodDecorGhostState } from "./pod-decor-ghost-state";
@@ -246,15 +242,6 @@ export function drawPodDecorGhostOverlay(
     if (ghost.activeSurface === "floor" || ghost.activeSurface === "rug") {
       g.lineStyle(1, 0x7c9a6d, 0.78);
       g.strokeRect(room.x + floor.x, room.y + floor.y, floor.w, floor.h);
-      if (ghost.lockedDesk) {
-        g.lineStyle(1, 0xc9973e, 0.65);
-        g.strokeRect(
-          ghost.lockedDesk.x,
-          ghost.lockedDesk.y,
-          ghost.lockedDesk.w,
-          ghost.lockedDesk.h
-        );
-      }
     } else if (ghost.activeSurface === "wall") {
       g.lineStyle(1, 0xc9973e, 0.85);
       g.strokeRect(room.x + wall.x, room.y + wall.y, wall.w, wall.h);

@@ -1,5 +1,10 @@
 import { POD_DECOR_CATALOG } from "../../contracts/pod-decor.generated";
-import { clonePodDecorDoc, type PodDecorCapacitySummary } from "../../podDecor";
+import {
+  clonePodDecorDoc,
+  podDecorCapacityBadge,
+  podDecorCapacityBlockReason,
+  type PodDecorCapacitySummary,
+} from "../../podDecor";
 import type { PodDecorDoc } from "../../wire";
 import {
   formatVariantLabel,
@@ -307,6 +312,10 @@ export function buildAllCatalogCards(
   for (const [id, entry] of wallEntries) pushEntry(id, entry, "wall");
   for (const [id, entry] of deskEntries) pushEntry(id, entry, "desk");
   return cards;
+}
+
+export function cardKey(card: Pick<CatalogCard, "kind" | "object">): string {
+  return `${card.kind}:${card.object}`;
 }
 
 export function cardMatchesQuery(card: CatalogCard, query: string): boolean {
@@ -713,7 +722,6 @@ export function buildSelectedInspector(
       const entry = POD_DECOR_CATALOG.objects[item.object];
       const label = entry?.label ?? formatVariantLabel(item.object);
       const currentVariant = item.variant ?? entry?.defaultVariant;
-      const cap = capacity.wall;
       return makeInspector({
         title: label,
         status: "Custom",
@@ -721,10 +729,13 @@ export function buildSelectedInspector(
         thumb: thumbs?.wall(item.object, currentVariant) ?? null,
         isWall: true,
         canPlaceAnother: true,
-        placeAnotherDisabledReason: cap.full
-          ? `Wall limit reached (${cap.used}/${cap.max}) — remove a wall item to add another`
-          : null,
-        capacityBadge: cap.nearLimit || cap.full ? `Wall ${cap.used}/${cap.max}` : null,
+        placeAnotherDisabledReason: podDecorCapacityBlockReason(
+          capacity,
+          "wall",
+          null,
+          "add another"
+        ),
+        capacityBadge: podDecorCapacityBadge(capacity, "wall"),
         styleLabel: "Style",
         styleOptions: variantOptions(
           entry?.variants ?? [],
@@ -742,28 +753,14 @@ export function buildSelectedInspector(
       const label = entry?.label ?? formatVariantLabel(item.object);
       const currentVariant = item.variant ?? entry?.defaultVariant;
       const supCap = capacity.bySupport[item.support];
-      const totalCap = capacity.tabletop;
-      let disabledReason: string | null = null;
-      let badge: string | null = null;
-      if (totalCap.full) {
-        disabledReason = `Desk limit reached (${totalCap.used}/${totalCap.max}) — remove a desk item first`;
-        badge = `Desk ${totalCap.used}/${totalCap.max}`;
-      } else if (supCap?.full) {
-        disabledReason = `${supCap.label} is full (${supCap.used}/${supCap.max}) — remove an item from it first`;
-        badge = `${supCap.label} ${supCap.used}/${supCap.max}`;
-      } else if (supCap?.nearLimit) {
-        badge = `${supCap.label} ${supCap.used}/${supCap.max}`;
-      } else if (totalCap.nearLimit) {
-        badge = `Desk ${totalCap.used}/${totalCap.max}`;
-      }
       return makeInspector({
         title: label,
         status: "Custom",
         surfaceLabel: supCap ? `On ${supCap.label}` : "Desk item",
         thumb: thumbs?.voxel("tabletop", item.object, currentVariant, undefined, "south") ?? null,
         canPlaceAnother: true,
-        placeAnotherDisabledReason: disabledReason,
-        capacityBadge: badge,
+        placeAnotherDisabledReason: podDecorCapacityBlockReason(capacity, "tabletop", item.support),
+        capacityBadge: podDecorCapacityBadge(capacity, "tabletop", item.support),
         styleLabel: "Style",
         styleOptions: variantOptions(
           entry?.variants ?? [],
@@ -784,11 +781,13 @@ export function buildSelectedInspector(
       const facingLabel = canRotate ? formatVariantLabel(facing) : null;
       const currentVariant = item.variant ?? entry?.defaultVariant;
       const currentAccent = item.accent ?? entry?.defaultAccent;
-      const cap = capacity.floor;
-      const placeAnotherDisabledReason = cap.full
-        ? `Floor limit reached (${cap.used}/${cap.max}) — remove a floor item to add another`
-        : null;
-      const capacityBadge = cap.nearLimit || cap.full ? `Floor ${cap.used}/${cap.max}` : null;
+      const placeAnotherDisabledReason = podDecorCapacityBlockReason(
+        capacity,
+        "ground",
+        null,
+        "add another"
+      );
+      const capacityBadge = podDecorCapacityBadge(capacity, "ground");
 
       if (item.object === "plant_small" || item.object === "plant_large") {
         const effective = currentVariant ?? "fig:clay";

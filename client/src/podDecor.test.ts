@@ -5,13 +5,17 @@ import type { MapDoc } from "./map/types";
 import type { LayoutFixtures } from "./map/stack/layoutFixtures";
 import { POD_DECOR_CATALOG } from "./contracts/pod-decor.generated";
 import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
+import { LIMITS } from "./wire";
 import {
   buildPodDecorSeats,
   buildPodDecorSolids,
+  computePodDecorCapacity,
   describePodDecorClearSummary,
   emptyPodDecorDoc,
   extractPodBaseProps,
   isPodDecorCustomized,
+  podDecorCapacityBadge,
+  podDecorCapacityBlockReason,
   podEditableBounds,
   validatePodDecor,
 } from "./podDecor";
@@ -213,5 +217,44 @@ describe("podDecor contract & geometry parity", () => {
     expect(
       validatePodDecor({ ...emptyPodDecorDoc(), baseDeskPos: { x: 64, y: 40 } }, pod6, base).ok
     ).toBe(false);
+  });
+
+  it("reports single-source capacity block reasons and badges across surfaces", () => {
+    const doc = emptyPodDecorDoc();
+    doc.wall = Array.from({ length: LIMITS.podDecorMaxWall }, (_, i) => ({
+      id: `w${i}`,
+      object: "framed_print",
+      x: 12 + i * 4,
+      y: 8,
+    }));
+    doc.tabletop = Array.from({ length: LIMITS.podDecorMaxSideItems }, (_, i) => ({
+      id: `t${i}`,
+      object: "snow_globe",
+      support: "side1",
+      dx: i * 4,
+      dy: 0,
+    }));
+    const cap = computePodDecorCapacity(doc, "desk1", [
+      { id: "desk1", label: "Pod desk" },
+      { id: "side1", label: "Side table" },
+    ]);
+    expect(podDecorCapacityBlockReason(cap, "wall")).toBe(
+      `Wall limit reached (${LIMITS.podDecorMaxWall}/${LIMITS.podDecorMaxWall}) — remove a wall item to place another`
+    );
+    expect(podDecorCapacityBlockReason(cap, "wall", null, "add another")).toBe(
+      `Wall limit reached (${LIMITS.podDecorMaxWall}/${LIMITS.podDecorMaxWall}) — remove a wall item to add another`
+    );
+    expect(podDecorCapacityBadge(cap, "wall")).toBe(
+      `Wall ${LIMITS.podDecorMaxWall}/${LIMITS.podDecorMaxWall}`
+    );
+    expect(podDecorCapacityBlockReason(cap, "ground")).toBeNull();
+    expect(podDecorCapacityBadge(cap, "ground")).toBeNull();
+    expect(podDecorCapacityBlockReason(cap, "tabletop", "side1")).toBe(
+      `Side table is full (${LIMITS.podDecorMaxSideItems}/${LIMITS.podDecorMaxSideItems}) — remove an item from it first`
+    );
+    expect(podDecorCapacityBadge(cap, "tabletop", "side1")).toBe(
+      `Side table ${LIMITS.podDecorMaxSideItems}/${LIMITS.podDecorMaxSideItems}`
+    );
+    expect(podDecorCapacityBlockReason(cap, "tabletop", "desk1")).toBeNull();
   });
 });

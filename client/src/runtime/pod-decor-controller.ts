@@ -29,14 +29,14 @@ import {
   computePodDecorCapacity,
   emptyPodDecorDoc,
   extractPodBaseProps,
-  gridSnap,
   isPodDecorCustomized,
-  makeDecorItemId,
   orientedFootprint,
+  podDecorCapacityBlockReason,
   podEditableBounds,
   relevantDoorKeepOuts,
   relevantNorthDoorGaps,
   type PodBaseProps,
+  type PodDecorBounds,
   validatePodDecor,
 } from "../podDecor";
 import type { ClientState } from "../state";
@@ -49,7 +49,6 @@ import {
   type PodDecorGhostSurface,
   type PodDecorViewportInsets,
 } from "./pod-decor-ghost-state";
-
 
 const UNDO_CAP = 50;
 const DRAG_THRESHOLD_PX = 4;
@@ -73,6 +72,7 @@ export interface PodDecorHost {
 
 import { hitTestPodDecorItem } from "./pod-decor-hit-test";
 import { buildToolCandidate, type ToolCandidate } from "./pod-decor-placement";
+import { resolvePodDecorSelection } from "./pod-decor-selection";
 import type {
   ActiveDragState,
   DragEvaluation,
@@ -133,8 +133,7 @@ export class PodDecorController {
       close: () => this.close(),
       setTab: () => this.setTool(null),
       selectTool: (tool) => this.selectTool(tool),
-      startCatalogDrag: (tool, overWorld, cx, cy) =>
-        this.startCatalogDrag(tool, overWorld, cx, cy),
+      startCatalogDrag: (tool, overWorld, cx, cy) => this.startCatalogDrag(tool, overWorld, cx, cy),
       updateCatalogDrag: (overWorld, cx, cy) => this.updateCatalogDrag(overWorld, cx, cy),
       endCatalogDrag: (overWorld, cx, cy) => this.endCatalogDrag(overWorld, cx, cy),
       cancelCatalogDrag: () => this.cancelCatalogDrag(),
@@ -338,23 +337,9 @@ export class PodDecorController {
     const baseDeskId = podDecorBridge.baseDeskId();
     const supports = podDecorBridge.supports();
     const cap = computePodDecorCapacity(doc, baseDeskId, supports);
-    if (tool.kind === "wall" && cap.wall.full) {
-      return `Wall limit reached (${cap.wall.used}/${cap.wall.max}) — remove a wall item first`;
-    }
-    if (tool.kind === "ground" && cap.floor.full) {
-      return `Floor limit reached (${cap.floor.used}/${cap.floor.max}) — remove a floor item first`;
-    }
-    if (tool.kind === "tabletop") {
-      if (cap.tabletop.full) {
-        return `Desk limit reached (${cap.tabletop.used}/${cap.tabletop.max} tabletop items)`;
-      }
-      const targetSup = tool.support ?? baseDeskId ?? supports[0]?.id;
-      if (targetSup && cap.bySupport[targetSup]?.full) {
-        const supInfo = cap.bySupport[targetSup]!;
-        return `${supInfo.label} is full (${supInfo.used}/${supInfo.max})`;
-      }
-    }
-    return null;
+    const targetSup =
+      tool.kind === "tabletop" ? (tool.support ?? baseDeskId ?? supports[0]?.id) : null;
+    return podDecorCapacityBlockReason(cap, tool.kind, targetSup, "place another");
   }
 
   selectTool(tool: PodDecorPlacementTool | null): void {
@@ -492,9 +477,7 @@ export class PodDecorController {
         return;
       }
       const theme = doc.rug?.theme ?? doc.floorTheme ?? "coral";
-      doc.rug = doc.rug
-        ? { ...doc.rug, pattern }
-        : { pattern, theme, ...DEFAULT_RUG_RECT };
+      doc.rug = doc.rug ? { ...doc.rug, pattern } : { pattern, theme, ...DEFAULT_RUG_RECT };
     });
   }
 
@@ -555,19 +538,24 @@ export class PodDecorController {
     });
   }
 
-  restoreSelected(): void {
+  private editSelected(
+    run: (adapter: SelectionAdapter, next: PodDecorDoc) => SelectionEditResult | null
+  ): void {
     const room = this.currentRoom();
     if (!room || !this.draftDoc || !this.selection) return;
     const base = extractPodBaseProps(room, this.host.fixtures());
     const adapter = this.resolveSelection(room, base, this.draftDoc, this.selection);
-    if (!adapter.restore) return;
     const next = clonePodDecorDoc(this.draftDoc);
-    if (adapter.restore(next)) {
-      this.commitDoc(next);
+    const result = run(adapter, next);
+    if (!result?.changed) return;
+    if (this.commitDoc(next) && result.nextSelection !== undefined) {
+      this.setSelection(result.nextSelection);
     }
   }
 
-  // --- Polymorphic 8-kind selection table ----------------------------------
+  restoreSelected(): void {
+    this.editSelected((adapter, next) => (adapter.restore?.(next) ? { changed: true } : null));
+  }
 
   private resolveSelection(
     room: Room,
@@ -575,683 +563,23 @@ export class PodDecorController {
     doc: PodDecorDoc,
     sel: PodDecorSelection
   ): SelectionAdapter {
-    const assignments = () => decorVariantAssignments(this.host.fixtures());
-
-    switch (sel.kind) {
-      case "wall":
-        return {
-          surface: "wall",
-          isSolid: false,
-          exists: () => !!doc.wall?.some((w) => w.id === sel.id),
-          rect: () => {
-            const item = doc.wall?.find((w) => w.id === sel.id);
-            const fp = item ? PROP_CATALOG[item.object]?.footprint : null;
-            return item && fp ? { x: room.x + item.x, y: room.y + item.y, w: fp.w, h: fp.h } : null;
-          },
-          anchor: () => {
-            const item = doc.wall?.find((w) => w.id === sel.id);
-            const fp = item ? PROP_CATALOG[item.object]?.footprint : null;
-            return item && fp
-              ? { x: room.x + item.x + fp.w / 2, y: room.y + item.y + fp.h / 2 }
-              : null;
-          },
-          footprintAt: (targetDoc) => {
-            const item = targetDoc.wall?.find((w) => w.id === sel.id);
-            const fp = item ? PROP_CATALOG[item.object]?.footprint : null;
-            return item && fp ? { x: room.x + item.x, y: room.y + item.y, w: fp.w, h: fp.h } : null;
-          },
-          update: (next, patch) => {
-            const item = next.wall?.find((w) => w.id === sel.id);
-            if (!item) return { changed: false };
-            if (patch.variant !== undefined) item.variant = patch.variant ?? undefined;
-            return { changed: true };
-          },
-          nudge: (next, dx, dy) => {
-            const item = next.wall?.find((w) => w.id === sel.id);
-            if (!item) return { changed: false };
-            item.x += dx;
-            item.y += dy;
-            return { changed: true };
-          },
-          remove: (next) => {
-            next.wall = (next.wall ?? []).filter((w) => w.id !== sel.id);
-            return true;
-          },
-          moveTo: (next, lx, ly) => {
-            const item = next.wall?.find((w) => w.id === sel.id);
-            const fp = item ? PROP_CATALOG[item.object]?.footprint : null;
-            if (!item || !fp) return { changed: false };
-            const snapped = gridSnap(lx - fp.w / 2, ly - fp.h / 2, 4);
-            item.x = snapped.x;
-            item.y = snapped.y;
-            return { changed: true };
-          },
-        };
-
-      case "ground": {
-        const groundItem = doc.ground?.find((g) => g.id === sel.id);
-        const groundProp = groundItem ? PROP_CATALOG[groundItem.object] : null;
-        return {
-          surface: "floor",
-          isSolid: !!groundProp?.solid,
-          exists: () => !!doc.ground?.some((g) => g.id === sel.id),
-          rect: () => {
-            const item = doc.ground?.find((g) => g.id === sel.id);
-            if (!item) return null;
-            return this.visualRectGround(
-              room,
-              item.object,
-              item.variant ?? undefined,
-              item.accent ?? undefined,
-              `pd_${room.id}_${item.id}`,
-              item.facing,
-              item.x,
-              item.y
-            );
-          },
-          anchor: () => {
-            const item = doc.ground?.find((g) => g.id === sel.id);
-            return item ? { x: room.x + item.x, y: room.y + item.y } : null;
-          },
-          footprintAt: (targetDoc) => {
-            const item = targetDoc.ground?.find((g) => g.id === sel.id);
-            if (!item) return null;
-            const fp = orientedFootprint(item.object, item.facing);
-            return {
-              x: room.x + item.x - fp.w / 2,
-              y: room.y + item.y - fp.h / 2,
-              w: fp.w,
-              h: fp.h,
-            };
-          },
-          update: (next, patch) => {
-            const item = next.ground?.find((g) => g.id === sel.id);
-            if (!item) return { changed: false };
-            if (patch.variant !== undefined) item.variant = patch.variant ?? undefined;
-            if (patch.accent !== undefined) item.accent = patch.accent ?? undefined;
-            return { changed: true };
-          },
-          rotate: (next) => {
-            const item = next.ground?.find((g) => g.id === sel.id);
-            if (!item) return { changed: false };
-            if (!POD_DECOR_CATALOG.objects[item.object]?.allowsFacing) {
-              return { changed: false };
-            }
-            const idx = FACING_ORDER.indexOf(
-              (item.facing ?? "south") as (typeof FACING_ORDER)[number]
-            );
-            item.facing = FACING_ORDER[(idx + 1) % FACING_ORDER.length];
-            return { changed: true };
-          },
-          nudge: (next, dx, dy) => {
-            const item = next.ground?.find((g) => g.id === sel.id);
-            if (!item) return { changed: false };
-            item.x += dx;
-            item.y += dy;
-            return { changed: true };
-          },
-          remove: (next) => {
-            next.ground = (next.ground ?? []).filter((g) => g.id !== sel.id);
-            next.tabletop = (next.tabletop ?? []).filter((t) => t.support !== sel.id);
-            return true;
-          },
-          moveTo: (next, lx, ly) => {
-            const item = next.ground?.find((g) => g.id === sel.id);
-            if (!item) return { changed: false };
-            const snapped = gridSnap(lx, ly, 4);
-            item.x = snapped.x;
-            item.y = snapped.y;
-            return { changed: true };
-          },
-        };
-      }
-
-      case "tabletop": {
-        const tpItem = doc.tabletop?.find((t) => t.id === sel.id);
-        return {
-          surface: "tabletop",
-          isSolid: false,
-          supportId: tpItem?.support,
-          exists: () => !!doc.tabletop?.some((t) => t.id === sel.id),
-          rect: () => {
-            const item = doc.tabletop?.find((t) => t.id === sel.id);
-            const sup = item ? this.supportCenter(room, base, item.support) : null;
-            if (!item || !sup) return null;
-            const supH = this.supportHeight(room, base, item.support);
-            return this.visualRectTabletop(
-              room,
-              item.object,
-              item.variant ?? undefined,
-              item.id,
-              sup.x + item.dx,
-              sup.y + item.dy,
-              supH
-            );
-          },
-          anchor: () => {
-            const item = doc.tabletop?.find((t) => t.id === sel.id);
-            const sup = item ? this.supportCenter(room, base, item.support) : null;
-            if (!item || !sup) return null;
-            const supH = this.supportHeight(room, base, item.support);
-            return {
-              x: room.x + sup.x + item.dx,
-              y: room.y + sup.y + item.dy - supH * STACK_LIFT,
-            };
-          },
-          footprintAt: (targetDoc) => {
-            const item = targetDoc.tabletop?.find((t) => t.id === sel.id);
-            const sup = item ? this.supportCenter(room, base, item.support) : null;
-            const fp = item ? PROP_CATALOG[item.object]?.footprint : null;
-            if (!item || !sup || !fp) return null;
-            const supH = this.supportHeight(room, base, item.support);
-            return {
-              x: room.x + sup.x + item.dx - fp.w / 2,
-              y: room.y + sup.y + item.dy - supH * STACK_LIFT - fp.h / 2,
-              w: fp.w,
-              h: fp.h,
-            };
-          },
-          update: (next, patch) => {
-            const item = next.tabletop?.find((t) => t.id === sel.id);
-            if (!item) return { changed: false };
-            if (patch.variant !== undefined) item.variant = patch.variant ?? undefined;
-            return { changed: true };
-          },
-          nudge: (next, dx, dy) => {
-            const item = next.tabletop?.find((t) => t.id === sel.id);
-            if (!item) return { changed: false };
-            item.dx += Math.round(dx / 2);
-            item.dy += Math.round(dy / 2);
-            return { changed: true };
-          },
-          remove: (next) => {
-            next.tabletop = (next.tabletop ?? []).filter((t) => t.id !== sel.id);
-            return true;
-          },
-          moveTo: (next, lx, ly) => {
-            const item = next.tabletop?.find((t) => t.id === sel.id);
-            const sup = item ? this.supportCenter(room, base, item.support) : null;
-            if (!item || !sup) return { changed: false };
-            const supH = this.supportHeight(room, base, item.support);
-            const snapped = gridSnap(lx - sup.x, ly - (sup.y - supH * STACK_LIFT), 2);
-            item.dx = snapped.x;
-            item.dy = snapped.y;
-            return { changed: true };
-          },
-        };
-      }
-
-      case "rug":
-        return {
-          surface: "rug",
-          isSolid: false,
-          exists: () => !!doc.rug,
-          rect: () =>
-            doc.rug
-              ? { x: room.x + doc.rug.x, y: room.y + doc.rug.y, w: doc.rug.w, h: doc.rug.h }
-              : null,
-          anchor: () =>
-            doc.rug
-              ? { x: room.x + doc.rug.x + doc.rug.w / 2, y: room.y + doc.rug.y + doc.rug.h / 2 }
-              : null,
-          footprintAt: (targetDoc) =>
-            targetDoc.rug
-              ? {
-                  x: room.x + targetDoc.rug.x,
-                  y: room.y + targetDoc.rug.y,
-                  w: targetDoc.rug.w,
-                  h: targetDoc.rug.h,
-                }
-              : null,
-          nudge: (next, dx, dy) => {
-            if (!next.rug) return { changed: false };
-            next.rug.x += dx;
-            next.rug.y += dy;
-            return { changed: true };
-          },
-          remove: (next) => {
-            next.rug = null;
-            return true;
-          },
-          moveTo: (next, lx, ly) => {
-            if (!next.rug) return { changed: false };
-            const snapped = gridSnap(lx - next.rug.w / 2, ly - next.rug.h / 2, 4);
-            next.rug.x = snapped.x;
-            next.rug.y = snapped.y;
-            return { changed: true };
-          },
-        };
-
-      case "baseDesk": {
-        const setDeskPos = (next: PodDecorDoc, lx: number, ly: number): SelectionEditResult => {
-          if (!base.desk) return { changed: false };
-          const origX = base.desk.x - room.x;
-          const origY = base.desk.y - room.y;
-          const delta = gridSnap(lx - origX, ly - origY, 4);
-          next.baseDeskPos =
-            delta.x === 0 && delta.y === 0 ? null : { x: origX + delta.x, y: origY + delta.y };
-          return { changed: true };
-        };
-        return {
-          surface: "floor",
-          isSolid: true,
-          exists: () => !!base.desk,
-          rect: () => {
-            const pos = baseDeskPosLocal(room, base, doc);
-            if (!base.desk || !pos) return null;
-            return this.visualRectGround(
-              room,
-              base.desk.object,
-              base.desk.variant,
-              base.desk.accent,
-              base.desk.id,
-              base.desk.facing,
-              pos.x,
-              pos.y
-            );
-          },
-          anchor: () => {
-            const pos = baseDeskPosLocal(room, base, doc);
-            return pos ? { x: room.x + pos.x, y: room.y + pos.y } : null;
-          },
-          footprintAt: (targetDoc) => {
-            const pos = baseDeskPosLocal(room, base, targetDoc);
-            if (!base.desk || !pos) return null;
-            return {
-              x: room.x + pos.x - base.desk.w / 2,
-              y: room.y + pos.y - base.desk.h / 2,
-              w: base.desk.w,
-              h: base.desk.h,
-            };
-          },
-          nudge: (next, dx, dy) => {
-            const pos = baseDeskPosLocal(room, base, this.draftDoc ?? next);
-            if (!pos) return { changed: false };
-            return setDeskPos(next, pos.x + dx, pos.y + dy);
-          },
-          moveTo: (next, lx, ly) => setDeskPos(next, lx, ly),
-          restore: (next) => {
-            if (!next.baseDeskPos) return false;
-            next.baseDeskPos = null;
-            return true;
-          },
-        };
-      }
-
-      case "baseChair": {
-        const defaultAccent = () =>
-          base.chair
-            ? (accentForProp(base.chair, this.host.fixtures())?.accent ??
-              POD_DECOR_CATALOG.objects.chair?.defaultAccent ??
-              base.chair.accent)
-            : undefined;
-        const effectiveAccent = () => doc.baseChairAccent ?? defaultAccent();
-        const promote = (
-          next: PodDecorDoc,
-          lx: number,
-          ly: number,
-          facing: string
-        ): SelectionEditResult => {
-          if (!base.chair) return { changed: false };
-          const id = makeDecorItemId("g");
-          const snapped = gridSnap(lx, ly, 4);
-          const accent = next.baseChairAccent ?? defaultAccent();
-          next.hideBaseChair = true;
-          next.baseChairAccent = null;
-          next.ground = [
-            ...(next.ground ?? []),
-            {
-              id,
-              object: base.chair.object,
-              accent,
-              facing: facing as (typeof FACING_ORDER)[number],
-              x: snapped.x,
-              y: snapped.y,
-            },
-          ];
-          return { changed: true, nextSelection: { kind: "ground", id } };
-        };
-        return {
-          surface: "floor",
-          isSolid: false,
-          exists: () => !!base.chair,
-          isHidden: () => !!doc.hideBaseChair,
-          rect: () =>
-            base.chair && !doc.hideBaseChair
-              ? this.visualRectGround(
-                  room,
-                  base.chair.object,
-                  base.chair.variant,
-                  effectiveAccent(),
-                  base.chair.id,
-                  base.chair.facing,
-                  base.chair.x - room.x,
-                  base.chair.y - room.y
-                )
-              : null,
-          anchor: () =>
-            base.chair && !doc.hideBaseChair
-              ? { x: base.chair.x, y: base.chair.y }
-              : null,
-          update: (next, patch) => {
-            if (!base.chair || doc.hideBaseChair) return { changed: false };
-            if (patch.accent !== undefined) next.baseChairAccent = patch.accent ?? null;
-            return { changed: true };
-          },
-          rotate: (next) => {
-            if (!base.chair || doc.hideBaseChair) return { changed: false };
-            const facing = base.chair.facing ?? "south";
-            const idx = FACING_ORDER.indexOf(facing as (typeof FACING_ORDER)[number]);
-            const turned = FACING_ORDER[(idx + 1) % FACING_ORDER.length];
-            return promote(next, base.chair.x - room.x, base.chair.y - room.y, turned);
-          },
-          nudge: (next, dx, dy) => {
-            if (!base.chair || doc.hideBaseChair) return { changed: false };
-            return promote(
-              next,
-              base.chair.x - room.x + dx,
-              base.chair.y - room.y + dy,
-              base.chair.facing ?? "south"
-            );
-          },
-          moveTo: (next, lx, ly) => {
-            if (!base.chair || doc.hideBaseChair) return { changed: false };
-            return promote(next, lx, ly, base.chair.facing ?? "south");
-          },
-          remove: (next) => {
-            next.hideBaseChair = true;
-            return true;
-          },
-          restore: (next) => {
-            next.hideBaseChair = false;
-            return true;
-          },
-        };
-      }
-
-      case "basePlant":
-        return {
-          surface: "floor",
-          isSolid: true,
-          exists: () => !!base.plant,
-          isHidden: () => !!doc.hideBasePlant,
-          rect: () =>
-            base.plant && !doc.hideBasePlant
-              ? this.visualRectGround(
-                  room,
-                  base.plant.object,
-                  doc.basePlantVariant ?? base.plant.variant,
-                  base.plant.accent,
-                  base.plant.id,
-                  base.plant.facing,
-                  base.plant.x - room.x,
-                  base.plant.y - room.y
-                )
-              : null,
-          anchor: () => (base.plant && !doc.hideBasePlant ? { x: base.plant.x, y: base.plant.y } : null),
-          update: (next, patch) => {
-            if (patch.variant !== undefined) next.basePlantVariant = patch.variant ?? null;
-            return { changed: true };
-          },
-          nudge: (next, dx, dy) => {
-            if (!base.plant || doc.hideBasePlant) return { changed: false };
-            const id = makeDecorItemId("g");
-            const variant =
-              next.basePlantVariant ??
-              base.plant.variant ??
-              assignments().get(base.plant.id) ??
-              POD_DECOR_CATALOG.objects.plant_small?.defaultVariant;
-            next.hideBasePlant = true;
-            next.basePlantVariant = null;
-            next.ground = [
-              ...(next.ground ?? []),
-              {
-                id,
-                object: "plant_small",
-                variant,
-                x: Math.round(base.plant.x - room.x) + dx,
-                y: Math.round(base.plant.y - room.y) + dy,
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "ground", id } };
-          },
-          moveTo: (next, lx, ly) => {
-            if (!base.plant || doc.hideBasePlant) return { changed: false };
-            const id = makeDecorItemId("g");
-            const variant =
-              next.basePlantVariant ??
-              base.plant.variant ??
-              assignments().get(base.plant.id) ??
-              POD_DECOR_CATALOG.objects.plant_small?.defaultVariant;
-            const snapped = gridSnap(lx, ly, 4);
-            next.hideBasePlant = true;
-            next.basePlantVariant = null;
-            next.ground = [
-              ...(next.ground ?? []),
-              {
-                id,
-                object: "plant_small",
-                variant,
-                x: snapped.x,
-                y: snapped.y,
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "ground", id } };
-          },
-          remove: (next) => {
-            next.hideBasePlant = true;
-            return true;
-          },
-          restore: (next) => {
-            next.hideBasePlant = false;
-            return true;
-          },
-        };
-
-      case "baseWallArt":
-        return {
-          surface: "wall",
-          isSolid: false,
-          exists: () => !!base.wallArt,
-          isHidden: () => !!doc.hideBaseWallArt,
-          rect: () =>
-            base.wallArt && !doc.hideBaseWallArt ? { ...base.wallArt.rect } : null,
-          anchor: () =>
-            base.wallArt && !doc.hideBaseWallArt
-              ? {
-                  x: base.wallArt.rect.x + base.wallArt.rect.w / 2,
-                  y: base.wallArt.rect.y + base.wallArt.rect.h / 2,
-                }
-              : null,
-          update: (next, patch) => {
-            if (!base.wallArt || doc.hideBaseWallArt) return { changed: false };
-            const id = makeDecorItemId("w");
-            const variant =
-              patch.variant !== undefined
-                ? (patch.variant ?? undefined)
-                : (base.wallArt.variant ??
-                  POD_DECOR_CATALOG.objects[base.wallArt.object]?.defaultVariant);
-            next.hideBaseWallArt = true;
-            next.wall = [
-              ...(next.wall ?? []),
-              {
-                id,
-                object: base.wallArt.object,
-                variant,
-                x: Math.round(base.wallArt.rect.x - room.x),
-                y: Math.round(base.wallArt.rect.y - room.y),
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "wall", id } };
-          },
-          nudge: (next, dx, dy) => {
-            if (!base.wallArt || doc.hideBaseWallArt) return { changed: false };
-            const id = makeDecorItemId("w");
-            next.hideBaseWallArt = true;
-            next.wall = [
-              ...(next.wall ?? []),
-              {
-                id,
-                object: base.wallArt.object,
-                variant:
-                  base.wallArt.variant ??
-                  POD_DECOR_CATALOG.objects[base.wallArt.object]?.defaultVariant,
-                x: Math.round(base.wallArt.rect.x - room.x) + dx,
-                y: Math.round(base.wallArt.rect.y - room.y) + dy,
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "wall", id } };
-          },
-          moveTo: (next, lx, ly) => {
-            if (!base.wallArt || doc.hideBaseWallArt) return { changed: false };
-            const fp = PROP_CATALOG[base.wallArt.object]?.footprint;
-            if (!fp) return { changed: false };
-            const id = makeDecorItemId("w");
-            const snapped = gridSnap(lx - fp.w / 2, ly - fp.h / 2, 4);
-            next.hideBaseWallArt = true;
-            next.wall = [
-              ...(next.wall ?? []),
-              {
-                id,
-                object: base.wallArt.object,
-                variant:
-                  base.wallArt.variant ??
-                  POD_DECOR_CATALOG.objects[base.wallArt.object]?.defaultVariant,
-                x: snapped.x,
-                y: snapped.y,
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "wall", id } };
-          },
-          remove: (next) => {
-            next.hideBaseWallArt = true;
-            return true;
-          },
-          restore: (next) => {
-            next.hideBaseWallArt = false;
-            return true;
-          },
-        };
-
-      case "baseTabletop":
-        return {
-          surface: "tabletop",
-          isSolid: false,
-          supportId: base.desk?.id,
-          exists: () => base.tabletop.some((p) => p.id === sel.id),
-          isHidden: () => (doc.hiddenBaseProps ?? []).includes(sel.id),
-          rect: () => {
-            const deskPos = baseDeskPosLocal(room, base, doc);
-            if (!base.desk || !deskPos) return null;
-            const tp = base.tabletop.find((p) => p.id === sel.id);
-            if (!tp || (doc.hiddenBaseProps ?? []).includes(tp.id)) return null;
-            const deskH = this.supportHeight(room, base, base.desk.id);
-            const deskDx = deskPos.x - (base.desk.x - room.x);
-            const deskDy = deskPos.y - (base.desk.y - room.y);
-            return this.visualRectTabletop(
-              room,
-              tp.object,
-              tp.variant,
-              tp.id,
-              tp.x - room.x + deskDx,
-              tp.y - room.y + deskDy,
-              deskH
-            );
-          },
-          anchor: () => {
-            const deskPos = baseDeskPosLocal(room, base, doc);
-            if (!base.desk || !deskPos) return null;
-            const tp = base.tabletop.find((p) => p.id === sel.id);
-            if (!tp || (doc.hiddenBaseProps ?? []).includes(tp.id)) return null;
-            const deskH = this.supportHeight(room, base, base.desk.id);
-            const deskDx = deskPos.x - (base.desk.x - room.x);
-            const deskDy = deskPos.y - (base.desk.y - room.y);
-            return { x: tp.x + deskDx, y: tp.y + deskDy - deskH * STACK_LIFT };
-          },
-          update: (next, patch) => {
-            if (!base.desk || (doc.hiddenBaseProps ?? []).includes(sel.id)) return { changed: false };
-            const tp = base.tabletop.find((p) => p.id === sel.id);
-            if (!tp) return { changed: false };
-            const id = makeDecorItemId("t");
-            const variant =
-              patch.variant !== undefined
-                ? (patch.variant ?? undefined)
-                : (tp.variant ??
-                  assignments().get(tp.id) ??
-                  POD_DECOR_CATALOG.objects[tp.object]?.defaultVariant);
-            next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), tp.id])];
-            next.tabletop = [
-              ...(next.tabletop ?? []),
-              {
-                id,
-                object: tp.object,
-                variant,
-                support: base.desk.id,
-                dx: Math.round(tp.x - base.desk.x),
-                dy: Math.round(tp.y - base.desk.y),
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "tabletop", id } };
-          },
-          nudge: (next, dx, dy) => {
-            if (!base.desk || (doc.hiddenBaseProps ?? []).includes(sel.id)) return { changed: false };
-            const tp = base.tabletop.find((p) => p.id === sel.id);
-            if (!tp) return { changed: false };
-            const id = makeDecorItemId("t");
-            next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), tp.id])];
-            next.tabletop = [
-              ...(next.tabletop ?? []),
-              {
-                id,
-                object: tp.object,
-                variant:
-                  tp.variant ??
-                  assignments().get(tp.id) ??
-                  POD_DECOR_CATALOG.objects[tp.object]?.defaultVariant,
-                support: base.desk.id,
-                dx: Math.round(tp.x - base.desk.x) + Math.round(dx / 2),
-                dy: Math.round(tp.y - base.desk.y) + Math.round(dy / 2),
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "tabletop", id } };
-          },
-          moveTo: (next, lx, ly) => {
-            const deskPos = baseDeskPosLocal(room, base, this.draftDoc ?? next);
-            if (!base.desk || !deskPos || (doc.hiddenBaseProps ?? []).includes(sel.id)) {
-              return { changed: false };
-            }
-            const tp = base.tabletop.find((p) => p.id === sel.id);
-            if (!tp) return { changed: false };
-            const id = makeDecorItemId("t");
-            const deskH = this.supportHeight(room, base, base.desk.id);
-            const snapped = gridSnap(lx - deskPos.x, ly - (deskPos.y - deskH * STACK_LIFT), 2);
-            next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), tp.id])];
-            next.tabletop = [
-              ...(next.tabletop ?? []),
-              {
-                id,
-                object: tp.object,
-                variant:
-                  tp.variant ??
-                  assignments().get(tp.id) ??
-                  POD_DECOR_CATALOG.objects[tp.object]?.defaultVariant,
-                support: base.desk.id,
-                dx: snapped.x,
-                dy: snapped.y,
-              },
-            ];
-            return { changed: true, nextSelection: { kind: "tabletop", id } };
-          },
-          remove: (next) => {
-            next.hiddenBaseProps = [...new Set([...(next.hiddenBaseProps ?? []), sel.id])];
-            return true;
-          },
-          restore: (next) => {
-            next.hiddenBaseProps = (next.hiddenBaseProps ?? []).filter((id) => id !== sel.id);
-            return true;
-          },
-        };
-    }
+    return resolvePodDecorSelection(
+      {
+        room,
+        base,
+        doc,
+        fixtures: this.host.fixtures(),
+        supportCenter: (targetDoc, targetBase, supportId) =>
+          this.supportCenterInDoc(targetDoc, room, targetBase, supportId),
+        supportHeight: (targetDoc, targetBase, supportId) =>
+          this.supportHeightInDoc(targetDoc, room, targetBase, supportId),
+        visualRectGround: (object, variant, accent, propId, facing, lx, ly) =>
+          this.visualRectGround(room, object, variant, accent, propId, facing, lx, ly),
+        visualRectTabletop: (object, variant, propId, sx, sy, supportH) =>
+          this.visualRectTabletop(room, object, variant, propId, sx, sy, supportH),
+      },
+      sel
+    );
   }
 
   private clearCatalogDrag(): void {
@@ -1383,7 +711,12 @@ export class PodDecorController {
     }
   }
 
-  private supportHeight(room: Room, base: PodBaseProps, supportId: string): number {
+  private supportHeightInDoc(
+    doc: PodDecorDoc | null,
+    room: Room,
+    base: PodBaseProps,
+    supportId: string
+  ): number {
     const fixtures = this.host.fixtures();
     if (base.desk && base.desk.id === supportId) {
       return (
@@ -1397,7 +730,7 @@ export class PodDecorController {
         )?.h ?? 0
       );
     }
-    const g = this.draftDoc?.ground?.find((item) => item.id === supportId);
+    const g = doc?.ground?.find((item) => item.id === supportId);
     if (!g) return 0;
     return (
       resolveGroundVolume(
@@ -1409,6 +742,10 @@ export class PodDecorController {
         room.id
       )?.h ?? 0
     );
+  }
+
+  private supportHeight(room: Room, base: PodBaseProps, supportId: string): number {
+    return this.supportHeightInDoc(this.draftDoc, room, base, supportId);
   }
 
   private supportBoundsRect(room: Room, base: PodBaseProps, supportId: string): Wall | null {
@@ -1701,17 +1038,7 @@ export class PodDecorController {
   }
 
   updateSelected(patch: PodDecorSelectedPatch): void {
-    const room = this.currentRoom();
-    if (!room || !this.draftDoc || !this.selection) return;
-    const base = extractPodBaseProps(room, this.host.fixtures());
-    const adapter = this.resolveSelection(room, base, this.draftDoc, this.selection);
-    if (!adapter.update) return;
-    const next = clonePodDecorDoc(this.draftDoc);
-    const result = adapter.update(next, patch);
-    if (!result.changed) return;
-    if (this.commitDoc(next) && result.nextSelection !== undefined) {
-      this.setSelection(result.nextSelection);
-    }
+    this.editSelected((adapter, next) => adapter.update?.(next, patch) ?? null);
   }
 
   rotateActiveTool(): void {
@@ -1727,43 +1054,25 @@ export class PodDecorController {
   }
 
   rotateSelected(): void {
-    const room = this.currentRoom();
-    if (!room || !this.draftDoc || !this.selection) return;
-    const base = extractPodBaseProps(room, this.host.fixtures());
-    const adapter = this.resolveSelection(room, base, this.draftDoc, this.selection);
-    if (!adapter.rotate) return;
-    const next = clonePodDecorDoc(this.draftDoc);
-    const result = adapter.rotate(next);
-    if (result.changed && this.commitDoc(next) && result.nextSelection !== undefined) {
-      this.setSelection(result.nextSelection);
-    }
+    this.editSelected((adapter, next) => adapter.rotate?.(next) ?? null);
   }
 
   nudgeSelected(dx: number, dy: number): void {
-    const room = this.currentRoom();
-    if (!room || !this.draftDoc || !this.selection) return;
-    const base = extractPodBaseProps(room, this.host.fixtures());
-    const adapter = this.resolveSelection(room, base, this.draftDoc, this.selection);
-    if (!adapter.nudge) return;
-    const next = clonePodDecorDoc(this.draftDoc);
-    const result = adapter.nudge(next, dx, dy);
-    if (!result.changed) return;
-    if (this.commitDoc(next) && result.nextSelection !== undefined) {
-      this.setSelection(result.nextSelection);
-    }
+    this.editSelected((adapter, next) => adapter.nudge?.(next, dx, dy) ?? null);
   }
 
   deleteSelected(): void {
-    const room = this.currentRoom();
-    if (!room || !this.draftDoc || !this.selection) return;
-    const base = extractPodBaseProps(room, this.host.fixtures());
-    const adapter = this.resolveSelection(room, base, this.draftDoc, this.selection);
-    if (!adapter.remove) return;
-    const next = clonePodDecorDoc(this.draftDoc);
-    if (adapter.remove(next) && this.commitDoc(next)) this.setSelection(null);
+    this.editSelected((adapter, next) =>
+      adapter.remove?.(next) ? { changed: true, nextSelection: null } : null
+    );
   }
 
-  private evaluateDrag(room: Room, base: PodBaseProps, wx: number, wy: number): DragEvaluation | null {
+  private evaluateDrag(
+    room: Room,
+    base: PodBaseProps,
+    wx: number,
+    wy: number
+  ): DragEvaluation | null {
     if (!this.dragState || !this.draftDoc) return null;
     const targetLx = wx - this.dragState.grabOffsetX - room.x;
     const targetLy = wy - this.dragState.grabOffsetY - room.y;
@@ -1837,7 +1146,10 @@ export class PodDecorController {
       const sx = clientX ?? wx;
       const sy = clientY ?? wy;
       if (!this.dragState.active) {
-        if (Math.hypot(sx - this.dragState.startScreenX, sy - this.dragState.startScreenY) < DRAG_THRESHOLD_PX) {
+        if (
+          Math.hypot(sx - this.dragState.startScreenX, sy - this.dragState.startScreenY) <
+          DRAG_THRESHOLD_PX
+        ) {
           return true;
         }
         this.dragState.active = true;
@@ -1977,16 +1289,25 @@ export class PodDecorController {
     });
   }
 
-  private supportCenter(
+  private supportCenterInDoc(
+    doc: PodDecorDoc | null,
     room: Room,
     base: PodBaseProps,
     supportId: string
   ): { x: number; y: number } | null {
     if (base.desk && base.desk.id === supportId) {
-      return baseDeskPosLocal(room, base, this.draftDoc);
+      return baseDeskPosLocal(room, base, doc);
     }
-    const g = this.draftDoc?.ground?.find((item) => item.id === supportId);
+    const g = doc?.ground?.find((item) => item.id === supportId);
     return g ? { x: g.x, y: g.y } : null;
+  }
+
+  private supportCenter(
+    room: Room,
+    base: PodBaseProps,
+    supportId: string
+  ): { x: number; y: number } | null {
+    return this.supportCenterInDoc(this.draftDoc, room, base, supportId);
   }
 
   private buildCandidateWithTool(room: Room, wx: number, wy: number): ToolCandidate | null {
@@ -2012,6 +1333,49 @@ export class PodDecorController {
     return this.resolveSelection(room, base, this.draftDoc, this.selection).rect();
   }
 
+  private collectKeepOuts(
+    bounds: PodDecorBounds,
+    room: Room,
+    surface: PodDecorGhostSurface,
+    isSolid: boolean,
+    footprintRect: Wall | null,
+    previewReason: string
+  ): { doorKeepOuts: Wall[]; northGaps: Wall[] } {
+    if (!footprintRect) return { doorKeepOuts: [], northGaps: [] };
+    const localRect = {
+      x: footprintRect.x - room.x,
+      y: footprintRect.y - room.y,
+      w: footprintRect.w,
+      h: footprintRect.h,
+    };
+    if (surface === "floor" && isSolid) {
+      const hits = relevantDoorKeepOuts(bounds, localRect, 14);
+      const reasonLower = previewReason.toLowerCase();
+      const source =
+        hits.length > 0
+          ? hits
+          : reasonLower.includes("door") || reasonLower.includes("path")
+            ? bounds.doorKeepOuts
+            : [];
+      return {
+        doorKeepOuts: source.map((k) => ({ x: room.x + k.x, y: room.y + k.y, w: k.w, h: k.h })),
+        northGaps: [],
+      };
+    }
+    if (surface === "wall") {
+      return {
+        doorKeepOuts: [],
+        northGaps: relevantNorthDoorGaps(bounds, localRect, 10).map((g) => ({
+          x: room.x + g.x,
+          y: room.y + g.y,
+          w: g.w,
+          h: g.h,
+        })),
+      };
+    }
+    return { doorKeepOuts: [], northGaps: [] };
+  }
+
   private refreshGhost(): void {
     const room = this.currentRoom();
     if (!room) {
@@ -2020,7 +1384,6 @@ export class PodDecorController {
     }
     const base = extractPodBaseProps(room, this.host.fixtures());
     const bounds = podEditableBounds(room);
-    const lockedDesk = null;
 
     let mode: PodDecorGhostMode = "idle";
     let activeSurface: PodDecorGhostSurface = null;
@@ -2041,35 +1404,14 @@ export class PodDecorController {
       previewRect = ev.previewRect;
       previewValid = ev.verdict.ok;
       previewReason = ev.verdict.reason ?? "";
-      if (ev.surface === "floor" && ev.isSolid && footprintRect) {
-        const localFp = {
-          x: footprintRect.x - room.x,
-          y: footprintRect.y - room.y,
-          w: footprintRect.w,
-          h: footprintRect.h,
-        };
-        const hits = relevantDoorKeepOuts(bounds, localFp, 14);
-        doorKeepOuts = (
-          hits.length > 0
-            ? hits
-            : previewReason.toLowerCase().includes("door") || previewReason.toLowerCase().includes("path")
-              ? bounds.doorKeepOuts
-              : []
-        ).map((k) => ({ x: room.x + k.x, y: room.y + k.y, w: k.w, h: k.h }));
-      } else if (ev.surface === "wall" && footprintRect) {
-        const localWall = {
-          x: footprintRect.x - room.x,
-          y: footprintRect.y - room.y,
-          w: footprintRect.w,
-          h: footprintRect.h,
-        };
-        northGaps = relevantNorthDoorGaps(bounds, localWall, 10).map((g) => ({
-          x: room.x + g.x,
-          y: room.y + g.y,
-          w: g.w,
-          h: g.h,
-        }));
-      }
+      ({ doorKeepOuts, northGaps } = this.collectKeepOuts(
+        bounds,
+        room,
+        ev.surface,
+        ev.isSolid,
+        footprintRect,
+        previewReason
+      ));
     } else if (this.activeTool) {
       mode = "place";
       activeSurface =
@@ -2099,36 +1441,14 @@ export class PodDecorController {
         supportRect = cand.supportRect ?? supportRect;
         previewValid = verdict.ok;
         previewReason = verdict.reason ?? "";
-        if (activeSurface === "floor" && cand.isSolid) {
-          const localFp = {
-            x: cand.footprintRect.x - room.x,
-            y: cand.footprintRect.y - room.y,
-            w: cand.footprintRect.w,
-            h: cand.footprintRect.h,
-          };
-          const hits = relevantDoorKeepOuts(bounds, localFp, 14);
-          doorKeepOuts = (
-            hits.length > 0
-              ? hits
-              : previewReason.toLowerCase().includes("door") ||
-                  previewReason.toLowerCase().includes("path")
-                ? bounds.doorKeepOuts
-                : []
-          ).map((k) => ({ x: room.x + k.x, y: room.y + k.y, w: k.w, h: k.h }));
-        } else if (activeSurface === "wall") {
-          const localWall = {
-            x: cand.footprintRect.x - room.x,
-            y: cand.footprintRect.y - room.y,
-            w: cand.footprintRect.w,
-            h: cand.footprintRect.h,
-          };
-          northGaps = relevantNorthDoorGaps(bounds, localWall, 10).map((g) => ({
-            x: room.x + g.x,
-            y: room.y + g.y,
-            w: g.w,
-            h: g.h,
-          }));
-        }
+        ({ doorKeepOuts, northGaps } = this.collectKeepOuts(
+          bounds,
+          room,
+          activeSurface,
+          cand.isSolid,
+          footprintRect,
+          previewReason
+        ));
       }
     }
 
@@ -2144,7 +1464,6 @@ export class PodDecorController {
       activeSurface,
       bounds,
       supportRect,
-      lockedDesk,
       footprintRect,
       previewRect,
       previewValid,

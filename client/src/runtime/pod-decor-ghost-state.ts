@@ -14,7 +14,6 @@ export interface PodDecorGhostState {
   activeSurface: PodDecorGhostSurface;
   bounds: ReturnType<typeof podEditableBounds>;
   supportRect: Wall | null;
-  lockedDesk: Wall | null;
   footprintRect: Wall | null;
   previewRect: Wall | null;
   previewValid: boolean;

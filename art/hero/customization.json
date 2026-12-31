@@ -178,6 +178,22 @@
     {
       "id": "embroidered_flats",
       "name": "Embroidered flats"
+    },
+    {
+      "id": "platform_boots",
+      "name": "Platform boots"
+    },
+    {
+      "id": "trail_runners",
+      "name": "Trail runners"
+    },
+    {
+      "id": "ballet_flats",
+      "name": "Ballet flats"
+    },
+    {
+      "id": "espadrilles",
+      "name": "Espadrilles"
     }
   ],
   "glassesStyles": [
@@ -228,6 +244,22 @@
     {
       "id": "festival_shades",
       "name": "Festival shades"
+    },
+    {
+      "id": "rimless",
+      "name": "Rimless"
+    },
+    {
+      "id": "heart",
+      "name": "Heart glasses"
+    },
+    {
+      "id": "butterfly",
+      "name": "Butterfly"
+    },
+    {
+      "id": "pince_nez",
+      "name": "Pince-nez"
     }
   ],
   "hatStyles": [
@@ -294,6 +326,30 @@
     {
       "id": "lion_hood",
       "name": "Lion hood"
+    },
+    {
+      "id": "top_hat",
+      "name": "Top hat"
+    },
+    {
+      "id": "chef_toque",
+      "name": "Chef toque"
+    },
+    {
+      "id": "sailor_cap",
+      "name": "Sailor cap"
+    },
+    {
+      "id": "ski_helmet",
+      "name": "Ski helmet"
+    },
+    {
+      "id": "flower_crown",
+      "name": "Flower crown"
+    },
+    {
+      "id": "bunny_ears",
+      "name": "Bunny ears"
     }
   ],
   "groups": {
@@ -2187,6 +2243,30 @@
       "genders": [
         "fem"
       ]
+    },
+    {
+      "id": "rain_slicker",
+      "name": "Rain slicker"
+    },
+    {
+      "id": "hawaiian_shirt",
+      "name": "Hawaiian shirt"
+    },
+    {
+      "id": "rugby_jersey",
+      "name": "Rugby jersey"
+    },
+    {
+      "id": "denim_jacket",
+      "name": "Denim jacket"
+    },
+    {
+      "id": "quilted_parka",
+      "name": "Quilted parka"
+    },
+    {
+      "id": "cropped_cardigan",
+      "name": "Cropped cardigan"
     }
   ],
   "bottomStyles": [
@@ -2253,6 +2333,22 @@
     {
       "id": "costume_skirt",
       "name": "Costume skirt"
+    },
+    {
+      "id": "board_shorts",
+      "name": "Board shorts"
+    },
+    {
+      "id": "tulle_skirt",
+      "name": "Tulle skirt"
+    },
+    {
+      "id": "hakama",
+      "name": "Hakama"
+    },
+    {
+      "id": "palazzo_pants",
+      "name": "Palazzo pants"
     }
   ]
 }

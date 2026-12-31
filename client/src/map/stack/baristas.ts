@@ -10,7 +10,7 @@
 // Under `prefers-reduced-motion`, idle holds frame 0 and clicking shows a
 // static waving pose briefly.
 
-import type { CharacterLook } from "../character/catalog";
+import { paletteByGroup, type CharacterLook } from "../character/catalog";
 import type { ActorFixture, LayoutFixtures } from "./layoutFixtures";
 import { packColor, packToken, type Rgb, type StackToken } from "./palette";
 import { createPixelBuffer, type PixelBuffer } from "./raster";
@@ -329,13 +329,8 @@ function packRampColor(entry: number[] | undefined, fallback: Rgb): number {
   return packColor(fallback);
 }
 
-function skinColors(
-  look: CharacterLook,
-  compositor: CharacterCompositor
-): { skin: number; skinLit: number; skinHi: number } {
-  const skinDef = compositor.atlas.meta.customization.groups.skin.palettes.find(
-    (p) => p.id === look.skin
-  );
+function skinColors(look: CharacterLook): { skin: number; skinLit: number; skinHi: number } {
+  const skinDef = paletteByGroup("skin", look.skin);
   // Group key order: [skShade, skShade2, skin, skinLit, skinHi, blush, mouth].
   const ramp = skinDef?.ramp ?? [];
   return {
@@ -345,13 +340,8 @@ function skinColors(
   };
 }
 
-function topColors(
-  look: CharacterLook,
-  compositor: CharacterCompositor
-): { dark: number; main: number; lit: number } {
-  const topDef = compositor.atlas.meta.customization.groups.top.palettes.find(
-    (p) => p.id === look.top
-  );
+function topColors(look: CharacterLook): { dark: number; main: number; lit: number } {
+  const topDef = paletteByGroup("top", look.top);
   // Group key order: [hoodDark, hood, hoodLit, hoodHi, cord].
   const ramp = topDef?.ramp ?? [];
   return {
@@ -362,8 +352,8 @@ function topColors(
 }
 
 function paintBlink(cell: PixelBuffer, look: CharacterLook, compositor: CharacterCompositor): void {
-  const { skin: skinCol } = skinColors(look, compositor);
-  const lashCol = packColor(compositor.atlas.meta.basePalette.eyeDark as Rgb);
+  const { skin: skinCol } = skinColors(look);
+  const lashCol = compositor.pack.baseColor("eyeDark");
   if (look.gender === "masc") {
     // Boy eyes occupy rows 14..16, cols 12..14 and 19..21.
     for (const [x0, x1] of [
@@ -397,9 +387,9 @@ function paintWaveHandAndSparkle(
   compositor: CharacterCompositor,
   frame: number
 ): void {
-  const { skin: skinCol, skinLit, skinHi } = skinColors(spec.look, compositor);
-  const sleeve = topColors(spec.look, compositor);
-  const ink = packColor(compositor.atlas.meta.basePalette.ink as Rgb);
+  const { skin: skinCol, skinLit, skinHi } = skinColors(spec.look);
+  const sleeve = topColors(spec.look);
+  const ink = compositor.pack.baseColor("ink");
   const sparkMain = packToken(spec.pinToken);
   const sparkHi = packToken("milk");
 

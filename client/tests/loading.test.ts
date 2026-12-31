@@ -39,9 +39,10 @@ import {
   type LayoutFixtures,
 } from "../src/map/stack";
 import type { MapDoc } from "../src/map/types";
-import type { CharacterAtlas } from "../src/map/stack/characterCompositor";
+import type { CharacterPack } from "../src/map/character/characterPack";
+import { lookFromPreset } from "../src/map/character/catalog";
 import { loadBakedWorldImagesForTest } from "./helpers/bakedWorld";
-import { loadCharacterAtlasForTest } from "./helpers/characterAtlas";
+import { loadCharacterPackForTest } from "./helpers/characterPack";
 
 const ROOT = resolve(__dirname, "..", "..");
 const DOC = JSON.parse(readFileSync(resolve(ROOT, "maps/office.json"), "utf8")) as MapDoc;
@@ -50,14 +51,14 @@ const FIXTURES = JSON.parse(
 ) as LayoutFixtures;
 const FULL_WORLD = loadBakedWorldImagesForTest();
 const BOOT_WORLD = loadBakedWorldImagesForTest(BOOT_WORLD_KEYS);
-const ATLAS = loadCharacterAtlasForTest();
+const PACK = loadCharacterPackForTest();
 
 function stubBundle(): CriticalAssetBundle {
   return {
     doc: DOC,
     fixtures: FIXTURES,
     worldImages: { ...BOOT_WORLD },
-    characterAtlas: ATLAS,
+    characterPack: PACK,
     timingsMs: { total: 1 },
   };
 }
@@ -67,7 +68,7 @@ function fakeLoaders(overrides: Partial<OfficeCriticalLoaders> = {}): OfficeCrit
     loadMap: () => Promise.resolve(DOC),
     loadFixtures: () => Promise.resolve(FIXTURES),
     loadWorldBoot: () => Promise.resolve({ ...BOOT_WORLD }),
-    loadCharacterAtlas: () => Promise.resolve(ATLAS),
+    loadCharacterPack: () => Promise.resolve(PACK),
     ...overrides,
   };
 }
@@ -96,7 +97,7 @@ describe("delivery-class asset plan (manifest-driven)", () => {
     expect(worldKeysForClass("boot-critical")).toEqual([...BOOT_WORLD_KEYS]);
     expect(getStackStyleContext()).toBeNull();
     expect(Object.keys(browserCriticalLoaders()).sort()).toEqual([
-      "loadCharacterAtlas",
+      "loadCharacterPack",
       "loadFixtures",
       "loadMap",
       "loadWorldBoot",
@@ -121,9 +122,9 @@ describe("delivery-class asset plan (manifest-driven)", () => {
         worldCalls++;
         return Promise.resolve({ ...BOOT_WORLD });
       },
-      loadCharacterAtlas: () => {
+      loadCharacterPack: () => {
         atlasCalls++;
-        return Promise.resolve(ATLAS);
+        return Promise.resolve(PACK);
       },
     });
     await memo.loadMap();
@@ -132,8 +133,8 @@ describe("delivery-class asset plan (manifest-driven)", () => {
     await memo.loadFixtures();
     await memo.loadWorldBoot();
     await memo.loadWorldBoot();
-    await memo.loadCharacterAtlas();
-    await memo.loadCharacterAtlas();
+    await memo.loadCharacterPack();
+    await memo.loadCharacterPack();
     expect([mapCalls, fixtureCalls, worldCalls, atlasCalls]).toEqual([1, 1, 1, 1]);
   });
 });
@@ -144,7 +145,7 @@ describe("critical-first boot + clean fallback", () => {
     expect(bundle.doc).toBe(DOC);
     expect(bundle.fixtures).toBe(FIXTURES);
     expect(Object.keys(bundle.worldImages).sort()).toEqual([...BOOT_WORLD_KEYS].sort());
-    expect(bundle.characterAtlas).toBe(ATLAS);
+    expect(bundle.characterPack).toBe(PACK);
     expect(bundle.timingsMs.total).toBeGreaterThanOrEqual(0);
     for (const key of ["map", "fixtures", "world-boot", "character-atlas"] as const) {
       expect(bundle.timingsMs[key]).toBeGreaterThanOrEqual(0);
@@ -183,7 +184,7 @@ describe("critical-first boot + clean fallback", () => {
       ["loadMap", "map"],
       ["loadFixtures", "fixtures"],
       ["loadWorldBoot", "world-boot"],
-      ["loadCharacterAtlas", "character-atlas"],
+      ["loadCharacterPack", "character-atlas"],
     ];
     for (const [method, stage] of cases) {
       const loaders = fakeLoaders({
@@ -199,10 +200,10 @@ describe("critical-first boot + clean fallback", () => {
 
   test("a stalled critical stage times out (fake timers) instead of hanging boot", async () => {
     const loaders = fakeLoaders({
-      loadCharacterAtlas: () => new Promise<CharacterAtlas>(() => {}),
+      loadCharacterPack: () => new Promise<CharacterPack>(() => {}),
     });
     await expect(
-      withTimeout(loaders.loadCharacterAtlas(), 50, "character-atlas")
+      withTimeout(loaders.loadCharacterPack(), 50, "character-atlas")
     ).rejects.toMatchObject({ stage: "character-atlas", timedOut: true });
 
     // Fake timer test for the full parallel loader.
@@ -260,7 +261,7 @@ describe("critical-first boot + clean fallback", () => {
     expect(b.worldImages.wood).toBeDefined();
     expect(b.worldImages.wallPanel).toBeDefined();
     expect(b.worldImages.carpets).toBeUndefined();
-    expect(ATLAS.getCell(0).width).toBe(32);
+    expect(PACK.cellForLook(lookFromPreset("sunny"), "head", 0)!.width).toBe(32);
   });
 });
 

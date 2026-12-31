@@ -138,6 +138,15 @@ fn fast_inbound_decoder_borrows_plain_moves_and_defers_non_moves() {
         FastInbound::Frame(_) => panic!("expected fast move path"),
     }
 
+    let warp = br#"{"v":1,"t":"move","x":10,"y":20,"warp":true}"#;
+    match Frame::parse_inbound_fast(warp).expect("warp move decodes") {
+        FastInbound::Move(m) => {
+            assert_eq!((m.x, m.y), (10.0, 20.0));
+            assert!(m.warp);
+        }
+        FastInbound::Frame(_) => panic!("expected fast move path"),
+    }
+
     let wrong_v = br#"{"v":2,"t":"move","x":1,"y":2}"#;
     assert_eq!(
         Frame::parse_inbound_fast(wrong_v).unwrap_err(),

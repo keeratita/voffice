@@ -66,6 +66,7 @@ fn mv(x: f64, y: f64) -> Frame {
             dir: "right".into(),
             run: false,
             seat: String::new(),
+            warp: false,
         })
         .unwrap(),
     )

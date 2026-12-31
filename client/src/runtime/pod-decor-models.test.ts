@@ -95,12 +95,12 @@ describe("expanded pod decor catalog (+10 plants, chairs, desks, styles, furnitu
     }
   });
 
-  it("includes all 45 seasonal and cozy objects (114 total) with hard-alpha wall sprites", () => {
-    expect(Object.keys(POD_DECOR_CATALOG.objects).length).toBe(114);
+  it("includes all 170 catalog objects, with hard-alpha wall sprites for every procedural wall piece", () => {
+    expect(Object.keys(POD_DECOR_CATALOG.objects).length).toBe(170);
     const seasonalWall = Object.entries(POD_DECOR_CATALOG.objects).filter(
       ([id, e]) => e.surface === "wall" && hasSeasonalWallArt(id)
     );
-    expect(seasonalWall.length).toBe(13);
+    expect(seasonalWall.length).toBe(23);
     for (const [id, entry] of seasonalWall) {
       const fp = PROP_CATALOG[id]!.footprint!;
       const variants = entry.variants ?? [entry.defaultVariant];

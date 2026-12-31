@@ -972,7 +972,7 @@ test("Angular toast queue owns the office live region and welcome notice", async
 test("Angular boot fallback owns the critical-asset failure alertdialog", async ({ browser }) => {
   const context = await browser.newContext();
   const page: Page = await context.newPage();
-  await page.route("**/assets/character_sheet-*.png", (route) => route.abort());
+  await page.route("**/assets/character_sheet-*.json", (route) => route.abort());
   await page.goto(server.baseUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#bootFallback")).toBeVisible({ timeout: 10000 });
   const failure = await page.evaluate(() => {

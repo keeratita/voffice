@@ -111,6 +111,7 @@ fn mv(x: f64, y: f64) -> Frame {
             dir: "right".into(),
             run: false,
             seat: String::new(),
+            warp: false,
         },
     )
 }
@@ -124,6 +125,7 @@ fn mv_seat(x: f64, y: f64, seat: &str) -> Frame {
             dir: "right".into(),
             run: false,
             seat: seat.into(),
+            warp: false,
         },
     )
 }
@@ -1842,6 +1844,46 @@ async fn position_rejection_wall_speed_teleport_and_resync() {
     if let Some(p) = accepted {
         assert_eq!((p.x, p.y), (1274.0, 520.0));
     }
+
+    // Explicit auto-travel fallback warp may jump directly to a free target
+    // (e.g. blocked pod doorway) and refreshes the movement timestamp/budget.
+    let warp = frame(
+        FrameKind::Move,
+        MovePayload {
+            x: POD1.0,
+            y: POD1.1,
+            dir: "right".into(),
+            run: false,
+            seat: String::new(),
+            warp: true,
+        },
+    );
+    let _ = out(&h, "p_b");
+    h.handle_at(600, "p_a", warp);
+    assert!(error_codes(&out(&h, "p_a")).is_empty());
+    h.step_at(601);
+    let warp_pos = out(&h, "p_b")
+        .into_iter()
+        .filter(|f| f.kind == FrameKind::Presence)
+        .filter_map(|f| f.payload::<PresencePayload>().ok())
+        .rfind(|p| p.id == "p_a")
+        .expect("observer sees warp position");
+    assert_eq!((warp_pos.x, warp_pos.y), POD1);
+
+    // Warp to an invalid/blocked target is still refused and resyncs.
+    let bad_warp = frame(
+        FrameKind::Move,
+        MovePayload {
+            x: 1250.0,
+            y: 100.0,
+            dir: "right".into(),
+            run: false,
+            seat: String::new(),
+            warp: true,
+        },
+    );
+    h.handle_at(700, "p_a", bad_warp);
+    assert_eq!(error_codes(&out(&h, "p_a")), vec!["invalid_move"]);
 }
 
 #[tokio::test]

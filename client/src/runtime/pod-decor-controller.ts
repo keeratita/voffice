@@ -24,6 +24,8 @@ import type { WorldBakedImages } from "../map/stack/worldAssets";
 import { resolveGroundVolume, resolveTabletopVolume } from "./pod-decor-layer";
 import { createPodDecorThumbProvider } from "./pod-decor-thumbs";
 import {
+  baseDeskFacing,
+  baseDeskFootprintLocal,
   baseDeskPosLocal,
   clonePodDecorDoc,
   computePodDecorCapacity,
@@ -33,10 +35,7 @@ import {
   orientedFootprint,
   podDecorCapacityBlockReason,
   podEditableBounds,
-  relevantDoorKeepOuts,
-  relevantNorthDoorGaps,
   type PodBaseProps,
-  type PodDecorBounds,
   validatePodDecor,
 } from "../podDecor";
 import { POD_DECOR_ERRORS, POD_DECOR_LABELS, POD_DECOR_STATUS } from "../podDecorMessages";
@@ -757,18 +756,19 @@ export class PodDecorController {
     const fixtures = this.host.fixtures();
     if (base.desk && base.desk.id === supportId) {
       // Shift by h * STACK_LIFT with STACK_SQUASH height so tabletop drops and
-      // hit tests track a moved desk's rendered top face instead of its floor box.
+      // hit tests track a moved/rotated desk's rendered top face instead of its floor box.
       const pos = baseDeskPosLocal(room, base, this.draftDoc) ?? {
         x: base.desk.x - room.x,
         y: base.desk.y - room.y,
       };
       const h = this.supportHeight(room, base, supportId);
       const lift = h * STACK_LIFT;
+      const size = orientedFootprint(base.desk.object, baseDeskFacing(base, this.draftDoc));
       return {
-        x: room.x + pos.x - base.desk.w / 2,
-        y: room.y + pos.y - lift - (base.desk.h * STACK_SQUASH) / 2,
-        w: base.desk.w,
-        h: base.desk.h * STACK_SQUASH,
+        x: room.x + pos.x - size.w / 2,
+        y: room.y + pos.y - lift - (size.h * STACK_SQUASH) / 2,
+        w: size.w,
+        h: size.h * STACK_SQUASH,
       };
     }
     const g = this.draftDoc?.ground?.find((item) => item.id === supportId);
@@ -846,11 +846,9 @@ export class PodDecorController {
 
   private syncBridgeMeta(room: Room): void {
     const base = extractPodBaseProps(room, this.host.fixtures());
-    const bounds = podEditableBounds(room);
     podDecorBridge.region.set(room.id);
     podDecorBridge.podLabel.set(this.host.regionNameOf(room.id));
     podDecorBridge.baseDeskId.set(base.desk?.id ?? null);
-    podDecorBridge.hasNorthDoor.set(bounds.northDoorGaps.length > 0);
     podDecorBridge.baseProps.set({
       desk: base.desk ? this.baseItemMeta(base.desk, POD_DECOR_LABELS.surfaces.podDesk) : null,
       chair: base.chair ? this.baseItemMeta(base.chair, POD_DECOR_LABELS.surfaces.podChair) : null,
@@ -885,14 +883,15 @@ export class PodDecorController {
     const prev = this.confirmedDoc;
     if (!prev) return [];
     const out: Wall[] = [];
-    if (prev.baseDeskPos) {
+    if (prev.baseDeskPos || prev.baseDeskFacing) {
       const base = extractPodBaseProps(room, this.host.fixtures());
-      if (base.desk) {
+      const local = baseDeskFootprintLocal(room, base, prev);
+      if (local) {
         out.push({
-          x: room.x + prev.baseDeskPos.x - base.desk.w / 2,
-          y: room.y + prev.baseDeskPos.y - base.desk.h / 2,
-          w: base.desk.w,
-          h: base.desk.h,
+          x: room.x + local.x,
+          y: room.y + local.y,
+          w: local.w,
+          h: local.h,
         });
       }
     }
@@ -1340,51 +1339,6 @@ export class PodDecorController {
     return this.resolveSelection(room, base, this.draftDoc, this.selection).rect();
   }
 
-  private collectKeepOuts(
-    bounds: PodDecorBounds,
-    room: Room,
-    surface: PodDecorGhostSurface,
-    isSolid: boolean,
-    footprintRect: Wall | null,
-    previewReason: string
-  ): { doorKeepOuts: Wall[]; northGaps: Wall[] } {
-    if (!footprintRect) return { doorKeepOuts: [], northGaps: [] };
-    const localRect = {
-      x: footprintRect.x - room.x,
-      y: footprintRect.y - room.y,
-      w: footprintRect.w,
-      h: footprintRect.h,
-    };
-    if (surface === "floor" && isSolid) {
-      const hits = relevantDoorKeepOuts(bounds, localRect, 14);
-      const reasonLower = previewReason.toLowerCase();
-      // Fall back to all doorway keep-outs on door/path errors so blocked-path
-      // BFS rejections still highlight the doorway that lost reachability.
-      const source =
-        hits.length > 0
-          ? hits
-          : reasonLower.includes("door") || reasonLower.includes("path")
-            ? bounds.doorKeepOuts
-            : [];
-      return {
-        doorKeepOuts: source.map((k) => ({ x: room.x + k.x, y: room.y + k.y, w: k.w, h: k.h })),
-        northGaps: [],
-      };
-    }
-    if (surface === "wall") {
-      return {
-        doorKeepOuts: [],
-        northGaps: relevantNorthDoorGaps(bounds, localRect, 10).map((g) => ({
-          x: room.x + g.x,
-          y: room.y + g.y,
-          w: g.w,
-          h: g.h,
-        })),
-      };
-    }
-    return { doorKeepOuts: [], northGaps: [] };
-  }
-
   private refreshGhost(): void {
     const room = this.currentRoom();
     if (!room) {
@@ -1401,8 +1355,6 @@ export class PodDecorController {
     let previewRect: Wall | null = null;
     let previewValid = true;
     let previewReason = "";
-    let doorKeepOuts: Wall[] = [];
-    let northGaps: Wall[] = [];
 
     if (this.dragState?.active && this.dragState.eval) {
       mode = "drag";
@@ -1413,14 +1365,6 @@ export class PodDecorController {
       previewRect = ev.previewRect;
       previewValid = ev.verdict.ok;
       previewReason = ev.verdict.reason ?? "";
-      ({ doorKeepOuts, northGaps } = this.collectKeepOuts(
-        bounds,
-        room,
-        ev.surface,
-        ev.isSolid,
-        footprintRect,
-        previewReason
-      ));
     } else if (this.activeTool) {
       mode = "place";
       activeSurface =
@@ -1450,14 +1394,6 @@ export class PodDecorController {
         supportRect = cand.supportRect ?? supportRect;
         previewValid = verdict.ok;
         previewReason = verdict.reason ?? "";
-        ({ doorKeepOuts, northGaps } = this.collectKeepOuts(
-          bounds,
-          room,
-          activeSurface,
-          cand.isSolid,
-          footprintRect,
-          previewReason
-        ));
       }
     }
 
@@ -1477,8 +1413,6 @@ export class PodDecorController {
       previewRect,
       previewValid,
       previewReason,
-      relevantDoorKeepOuts: doorKeepOuts,
-      relevantNorthGaps: northGaps,
       selectedRect: this.selectedGlobalRect(room),
     });
   }

@@ -210,5 +210,25 @@ describe("production bundle + baked asset budgets", () => {
       expect(found, `dist is missing baked asset ${stem}`).toBeTruthy();
       expect(found!).toMatch(HASHED_FILE);
     }
+    // The Character runtime index is a real hashed fetch, not JSON compiled
+    // into the initial JS bundle.
+    const characterMeta = manifest.artifacts.find((artifact) => artifact.id === "character.atlas")!;
+    const jsonAssets = bundle.fileList.filter((file) => file.path.endsWith(".json"));
+    expect(jsonAssets).toHaveLength(1);
+    const indexAsset = jsonAssets[0]!;
+    expect(indexAsset.path).toMatch(HASHED_FILE);
+    expect(path.basename(indexAsset.path)).toMatch(/^character_sheet-.+\.json$/);
+    expect(indexAsset.bytes).toBe(characterMeta.metaBytes);
+    expect(
+      readFileSync(path.join(DIST, indexAsset.path)).equals(
+        readFileSync(path.join(BAKED_DIR, characterMeta.meta))
+      )
+    ).toBe(true);
+    const initialJsText = bundle.initialFiles
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => readFileSync(path.join(DIST, file), "utf8"))
+      .join("\n");
+    expect(initialJsText).not.toMatch(/"frameMap"\s*:\s*\[/);
+    expect(initialJsText).not.toMatch(/\bframeMap\s*:\s*\[\d/);
   });
 });

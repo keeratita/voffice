@@ -1131,165 +1131,249 @@
       "base": 6920
     },
     {
+      "gender": "masc",
+      "style": 23,
+      "id": "rain_slicker",
+      "name": "Rain slicker",
+      "base": 6960
+    },
+    {
+      "gender": "masc",
+      "style": 24,
+      "id": "hawaiian_shirt",
+      "name": "Hawaiian shirt",
+      "base": 7000
+    },
+    {
+      "gender": "masc",
+      "style": 25,
+      "id": "rugby_jersey",
+      "name": "Rugby jersey",
+      "base": 7040
+    },
+    {
+      "gender": "masc",
+      "style": 26,
+      "id": "denim_jacket",
+      "name": "Denim jacket",
+      "base": 7080
+    },
+    {
+      "gender": "masc",
+      "style": 27,
+      "id": "quilted_parka",
+      "name": "Quilted parka",
+      "base": 7120
+    },
+    {
+      "gender": "masc",
+      "style": 28,
+      "id": "cropped_cardigan",
+      "name": "Cropped cardigan",
+      "base": 7160
+    },
+    {
       "gender": "fem",
       "style": 0,
       "id": "hoodie",
       "name": "Hoodie",
-      "base": 6960
+      "base": 7200
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "tee",
       "name": "T-shirt",
-      "base": 7000
+      "base": 7240
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "tank",
       "name": "Tank top",
-      "base": 7040
+      "base": 7280
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "sweater",
       "name": "Sweater",
-      "base": 7080
+      "base": 7320
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "shirt",
       "name": "Button shirt",
-      "base": 7120
+      "base": 7360
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "kimono",
       "name": "Kimono",
-      "base": 7160
+      "base": 7400
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "blouse",
       "name": "Blouse",
-      "base": 7200
+      "base": 7440
     },
     {
       "gender": "fem",
       "style": 7,
       "id": "cardigan",
       "name": "Cardigan",
-      "base": 7240
+      "base": 7480
     },
     {
       "gender": "fem",
       "style": 8,
       "id": "polo",
       "name": "Polo",
-      "base": 7280
+      "base": 7520
     },
     {
       "gender": "fem",
       "style": 9,
       "id": "blazer",
       "name": "Blazer",
-      "base": 7320
+      "base": 7560
     },
     {
       "gender": "fem",
       "style": 10,
       "id": "vest",
       "name": "Vest",
-      "base": 7360
+      "base": 7600
     },
     {
       "gender": "fem",
       "style": 11,
       "id": "turtleneck",
       "name": "Turtleneck",
-      "base": 7400
+      "base": 7640
     },
     {
       "gender": "fem",
       "style": 12,
       "id": "varsity",
       "name": "Varsity jacket",
-      "base": 7440
+      "base": 7680
     },
     {
       "gender": "fem",
       "style": 13,
       "id": "trench",
       "name": "Trench coat",
-      "base": 7480
+      "base": 7720
     },
     {
       "gender": "fem",
       "style": 14,
       "id": "flannel",
       "name": "Flannel",
-      "base": 7520
+      "base": 7760
     },
     {
       "gender": "fem",
       "style": 15,
       "id": "jersey",
       "name": "Jersey",
-      "base": 7560
+      "base": 7800
     },
     {
       "gender": "fem",
       "style": 16,
       "id": "poncho",
       "name": "Poncho",
-      "base": 7600
+      "base": 7840
     },
     {
       "gender": "fem",
       "style": 17,
       "id": "santa_coat",
       "name": "Santa coat",
-      "base": 7640
+      "base": 7880
     },
     {
       "gender": "fem",
       "style": 18,
       "id": "holiday_sweater",
       "name": "Holiday sweater",
-      "base": 7680
+      "base": 7920
     },
     {
       "gender": "fem",
       "style": 19,
       "id": "witch_cloak",
       "name": "Witch cloak",
-      "base": 7720
+      "base": 7960
     },
     {
       "gender": "fem",
       "style": 20,
       "id": "skeleton_tee",
       "name": "Skeleton tee",
-      "base": 7760
+      "base": 8000
     },
     {
       "gender": "fem",
       "style": 21,
       "id": "tang_jacket",
       "name": "Tang jacket",
-      "base": 7800
+      "base": 8040
     },
     {
       "gender": "fem",
       "style": 22,
       "id": "qipao",
       "name": "Qipao",
-      "base": 7840
+      "base": 8080
+    },
+    {
+      "gender": "fem",
+      "style": 23,
+      "id": "rain_slicker",
+      "name": "Rain slicker",
+      "base": 8120
+    },
+    {
+      "gender": "fem",
+      "style": 24,
+      "id": "hawaiian_shirt",
+      "name": "Hawaiian shirt",
+      "base": 8160
+    },
+    {
+      "gender": "fem",
+      "style": 25,
+      "id": "rugby_jersey",
+      "name": "Rugby jersey",
+      "base": 8200
+    },
+    {
+      "gender": "fem",
+      "style": 26,
+      "id": "denim_jacket",
+      "name": "Denim jacket",
+      "base": 8240
+    },
+    {
+      "gender": "fem",
+      "style": 27,
+      "id": "quilted_parka",
+      "name": "Quilted parka",
+      "base": 8280
+    },
+    {
+      "gender": "fem",
+      "style": 28,
+      "id": "cropped_cardigan",
+      "name": "Cropped cardigan",
+      "base": 8320
     }
   ],
   "bottoms": [
@@ -1298,224 +1382,280 @@
       "style": 0,
       "id": "jeans",
       "name": "Jeans",
-      "base": 7880
+      "base": 8360
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "trousers",
       "name": "Trousers",
-      "base": 7920
+      "base": 8400
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "shorts",
       "name": "Shorts",
-      "base": 7960
+      "base": 8440
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "skirt",
       "name": "Skirt",
-      "base": 8000
+      "base": 8480
     },
     {
       "gender": "masc",
       "style": 4,
       "id": "chinos",
       "name": "Chinos",
-      "base": 8040
+      "base": 8520
     },
     {
       "gender": "masc",
       "style": 5,
       "id": "cargo",
       "name": "Cargo pants",
-      "base": 8080
+      "base": 8560
     },
     {
       "gender": "masc",
       "style": 6,
       "id": "joggers",
       "name": "Joggers",
-      "base": 8120
+      "base": 8600
     },
     {
       "gender": "masc",
       "style": 7,
       "id": "culottes",
       "name": "Culottes",
-      "base": 8160
+      "base": 8640
     },
     {
       "gender": "masc",
       "style": 8,
       "id": "capris",
       "name": "Capris",
-      "base": 8200
+      "base": 8680
     },
     {
       "gender": "masc",
       "style": 9,
       "id": "long_skirt",
       "name": "Long skirt",
-      "base": 8240
+      "base": 8720
     },
     {
       "gender": "masc",
       "style": 10,
       "id": "plaid_skirt",
       "name": "Plaid skirt",
-      "base": 8280
+      "base": 8760
     },
     {
       "gender": "masc",
       "style": 11,
       "id": "bermuda",
       "name": "Bermuda",
-      "base": 8320
+      "base": 8800
     },
     {
       "gender": "masc",
       "style": 12,
       "id": "overalls",
       "name": "Overalls",
-      "base": 8360
+      "base": 8840
     },
     {
       "gender": "masc",
       "style": 13,
       "id": "leggings",
       "name": "Leggings",
-      "base": 8400
+      "base": 8880
     },
     {
       "gender": "masc",
       "style": 14,
       "id": "festive_trousers",
       "name": "Festive trousers",
-      "base": 8440
+      "base": 8920
     },
     {
       "gender": "masc",
       "style": 15,
       "id": "costume_skirt",
       "name": "Costume skirt",
-      "base": 8480
+      "base": 8960
+    },
+    {
+      "gender": "masc",
+      "style": 16,
+      "id": "board_shorts",
+      "name": "Board shorts",
+      "base": 9000
+    },
+    {
+      "gender": "masc",
+      "style": 17,
+      "id": "tulle_skirt",
+      "name": "Tulle skirt",
+      "base": 9040
+    },
+    {
+      "gender": "masc",
+      "style": 18,
+      "id": "hakama",
+      "name": "Hakama",
+      "base": 9080
+    },
+    {
+      "gender": "masc",
+      "style": 19,
+      "id": "palazzo_pants",
+      "name": "Palazzo pants",
+      "base": 9120
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "jeans",
       "name": "Jeans",
-      "base": 8520
+      "base": 9160
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "trousers",
       "name": "Trousers",
-      "base": 8560
+      "base": 9200
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "shorts",
       "name": "Shorts",
-      "base": 8600
+      "base": 9240
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "skirt",
       "name": "Skirt",
-      "base": 8640
+      "base": 9280
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "chinos",
       "name": "Chinos",
-      "base": 8680
+      "base": 9320
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "cargo",
       "name": "Cargo pants",
-      "base": 8720
+      "base": 9360
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "joggers",
       "name": "Joggers",
-      "base": 8760
+      "base": 9400
     },
     {
       "gender": "fem",
       "style": 7,
       "id": "culottes",
       "name": "Culottes",
-      "base": 8800
+      "base": 9440
     },
     {
       "gender": "fem",
       "style": 8,
       "id": "capris",
       "name": "Capris",
-      "base": 8840
+      "base": 9480
     },
     {
       "gender": "fem",
       "style": 9,
       "id": "long_skirt",
       "name": "Long skirt",
-      "base": 8880
+      "base": 9520
     },
     {
       "gender": "fem",
       "style": 10,
       "id": "plaid_skirt",
       "name": "Plaid skirt",
-      "base": 8920
+      "base": 9560
     },
     {
       "gender": "fem",
       "style": 11,
       "id": "bermuda",
       "name": "Bermuda",
-      "base": 8960
+      "base": 9600
     },
     {
       "gender": "fem",
       "style": 12,
       "id": "overalls",
       "name": "Overalls",
-      "base": 9000
+      "base": 9640
     },
     {
       "gender": "fem",
       "style": 13,
       "id": "leggings",
       "name": "Leggings",
-      "base": 9040
+      "base": 9680
     },
     {
       "gender": "fem",
       "style": 14,
       "id": "festive_trousers",
       "name": "Festive trousers",
-      "base": 9080
+      "base": 9720
     },
     {
       "gender": "fem",
       "style": 15,
       "id": "costume_skirt",
       "name": "Costume skirt",
-      "base": 9120
+      "base": 9760
+    },
+    {
+      "gender": "fem",
+      "style": 16,
+      "id": "board_shorts",
+      "name": "Board shorts",
+      "base": 9800
+    },
+    {
+      "gender": "fem",
+      "style": 17,
+      "id": "tulle_skirt",
+      "name": "Tulle skirt",
+      "base": 9840
+    },
+    {
+      "gender": "fem",
+      "style": 18,
+      "id": "hakama",
+      "name": "Hakama",
+      "base": 9880
+    },
+    {
+      "gender": "fem",
+      "style": 19,
+      "id": "palazzo_pants",
+      "name": "Palazzo pants",
+      "base": 9920
     }
   ],
   "shoes": [
@@ -1524,168 +1664,224 @@
       "style": 0,
       "id": "sneakers",
       "name": "Sneakers",
-      "base": 9160
+      "base": 9960
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "boots",
       "name": "Boots",
-      "base": 9200
+      "base": 10000
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "loafers",
       "name": "Loafers",
-      "base": 9240
+      "base": 10040
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "sandals",
       "name": "Sandals",
-      "base": 9280
+      "base": 10080
     },
     {
       "gender": "masc",
       "style": 4,
       "id": "high_tops",
       "name": "High-tops",
-      "base": 9320
+      "base": 10120
     },
     {
       "gender": "masc",
       "style": 5,
       "id": "mary_janes",
       "name": "Mary Janes",
-      "base": 9360
+      "base": 10160
     },
     {
       "gender": "masc",
       "style": 6,
       "id": "heels",
       "name": "Heels",
-      "base": 9400
+      "base": 10200
     },
     {
       "gender": "masc",
       "style": 7,
       "id": "slippers",
       "name": "Slippers",
-      "base": 9440
+      "base": 10240
     },
     {
       "gender": "masc",
       "style": 8,
       "id": "chelsea",
       "name": "Chelsea boots",
-      "base": 9480
+      "base": 10280
     },
     {
       "gender": "masc",
       "style": 9,
       "id": "fur_boots",
       "name": "Fur boots",
-      "base": 9520
+      "base": 10320
     },
     {
       "gender": "masc",
       "style": 10,
       "id": "buckle_boots",
       "name": "Buckle boots",
-      "base": 9560
+      "base": 10360
     },
     {
       "gender": "masc",
       "style": 11,
       "id": "embroidered_flats",
       "name": "Embroidered flats",
-      "base": 9600
+      "base": 10400
+    },
+    {
+      "gender": "masc",
+      "style": 12,
+      "id": "platform_boots",
+      "name": "Platform boots",
+      "base": 10440
+    },
+    {
+      "gender": "masc",
+      "style": 13,
+      "id": "trail_runners",
+      "name": "Trail runners",
+      "base": 10480
+    },
+    {
+      "gender": "masc",
+      "style": 14,
+      "id": "ballet_flats",
+      "name": "Ballet flats",
+      "base": 10520
+    },
+    {
+      "gender": "masc",
+      "style": 15,
+      "id": "espadrilles",
+      "name": "Espadrilles",
+      "base": 10560
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "sneakers",
       "name": "Sneakers",
-      "base": 9640
+      "base": 10600
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "boots",
       "name": "Boots",
-      "base": 9680
+      "base": 10640
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "loafers",
       "name": "Loafers",
-      "base": 9720
+      "base": 10680
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "sandals",
       "name": "Sandals",
-      "base": 9760
+      "base": 10720
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "high_tops",
       "name": "High-tops",
-      "base": 9800
+      "base": 10760
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "mary_janes",
       "name": "Mary Janes",
-      "base": 9840
+      "base": 10800
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "heels",
       "name": "Heels",
-      "base": 9880
+      "base": 10840
     },
     {
       "gender": "fem",
       "style": 7,
       "id": "slippers",
       "name": "Slippers",
-      "base": 9920
+      "base": 10880
     },
     {
       "gender": "fem",
       "style": 8,
       "id": "chelsea",
       "name": "Chelsea boots",
-      "base": 9960
+      "base": 10920
     },
     {
       "gender": "fem",
       "style": 9,
       "id": "fur_boots",
       "name": "Fur boots",
-      "base": 10000
+      "base": 10960
     },
     {
       "gender": "fem",
       "style": 10,
       "id": "buckle_boots",
       "name": "Buckle boots",
-      "base": 10040
+      "base": 11000
     },
     {
       "gender": "fem",
       "style": 11,
       "id": "embroidered_flats",
       "name": "Embroidered flats",
-      "base": 10080
+      "base": 11040
+    },
+    {
+      "gender": "fem",
+      "style": 12,
+      "id": "platform_boots",
+      "name": "Platform boots",
+      "base": 11080
+    },
+    {
+      "gender": "fem",
+      "style": 13,
+      "id": "trail_runners",
+      "name": "Trail runners",
+      "base": 11120
+    },
+    {
+      "gender": "fem",
+      "style": 14,
+      "id": "ballet_flats",
+      "name": "Ballet flats",
+      "base": 11160
+    },
+    {
+      "gender": "fem",
+      "style": 15,
+      "id": "espadrilles",
+      "name": "Espadrilles",
+      "base": 11200
     }
   ],
   "accessories": [
@@ -1693,157 +1889,217 @@
       "kind": "glasses",
       "style": 1,
       "name": "Round",
-      "base": 10120
+      "base": 11240
     },
     {
       "kind": "glasses",
       "style": 2,
       "name": "Square",
-      "base": 10160
+      "base": 11280
     },
     {
       "kind": "glasses",
       "style": 3,
       "name": "Shades",
-      "base": 10200
+      "base": 11320
     },
     {
       "kind": "glasses",
       "style": 4,
       "name": "Aviator",
-      "base": 10240
+      "base": 11360
     },
     {
       "kind": "glasses",
       "style": 5,
       "name": "Cat-eye",
-      "base": 10280
+      "base": 11400
     },
     {
       "kind": "glasses",
       "style": 6,
       "name": "Half-rim",
-      "base": 10320
+      "base": 11440
     },
     {
       "kind": "glasses",
       "style": 7,
       "name": "Visor",
-      "base": 10360
+      "base": 11480
     },
     {
       "kind": "glasses",
       "style": 8,
       "name": "Monocle",
-      "base": 10400
+      "base": 11520
     },
     {
       "kind": "glasses",
       "style": 9,
       "name": "Snow goggles",
-      "base": 10440
+      "base": 11560
     },
     {
       "kind": "glasses",
       "style": 10,
       "name": "Spooky mask",
-      "base": 10480
+      "base": 11600
     },
     {
       "kind": "glasses",
       "style": 11,
       "name": "Festival shades",
-      "base": 10520
+      "base": 11640
+    },
+    {
+      "kind": "glasses",
+      "style": 12,
+      "name": "Rimless",
+      "base": 11680
+    },
+    {
+      "kind": "glasses",
+      "style": 13,
+      "name": "Heart glasses",
+      "base": 11720
+    },
+    {
+      "kind": "glasses",
+      "style": 14,
+      "name": "Butterfly",
+      "base": 11760
+    },
+    {
+      "kind": "glasses",
+      "style": 15,
+      "name": "Pince-nez",
+      "base": 11800
     },
     {
       "kind": "hat",
       "style": 1,
       "name": "Cap",
-      "base": 10560
+      "base": 11840
     },
     {
       "kind": "hat",
       "style": 2,
       "name": "Beanie",
-      "base": 10600
+      "base": 11880
     },
     {
       "kind": "hat",
       "style": 3,
       "name": "Bucket hat",
-      "base": 10640
+      "base": 11920
     },
     {
       "kind": "hat",
       "style": 4,
       "name": "Beret",
-      "base": 10680
+      "base": 11960
     },
     {
       "kind": "hat",
       "style": 5,
       "name": "Fedora",
-      "base": 10720
+      "base": 12000
     },
     {
       "kind": "hat",
       "style": 6,
       "name": "Sun hat",
-      "base": 10760
+      "base": 12040
     },
     {
       "kind": "hat",
       "style": 7,
       "name": "Cowboy hat",
-      "base": 10800
+      "base": 12080
     },
     {
       "kind": "hat",
       "style": 8,
       "name": "Headphones",
-      "base": 10840
+      "base": 12120
     },
     {
       "kind": "hat",
       "style": 9,
       "name": "Headband",
-      "base": 10880
+      "base": 12160
     },
     {
       "kind": "hat",
       "style": 10,
       "name": "Santa hat",
-      "base": 10920
+      "base": 12200
     },
     {
       "kind": "hat",
       "style": 11,
       "name": "Antler headband",
-      "base": 10960
+      "base": 12240
     },
     {
       "kind": "hat",
       "style": 12,
       "name": "Witch hat",
-      "base": 11000
+      "base": 12280
     },
     {
       "kind": "hat",
       "style": 13,
       "name": "Pumpkin hood",
-      "base": 11040
+      "base": 12320
     },
     {
       "kind": "hat",
       "style": 14,
       "name": "Mandarin cap",
-      "base": 11080
+      "base": 12360
     },
     {
       "kind": "hat",
       "style": 15,
       "name": "Lion hood",
-      "base": 11120
+      "base": 12400
+    },
+    {
+      "kind": "hat",
+      "style": 16,
+      "name": "Top hat",
+      "base": 12440
+    },
+    {
+      "kind": "hat",
+      "style": 17,
+      "name": "Chef toque",
+      "base": 12480
+    },
+    {
+      "kind": "hat",
+      "style": 18,
+      "name": "Sailor cap",
+      "base": 12520
+    },
+    {
+      "kind": "hat",
+      "style": 19,
+      "name": "Ski helmet",
+      "base": 12560
+    },
+    {
+      "kind": "hat",
+      "style": 20,
+      "name": "Flower crown",
+      "base": 12600
+    },
+    {
+      "kind": "hat",
+      "style": 21,
+      "name": "Bunny ears",
+      "base": 12640
     }
   ],
   "basePalette": {
@@ -2273,6 +2529,22 @@
       {
         "id": "embroidered_flats",
         "name": "Embroidered flats"
+      },
+      {
+        "id": "platform_boots",
+        "name": "Platform boots"
+      },
+      {
+        "id": "trail_runners",
+        "name": "Trail runners"
+      },
+      {
+        "id": "ballet_flats",
+        "name": "Ballet flats"
+      },
+      {
+        "id": "espadrilles",
+        "name": "Espadrilles"
       }
     ],
     "glassesStyles": [
@@ -2323,6 +2595,22 @@
       {
         "id": "festival_shades",
         "name": "Festival shades"
+      },
+      {
+        "id": "rimless",
+        "name": "Rimless"
+      },
+      {
+        "id": "heart",
+        "name": "Heart glasses"
+      },
+      {
+        "id": "butterfly",
+        "name": "Butterfly"
+      },
+      {
+        "id": "pince_nez",
+        "name": "Pince-nez"
       }
     ],
     "hatStyles": [
@@ -2389,6 +2677,30 @@
       {
         "id": "lion_hood",
         "name": "Lion hood"
+      },
+      {
+        "id": "top_hat",
+        "name": "Top hat"
+      },
+      {
+        "id": "chef_toque",
+        "name": "Chef toque"
+      },
+      {
+        "id": "sailor_cap",
+        "name": "Sailor cap"
+      },
+      {
+        "id": "ski_helmet",
+        "name": "Ski helmet"
+      },
+      {
+        "id": "flower_crown",
+        "name": "Flower crown"
+      },
+      {
+        "id": "bunny_ears",
+        "name": "Bunny ears"
       }
     ],
     "groups": {
@@ -4282,6 +4594,30 @@
         "genders": [
           "fem"
         ]
+      },
+      {
+        "id": "rain_slicker",
+        "name": "Rain slicker"
+      },
+      {
+        "id": "hawaiian_shirt",
+        "name": "Hawaiian shirt"
+      },
+      {
+        "id": "rugby_jersey",
+        "name": "Rugby jersey"
+      },
+      {
+        "id": "denim_jacket",
+        "name": "Denim jacket"
+      },
+      {
+        "id": "quilted_parka",
+        "name": "Quilted parka"
+      },
+      {
+        "id": "cropped_cardigan",
+        "name": "Cropped cardigan"
       }
     ],
     "bottomStyles": [
@@ -4348,8 +4684,24 @@
       {
         "id": "costume_skirt",
         "name": "Costume skirt"
+      },
+      {
+        "id": "board_shorts",
+        "name": "Board shorts"
+      },
+      {
+        "id": "tulle_skirt",
+        "name": "Tulle skirt"
+      },
+      {
+        "id": "hakama",
+        "name": "Hakama"
+      },
+      {
+        "id": "palazzo_pants",
+        "name": "Palazzo pants"
       }
     ]
   },
-  "frameCount": 11160
+  "frameCount": 12680
 }

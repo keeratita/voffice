@@ -15,6 +15,10 @@ import {
   type PotGlaze,
 } from "./decorModels";
 import {
+  resolveExpandedGroundVolume,
+  resolveExpandedTabletopVolume,
+} from "./podDecorExpandedModels";
+import {
   ACCENT_RAMPS,
   buildArmchair,
   buildChair,
@@ -789,12 +793,12 @@ export function resolvePodExtraGroundVolume(
       );
     }
   }
-  return null;
+  return resolveExpandedGroundVolume(object);
 }
 
 export function resolvePodExtraTabletopVolume(object: string): BuiltVolume | null {
   if (object in DESK_BUILDERS) {
     return cached(tabletopCache, object, DESK_BUILDERS[object]!);
   }
-  return null;
+  return resolveExpandedTabletopVolume(object);
 }

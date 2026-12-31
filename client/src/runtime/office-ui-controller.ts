@@ -71,7 +71,8 @@ import {
 import { prepareChatImage, uploadChatAttachment } from "../chat-images";
 import { LIMITS, type AttachmentWire } from "../wire";
 import { encodeCharacterStyle, type CharacterLook } from "../map/character/catalog";
-import { CharacterCompositor, type CharacterAtlas } from "../map/stack/characterCompositor";
+import type { CharacterPack } from "../map/character/characterPack";
+import { CharacterCompositor } from "../map/stack/characterCompositor";
 
 import { ChatChannel, type ChatAckInput } from "./chat-channel";
 import { OfficeSpeechBubbles } from "./office-speech-bubbles";
@@ -105,8 +106,8 @@ export interface OfficeUiControllerOptions {
    * wall-less open areas; coffee is open floor). Metadata-only legacy fixtures
    * fall back to room regions merged with any panel labels. */
   regions?: Region[];
-  /** Boot-critical baked Character atlas (customizer preview compositor). */
-  characterAtlas?: CharacterAtlas;
+  /** Boot-critical baked Character pack (customizer preview compositor). */
+  characterPack?: CharacterPack;
   onSignOut(): void;
 }
 
@@ -147,8 +148,8 @@ export class OfficeUiController {
     this.rooms = opts.rooms;
     this.regions = activeRegions(opts.rooms, opts.regions ?? []);
     this.onSignOut = opts.onSignOut;
-    this.characterCompositor = opts.characterAtlas
-      ? new CharacterCompositor(opts.characterAtlas)
+    this.characterCompositor = opts.characterPack
+      ? new CharacterCompositor(opts.characterPack)
       : null;
     const controller = this;
     this.chatChannel = new ChatChannel({
@@ -160,9 +161,12 @@ export class OfficeUiController {
       regionAt: (x, y) => this.regionAt(x, y),
       alertChat: (kind, note) => this.alertChat(kind, note),
       onMapBubble: (note) => {
-        const senderId = note.me ? this.state.meId : note.username
-          ? [...this.state.participants.values()].find((p) => p.username === note.username)?.id ?? null
-          : this.state.participantByName(note.who)?.id ?? null;
+        const senderId = note.me
+          ? this.state.meId
+          : note.username
+            ? ([...this.state.participants.values()].find((p) => p.username === note.username)
+                ?.id ?? null)
+            : (this.state.participantByName(note.who)?.id ?? null);
         if (!senderId) return;
         this.speechBubbles.show(
           senderId,
@@ -227,11 +231,9 @@ export class OfficeUiController {
       setGhostOverlay: (ghost) => controller.scene.setPodDecorGhost(ghost),
     });
     this.scene.setPodDecorInput?.({
-      onPointerDown: (wx, wy, cx, cy) =>
-        this.podDecorController.handlePointerDown(wx, wy, cx, cy),
+      onPointerDown: (wx, wy, cx, cy) => this.podDecorController.handlePointerDown(wx, wy, cx, cy),
       onMove: (wx, wy, cx, cy) => this.podDecorController.handlePointerMove(wx, wy, cx, cy),
-      onPointerUp: (wx, wy, cx, cy) =>
-        this.podDecorController.handlePointerUp(wx, wy, cx, cy),
+      onPointerUp: (wx, wy, cx, cy) => this.podDecorController.handlePointerUp(wx, wy, cx, cy),
       onPointerCancel: () => this.podDecorController.handlePointerCancel(),
       onClick: (wx, wy) => this.podDecorController.handleWorldClick(wx, wy),
       onWorldImagesUpdated: () => this.podDecorController.onWorldImagesUpdated(),
@@ -338,11 +340,15 @@ export class OfficeUiController {
       lock: (region, locked) => this.podController.setPodLock(region, locked),
       decorate: (region) => this.podDecorController.open(region),
       knock: (region) => this.podController.knockPod(region),
-      respondKnock: (region, username, admit) => this.podController.decideKnock(region, username, admit),
+      respondKnock: (region, username, admit) =>
+        this.podController.decideKnock(region, username, admit),
       keeperUnlock: (region) => {
         if (typeof this.conn.sendPodLock !== "function") return;
         this.conn.sendPodLock(region, false);
-        this.toast(POD_MESSAGES.keeperUnlocked(this.podController.podLabel(region)), this.state.meHue);
+        this.toast(
+          POD_MESSAGES.keeperUnlocked(this.podController.podLabel(region)),
+          this.state.meHue
+        );
       },
       reconnect: () => this.conn.connect(),
     });
@@ -786,7 +792,10 @@ export class OfficeUiController {
       }
     } else if (err.code === "unknown_target" && err.message === "not banned") {
       this.toast(OFFICE_ERRORS.accountNotBanned, PALETTE.brass);
-    } else if (err.code === "unknown_target" && err.message === CHAT_ERROR_REASONS.messageNotFound) {
+    } else if (
+      err.code === "unknown_target" &&
+      err.message === CHAT_ERROR_REASONS.messageNotFound
+    ) {
       this.toast(CHAT_ERRORS.noteNotFound, PALETTE.brass);
     } else if (err.code === "unknown_target") {
       this.toast(OFFICE_ERRORS.personSteppedOutRetry, PALETTE.brass);
@@ -867,8 +876,7 @@ export class OfficeUiController {
     } else if (
       err.code === "pod_decor_invalid" ||
       err.code === "pod_decor_conflict" ||
-      err.code === "pod_decor_occupied" ||
-      err.code === "pod_decor_blocked_path"
+      err.code === "pod_decor_occupied"
     ) {
       this.podDecorController.onServerError(err.code, err.message);
     } else if (err.code === "rate_limited" && err.message === "pod-decor") {
@@ -920,7 +928,13 @@ export class OfficeUiController {
   }
 
   /** Incoming knock notification from an outsider to the pod owner. */
-  onPodKnock(knock: { region: string; from: string; username: string; name: string; hue: string }): void {
+  onPodKnock(knock: {
+    region: string;
+    from: string;
+    username: string;
+    name: string;
+    hue: string;
+  }): void {
     this.podController.onPodKnock(knock);
   }
 
@@ -1008,7 +1022,7 @@ export class OfficeUiController {
     chatBridge.setConnection(status);
     if (status.phase !== "live") {
       this.chatChannel.resetHistory();
-    this.speechBubbles.clear();
+      this.speechBubbles.clear();
     } else if (chatBridge.ledgerOpen()) {
       this.chatChannel.refresh();
     }
@@ -1568,7 +1582,10 @@ export class OfficeUiController {
     } else {
       statusBridge.setAuthoredLock(false, false, POD_MESSAGES.lockPod, null);
       statusBridge.setDecorate(false, null);
-      if (this.podDecorController.currentRegion() && this.podDecorController.currentRegion() !== here?.id) {
+      if (
+        this.podDecorController.currentRegion() &&
+        this.podDecorController.currentRegion() !== here?.id
+      ) {
         this.podDecorController.close();
       }
     }

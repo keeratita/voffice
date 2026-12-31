@@ -6,11 +6,11 @@ import type { LayoutFixtures, SeatFixture, WorldBakedImages } from "../map/stack
 import type { CharacterLook } from "../map/character/catalog";
 import type { CharacterController } from "../map/stack/characterController";
 import type {
-  CharacterAtlas,
   CharacterDir,
   CharacterPoseInput,
   MutableCharacterRenderSpec,
 } from "../map/stack/characterCompositor";
+import type { CharacterPack } from "../map/character/characterPack";
 import type { ClientState } from "../state";
 import { OFFICE_PROP_NAMES } from "./officeMessages";
 
@@ -27,12 +27,14 @@ export type WireFacing = "right" | "left";
 export interface OfficeWorldAssets {
   fixtures: LayoutFixtures;
   worldImages: WorldBakedImages;
-  characterAtlas: CharacterAtlas;
+  characterPack: CharacterPack;
 }
 
 export interface OfficeHooks {
   state: ClientState;
   onMove(x: number, y: number, dir: WireFacing, run: boolean): void;
+  /** Fallback warp to the destination when auto-walk/run cannot reach it. */
+  onWarp?(x: number, y: number, dir: WireFacing): void;
   onSettled(x: number, y: number): void;
   toast(text: string, hue: string): void;
   onRunHomeStart(): void;
@@ -103,9 +105,12 @@ export interface CharacterView {
   dirtyWhileCulled: boolean;
 }
 
-export const ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/></svg>';
-export const ICON_MIC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M3 3 21 21"/></svg>';
-export const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="4" y="6" width="16" height="11" rx="1"/><path d="M12 2.5 9.2 5.7h5.6z"/></svg>';
+export const ICON_MIC =
+  '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/></svg>';
+export const ICON_MIC_OFF =
+  '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M3 3 21 21"/></svg>';
+export const ICON_SHARE =
+  '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="4" y="6" width="16" height="11" rx="1"/><path d="M12 2.5 9.2 5.7h5.6z"/></svg>';
 
 export const PROP_NAMES: Record<string, string> = OFFICE_PROP_NAMES;
 
@@ -118,4 +123,3 @@ export function hexFromToken(token: Parameters<typeof packToken>[0]): number {
 export function characterPickId(isLocal: boolean, id: string): string {
   return isLocal ? "character" : id;
 }
-

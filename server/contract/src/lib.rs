@@ -724,6 +724,14 @@ pub struct PodDecorDoc {
         skip_serializing_if = "Option::is_none"
     )]
     pub base_desk_pos: Option<PodPointWire>,
+    /// Additive cardinal facing override for the pod's default desk. Omitted
+    /// when unset so legacy persisted docs stay byte-compatible.
+    #[serde(
+        default,
+        rename = "baseDeskFacing",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base_desk_facing: Option<String>,
     #[serde(
         default,
         rename = "hiddenBaseProps",
@@ -750,6 +758,7 @@ impl Default for PodDecorDoc {
             hide_base_plant: false,
             hide_base_chair: false,
             base_desk_pos: None,
+            base_desk_facing: None,
             hidden_base_props: Vec::new(),
             wall: Vec::new(),
             tabletop: Vec::new(),
@@ -819,6 +828,11 @@ pub struct MovePayload {
     /// stand/seat anchor, then re-broadcasts it on presence.
     #[serde(default)]
     pub seat: String,
+    /// Additive auto-travel fallback flag: explicit relocation to `x`/`y`
+    /// when auto-walk cannot reach its target (blocked doorway or >10s route).
+    /// Destination bounds/collision/locked-pod gates still apply server-side.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub warp: bool,
 }
 
 /// Borrowed zero-DOM representation of a validated `move` frame payload.
@@ -829,6 +843,7 @@ pub struct MoveFast<'a> {
     pub dir: std::borrow::Cow<'a, str>,
     pub run: bool,
     pub seat: std::borrow::Cow<'a, str>,
+    pub warp: bool,
 }
 
 /// Parsed inbound client frame with a zero-DOM fast path for `move`.
@@ -856,6 +871,8 @@ struct WireMoveFrame<'a> {
     run: bool,
     #[serde(default, borrow)]
     seat: std::borrow::Cow<'a, str>,
+    #[serde(default)]
+    warp: bool,
 }
 
 fn try_decode_move_fast(raw: &[u8]) -> Option<MoveFast<'_>> {
@@ -869,6 +886,7 @@ fn try_decode_move_fast(raw: &[u8]) -> Option<MoveFast<'_>> {
         dir: wm.dir,
         run: wm.run,
         seat: wm.seat,
+        warp: wm.warp,
     })
 }
 
@@ -1829,7 +1847,6 @@ pub enum WireErrorCode {
     PodDecorInvalid,
     PodDecorConflict,
     PodDecorOccupied,
-    PodDecorBlockedPath,
     PresenterLimit,
     PresenterTaken,
     ReactionLimit,
@@ -1917,7 +1934,6 @@ impl WireErrorCode {
         Self::PodDecorInvalid,
         Self::PodDecorConflict,
         Self::PodDecorOccupied,
-        Self::PodDecorBlockedPath,
         Self::PresenterLimit,
         Self::PresenterTaken,
         Self::ReactionLimit,
@@ -2005,7 +2021,6 @@ impl WireErrorCode {
             Self::PodDecorInvalid => "pod_decor_invalid",
             Self::PodDecorConflict => "pod_decor_conflict",
             Self::PodDecorOccupied => "pod_decor_occupied",
-            Self::PodDecorBlockedPath => "pod_decor_blocked_path",
             Self::PresenterLimit => "presenter_limit",
             Self::PresenterTaken => "presenter_taken",
             Self::ReactionLimit => "reaction_limit",
@@ -2585,6 +2600,7 @@ pub fn golden_fixtures() -> WireFixture {
                 dir: "right".into(),
                 run: false,
                 seat: String::new(),
+                warp: false,
             },
         ),
         sample(
@@ -2595,6 +2611,7 @@ pub fn golden_fixtures() -> WireFixture {
                 dir: "right".into(),
                 run: false,
                 seat: "large1_chair_n1-seat".into(),
+                warp: false,
             },
         ),
         sample(
@@ -3289,6 +3306,7 @@ pub fn golden_fixtures() -> WireFixture {
                     hide_base_plant: false,
                     hide_base_chair: false,
                     base_desk_pos: None,
+                    base_desk_facing: None,
                     hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),
@@ -3413,6 +3431,7 @@ pub fn golden_fixtures() -> WireFixture {
                     hide_base_plant: false,
                     hide_base_chair: false,
                     base_desk_pos: None,
+                    base_desk_facing: None,
                     hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),

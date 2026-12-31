@@ -84,7 +84,12 @@ class Boot {
   }
 
   /** Fetch a published immutable map revision and swap it in place. */
-  private queueMapUpdate(info: { mapId: string; mapRev: number; mapRef: string; fixturesRef: string }): void {
+  private queueMapUpdate(info: {
+    mapId: string;
+    mapRev: number;
+    mapRef: string;
+    fixturesRef: string;
+  }): void {
     this.mapUpdateChain = this.mapUpdateChain
       .then(async () => {
         if (info.mapId === this.loadedMapId && info.mapRev === this.loadedMapRev) return;
@@ -104,8 +109,7 @@ class Boot {
         });
         this.hud.applyMapPackage(doc.rooms, doc.regions ?? []);
         const debug = (window as unknown as Record<string, unknown>)["__voffice"] as
-          | { fixtures?: LayoutFixtures; doc?: MapDoc }
-          | undefined;
+          { fixtures?: LayoutFixtures; doc?: MapDoc } | undefined;
         if (debug) {
           debug.fixtures = fixtures;
           debug.doc = doc;
@@ -125,7 +129,7 @@ class Boot {
     bootLoadingBridge.startAssets();
     const bootT0 = performance.now();
     // Critical set: shared layout geometry/fixtures, boot world tiles, base
-    // Character atlas. Any stage failure/stall → clean full-screen fallback.
+    // Character pack. Any stage failure/stall → clean full-screen fallback.
     const loaders = memoizedCriticalLoaders(browserCriticalLoaders());
     let bundle;
     try {
@@ -189,6 +193,10 @@ class Boot {
         dismissOnboardingHint();
         this.conn.sendMove(x, y, dir, run);
       },
+      onWarp: (x, y, dir) => {
+        dismissOnboardingHint();
+        this.conn.sendWarp(x, y, dir);
+      },
       onSeat: (seatId, x, y, dir, run) => this.conn.sendMove(x, y, dir, run, true, seatId ?? ""),
       onSettled: (x, y) => {
         // a settled movement (key release / click stop / sit) re-evaluates the
@@ -215,7 +223,7 @@ class Boot {
     await this.scene.initWorld(JSON.stringify(bundle.doc), {
       fixtures: bundle.fixtures,
       worldImages: bundle.worldImages,
-      characterAtlas: bundle.characterAtlas,
+      characterPack: bundle.characterPack,
     });
 
     this.conn = new Connection(this.state, {
@@ -302,7 +310,7 @@ class Boot {
       media: this.media,
       rooms: bundle.doc.rooms,
       regions: bundle.doc.regions ?? [],
-      characterAtlas: bundle.characterAtlas,
+      characterPack: bundle.characterPack,
       onSignOut: () => {
         this.media.closeAll();
       },

@@ -18,8 +18,6 @@ export interface PodDecorGhostState {
   previewRect: Wall | null;
   previewValid: boolean;
   previewReason: string;
-  relevantDoorKeepOuts: Wall[];
-  relevantNorthGaps: Wall[];
   selectedRect: Wall | null;
 }
 

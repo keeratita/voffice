@@ -47,7 +47,12 @@ import { createStackScene, type StackScene } from "../map/stack/scene";
 import { facingYaw } from "../map/stack/seats";
 import { STACK_SQUASH } from "../map/stack/volumes";
 import type { BuiltVolume } from "../map/stack/vendor/ply2d";
-import { extractPodBaseProps, orientedFootprint } from "../podDecor";
+import {
+  baseDeskFacing,
+  baseTabletopCenterLocal,
+  extractPodBaseProps,
+  orientedFootprint,
+} from "../podDecor";
 import type { PodDecorDoc } from "../wire";
 
 export const POD_EMPTY_Z = -1e9;
@@ -250,22 +255,20 @@ export function patchPodDecorRect(
     supportHeights.set(id, { x: lx, y: ly, h: vol.h, yaw });
   };
 
-  let deskDx = 0;
-  let deskDy = 0;
   if (base.desk) {
     const lp = toLocalRoomProp(base.desk, room);
     const dx = decor?.baseDeskPos ? decor.baseDeskPos.x - lp.x : 0;
     const dy = decor?.baseDeskPos ? decor.baseDeskPos.y - lp.y : 0;
-    deskDx = dx;
-    deskDy = dy;
+    const facing = baseDeskFacing(base, decor);
+    const deskFootprint = orientedFootprint(lp.object, facing);
     placeGround(
       lp.id,
       lp.object,
       lp.x + dx,
       lp.y + dy,
-      lp.w,
-      lp.h,
-      lp.facing,
+      deskFootprint.w,
+      deskFootprint.h,
+      facing,
       lp.solid,
       lp.variant,
       lp.accent
@@ -370,12 +373,13 @@ export function patchPodDecorRect(
   if (deskSup) {
     for (const tp of base.tabletop) {
       if (hiddenBase.has(tp.id)) continue;
-      const lp = toLocalRoomProp(tp, room);
-      const vol = resolveTabletopVolume(lp.object, lp.variant, target.fixtures, lp.id, regionId);
+      const center = baseTabletopCenterLocal(room, base, decor, tp);
+      if (!center) continue;
+      const vol = resolveTabletopVolume(tp.object, tp.variant, target.fixtures, tp.id, regionId);
       if (!vol) continue;
-      localScene.place(lp.id, vol, lp.x + deskDx, lp.y + deskDy, {
+      localScene.place(tp.id, vol, center.x, center.y, {
         z: tabletopZ(deskSup.h),
-        yaw: lp.yaw,
+        yaw: deskSup.yaw,
         radius: 8,
         liftBottomOutline: true,
       });

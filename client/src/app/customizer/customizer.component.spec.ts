@@ -174,7 +174,7 @@ describe("CustomizerComponent (Angular catalog customizer)", () => {
       }) as unknown as MediaQueryList) as typeof window.matchMedia;
   }
 
-  it("renders all 10 tab panels, 163 catalog option cards with canvases and the 4-direction preview", async () => {
+  it("renders all 10 tab panels, 187 catalog option cards with canvases and the 4-direction preview", async () => {
     const modal = root().querySelector("#customizerModal") as HTMLElement;
     expect(modal.classList.contains("is-hidden")).toBe(true);
     expect(modal.getAttribute("role")).toBe("dialog");
@@ -210,7 +210,7 @@ describe("CustomizerComponent (Angular catalog customizer)", () => {
       ZERO
     );
     expect(options.length).toBe(expectedTotal);
-    expect(options.length).toBe(163);
+    expect(options.length).toBe(187);
     expect(
       options.every((b) => b.classList.contains("opt-btn") && b.classList.contains("opt-card"))
     ).toBe(true);

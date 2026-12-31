@@ -256,16 +256,12 @@ function surfaceThumb(
   return thumbs.voxel(kind, object, variant, accent, facing);
 }
 
-export function buildAllCatalogCards(
-  thumbs: PodDecorThumbProvider | null,
-  hasNorthDoor: boolean
-): CatalogCard[] {
+export function buildAllCatalogCards(thumbs: PodDecorThumbProvider | null): CatalogCard[] {
   const cards: CatalogCard[] = [];
   const entries = Object.entries(POD_DECOR_CATALOG.objects);
 
-  // Hide wall whiteboards in pods with a north doorway that splits the wall band.
   const wallEntries = entries
-    .filter(([id, entry]) => entry.category === "wall" && !(id === "whiteboard" && hasNorthDoor))
+    .filter(([, entry]) => entry.category === "wall")
     .sort(([aId, a], [bId, b]) => {
       const ai = WALL_ORDER.indexOf(aId);
       const bi = WALL_ORDER.indexOf(bId);
@@ -532,20 +528,20 @@ export function buildSelectedInspector(
 
     case "baseDesk": {
       if (!base?.desk) return null;
+      const facing = (doc.baseDeskFacing ?? base.desk.facing ?? "south") as PodDecorFacing;
       const moved = !!doc.baseDeskPos;
+      const rotated = !!doc.baseDeskFacing && doc.baseDeskFacing !== (base.desk.facing ?? "south");
+      const customized = moved || rotated;
       return makeInspector({
         title: base.desk.label,
-        status: moved ? "Custom" : "Default",
+        status: customized ? "Custom" : "Default",
         surfaceLabel: POD_DECOR_LABELS.surfaces.podDesk,
         thumb:
-          thumbs?.voxel(
-            "ground",
-            base.desk.object,
-            base.desk.variant,
-            base.desk.accent,
-            base.desk.facing ?? "south"
-          ) ?? null,
-        secondaryAction: moved ? "restore" : null,
+          thumbs?.voxel("ground", base.desk.object, base.desk.variant, base.desk.accent, facing) ??
+          null,
+        canRotate: true,
+        facingLabel: formatVariantLabel(facing),
+        secondaryAction: customized ? "restore" : null,
         secondaryLabel: POD_DECOR_LABELS.actions.resetPosition,
       });
     }
@@ -904,22 +900,27 @@ export function buildPodInventory(
 
   // Base desk, base chair & base plant
   if (base?.desk) {
+    const facing = (doc?.baseDeskFacing ?? base.desk.facing ?? "south") as PodDecorFacing;
     const moved = !!doc?.baseDeskPos;
+    const rotated = !!doc?.baseDeskFacing && doc.baseDeskFacing !== (base.desk.facing ?? "south");
+    const detail =
+      moved && rotated
+        ? `${POD_DECOR_LABELS.surfaces.moved} · ${POD_DECOR_LABELS.surfaces.rotated}`
+        : moved
+          ? POD_DECOR_LABELS.surfaces.moved
+          : rotated
+            ? POD_DECOR_LABELS.surfaces.rotated
+            : POD_DECOR_LABELS.surfaces.roomDefault;
     floorRows.push({
       key: `baseDesk:${base.desk.id}`,
       selection: { kind: "baseDesk", id: base.desk.id },
       label: base.desk.label,
-      detail: moved ? POD_DECOR_LABELS.surfaces.moved : POD_DECOR_LABELS.surfaces.roomDefault,
-      status: moved ? "Custom" : "Default",
+      detail,
+      status: moved || rotated ? "Custom" : "Default",
       surface: "floor",
       thumb:
-        thumbs?.voxel(
-          "ground",
-          base.desk.object,
-          base.desk.variant,
-          base.desk.accent,
-          base.desk.facing ?? "south"
-        ) ?? null,
+        thumbs?.voxel("ground", base.desk.object, base.desk.variant, base.desk.accent, facing) ??
+        null,
     });
   }
   if (base?.chair) {

@@ -4,7 +4,12 @@
 import { PROP_CATALOG } from "../contracts/prop-catalog.generated";
 import type { PodDecorSelection } from "../app/pod-decor/pod-decor-bridge";
 import type { Room, Wall } from "../map/types";
-import { baseDeskPosLocal, type PodBaseProps } from "../podDecor";
+import {
+  baseDeskFacing,
+  baseDeskPosLocal,
+  baseTabletopOffset,
+  type PodBaseProps,
+} from "../podDecor";
 import type { PodDecorDoc } from "../wire";
 
 export interface PodDecorHitTestContext {
@@ -41,10 +46,10 @@ export function hitTestPodDecorItem(ctx: PodDecorHitTestContext): PodDecorSelect
   const wy = room.y + ly;
   const hitRect = (r: Wall, pad = 2) =>
     wx >= r.x - pad && wx <= r.x + r.w + pad && wy >= r.y - pad && wy <= r.y + r.h + pad;
-  const exactHit = (r: Wall) =>
-    wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h;
+  const exactHit = (r: Wall) => wx >= r.x && wx <= r.x + r.w && wy >= r.y && wy <= r.y + r.h;
 
-  const tabletopCandidates: Array<{ sel: PodDecorSelection; r: Wall; dist: number; y: number }> = [];
+  const tabletopCandidates: Array<{ sel: PodDecorSelection; r: Wall; dist: number; y: number }> =
+    [];
   for (let i = (doc.tabletop?.length ?? 0) - 1; i >= 0; i--) {
     const item = doc.tabletop![i]!;
     const sup = ctx.supportCenter(base, item.support);
@@ -67,17 +72,16 @@ export function hitTestPodDecorItem(ctx: PodDecorHitTestContext): PodDecorSelect
       });
     }
   }
-  // Track moved base desks so default tabletop props hit-test at their shifted positions.
+  // Track moved/rotated base desks so default tabletop props hit-test at their shifted positions.
   const deskPos = baseDeskPosLocal(room, base, doc);
-  const deskDx = base.desk && deskPos ? deskPos.x - (base.desk.x - room.x) : 0;
-  const deskDy = base.desk && deskPos ? deskPos.y - (base.desk.y - room.y) : 0;
-  if (base.desk) {
+  if (base.desk && deskPos) {
     const deskH = ctx.supportHeight(base, base.desk.id);
     for (let i = base.tabletop.length - 1; i >= 0; i--) {
       const tp = base.tabletop[i]!;
       if (hiddenBase.has(tp.id)) continue;
-      const sx = tp.x - room.x + deskDx;
-      const sy = tp.y - room.y + deskDy;
+      const off = baseTabletopOffset(base, doc, tp);
+      const sx = deskPos.x + off.x;
+      const sy = deskPos.y + off.y;
       const r = ctx.visualRectTabletop(tp.object, tp.variant, tp.id, sx, sy, deskH);
       if (hitRect(r, 3)) {
         tabletopCandidates.push({
@@ -143,7 +147,7 @@ export function hitTestPodDecorItem(ctx: PodDecorHitTestContext): PodDecorSelect
       base.desk.variant,
       base.desk.accent,
       base.desk.id,
-      base.desk.facing,
+      baseDeskFacing(base, doc),
       deskPos.x,
       deskPos.y
     );

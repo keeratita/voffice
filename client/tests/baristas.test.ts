@@ -12,10 +12,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import {
-  CHARACTER_META,
-  validateCharacterLook,
-} from "../src/map/character/catalog";
+import { validateCharacterLook } from "../src/map/character/catalog";
 import {
   BARISTA_FRAME,
   BARISTA_GREET_FRAME_COUNT,
@@ -37,7 +34,7 @@ import {
 import { CharacterCompositor } from "../src/map/stack/characterCompositor";
 import type { MapDoc } from "../src/map/types";
 import { loadBakedWorldImagesForTest } from "./helpers/bakedWorld";
-import { loadCharacterAtlasForTest } from "./helpers/characterAtlas";
+import { loadCharacterPackForTest } from "./helpers/characterPack";
 
 const ROOT = resolve(__dirname, "..", "..");
 const DOC = JSON.parse(readFileSync(resolve(ROOT, "maps/office.json"), "utf8")) as MapDoc;
@@ -45,8 +42,8 @@ const FIXTURES = JSON.parse(
   readFileSync(resolve(ROOT, "maps/layout-fixtures.json"), "utf8")
 ) as LayoutFixtures;
 const IMAGES = loadBakedWorldImagesForTest();
-const ATLAS = loadCharacterAtlasForTest();
-const COMP = new CharacterCompositor(ATLAS);
+const PACK = loadCharacterPackForTest();
+const COMP = new CharacterCompositor(PACK);
 
 function sig(buf: PixelBuffer): string {
   return createHash("sha256")
@@ -72,7 +69,7 @@ function visiblePixelsAgainstMap(
       seated: null,
       glideT: null,
     },
-    CHARACTER_META,
+    PACK,
     camDepth,
     DOC.size.h
   );
@@ -84,7 +81,7 @@ function visiblePixelsAgainstMap(
   let lowerOccluded = 0;
   for (let r = 0; r < frame.height; r++) {
     const my = imgTop + r;
-    const baseRow = Math.max(0, Math.min(CHARACTER_META.frameH - 1, r - BARISTA_FRAME.padTop));
+    const baseRow = Math.max(0, Math.min(PACK.frameHeight - 1, r - BARISTA_FRAME.padTop));
     const d = spec.depthAt(baseRow);
     for (let c = 0; c < frame.width; c++) {
       const raw = frame.data[r * frame.width + c]! >>> 0;

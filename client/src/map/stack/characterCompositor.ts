@@ -11,33 +11,16 @@
 
 import {
   CHARACTER_COMPOSED_FRAME_COUNT,
-  CHARACTER_FRAME_HEIGHT,
-  CHARACTER_FRAME_WIDTH,
-  CHARACTER_LOCAL_FRAME_COUNT,
-  CHARACTER_META,
-  accessoryLayerBase,
-  bottomLayerBase,
+  CHARACTER_FRAMES,
   characterLookKey,
-  headLayerBase,
   localFrameIndex,
-  paletteByGroup,
   sanitizeCharacterLook,
   seatedLocalFrameIndex,
-  shoeLayerBase,
   structuralLayerOrder,
-  topLayerBase,
-  type CharacterCatalog,
   type CharacterLook,
-  type CharacterPaletteGroup,
-  type CharacterSheetMeta,
 } from "../character/catalog";
-import { packColor, type Rgb } from "./palette";
-import {
-  assertIntegerScale,
-  createPixelBuffer,
-  toRgbaBytes,
-  type PixelBuffer,
-} from "./raster";
+import type { CharacterPack } from "../character/characterPack";
+import { assertIntegerScale, toRgbaBytes, type PixelBuffer } from "./raster";
 import { STACK_SQUASH } from "./volumes";
 import type { SeatFixture } from "./layoutFixtures";
 import type { Stage } from "./vendor/ply2d";
@@ -79,135 +62,6 @@ export function seatDepthBiasFor(
 export type CharacterDir = "S" | "N" | "E" | "W";
 export type CharacterDrawDir = "E" | "W";
 
-export interface CharacterAtlas {
-  readonly meta: CharacterSheetMeta;
-  readonly width: number;
-  readonly height: number;
-  readonly frameW: number;
-  readonly frameH: number;
-  readonly cols: number;
-  /** Decode one local-frame cell (columns/rows of 32×46 cells) lazily. */
-  getCell(frameIndex: number): PixelBuffer;
-}
-
-/**
- * Wrap a decoded baked character sheet (`character_sheet.png`) + its baked
- * metadata into the compositor's cell source. Cells are extracted lazily and
- * cached; validating the sheet dimensions here keeps baked/runtime drift loud.
- */
-export function createCharacterAtlas(
-  meta: CharacterSheetMeta,
-  sheet: PixelBuffer
-): CharacterAtlas {
-  if (sheet.width !== meta.width || sheet.height !== meta.height) {
-    throw new RangeError(
-      MAP_CHARACTER_ERRORS.sheetSizeMismatch(sheet.width, sheet.height, meta.width, meta.height)
-    );
-  }
-  if (meta.frameW !== CHARACTER_FRAME_WIDTH || meta.frameH !== CHARACTER_FRAME_HEIGHT) {
-    throw new RangeError(
-      MAP_CHARACTER_ERRORS.cellSizeMismatch(
-        meta.frameW,
-        meta.frameH,
-        CHARACTER_FRAME_WIDTH,
-        CHARACTER_FRAME_HEIGHT
-      )
-    );
-  }
-  if (meta.frameCount < CHARACTER_LOCAL_FRAME_COUNT * 50) {
-    throw new RangeError(MAP_CHARACTER_ERRORS.tooFewFrames(meta.frameCount));
-  }
-  const packedCount = meta.packedFrameCount ?? meta.frameCount;
-  const cells = new Map<number, PixelBuffer>();
-  const getCell = (frameIndex: number): PixelBuffer => {
-    if (!Number.isInteger(frameIndex) || frameIndex < 0 || frameIndex >= meta.frameCount) {
-      throw new RangeError(MAP_CHARACTER_ERRORS.frameIndexOutOfRange(frameIndex));
-    }
-    const packedIndex = meta.frameMap ? meta.frameMap[frameIndex] : frameIndex;
-    if (!Number.isInteger(packedIndex) || packedIndex < 0 || packedIndex >= packedCount) {
-      throw new RangeError(MAP_CHARACTER_ERRORS.packedFrameIndexOutOfRange(packedIndex));
-    }
-    const hit = cells.get(packedIndex);
-    if (hit) return hit;
-    const sx = (packedIndex % meta.cols) * meta.frameW;
-    const sy = Math.floor(packedIndex / meta.cols) * meta.frameH;
-    const cell = createPixelBuffer(meta.frameW, meta.frameH, 0);
-    const w = meta.frameW;
-    const h = meta.frameH;
-    for (let y = 0; y < h; y++) {
-      const srcRow = (sy + y) * sheet.width + sx;
-      const dstRow = y * w;
-      for (let x = 0; x < w; x++) {
-        cell.data[dstRow + x] = sheet.data[srcRow + x];
-      }
-    }
-    cells.set(packedIndex, cell);
-    return cell;
-  };
-  return {
-    meta,
-    width: meta.width,
-    height: meta.height,
-    frameW: meta.frameW,
-    frameH: meta.frameH,
-    cols: meta.cols,
-    getCell,
-  };
-}
-
-/** Packed base-palette colour table from baked metadata. */
-function basePaletteColors(meta: CharacterSheetMeta): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const [token, rgb] of Object.entries(meta.basePalette)) {
-    out.set(token, packColor(rgb as Rgb));
-  }
-  return out;
-}
-
-/**
- * Runtime palette lookup: maps each base-palette packed pixel colour of a
- * palette group to the chosen palette ramp's packed colour. Only tokens that
- * have a group key are remapped; special colours (ink outline, etc.) stay as
- * authored in the base palette.
- */
-export function recolorMapFor(
-  look: CharacterLook,
-  meta: CharacterSheetMeta = CHARACTER_META
-): Map<number, number> {
-  const catalog: CharacterCatalog = meta.customization;
-  const base = basePaletteColors(meta);
-  const map = new Map<number, number>();
-  for (const groupName of Object.keys(catalog.groups) as CharacterPaletteGroup[]) {
-    const group = catalog.groups[groupName];
-    if (!group) continue;
-    const palette = paletteByGroup(groupName, look[groupName], catalog);
-    if (!palette) {
-      throw new Error(MAP_CHARACTER_ERRORS.unknownGroupPalette(groupName, look[groupName]));
-    }
-    // Group keys map index-for-index onto each palette ramp (ordering authored in sheet metadata).
-    if (group.keys.length !== palette.ramp.length) {
-      throw new Error(
-        MAP_CHARACTER_ERRORS.paletteRampMismatch(
-          groupName,
-          palette.id,
-          palette.ramp.length,
-          group.keys.length
-        )
-      );
-    }
-    group.keys.forEach((key, i) => {
-      const src = base.get(key);
-      const ramp = palette.ramp[i];
-      if (src === undefined) {
-        throw new Error(MAP_CHARACTER_ERRORS.paletteKeyMissing(groupName, key));
-      }
-      if (!ramp) throw new Error(MAP_CHARACTER_ERRORS.paletteRampMissing(groupName, palette.id, i));
-      map.set(src, packColor(ramp as unknown as Rgb));
-    });
-  }
-  return map;
-}
-
 let scratchPreviewCanvas: HTMLCanvasElement | null = null;
 
 interface CachedLook {
@@ -226,37 +80,30 @@ export interface CharacterCacheStats {
 
 /**
  * Look-keyed frame cache. `getFrame(look, localFrame)` sanitizes the look,
- * derives its canonical key (`c2…`; legacy `c1…` still decodes) and caches composed frames per look;
- * changing any look field selects a different cache entry and recomputes the
- * palette recolour map — equivalent to invalidation on the single
- * `heroFrameCache` without leaking stale cells.
+ * derives its canonical key (`c3…`; legacy `c1…`/`c2…` still decode) and caches
+ * composed frames per look; changing any look field selects a different cache
+ * entry and recomputes the palette recolour map.
  */
 export class CharacterCompositor {
-  readonly atlas: CharacterAtlas;
-  private readonly meta: CharacterSheetMeta;
-  private readonly catalog: CharacterCatalog;
-  private readonly base: Map<string, number>;
+  readonly pack: CharacterPack;
   private readonly lookCache = new Map<string, CachedLook>();
   private readonly lookKeyMemo = new WeakMap<object, string>();
   private readonly maxLooks: number;
   private hits = 0;
   private misses = 0;
 
-  constructor(atlas: CharacterAtlas, opts: { maxLooks?: number } = {}) {
-    this.atlas = atlas;
-    this.meta = atlas.meta;
-    this.catalog = this.meta.customization;
-    this.base = basePaletteColors(this.meta);
+  constructor(pack: CharacterPack, opts: { maxLooks?: number } = {}) {
+    this.pack = pack;
     this.maxLooks = Math.max(1, opts.maxLooks ?? 128);
   }
 
-  /** Effective meta/cell dimensions (mirrors baked atlas contract). */
+  /** Cell dimensions from the validated pack. */
   get frameWidth(): number {
-    return this.meta.frameW;
+    return this.pack.frameWidth;
   }
 
   get frameHeight(): number {
-    return this.meta.frameH;
+    return this.pack.frameHeight;
   }
 
   /** Allocation-free cache lookup for the hot render path. */
@@ -271,8 +118,8 @@ export class CharacterCompositor {
         return hit;
       }
     }
-    const look = sanitizeCharacterLook(lookRaw, this.catalog);
-    const key = characterLookKey(look, this.catalog);
+    const look = sanitizeCharacterLook(lookRaw);
+    const key = characterLookKey(look);
     let entry = this.lookCache.get(key);
     if (entry) {
       this.lookCache.delete(key);
@@ -281,7 +128,7 @@ export class CharacterCompositor {
       entry = {
         key,
         look,
-        recolor: recolorMapFor(look, this.meta),
+        recolor: this.pack.recolorMapFor(look),
         frames: new Array<PixelBuffer | undefined>(CHARACTER_COMPOSED_FRAME_COUNT),
       };
       this.lookCache.set(key, entry);
@@ -340,14 +187,12 @@ export class CharacterCompositor {
         MAP_CHARACTER_ERRORS.localFrameOutOfRange(CHARACTER_COMPOSED_FRAME_COUNT - 1, localFrame)
       );
     }
-    const look = sanitizeCharacterLook(lookRaw, this.catalog);
-    const fw = this.meta.frameW;
-    const fh = this.meta.frameH;
+    const look = sanitizeCharacterLook(lookRaw);
+    const fw = this.pack.frameWidth;
+    const fh = this.pack.frameHeight;
     const size = fw * fh;
     const out = new Uint32Array(size);
 
-    const layerCell = (base: number | null, frame = localFrame): PixelBuffer | null =>
-      base == null ? null : this.atlas.getCell(base + frame);
     const merge = (cell: PixelBuffer | null): void => {
       if (!cell) return;
       const data = cell.data;
@@ -357,21 +202,12 @@ export class CharacterCompositor {
       }
     };
 
-    const headBase = headLayerBase(look, this.meta);
-    const topBase = topLayerBase(look.topStyle, this.meta, look.gender);
-    const bottomBase = bottomLayerBase(look.bottomStyle, this.meta, look.gender);
-    const shoeBase = shoeLayerBase(look.shoeStyle, this.meta, look.gender);
-    const bases: Record<"bottom" | "shoes" | "top" | "head", number> = {
-      bottom: bottomBase,
-      shoes: shoeBase,
-      top: topBase,
-      head: headBase,
-    };
-    for (const key of structuralLayerOrder(look)) merge(layerCell(bases[key]));
+    for (const layer of structuralLayerOrder(look)) {
+      merge(this.pack.cellForLook(look, layer, localFrame));
+    }
 
     // Union ink outline around the merged structural silhouette (4-neighbour).
-    const ink = this.base.get("ink");
-    if (ink === undefined) throw new Error(MAP_CHARACTER_ERRORS.basePaletteMissingInk);
+    const ink = this.pack.baseColor("ink");
     const src = out.slice();
     for (let y = 0; y < fh; y++) {
       for (let x = 0; x < fw; x++) {
@@ -386,16 +222,10 @@ export class CharacterCompositor {
       }
     }
 
-    const overlays: Array<PixelBuffer | null> = [];
-    if (look.glassesStyle > 0) {
-      overlays.push(layerCell(accessoryLayerBase("glasses", look.glassesStyle, this.meta)));
-    }
-    if (look.hatStyle > 0) {
-      overlays.push(layerCell(accessoryLayerBase("hat", look.hatStyle, this.meta)));
-    }
-    for (const overlay of overlays) merge(overlay);
+    merge(this.pack.cellForLook(look, "glasses", localFrame));
+    merge(this.pack.cellForLook(look, "hat", localFrame));
 
-    const palette = recolor ?? recolorMapFor(look, this.meta);
+    const palette = recolor ?? this.pack.recolorMapFor(look);
     if (palette.size) {
       for (let i = 0; i < size; i++) {
         const px = out[i];
@@ -415,12 +245,12 @@ export class CharacterCompositor {
     motion: "stand" | "walk",
     walkFrame = 0
   ): PixelBuffer {
-    return this.getFrame(look, localFrameIndex(dir, motion, walkFrame, this.meta));
+    return this.getFrame(look, localFrameIndex(dir, motion, walkFrame));
   }
 
   /** Seated frame anchored to a seat's facing (south/front vs back pose). */
   frameForSeat(look: CharacterLook, seat: SeatFixture): PixelBuffer {
-    return this.getFrame(look, seatedLocalFrameIndex(seat.facing, this.meta));
+    return this.getFrame(look, seatedLocalFrameIndex(seat.facing));
   }
 
   cacheStats(): CharacterCacheStats {
@@ -504,7 +334,7 @@ export function groundDepthFor(
 }
 
 /**
- * Resolve the Character render placement + per-row z-depth:
+ * Resolve the Character render placement + per-row z-depth from pack geometry:
  *  - standing: left = round(x)-16, top = round(y+2)-standAnchorRow,
  *    depth(r) = groundDepth + (standAnchorRow-r)*squash + 0.25;
  *  - seated: anchor at seat.sitX/sitY - sitContactRow,
@@ -553,27 +383,27 @@ export class MutableCharacterRenderSpec implements CharacterRenderSpec {
 
   update(
     pose: CharacterPoseInput,
-    meta: CharacterSheetMeta,
+    pack: CharacterPack,
     cameraDepthOf: CameraDepthFn,
     mapHeight: number
   ): this {
-    const halfW = Math.floor(meta.frameW / 2);
+    const halfW = Math.floor(pack.frameWidth / 2);
     const groundDepth = groundDepthFor(pose.y, mapHeight, cameraDepthOf);
     this.groundDepth = groundDepth;
-    this.standAnchorRow = meta.standAnchorRow;
-    this.sitContactRow = meta.sitContactRow;
+    this.standAnchorRow = pack.standAnchorRow;
+    this.sitContactRow = pack.sitContactRow;
     this.shadow.cx = Math.round(pose.x);
     this.shadow.cy = Math.round(pose.y);
     const seat = pose.seated;
     if (seat) {
-      const localFrame = seatedLocalFrameIndex(seat.facing, meta);
+      const localFrame = seatedLocalFrameIndex(seat.facing);
       let left = Math.round(seat.sitX) - halfW;
-      let top = Math.round(seat.sitY) - meta.sitContactRow;
+      let top = Math.round(seat.sitY) - pack.sitContactRow;
       if (pose.glideT != null && pose.glideT >= 0 && pose.glideT < 1) {
         const fromX = pose.glideFromX ?? pose.x;
         const fromY = pose.glideFromY ?? pose.y;
         const sx0 = Math.round(fromX) - halfW;
-        const sy0 = Math.round(fromY + 2) - meta.standAnchorRow;
+        const sy0 = Math.round(fromY + 2) - pack.standAnchorRow;
         const t = Math.min(1, Math.max(0, pose.glideT));
         const k = 1 - (1 - t) * (1 - t);
         left = sx0 + (left - sx0) * k;
@@ -591,14 +421,14 @@ export class MutableCharacterRenderSpec implements CharacterRenderSpec {
       this.seatBias = seatDepthBiasFor(seat.facing, seat.hasBackrest ?? true);
       return this;
     }
-    const dir: CharacterDir = meta.frames[pose.dir] ? pose.dir : "S";
+    const dir: CharacterDir = CHARACTER_FRAMES[pose.dir] ? pose.dir : "S";
     const walkFrame = pose.moving
       ? ((Math.floor(pose.walkPhase ?? 0) % 8) + 8) % 8
       : 0;
-    const localFrame = localFrameIndex(dir, pose.moving ? "walk" : "stand", walkFrame, meta);
+    const localFrame = localFrameIndex(dir, pose.moving ? "walk" : "stand", walkFrame);
     this.localFrame = localFrame;
     this.left = Math.round(pose.x) - halfW;
-    this.top = Math.round(pose.y + 2) - meta.standAnchorRow;
+    this.top = Math.round(pose.y + 2) - pack.standAnchorRow;
     this.seated = false;
     const sideView = dir === "E" || dir === "W";
     this.shadow.visible = true;
@@ -611,11 +441,11 @@ export class MutableCharacterRenderSpec implements CharacterRenderSpec {
 
 export function characterRenderSpec(
   pose: CharacterPoseInput,
-  meta: CharacterSheetMeta,
+  pack: CharacterPack,
   cameraDepthOf: CameraDepthFn,
   mapHeight: number
 ): CharacterRenderSpec {
-  return new MutableCharacterRenderSpec().update(pose, meta, cameraDepthOf, mapHeight);
+  return new MutableCharacterRenderSpec().update(pose, pack, cameraDepthOf, mapHeight);
 }
 
 /**

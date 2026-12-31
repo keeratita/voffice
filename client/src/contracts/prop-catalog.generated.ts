@@ -81,6 +81,15 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "art_easel": {
+    "footprint": {
+      "h": 20,
+      "w": 26
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
   "bar_return": {
     "footprint": {
       "h": 136,
@@ -282,6 +291,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 22,
       "w": 26
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -323,6 +333,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 26
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -333,6 +344,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": true,
     "surface": "ground"
+  },
+  "calculator": {
+    "footprint": {
+      "h": 12,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
   },
   "calendar": {
     "footprint": {
@@ -366,6 +385,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "card_deck": {
+    "footprint": {
+      "h": 8,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "card_holder": {
     "footprint": {
       "h": 8,
@@ -382,11 +409,20 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "cat_scratch_post": {
+    "footprint": {
+      "h": 14,
+      "w": 14
+    },
+    "solid": true,
+    "surface": "ground"
+  },
   "cat_tree": {
     "footprint": {
       "h": 22,
       "w": 26
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -395,6 +431,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 20,
       "w": 22
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -425,11 +462,28 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "charging_pad": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "chess_set": {
+    "footprint": {
+      "h": 14,
+      "w": 22
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "christmas_tree": {
     "footprint": {
       "h": 26,
       "w": 30
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -474,6 +528,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 18
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -508,6 +563,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": true,
     "surface": "ground"
+  },
+  "coffee_grinder": {
+    "footprint": {
+      "h": 10,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
   },
   "coffee_machine": {
     "footprint": {
@@ -627,6 +690,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "wall"
   },
+  "crystal_prism": {
+    "footprint": {
+      "h": 10,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "cup_stack": {
     "footprint": {
       "h": 10,
@@ -640,6 +711,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 28,
       "w": 72
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -659,6 +731,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "desk_humidifier": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "desk_lamp": {
     "footprint": {
       "h": 12,
@@ -666,6 +746,22 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": false,
     "surface": "tabletop"
+  },
+  "desk_organizer": {
+    "footprint": {
+      "h": 10,
+      "w": 16
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "digital_wall_clock": {
+    "footprint": {
+      "h": 16,
+      "w": 30
+    },
+    "solid": false,
+    "surface": "wall"
   },
   "director_chair": {
     "footprint": {
@@ -700,6 +796,16 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 24,
       "w": 44
     },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "drying_rack": {
+    "footprint": {
+      "h": 14,
+      "w": 28
+    },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -735,11 +841,29 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "filing_cabinet": {
+    "footprint": {
+      "h": 20,
+      "w": 24
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "film_camera": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "fireplace_faux": {
     "footprint": {
       "h": 18,
       "w": 44
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -771,11 +895,20 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "floor_globe": {
+    "footprint": {
+      "h": 20,
+      "w": 20
+    },
+    "solid": true,
+    "surface": "ground"
+  },
   "floor_lamp": {
     "footprint": {
       "h": 16,
       "w": 18
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -784,6 +917,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 14,
       "w": 22
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -800,6 +934,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 12,
       "w": 38
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -826,6 +961,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": false,
     "surface": "tabletop"
+  },
+  "gallery_ledge": {
+    "footprint": {
+      "h": 20,
+      "w": 46
+    },
+    "solid": false,
+    "surface": "wall"
   },
   "garden_bench": {
     "footprint": {
@@ -876,6 +1019,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 18
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -884,6 +1028,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 18,
       "w": 22
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -908,6 +1053,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 14,
       "w": 18
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -927,6 +1073,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "herb_wall_planter": {
+    "footprint": {
+      "h": 24,
+      "w": 32
+    },
+    "solid": false,
+    "surface": "wall"
+  },
   "high_table": {
     "footprint": {
       "h": 24,
@@ -936,6 +1090,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "surface": "ground"
   },
   "hot_cocoa_mug": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "hourglass": {
     "footprint": {
       "h": 8,
       "w": 8
@@ -956,6 +1118,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 20,
       "w": 24
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -999,11 +1162,30 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "laundry_basket": {
+    "footprint": {
+      "h": 16,
+      "w": 18
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
   "lion_head_stand": {
     "footprint": {
       "h": 20,
       "w": 24
     },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "locker_unit": {
+    "footprint": {
+      "h": 16,
+      "w": 18
+    },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1059,12 +1241,30 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "macrame_hanging": {
+    "footprint": {
+      "h": 34,
+      "w": 24
+    },
+    "solid": false,
+    "surface": "wall"
+  },
   "mandarin_tree": {
     "footprint": {
       "h": 20,
       "w": 24
     },
+    "footprintRotates": true,
     "solid": true,
+    "surface": "ground"
+  },
+  "meditation_mat": {
+    "footprint": {
+      "h": 22,
+      "w": 32
+    },
+    "footprintRotates": true,
+    "solid": false,
     "surface": "ground"
   },
   "meeting_table": {
@@ -1099,7 +1299,31 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "microscope": {
+    "footprint": {
+      "h": 12,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "mini_aquarium": {
+    "footprint": {
+      "h": 10,
+      "w": 16
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "mini_christmas_tree": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "mini_fan": {
     "footprint": {
       "h": 10,
       "w": 10
@@ -1112,6 +1336,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 20,
       "w": 24
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1171,6 +1396,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "name_plate": {
+    "footprint": {
+      "h": 8,
+      "w": 18
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "notebook": {
     "footprint": {
       "h": 12,
@@ -1208,6 +1441,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 18
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1216,6 +1450,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 20
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1251,6 +1486,50 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "wall"
   },
+  "pet_bed": {
+    "footprint": {
+      "h": 26,
+      "w": 30
+    },
+    "footprintRotates": true,
+    "solid": false,
+    "surface": "ground"
+  },
+  "pet_carrier": {
+    "footprint": {
+      "h": 18,
+      "w": 22
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "photo_frame": {
+    "footprint": {
+      "h": 8,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "picnic_basket": {
+    "footprint": {
+      "h": 16,
+      "w": 20
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "pillow_pile": {
+    "footprint": {
+      "h": 20,
+      "w": 24
+    },
+    "footprintRotates": true,
+    "solid": false,
+    "surface": "ground"
+  },
   "pinboard": {
     "footprint": {
       "h": 26,
@@ -1264,6 +1543,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 26
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1272,6 +1552,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 14,
       "w": 20
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1280,6 +1561,23 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 16
     },
+    "solid": true,
+    "surface": "ground"
+  },
+  "pocket_speaker": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "popup_tent": {
+    "footprint": {
+      "h": 28,
+      "w": 34
+    },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1327,6 +1625,31 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "wall"
   },
+  "printer_cart": {
+    "footprint": {
+      "h": 20,
+      "w": 28
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "puzzle_cube": {
+    "footprint": {
+      "h": 10,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "quote_print": {
+    "footprint": {
+      "h": 26,
+      "w": 30
+    },
+    "solid": false,
+    "surface": "wall"
+  },
   "reception_desk": {
     "footprint": {
       "h": 30,
@@ -1340,6 +1663,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 18,
       "w": 30
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1364,6 +1688,23 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 18,
       "w": 28
     },
+    "solid": true,
+    "surface": "ground"
+  },
+  "retro_poster": {
+    "footprint": {
+      "h": 36,
+      "w": 28
+    },
+    "solid": false,
+    "surface": "wall"
+  },
+  "retro_radio": {
+    "footprint": {
+      "h": 14,
+      "w": 24
+    },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1395,6 +1736,32 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "rolled_yoga_mat": {
+    "footprint": {
+      "h": 26,
+      "w": 10
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "rolling_cart": {
+    "footprint": {
+      "h": 18,
+      "w": 30
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "round_mirror": {
+    "footprint": {
+      "h": 26,
+      "w": 26
+    },
+    "solid": false,
+    "surface": "wall"
+  },
   "round_table": {
     "footprint": {
       "h": 36,
@@ -1403,13 +1770,30 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "rubber_duck": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "scarecrow_stand": {
     "footprint": {
       "h": 18,
       "w": 22
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
+  },
+  "scent_diffuser": {
+    "footprint": {
+      "h": 10,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
   },
   "serving_tray": {
     "footprint": {
@@ -1419,11 +1803,21 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "shoe_rack": {
+    "footprint": {
+      "h": 14,
+      "w": 24
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
   "side_table": {
     "footprint": {
       "h": 24,
       "w": 30
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1456,6 +1850,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 18,
       "w": 20
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1464,6 +1859,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 32,
       "w": 92
     },
+    "footprintRotates": true,
     "seats": [
       {
         "category": "sofa",
@@ -1503,6 +1899,15 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "ground"
   },
+  "space_heater": {
+    "footprint": {
+      "h": 14,
+      "w": 18
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
   "spawn_corgi": {
     "actorKind": "corgi",
     "label": "a happy corgi",
@@ -1525,6 +1930,31 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "wall"
   },
+  "stamp_holder": {
+    "footprint": {
+      "h": 8,
+      "w": 8
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
+  "standing_desk": {
+    "footprint": {
+      "h": 26,
+      "w": 52
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "stapler": {
+    "footprint": {
+      "h": 8,
+      "w": 12
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "stocking_row": {
     "footprint": {
       "h": 22,
@@ -1538,6 +1968,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 18
     },
+    "footprintRotates": true,
     "seats": [
       {
         "category": "stool",
@@ -1565,6 +1996,7 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 16,
       "w": 32
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1575,6 +2007,14 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": false,
     "surface": "wall"
+  },
+  "studio_speaker": {
+    "footprint": {
+      "h": 16,
+      "w": 16
+    },
+    "solid": true,
+    "surface": "ground"
   },
   "succulent_mini": {
     "footprint": {
@@ -1620,11 +2060,20 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": false,
     "surface": "tabletop"
   },
+  "tape_dispenser": {
+    "footprint": {
+      "h": 8,
+      "w": 10
+    },
+    "solid": false,
+    "surface": "tabletop"
+  },
   "tea_floor_table": {
     "footprint": {
       "h": 24,
       "w": 40
     },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1649,6 +2098,16 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
       "h": 12,
       "w": 18
     },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "tool_bench": {
+    "footprint": {
+      "h": 22,
+      "w": 44
+    },
+    "footprintRotates": true,
     "solid": true,
     "surface": "ground"
   },
@@ -1660,6 +2119,22 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     "solid": true,
     "surface": "ground"
   },
+  "umbrella_stand": {
+    "footprint": {
+      "h": 14,
+      "w": 14
+    },
+    "solid": true,
+    "surface": "ground"
+  },
+  "utensil_rack": {
+    "footprint": {
+      "h": 14,
+      "w": 40
+    },
+    "solid": false,
+    "surface": "wall"
+  },
   "vending_machine": {
     "footprint": {
       "h": 18,
@@ -1667,6 +2142,23 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     },
     "solid": true,
     "surface": "ground"
+  },
+  "vinyl_crate": {
+    "footprint": {
+      "h": 16,
+      "w": 22
+    },
+    "footprintRotates": true,
+    "solid": true,
+    "surface": "ground"
+  },
+  "wall_calendar": {
+    "footprint": {
+      "h": 24,
+      "w": 28
+    },
+    "solid": false,
+    "surface": "wall"
   },
   "wall_clock": {
     "footprint": {
@@ -1743,5 +2235,13 @@ export const PROP_CATALOG: Readonly<Record<string, PropCatalogEntry>> = {
     ],
     "solid": false,
     "surface": "ground"
+  },
+  "woven_tapestry": {
+    "footprint": {
+      "h": 34,
+      "w": 44
+    },
+    "solid": false,
+    "surface": "wall"
   }
 } as const;

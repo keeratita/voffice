@@ -105,7 +105,6 @@ pub const ERR_POD_UNLOCKED: &str = Code::PodUnlocked.as_str();
 pub const ERR_POD_DECOR_INVALID: &str = Code::PodDecorInvalid.as_str();
 pub const ERR_POD_DECOR_CONFLICT: &str = Code::PodDecorConflict.as_str();
 pub const ERR_POD_DECOR_OCCUPIED: &str = Code::PodDecorOccupied.as_str();
-pub const ERR_POD_DECOR_BLOCKED_PATH: &str = Code::PodDecorBlockedPath.as_str();
 pub const ERR_PRESENTER_LIMIT: &str = Code::PresenterLimit.as_str();
 pub const ERR_PRESENTER_TAKEN: &str = Code::PresenterTaken.as_str();
 pub const ERR_REACTION_LIMIT: &str = Code::ReactionLimit.as_str();
@@ -192,7 +191,6 @@ pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
     ERR_POD_DECOR_INVALID,
     ERR_POD_DECOR_CONFLICT,
     ERR_POD_DECOR_OCCUPIED,
-    ERR_POD_DECOR_BLOCKED_PATH,
     ERR_PRESENTER_LIMIT,
     ERR_PRESENTER_TAKEN,
     ERR_REACTION_LIMIT,
@@ -341,8 +339,6 @@ pub const MSG_POD_LOCKED: &str = "this pod is locked — knock to ask for entry"
 pub const MSG_POD_NOT_OWNED_GUESTS: &str = "only the pod owner can manage guests";
 pub const MSG_POD_NOT_OWNED_LOCK: &str = "only the pod owner can lock or unlock this pod";
 pub const MSG_POD_UNLOCKED: &str = "this pod is not locked";
-pub const MSG_POD_DECOR_BLOCKED_PATH: &str =
-    "keep a clear walking path from the door to the desk and seats";
 pub const MSG_POD_DECOR_CONFLICT: &str = "pod decor changed elsewhere — synced latest layout";
 pub const MSG_POD_DECOR_INVALID: &str = "that decoration can't be placed there";
 pub const MSG_POD_DECOR_NOT_OWNED: &str = "only the pod owner can decorate this pod";
@@ -1339,7 +1335,6 @@ mod tests {
         assert_eq!(ERR_POD_DECOR_INVALID, "pod_decor_invalid");
         assert_eq!(ERR_POD_DECOR_CONFLICT, "pod_decor_conflict");
         assert_eq!(ERR_POD_DECOR_OCCUPIED, "pod_decor_occupied");
-        assert_eq!(ERR_POD_DECOR_BLOCKED_PATH, "pod_decor_blocked_path");
         assert_eq!(ERR_PRESENTER_LIMIT, "presenter_limit");
         assert_eq!(ERR_PRESENTER_TAKEN, "presenter_taken");
         assert_eq!(ERR_REACTION_LIMIT, "reaction_limit");

@@ -11,7 +11,12 @@ import {
   type WorldBakedImages,
 } from "../map/stack";
 import type { Nav } from "../nav";
-import { buildPodDecorSeats, buildPodDecorSolids, extractPodBaseProps } from "../podDecor";
+import {
+  baseDeskFootprintLocal,
+  buildPodDecorSeats,
+  buildPodDecorSolids,
+  extractPodBaseProps,
+} from "../podDecor";
 import type { PodDecorDoc } from "../wire";
 import type { CanvasGraphics } from "./canvas-graphics";
 import type { PodDecorGhostState } from "./pod-decor-ghost-state";
@@ -87,14 +92,17 @@ export function rebuildPodDecorGeometry(params: {
     const base = extractPodBaseProps(room, fixtures);
     if (decor.hideBasePlant && base.plant) removed.push(base.plant.rect);
     if (decor.hideBaseChair && base.chairSeat) removedSeatIds.add(base.chairSeat.id);
-    if (decor.baseDeskPos && base.desk) {
-      removed.push(base.desk.rect);
-      added.push({
-        x: room.x + decor.baseDeskPos.x - base.desk.w / 2,
-        y: room.y + decor.baseDeskPos.y - base.desk.h / 2,
-        w: base.desk.w,
-        h: base.desk.h,
-      });
+    if ((decor.baseDeskPos || decor.baseDeskFacing) && base.desk) {
+      const local = baseDeskFootprintLocal(room, base, decor);
+      if (local) {
+        removed.push(base.desk.rect);
+        added.push({
+          x: room.x + local.x,
+          y: room.y + local.y,
+          w: local.w,
+          h: local.h,
+        });
+      }
     }
     added.push(...buildPodDecorSolids(room, decor));
     extraSeats.push(...buildPodDecorSeats(regionId, room, decor));
@@ -253,22 +261,6 @@ export function drawPodDecorGhostOverlay(
         ghost.supportRect.w,
         ghost.supportRect.h
       );
-    }
-
-    // Doorway keep-outs appear only when they affect the current placement or drag.
-    for (const k of ghost.relevantDoorKeepOuts) {
-      g.fillStyle(0xe2673f, 0.12);
-      g.fillRect(k.x, k.y, k.w, k.h);
-      drawHatchRect(g, k, 6, 0xe2673f, 0.52);
-      g.lineStyle(1, 0xe2673f, 0.82);
-      g.strokeRect(k.x, k.y, k.w, k.h);
-    }
-    for (const gap of ghost.relevantNorthGaps) {
-      g.fillStyle(0xe2673f, 0.12);
-      g.fillRect(gap.x, gap.y, gap.w, gap.h);
-      drawHatchRect(g, gap, 6, 0xe2673f, 0.52);
-      g.lineStyle(1, 0xe2673f, 0.82);
-      g.strokeRect(gap.x, gap.y, gap.w, gap.h);
     }
   }
 

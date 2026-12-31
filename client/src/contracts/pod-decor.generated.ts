@@ -53,6 +53,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
   ],
   "objects": {
     "air_purifier": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Air purifier",
       "phase": 2,
@@ -92,6 +93,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "category": "furniture",
       "defaultAccent": "coral",
       "label": "Armchair",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "art_easel": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Art easel",
       "phase": 2,
       "surface": "ground"
     },
@@ -153,6 +161,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "ground"
     },
     "bin": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "waste",
       "label": "Bin",
@@ -165,6 +174,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "blossom_tree": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Blossom tree",
       "phase": 2,
@@ -192,6 +202,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "cabinet": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "study",
       "label": "Cabinet",
@@ -204,6 +215,12 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "tea",
         "service"
       ]
+    },
+    "calculator": {
+      "category": "desk",
+      "label": "Calculator",
+      "phase": 2,
+      "surface": "tabletop"
     },
     "calendar": {
       "category": "desk",
@@ -231,13 +248,28 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "tabletop",
       "theme": "halloween"
     },
+    "card_deck": {
+      "category": "desk",
+      "label": "Playing cards",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "cat_scratch_post": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Cat scratching post",
+      "phase": 2,
+      "surface": "ground"
+    },
     "cat_tree": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Cat tree",
       "phase": 2,
       "surface": "ground"
     },
     "cauldron": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "sage",
       "label": "Witch cauldron",
@@ -274,7 +306,20 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "charging_pad": {
+      "category": "desk",
+      "label": "Charging pad",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "chess_set": {
+      "category": "desk",
+      "label": "Travel chess set",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "christmas_tree": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "classic",
       "label": "Christmas tree",
@@ -325,6 +370,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "ground"
     },
     "cny_floor_lantern": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Lantern stand",
       "phase": 2,
@@ -339,6 +385,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "theme": "cny"
     },
     "coat_rack": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Coat rack",
       "phase": 2,
@@ -351,6 +398,12 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "wall",
       "theme": "halloween"
     },
+    "coffee_grinder": {
+      "category": "desk",
+      "label": "Coffee grinder",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "cozy_neon_sign": {
       "category": "wall",
       "label": "Cozy neon sign",
@@ -358,10 +411,22 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "wall",
       "theme": "cozy"
     },
+    "crystal_prism": {
+      "category": "desk",
+      "label": "Crystal prism",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "desk_bell": {
       "category": "desk",
       "label": "Desk bell",
       "phase": 1,
+      "surface": "tabletop"
+    },
+    "desk_humidifier": {
+      "category": "desk",
+      "label": "Desk humidifier",
+      "phase": 2,
       "surface": "tabletop"
     },
     "desk_lamp": {
@@ -369,6 +434,18 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "label": "Desk lamp",
       "phase": 1,
       "surface": "tabletop"
+    },
+    "desk_organizer": {
+      "category": "desk",
+      "label": "Desk organizer",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "digital_wall_clock": {
+      "category": "wall",
+      "label": "Digital wall clock",
+      "phase": 2,
+      "surface": "wall"
     },
     "director_chair": {
       "accents": [
@@ -396,10 +473,18 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "ground"
     },
     "drafting_desk": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Drafting desk",
       "phase": 2,
       "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "drying_rack": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Drying rack",
+      "phase": 2,
       "surface": "ground"
     },
     "fai_chun_couplet": {
@@ -428,7 +513,21 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "wall",
       "theme": "cny"
     },
+    "filing_cabinet": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Filing cabinet",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "film_camera": {
+      "category": "desk",
+      "label": "Film camera",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "fireplace_faux": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Faux fireplace",
       "phase": 2,
@@ -461,7 +560,15 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "floor_globe": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Floor globe",
+      "phase": 2,
+      "surface": "ground"
+    },
     "floor_lamp": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "linen",
       "label": "Floor lamp",
@@ -474,6 +581,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "floor_mirror": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Floor mirror",
       "phase": 2,
@@ -492,6 +600,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "fortune_scroll_stand": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Lucky folding screen",
       "phase": 2,
@@ -517,7 +626,14 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "gallery_ledge": {
+      "category": "wall",
+      "label": "Picture ledge",
+      "phase": 2,
+      "surface": "wall"
+    },
     "ghost_lamp": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Ghost floor lamp",
       "phase": 2,
@@ -525,6 +641,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "theme": "halloween"
     },
     "gift_stack": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "red_gold",
       "label": "Gift stack",
@@ -551,6 +668,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "tabletop"
     },
     "guitar_stand": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Guitar stand",
       "phase": 2,
@@ -569,12 +687,24 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "herb_wall_planter": {
+      "category": "wall",
+      "label": "Wall herb planter",
+      "phase": 2,
+      "surface": "wall"
+    },
     "hot_cocoa_mug": {
       "category": "desk",
       "label": "Hot cocoa mug",
       "phase": 2,
       "surface": "tabletop",
       "theme": "christmas"
+    },
+    "hourglass": {
+      "category": "desk",
+      "label": "Hourglass",
+      "phase": 2,
+      "surface": "tabletop"
     },
     "incense_burner": {
       "category": "desk",
@@ -584,6 +714,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "theme": "cny"
     },
     "jack_o_lantern_floor": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "classic",
       "label": "Pumpkin stack",
@@ -626,12 +757,27 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "laundry_basket": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Laundry basket",
+      "phase": 2,
+      "surface": "ground"
+    },
     "lion_head_stand": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Lion dance head",
       "phase": 2,
       "surface": "ground",
       "theme": "cny"
+    },
+    "locker_unit": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Staff locker",
+      "phase": 2,
+      "surface": "ground"
     },
     "lounge_chair": {
       "accents": [
@@ -665,17 +811,44 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "tabletop",
       "theme": "cny"
     },
+    "macrame_hanging": {
+      "category": "wall",
+      "label": "Macrame wall hanging",
+      "phase": 2,
+      "surface": "wall"
+    },
     "mandarin_tree": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Mandarin tree",
       "phase": 2,
       "surface": "ground",
       "theme": "cny"
     },
+    "meditation_mat": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Meditation mat",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy"
+    },
     "mic_arm": {
       "category": "desk",
       "label": "Studio mic",
       "phase": 1,
+      "surface": "tabletop"
+    },
+    "microscope": {
+      "category": "desk",
+      "label": "Pocket microscope",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "mini_aquarium": {
+      "category": "desk",
+      "label": "Mini aquarium",
+      "phase": 2,
       "surface": "tabletop"
     },
     "mini_christmas_tree": {
@@ -685,7 +858,14 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "tabletop",
       "theme": "christmas"
     },
+    "mini_fan": {
+      "category": "desk",
+      "label": "Mini desk fan",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "mini_fridge": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Mini fridge",
       "phase": 2,
@@ -742,6 +922,12 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "speckle"
       ]
     },
+    "name_plate": {
+      "category": "desk",
+      "label": "Desk name plate",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "notebook": {
       "category": "desk",
       "label": "Notebook",
@@ -749,6 +935,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "tabletop"
     },
     "nutcracker": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Nutcracker stand",
       "phase": 2,
@@ -776,6 +963,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "paper_lantern_lamp": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Paper lantern lamp",
       "phase": 2,
@@ -783,6 +971,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "theme": "cozy"
     },
     "parcel_stack": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Parcel stack",
       "phase": 2,
@@ -801,6 +990,43 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "wall",
       "theme": "cozy"
     },
+    "pet_bed": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Pet bed",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy"
+    },
+    "pet_carrier": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Pet carrier",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "photo_frame": {
+      "category": "desk",
+      "label": "Photo frame",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "picnic_basket": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Picnic basket",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy"
+    },
+    "pillow_pile": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Cushion pile",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy"
+    },
     "pinboard": {
       "category": "wall",
       "defaultVariant": "notes",
@@ -813,6 +1039,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "plant_large": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "snake:celadon",
       "label": "Large plant",
@@ -894,6 +1121,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "plant_small": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "fig:clay",
       "label": "Small plant",
@@ -975,6 +1203,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       ]
     },
     "plushie_mascot": {
+      "allowsFacing": true,
       "category": "furniture",
       "defaultVariant": "bear",
       "label": "Plushie",
@@ -985,6 +1214,20 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "bear",
         "cat"
       ]
+    },
+    "pocket_speaker": {
+      "category": "desk",
+      "label": "Pocket speaker",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "popup_tent": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Play tent",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy"
     },
     "potion_bottle": {
       "category": "desk",
@@ -1024,7 +1267,28 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "printer_cart": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Printer cart",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "puzzle_cube": {
+      "category": "desk",
+      "label": "Puzzle cube",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "quote_print": {
+      "category": "wall",
+      "label": "Framed quote print",
+      "phase": 2,
+      "surface": "wall"
+    },
     "record_player": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Record player",
       "phase": 2,
@@ -1036,6 +1300,19 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "tabletop",
       "theme": "cny"
+    },
+    "retro_poster": {
+      "category": "wall",
+      "label": "Retro travel poster",
+      "phase": 2,
+      "surface": "wall"
+    },
+    "retro_radio": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Retro radio",
+      "phase": 2,
+      "surface": "ground"
     },
     "rocking_chair": {
       "accents": [
@@ -1062,19 +1339,54 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "rolled_yoga_mat": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Rolled yoga mat",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "rolling_cart": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Rolling utility cart",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "round_mirror": {
+      "category": "wall",
+      "label": "Round wall mirror",
+      "phase": 2,
+      "surface": "wall"
+    },
     "round_table": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Round table",
       "phase": 2,
       "supportsTabletop": true,
       "surface": "ground"
     },
+    "rubber_duck": {
+      "category": "desk",
+      "label": "Rubber duck",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "scarecrow_stand": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Scarecrow stand",
       "phase": 2,
       "surface": "ground",
       "theme": "halloween"
+    },
+    "scent_diffuser": {
+      "category": "desk",
+      "label": "Scent diffuser",
+      "phase": 2,
+      "surface": "tabletop"
     },
     "serving_tray": {
       "category": "desk",
@@ -1082,7 +1394,15 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "shoe_rack": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Shoe rack",
+      "phase": 2,
+      "surface": "ground"
+    },
     "side_table": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Side table",
       "phase": 2,
@@ -1104,6 +1424,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "theme": "christmas"
     },
     "snowman_plush": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Snowman figure",
       "phase": 2,
@@ -1128,9 +1449,17 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "olive",
         "ochre"
       ],
+      "allowsFacing": true,
       "category": "furniture",
       "defaultAccent": "blue",
       "label": "Sofa",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "space_heater": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Space heater",
       "phase": 2,
       "surface": "ground"
     },
@@ -1147,6 +1476,26 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "wall",
       "theme": "halloween"
     },
+    "stamp_holder": {
+      "category": "desk",
+      "label": "Stamp holder",
+      "phase": 2,
+      "surface": "tabletop"
+    },
+    "standing_desk": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Standing desk",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "stapler": {
+      "category": "desk",
+      "label": "Stapler",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "stocking_row": {
       "category": "wall",
       "label": "Stocking row",
@@ -1162,6 +1511,7 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "surface": "ground"
     },
     "storage_cube": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Storage cube",
       "phase": 2,
@@ -1174,6 +1524,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "wall",
       "theme": "cozy"
+    },
+    "studio_speaker": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Studio speaker",
+      "phase": 2,
+      "surface": "ground"
     },
     "succulent_mini": {
       "category": "desk",
@@ -1212,7 +1569,14 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "tape_dispenser": {
+      "category": "desk",
+      "label": "Tape dispenser",
+      "phase": 2,
+      "surface": "tabletop"
+    },
     "tea_floor_table": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Tea floor table",
       "phase": 2,
@@ -1234,11 +1598,46 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "theme": "cozy"
     },
     "tombstone_prop": {
+      "allowsFacing": true,
       "category": "furniture",
       "label": "Mossy tombstone",
       "phase": 2,
       "surface": "ground",
       "theme": "halloween"
+    },
+    "tool_bench": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Tool bench",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground"
+    },
+    "umbrella_stand": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Umbrella stand",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "utensil_rack": {
+      "category": "wall",
+      "label": "Magnetic utensil rack",
+      "phase": 2,
+      "surface": "wall"
+    },
+    "vinyl_crate": {
+      "allowsFacing": true,
+      "category": "furniture",
+      "label": "Vinyl record crate",
+      "phase": 2,
+      "surface": "ground"
+    },
+    "wall_calendar": {
+      "category": "wall",
+      "label": "Wall planner calendar",
+      "phase": 2,
+      "surface": "wall"
     },
     "wall_clock": {
       "category": "wall",
@@ -1311,6 +1710,12 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "label": "Wingback chair",
       "phase": 2,
       "surface": "ground"
+    },
+    "woven_tapestry": {
+      "category": "wall",
+      "label": "Woven wall tapestry",
+      "phase": 2,
+      "surface": "wall"
     }
   },
   "plantVariants": [

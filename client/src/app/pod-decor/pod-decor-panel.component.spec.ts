@@ -274,10 +274,6 @@ describe("PodDecorPanelComponent", () => {
     );
     expect(el.querySelector('button[data-object="whiteboard"]')).not.toBeNull();
 
-    bridge.hasNorthDoor.set(true);
-    await settle();
-    expect(el.querySelector('button[data-object="whiteboard"]')).toBeNull();
-
     const search = el.querySelector('input[aria-label="Filter wall objects"]') as HTMLInputElement;
     search.value = "print";
     search.dispatchEvent(new Event("input"));
@@ -577,6 +573,13 @@ describe("PodDecorPanelComponent", () => {
     await settle();
     expect(el.querySelector(".pd-object-title")?.textContent?.trim()).toBe("Pod desk");
     expect(el.querySelector(".pd-object-statusline .pd-badge")?.textContent?.trim()).toBe("Custom");
+    const deskRotate = el.querySelector(
+      '#podDecorPopover button[aria-label="Rotate selected item"]'
+    ) as HTMLButtonElement;
+    expect(deskRotate).not.toBeNull();
+    expect(deskRotate.textContent).toContain("South");
+    deskRotate.click();
+    expect(rotateSelected).toHaveBeenCalledTimes(2);
     const resetDesk = el.querySelector(
       '#podDecorPopover button[aria-label="Reset position selected item"]'
     ) as HTMLButtonElement;
@@ -666,7 +669,14 @@ describe("PodDecorPanelComponent", () => {
       '.pd-search-results button[data-object="globe"]'
     ) as HTMLButtonElement;
     expect(result).not.toBeNull();
-    expect(el.querySelector(".pd-search-results .pd-surface-tag")?.textContent).toBe("Desk");
+    expect(
+      el.querySelector('.pd-search-results button[data-object="globe"] .pd-surface-tag')
+        ?.textContent
+    ).toBe("Desk");
+    expect(
+      el.querySelector('.pd-search-results button[data-object="floor_globe"] .pd-surface-tag')
+        ?.textContent
+    ).toBe("Floor");
 
     bridge.setTab("floor");
     await settle();

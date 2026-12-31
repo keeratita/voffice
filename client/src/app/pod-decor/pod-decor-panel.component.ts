@@ -410,7 +410,7 @@ export class PodDecorPanelComponent {
 
   private readonly activeCards = computed(() => this.bridge.thumbs());
   readonly allCards = computed<readonly CatalogCard[]>(() =>
-    buildAllCatalogCards(this.activeCards(), this.bridge.hasNorthDoor())
+    buildAllCatalogCards(this.activeCards())
   );
 
   private readonly cardsByTab = computed<Record<PlacementTabId, readonly CatalogCard[]>>(() => {

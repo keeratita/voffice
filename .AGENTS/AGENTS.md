@@ -17,7 +17,8 @@ Setup, commands and contribution rules live in
 - Protocol and map constants are generated: edit `server/contract/` + run
   `bun run contract:gen`, or edit `maps/*.json` + run the layout/rules/bake scripts. Never
   hand-edit generated files (`client/src/wire.ts`,
-  `client/src/contracts/*.generated.ts`, `client/src/assets/baked/`).
+  `client/src/contracts/*.generated.ts`, `client/src/map/character/catalog.generated.ts`,
+  `client/src/assets/baked/`).
 - After map/art changes, refresh preview digests and metrics
   (`bun scripts/preview_digests.mjs --update`,
   `bun scripts/metrics_snapshot.mjs --update`) and run `bun run verify:pipeline`.

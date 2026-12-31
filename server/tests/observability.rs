@@ -193,6 +193,7 @@ async fn logs_have_no_pii() {
                 dir: "right".into(),
                 run: false,
                 seat: String::new(),
+                warp: false,
             })
             .unwrap(),
         ),
@@ -311,6 +312,7 @@ async fn metrics_count_session_and_errors() {
                     dir: "right".into(),
                     run: false,
                     seat: String::new(),
+                    warp: false,
                 })
                 .unwrap(),
             ),
@@ -348,6 +350,7 @@ async fn metrics_count_session_and_errors() {
                 dir: "right".into(),
                 run: false,
                 seat: String::new(),
+                warp: false,
             })
             .unwrap(),
         ),

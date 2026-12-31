@@ -1,18 +1,24 @@
 // Character catalog + look model.
 //
-// The baked character atlas metadata carries the canonical catalog
-// (`art/hero/customization.json` -> `character.customization`): option lists,
-// style ids/names, palette ramps, gender gating, presets and layer set bases.
-// The client never duplicates those lists; the HUD customizer, compositor and
-// look validation all read from this single module.
+// The canonical catalog (`art/hero/customization.json`) is generated into
+// `catalog.generated.ts` as compile-time data: option lists, style ids/names,
+// palette ramps, gender gating, presets and the fixed local-frame layout.
+// The runtime baked Character index carries only framing/palette data and is
+// validated by the Character pack module. The HUD customizer, look validation
+// and wire encoding all read this single compile-time module.
 //
 // Wire representation: the server's existing `style` field accepts
 // `[A-Za-z0-9_-]{1,32}` and treats it opaquely. A layered Character look is
-// packed into a deterministic 54-bit BigInt value rendered as `c2<base36>`
-// (≤13 chars). Legacy 43-bit `c1<base36>` tokens continue to decode so
-// existing saved looks stay compatible; unknown tokens fall back to default.
+// packed into a deterministic 55-bit BigInt value rendered as `c3<base36>`
+// (≤13 chars). Legacy 43-bit `c1<base36>` and 53-bit `c2<base36>` tokens
+// continue to decode so existing saved looks stay compatible; unknown tokens
+// fall back to default.
 
-import characterSheetJson from "../../assets/baked/character/character_sheet.json";
+import {
+  GENERATED_CHARACTER_CATALOG,
+  GENERATED_CHARACTER_CATALOG_SHA256,
+  GENERATED_CHARACTER_FRAMES,
+} from "./catalog.generated";
 import { MAP_CHARACTER_ERRORS } from "../mapMessages";
 
 export interface CharacterPaletteDef {
@@ -77,28 +83,6 @@ export interface CharacterCatalog {
   bottomStyles: { id: string; name: string }[];
 }
 
-export interface CharacterHeadSet {
-  gender: string;
-  hair: number;
-  eyes: number;
-  base: number;
-}
-
-export interface CharacterStyleLayerSet {
-  gender?: string;
-  style: number;
-  id: string;
-  name: string;
-  base: number;
-}
-
-export interface CharacterAccessoryLayerSet {
-  kind: "glasses" | "hat";
-  style: number;
-  name: string;
-  base: number;
-}
-
 export interface CharacterFrameSet {
   stand: number;
   walk: number[];
@@ -113,32 +97,6 @@ export interface CharacterFrames {
   sitN: number;
   sitE: number;
   sitW: number;
-}
-
-export interface CharacterSheetMeta {
-  schema: string;
-  artifact: string;
-  kind: string;
-  deliveryClass: string;
-  width: number;
-  height: number;
-  frameW: number;
-  frameH: number;
-  cols: number;
-  rows: number;
-  frameCount: number;
-  packedFrameCount?: number;
-  frameMap?: number[];
-  basePalette: Record<string, [number, number, number]>;
-  heads: CharacterHeadSet[];
-  tops: CharacterStyleLayerSet[];
-  bottoms: CharacterStyleLayerSet[];
-  shoes: CharacterStyleLayerSet[];
-  accessories: CharacterAccessoryLayerSet[];
-  frames: CharacterFrames;
-  standAnchorRow: number;
-  sitContactRow: number;
-  customization: CharacterCatalog;
 }
 
 export type CharacterGender = "masc" | "fem";
@@ -162,23 +120,17 @@ export interface CharacterLook {
   hat: string;
 }
 
-/** Canonical baked atlas metadata (static JSON import — never masters/HD). */
-export const CHARACTER_META = characterSheetJson as unknown as CharacterSheetMeta;
+/** Canonical Character catalog generated from `art/hero/customization.json`. */
+export const CHARACTER_CATALOG: CharacterCatalog = GENERATED_CHARACTER_CATALOG;
+export const CHARACTER_FRAMES: CharacterFrames = GENERATED_CHARACTER_FRAMES;
+export const CHARACTER_CATALOG_SHA256 = GENERATED_CHARACTER_CATALOG_SHA256;
 
-/** Canonical catalog embedded in the baked atlas metadata. */
-export const CHARACTER_CATALOG: CharacterCatalog = CHARACTER_META.customization;
-
-export const CHARACTER_FRAME_WIDTH = CHARACTER_META.frameW;
-export const CHARACTER_FRAME_HEIGHT = CHARACTER_META.frameH;
-export const CHARACTER_ATLAS_COLS = CHARACTER_META.cols;
+export const CHARACTER_FRAME_WIDTH = 32;
+export const CHARACTER_FRAME_HEIGHT = 46;
 export const CHARACTER_LOCAL_FRAME_COUNT = 40;
-/** Baked side-seated local frames (east/west profile sitting with directional
- * thighs, knees, shoes, and lap-resting arm). */
-export const CHARACTER_SEATED_EAST_FRAME = CHARACTER_META.frames.sitE;
-export const CHARACTER_SEATED_WEST_FRAME = CHARACTER_META.frames.sitW;
 export const CHARACTER_COMPOSED_FRAME_COUNT = CHARACTER_LOCAL_FRAME_COUNT;
 /** Historical shift constant retained for any external callers; side-seated
- * frames are now baked directly at sitContactRow in the 40-frame atlas. */
+ * frames are baked directly at sitContactRow in the 40-frame layout. */
 export const CHARACTER_SIDE_SIT_TORSO_SHIFT_Y = 4;
 
 const GROUP_ORDER: CharacterPaletteGroup[] = [
@@ -432,8 +384,9 @@ const LEGACY_LOOK_FIELDS: Array<{
   { field: "hat", bits: 3, kind: "palette", group: "hat" },
 ];
 
-// Current `c2` field packing order (LSB -> high): 54 bits via BigInt to avoid 32-bit truncation.
-const LOOK_FIELDS: Array<{
+// Legacy `c2` field packing order (LSB -> high): 53 bits. Kept for decoding
+// saved accounts while the wider catalog adds styles and accessories.
+const LEGACY_C2_LOOK_FIELDS: Array<{
   field: keyof CharacterLook;
   bits: number;
   kind: "gender" | "style" | "palette";
@@ -457,10 +410,37 @@ const LOOK_FIELDS: Array<{
   { field: "hat", bits: 3, kind: "palette", group: "hat" },
 ];
 
-export const CHARACTER_STYLE_PREFIX = "c2";
+// Current `c3` field packing order (LSB -> high): 55 bits via BigInt to avoid
+// 32-bit truncation. Expanded style slots keep all catalog entries addressable.
+const LOOK_FIELDS: Array<{
+  field: keyof CharacterLook;
+  bits: number;
+  kind: "gender" | "style" | "palette";
+  group?: CharacterPaletteGroup;
+}> = [
+  { field: "gender", bits: 1, kind: "gender" },
+  { field: "hairStyle", bits: 4, kind: "style" },
+  { field: "hair", bits: 3, kind: "palette", group: "hair" },
+  { field: "eyeStyle", bits: 4, kind: "style" },
+  { field: "eyes", bits: 3, kind: "palette", group: "eyes" },
+  { field: "topStyle", bits: 5, kind: "style" },
+  { field: "top", bits: 3, kind: "palette", group: "top" },
+  { field: "bottomStyle", bits: 5, kind: "style" },
+  { field: "bottom", bits: 3, kind: "palette", group: "bottom" },
+  { field: "shoeStyle", bits: 4, kind: "style" },
+  { field: "shoes", bits: 3, kind: "palette", group: "shoes" },
+  { field: "skin", bits: 2, kind: "palette", group: "skin" },
+  { field: "glassesStyle", bits: 4, kind: "style" },
+  { field: "glasses", bits: 3, kind: "palette", group: "glasses" },
+  { field: "hatStyle", bits: 5, kind: "style" },
+  { field: "hat", bits: 3, kind: "palette", group: "hat" },
+];
+
+export const CHARACTER_STYLE_PREFIX = "c3";
+export const CHARACTER_STYLE_LEGACY_C2_PREFIX = "c2";
 export const CHARACTER_STYLE_LEGACY_PREFIX = "c1";
 export const CHARACTER_STYLE_MAX_LENGTH = 32;
-export const CHARACTER_STYLE_PATTERN = /^c[12][0-9a-z]+$/;
+export const CHARACTER_STYLE_PATTERN = /^c[123][0-9a-z]+$/;
 /** Server `valid_style`: non-empty ≤32 chars of [A-Za-z0-9_-]. */
 export const WIRE_STYLE_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -494,7 +474,7 @@ function parseBase36BigInt(digits: string): bigint | null {
   return value;
 }
 
-/** Encode a valid look into a server-safe opaque `style` token (`c2<base36>`). */
+/** Encode a valid look into a server-safe opaque `style` token (`c3<base36>`). */
 export function encodeCharacterStyle(
   lookRaw: CharacterLook,
   catalog: CharacterCatalog = CHARACTER_CATALOG
@@ -510,13 +490,13 @@ export function encodeCharacterStyle(
     packed += BigInt(value) << shift;
     shift += BigInt(spec.bits);
   }
-  if (shift > 54n) {
+  if (shift > 63n) {
     throw new RangeError(MAP_CHARACTER_ERRORS.packedValueOverflow);
   }
   return `${CHARACTER_STYLE_PREFIX}${packed.toString(36)}`;
 }
 
-/** Decode a `c2<base36>` or legacy `c1<base36>` token into a catalog-valid look, or null. */
+/** Decode a `c3<base36>` token or legacy `c2`/`c1` tokens into a catalog-valid look, or null. */
 export function tryDecodeCharacterStyle(
   style: string | null | undefined,
   catalog: CharacterCatalog = CHARACTER_CATALOG
@@ -524,8 +504,12 @@ export function tryDecodeCharacterStyle(
   if (!style || !CHARACTER_STYLE_PATTERN.test(style) || style.length > CHARACTER_STYLE_MAX_LENGTH) {
     return null;
   }
-  const fields = style.startsWith(CHARACTER_STYLE_LEGACY_PREFIX) ? LEGACY_LOOK_FIELDS : LOOK_FIELDS;
-  // Both `c1` and `c2` share a 2-character prefix length.
+  const fields = style.startsWith(CHARACTER_STYLE_LEGACY_PREFIX)
+    ? LEGACY_LOOK_FIELDS
+    : style.startsWith(CHARACTER_STYLE_LEGACY_C2_PREFIX)
+      ? LEGACY_C2_LOOK_FIELDS
+      : LOOK_FIELDS;
+  // All style token generations share a 2-character prefix length.
   const digits = style.slice(CHARACTER_STYLE_PREFIX.length);
   const packed = parseBase36BigInt(digits);
   if (packed === null || packed < 0n) return null;
@@ -570,78 +554,10 @@ export function characterLookKey(
   return encodeCharacterStyle(lookRaw, catalog);
 }
 
-// Layer resolution.
-
-export function headLayerBase(
-  look: CharacterLook,
-  meta: CharacterSheetMeta = CHARACTER_META
-): number {
-  const exact = meta.heads.find(
-    (h) => h.gender === look.gender && h.hair === look.hairStyle && h.eyes === look.eyeStyle
-  );
-  if (exact) return exact.base;
-  const fallback = meta.heads.find((h) => h.hair === look.hairStyle && h.eyes === look.eyeStyle);
-  if (!fallback) {
-    throw new Error(MAP_CHARACTER_ERRORS.missingHeadLayer(look.hairStyle, look.eyeStyle));
-  }
-  return fallback.base;
-}
-
-export function topLayerBase(
-  style: number,
-  meta: CharacterSheetMeta = CHARACTER_META,
-  gender?: string
-): number {
-  if (gender) {
-    const exact = meta.tops.find((x) => x.gender === gender && x.style === style);
-    if (exact) return exact.base;
-  }
-  const item = meta.tops.find((x) => x.style === style);
-  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingTopLayer(style));
-  return item.base;
-}
-
-export function bottomLayerBase(
-  style: number,
-  meta: CharacterSheetMeta = CHARACTER_META,
-  gender?: string
-): number {
-  if (gender) {
-    const exact = meta.bottoms.find((x) => x.gender === gender && x.style === style);
-    if (exact) return exact.base;
-  }
-  const item = meta.bottoms.find((x) => x.style === style);
-  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingBottomLayer(style));
-  return item.base;
-}
-
-export function shoeLayerBase(
-  style: number,
-  meta: CharacterSheetMeta = CHARACTER_META,
-  gender?: string
-): number {
-  if (gender) {
-    const exact = meta.shoes.find((x) => x.gender === gender && x.style === style);
-    if (exact) return exact.base;
-  }
-  const item = meta.shoes.find((x) => x.style === style);
-  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingShoeLayer(style));
-  return item.base;
-}
-
-export function accessoryLayerBase(
-  kind: "glasses" | "hat",
-  style: number,
-  meta: CharacterSheetMeta = CHARACTER_META
-): number | null {
-  if (!style) return null;
-  const item = meta.accessories.find((a) => a.kind === kind && a.style === style);
-  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingAccessoryLayer(kind, style));
-  return item.base;
-}
+// Look shape helpers. Baked layer-set addressing belongs to the Character pack.
 
 /** Bottom styles rendered above shoes (covering boot cuffs): skirt, long skirt, plaid skirt, costume skirt. */
-export const SKIRT_BOTTOM_STYLES: ReadonlySet<number> = new Set([3, 9, 10, 15]);
+export const SKIRT_BOTTOM_STYLES: ReadonlySet<number> = new Set([3, 9, 10, 15, 17]);
 
 /** Canonical structural draw order for a look. Skirt bottoms sit above shoes
  * (covering boot cuffs); other bottoms go legs -> shoes. */
@@ -653,28 +569,27 @@ export function structuralLayerOrder(
     : ["bottom", "shoes", "top", "head"];
 }
 
-/** Local-frame index (0..39) for a direction/motion/walk frame. */
+/** Local-frame index (0..39) for a direction/motion/walk frame. The layout is
+ * fixed by the generated Character catalog and validated by every pack. */
 export function localFrameIndex(
   dir: "S" | "N" | "E" | "W",
   motion: "stand" | "walk",
-  walkFrame = 0,
-  meta: CharacterSheetMeta = CHARACTER_META
+  walkFrame = 0
 ): number {
-  const set = meta.frames[dir];
+  const set = CHARACTER_FRAMES[dir];
   if (motion === "stand") return set.stand;
   const n = set.walk.length;
   if (n <= 0) return set.stand;
   const idx = ((Math.trunc(walkFrame) % n) + n) % n;
-  return set.walk[idx];
+  return set.walk[idx]!;
 }
 
 /** Seated local frame addressing all four seat directions (baked directly in
- * the 40-frame atlas: sitS=36, sitN=37, sitE=38, sitW=39). */
+ * the 40-frame layout: sitS=36, sitN=37, sitE=38, sitW=39). */
 export function seatedLocalFrameIndex(
-  seatFacing: "north" | "south" | "east" | "west",
-  meta: CharacterSheetMeta = CHARACTER_META
+  seatFacing: "north" | "south" | "east" | "west"
 ): number {
-  if (seatFacing === "south") return meta.frames.sitS;
-  if (seatFacing === "north") return meta.frames.sitN;
-  return seatFacing === "east" ? meta.frames.sitE : meta.frames.sitW;
+  if (seatFacing === "south") return CHARACTER_FRAMES.sitS;
+  if (seatFacing === "north") return CHARACTER_FRAMES.sitN;
+  return seatFacing === "east" ? CHARACTER_FRAMES.sitE : CHARACTER_FRAMES.sitW;
 }

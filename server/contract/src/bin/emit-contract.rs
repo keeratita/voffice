@@ -244,6 +244,7 @@ fn ts_optional(type_name: &str, field: &str) -> bool {
             | ("PresencePayload", "gone")
             | ("PresencePayload", "seat")
             | ("MovePayload", "seat")
+            | ("MovePayload", "warp")
             | ("PresencePayload", "muted")
             | ("PresencePayload", "timed_out")
             | ("ScopePayload", "full")

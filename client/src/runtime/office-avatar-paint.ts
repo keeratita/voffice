@@ -2,7 +2,6 @@
 // `office-scene.ts`. Kept allocation-free after warm-up by operating on
 // caller-owned view/pose/scratch objects.
 
-import { CHARACTER_META } from "../map/character/catalog";
 import type { CharacterCompositor } from "../map/stack/characterCompositor";
 import {
   CharacterShadowSampler,
@@ -69,7 +68,8 @@ export function syncCharacterPose(view: CharacterView): CharacterPoseInput {
   }
 
 export function renderCharacterView(host: AvatarRenderHost, view: CharacterView, force = false): void {
-    if (!host.compositor() || !host.composed()) return;
+    const compositor = host.compositor();
+    if (!compositor || !host.composed()) return;
     if (!view.controller && !view.remote) return;
     const pose = syncCharacterPose(view);
     const changed = host.viewStore.shouldRender(
@@ -85,7 +85,7 @@ export function renderCharacterView(host: AvatarRenderHost, view: CharacterView,
       }
       return;
     }
-    view.spec.update(pose, CHARACTER_META, host.cameraDepth(), host.mapH());
+    view.spec.update(pose, compositor.pack, host.cameraDepth(), host.mapH());
     if (!updateViewCulling(host, view)) {
       // Keep the memo/spec current but don't pay pixel compositing or texture
       // upload for avatars outside the camera view.

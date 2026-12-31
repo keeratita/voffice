@@ -406,7 +406,8 @@
         "topiary:celadon"
       ],
       "defaultVariant": "fig:clay",
-      "label": "Small plant"
+      "label": "Small plant",
+      "allowsFacing": true
     },
     "plant_large": {
       "surface": "ground",
@@ -487,7 +488,8 @@
         "topiary:celadon"
       ],
       "defaultVariant": "snake:celadon",
-      "label": "Large plant"
+      "label": "Large plant",
+      "allowsFacing": true
     },
     "floor_lamp": {
       "surface": "ground",
@@ -499,7 +501,8 @@
         "slate"
       ],
       "defaultVariant": "linen",
-      "label": "Floor lamp"
+      "label": "Floor lamp",
+      "allowsFacing": true
     },
     "bookshelf": {
       "surface": "ground",
@@ -527,7 +530,8 @@
       ],
       "defaultVariant": "study",
       "supportsTabletop": true,
-      "label": "Cabinet"
+      "label": "Cabinet",
+      "allowsFacing": true
     },
     "bin": {
       "surface": "ground",
@@ -539,20 +543,23 @@
         "compost"
       ],
       "defaultVariant": "waste",
-      "label": "Bin"
+      "label": "Bin",
+      "allowsFacing": true
     },
     "side_table": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "supportsTabletop": true,
-      "label": "Side table"
+      "label": "Side table",
+      "allowsFacing": true
     },
     "parcel_stack": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Parcel stack"
+      "label": "Parcel stack",
+      "allowsFacing": true
     },
     "chair": {
       "surface": "ground",
@@ -633,7 +640,8 @@
         "ochre"
       ],
       "defaultAccent": "blue",
-      "label": "Sofa"
+      "label": "Sofa",
+      "allowsFacing": true
     },
     "beanbag": {
       "surface": "ground",
@@ -949,64 +957,74 @@
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Mini fridge"
+      "label": "Mini fridge",
+      "allowsFacing": true
     },
     "coat_rack": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Coat rack"
+      "label": "Coat rack",
+      "allowsFacing": true
     },
     "floor_mirror": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Floor mirror"
+      "label": "Floor mirror",
+      "allowsFacing": true
     },
     "record_player": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Record player"
+      "label": "Record player",
+      "allowsFacing": true
     },
     "air_purifier": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Air purifier"
+      "label": "Air purifier",
+      "allowsFacing": true
     },
     "guitar_stand": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Guitar stand"
+      "label": "Guitar stand",
+      "allowsFacing": true
     },
     "cat_tree": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
-      "label": "Cat tree"
+      "label": "Cat tree",
+      "allowsFacing": true
     },
     "round_table": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Round table",
-      "supportsTabletop": true
+      "supportsTabletop": true,
+      "allowsFacing": true
     },
     "storage_cube": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Storage cube",
-      "supportsTabletop": true
+      "supportsTabletop": true,
+      "allowsFacing": true
     },
     "drafting_desk": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Drafting desk",
-      "supportsTabletop": true
+      "supportsTabletop": true,
+      "allowsFacing": true
     },
     "christmas_tree": {
       "surface": "ground",
@@ -1019,7 +1037,8 @@
         "snowy",
         "gold"
       ],
-      "defaultVariant": "classic"
+      "defaultVariant": "classic",
+      "allowsFacing": true
     },
     "gift_stack": {
       "surface": "ground",
@@ -1032,14 +1051,16 @@
         "mint_cream",
         "mixed"
       ],
-      "defaultVariant": "red_gold"
+      "defaultVariant": "red_gold",
+      "allowsFacing": true
     },
     "snowman_plush": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Snowman figure",
-      "theme": "christmas"
+      "theme": "christmas",
+      "allowsFacing": true
     },
     "fireplace_faux": {
       "surface": "ground",
@@ -1047,14 +1068,16 @@
       "phase": 2,
       "label": "Faux fireplace",
       "theme": "christmas",
-      "supportsTabletop": true
+      "supportsTabletop": true,
+      "allowsFacing": true
     },
     "nutcracker": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Nutcracker stand",
-      "theme": "christmas"
+      "theme": "christmas",
+      "allowsFacing": true
     },
     "christmas_wreath": {
       "surface": "wall",
@@ -1121,7 +1144,8 @@
         "spooky",
         "stack"
       ],
-      "defaultVariant": "classic"
+      "defaultVariant": "classic",
+      "allowsFacing": true
     },
     "cauldron": {
       "surface": "ground",
@@ -1133,28 +1157,32 @@
         "sage",
         "amber"
       ],
-      "defaultVariant": "sage"
+      "defaultVariant": "sage",
+      "allowsFacing": true
     },
     "ghost_lamp": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Ghost floor lamp",
-      "theme": "halloween"
+      "theme": "halloween",
+      "allowsFacing": true
     },
     "scarecrow_stand": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Scarecrow stand",
-      "theme": "halloween"
+      "theme": "halloween",
+      "allowsFacing": true
     },
     "tombstone_prop": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Mossy tombstone",
-      "theme": "halloween"
+      "theme": "halloween",
+      "allowsFacing": true
     },
     "bat_garland": {
       "surface": "wall",
@@ -1216,35 +1244,40 @@
       "category": "furniture",
       "phase": 2,
       "label": "Mandarin tree",
-      "theme": "cny"
+      "theme": "cny",
+      "allowsFacing": true
     },
     "blossom_tree": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Blossom tree",
-      "theme": "cny"
+      "theme": "cny",
+      "allowsFacing": true
     },
     "cny_floor_lantern": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Lantern stand",
-      "theme": "cny"
+      "theme": "cny",
+      "allowsFacing": true
     },
     "lion_head_stand": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Lion dance head",
-      "theme": "cny"
+      "theme": "cny",
+      "allowsFacing": true
     },
     "fortune_scroll_stand": {
       "surface": "ground",
       "category": "furniture",
       "phase": 2,
       "label": "Lucky folding screen",
-      "theme": "cny"
+      "theme": "cny",
+      "allowsFacing": true
     },
     "cny_lantern_row": {
       "surface": "wall",
@@ -1305,7 +1338,8 @@
       "category": "furniture",
       "phase": 2,
       "label": "Paper lantern lamp",
-      "theme": "cozy"
+      "theme": "cozy",
+      "allowsFacing": true
     },
     "tea_floor_table": {
       "surface": "ground",
@@ -1313,7 +1347,8 @@
       "phase": 2,
       "label": "Tea floor table",
       "theme": "cozy",
-      "supportsTabletop": true
+      "supportsTabletop": true,
+      "allowsFacing": true
     },
     "plushie_mascot": {
       "surface": "ground",
@@ -1325,7 +1360,8 @@
         "bear",
         "cat"
       ],
-      "defaultVariant": "bear"
+      "defaultVariant": "bear",
+      "allowsFacing": true
     },
     "string_lights": {
       "surface": "wall",
@@ -1367,6 +1403,375 @@
       "category": "desk",
       "phase": 2,
       "label": "Terrarium jar",
+      "theme": "cozy"
+    },
+    "woven_tapestry": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Woven wall tapestry"
+    },
+    "macrame_hanging": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Macrame wall hanging"
+    },
+    "wall_calendar": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Wall planner calendar"
+    },
+    "quote_print": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Framed quote print"
+    },
+    "round_mirror": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Round wall mirror"
+    },
+    "digital_wall_clock": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Digital wall clock"
+    },
+    "gallery_ledge": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Picture ledge"
+    },
+    "utensil_rack": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Magnetic utensil rack"
+    },
+    "herb_wall_planter": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Wall herb planter"
+    },
+    "retro_poster": {
+      "surface": "wall",
+      "category": "wall",
+      "phase": 2,
+      "label": "Retro travel poster"
+    },
+    "desk_organizer": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Desk organizer"
+    },
+    "stapler": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Stapler"
+    },
+    "tape_dispenser": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Tape dispenser"
+    },
+    "calculator": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Calculator"
+    },
+    "photo_frame": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Photo frame"
+    },
+    "charging_pad": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Charging pad"
+    },
+    "pocket_speaker": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Pocket speaker"
+    },
+    "hourglass": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Hourglass"
+    },
+    "scent_diffuser": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Scent diffuser"
+    },
+    "name_plate": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Desk name plate"
+    },
+    "film_camera": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Film camera"
+    },
+    "rubber_duck": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Rubber duck"
+    },
+    "crystal_prism": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Crystal prism"
+    },
+    "mini_fan": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Mini desk fan"
+    },
+    "coffee_grinder": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Coffee grinder"
+    },
+    "puzzle_cube": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Puzzle cube"
+    },
+    "chess_set": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Travel chess set"
+    },
+    "microscope": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Pocket microscope"
+    },
+    "stamp_holder": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Stamp holder"
+    },
+    "card_deck": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Playing cards"
+    },
+    "mini_aquarium": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Mini aquarium"
+    },
+    "desk_humidifier": {
+      "surface": "tabletop",
+      "category": "desk",
+      "phase": 2,
+      "label": "Desk humidifier"
+    },
+    "locker_unit": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Staff locker",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "shoe_rack": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Shoe rack",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "umbrella_stand": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Umbrella stand",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "laundry_basket": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Laundry basket",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "rolled_yoga_mat": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Rolled yoga mat",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "standing_desk": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Standing desk",
+      "phase": 2,
+      "allowsFacing": true,
+      "supportsTabletop": true
+    },
+    "pet_bed": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Pet bed",
+      "phase": 2,
+      "allowsFacing": true,
+      "theme": "cozy"
+    },
+    "cat_scratch_post": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Cat scratching post",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "pet_carrier": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Pet carrier",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "filing_cabinet": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Filing cabinet",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "printer_cart": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Printer cart",
+      "phase": 2,
+      "allowsFacing": true,
+      "supportsTabletop": true
+    },
+    "rolling_cart": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Rolling utility cart",
+      "phase": 2,
+      "allowsFacing": true,
+      "supportsTabletop": true
+    },
+    "drying_rack": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Drying rack",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "tool_bench": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Tool bench",
+      "phase": 2,
+      "allowsFacing": true,
+      "supportsTabletop": true
+    },
+    "art_easel": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Art easel",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "floor_globe": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Floor globe",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "studio_speaker": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Studio speaker",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "space_heater": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Space heater",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "retro_radio": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Retro radio",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "meditation_mat": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Meditation mat",
+      "phase": 2,
+      "allowsFacing": true,
+      "theme": "cozy"
+    },
+    "vinyl_crate": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Vinyl record crate",
+      "phase": 2,
+      "allowsFacing": true
+    },
+    "popup_tent": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Play tent",
+      "phase": 2,
+      "allowsFacing": true,
+      "theme": "cozy"
+    },
+    "pillow_pile": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Cushion pile",
+      "phase": 2,
+      "allowsFacing": true,
+      "theme": "cozy"
+    },
+    "picnic_basket": {
+      "surface": "ground",
+      "category": "furniture",
+      "label": "Picnic basket",
+      "phase": 2,
+      "allowsFacing": true,
       "theme": "cozy"
     }
   }

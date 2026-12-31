@@ -1,4 +1,4 @@
-// Runtime source for a baked Character pack.
+// Runtime module for a baked Character pack.
 //
 // The pack validates its fetched runtime index, owns style-set/frame addressing,
 // palette derivation and the lazy cell cache, and exposes composable cells
@@ -7,6 +7,7 @@
 
 import {
   CHARACTER_CATALOG,
+  CHARACTER_CATALOG_SHA256,
   CHARACTER_COMPOSED_FRAME_COUNT,
   CHARACTER_FRAME_HEIGHT,
   CHARACTER_FRAME_WIDTH,
@@ -86,6 +87,9 @@ interface PackIndex {
 }
 
 type RgbTuple = readonly [number, number, number];
+
+// Composition always needs ink, and barista blinking reads eyeDark via baseColor.
+const REQUIRED_BASE_TOKENS = ["ink", "eyeDark"] as const;
 
 function fail(field: string, detail: string): never {
   throw new CharacterPackError(field, detail);
@@ -296,7 +300,7 @@ function validateCatalogPalettes(basePalette: Record<string, RgbTuple>): void {
       palette.ramp.forEach((entry, i) => rgb(entry, `catalog.${groupName}.${palette.id}[${i}]`));
     }
   }
-  for (const token of ["ink", "eyeDark"]) {
+  for (const token of REQUIRED_BASE_TOKENS) {
     if (!(token in basePalette)) {
       fail("basePalette", MAP_CHARACTER_ERRORS.basePaletteMissingToken(token));
     }
@@ -309,6 +313,9 @@ function validateIndex(rawIndex: unknown): PackIndex {
     fail("schema", `unsupported schema ${String(root.schema)}`);
   }
   if (root.kind !== "cell-atlas") fail("kind", `expected cell-atlas, got ${String(root.kind)}`);
+  if (root.catalogSha256 !== CHARACTER_CATALOG_SHA256) {
+    fail("catalogSha256", "does not match the compiled Character catalog");
+  }
 
   const frameW = intField(root, "frameW", "index", 1);
   const frameH = intField(root, "frameH", "index", 1);

@@ -11,6 +11,7 @@
 
 import {
   CHARACTER_COMPOSED_FRAME_COUNT,
+  CHARACTER_FRAMES,
   characterLookKey,
   localFrameIndex,
   sanitizeCharacterLook,
@@ -420,7 +421,7 @@ export class MutableCharacterRenderSpec implements CharacterRenderSpec {
       this.seatBias = seatDepthBiasFor(seat.facing, seat.hasBackrest ?? true);
       return this;
     }
-    const dir: CharacterDir = pose.dir;
+    const dir: CharacterDir = CHARACTER_FRAMES[pose.dir] ? pose.dir : "S";
     const walkFrame = pose.moving
       ? ((Math.floor(pose.walkPhase ?? 0) % 8) + 8) % 8
       : 0;

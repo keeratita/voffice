@@ -19,19 +19,77 @@ const RAW_INDEX = JSON.parse(readFileSync(INDEX_PATH, "utf8")) as unknown;
 const PNG = decodePng(readFileSync(SHEET_PATH));
 const SHEET = pixelBufferFromRgba(PNG.width, PNG.height, PNG.data);
 
-function cloneIndex(): Record<string, any> {
-  return JSON.parse(JSON.stringify(RAW_INDEX)) as Record<string, any>;
+interface TestHeadSet {
+  gender: string;
+  hair: number;
+  eyes: number;
+  base: number;
 }
 
-function mutated(mutator: (index: Record<string, any>) => void): unknown {
+interface TestStyleLayerSet {
+  gender?: string;
+  style: number;
+  base: number;
+}
+
+interface TestAccessoryLayerSet {
+  kind: "glasses" | "hat";
+  style: number;
+  base: number;
+}
+
+interface TestFrameSet {
+  stand: number;
+  walk: number[];
+}
+
+interface TestIndex {
+  schema: string;
+  kind: string;
+  catalogSha256: string;
+  frameW: number;
+  frameH: number;
+  width: number;
+  height: number;
+  cols: number;
+  rows: number;
+  frameCount: number;
+  packedFrameCount: number;
+  frameMap: number[];
+  heads: TestHeadSet[];
+  tops: TestStyleLayerSet[];
+  bottoms: TestStyleLayerSet[];
+  shoes: TestStyleLayerSet[];
+  accessories: TestAccessoryLayerSet[];
+  frames: {
+    S: TestFrameSet;
+    N: TestFrameSet;
+    E: TestFrameSet;
+    W: TestFrameSet;
+    sitS: number;
+    sitN: number;
+    sitE: number;
+    sitW: number;
+  };
+  standAnchorRow: number;
+  sitContactRow: number;
+  basePalette: Record<string, number[]>;
+  palette: Record<string, number[]>;
+}
+
+function cloneIndex(): TestIndex {
+  return JSON.parse(JSON.stringify(RAW_INDEX)) as TestIndex;
+}
+
+function mutated(mutator: (index: TestIndex) => void): unknown {
   const index = cloneIndex();
   mutator(index);
   return index;
 }
 
-function expectInvalid(index: unknown, field: string): void {
+function expectInvalid(index: unknown, field: string, sheet: PixelBuffer = SHEET): void {
   try {
-    createCharacterPack(index, SHEET);
+    createCharacterPack(index, sheet);
     throw new Error("expected CharacterPackError");
   } catch (err) {
     expect(err).toBeInstanceOf(CharacterPackError);
@@ -57,6 +115,7 @@ describe("Character pack validation seam", () => {
   test("rejects schema, geometry and frame map corruption before exposing a pack", () => {
     expectInvalid(mutated((i) => (i.schema = "voffice-baked-art/2")), "schema");
     expectInvalid(mutated((i) => (i.kind = "sheet")), "kind");
+    expectInvalid(mutated((i) => (i.catalogSha256 = "stale")), "catalogSha256");
     expectInvalid(mutated((i) => (i.frameW = 33)), "frameW/frameH");
     expectInvalid(mutated((i) => (i.width += 1)), "width");
     expectInvalid(mutated((i) => (i.rows += 1)), "rows");
@@ -109,16 +168,6 @@ describe("Character pack validation seam", () => {
       height: SHEET.height,
       data: SHEET.data,
     };
-    expectInvalidWithSheet(RAW_INDEX, badSheet, "sheet");
+    expectInvalid(RAW_INDEX, "sheet", badSheet);
   });
 });
-
-function expectInvalidWithSheet(index: unknown, sheet: PixelBuffer, field: string): void {
-  try {
-    createCharacterPack(index, sheet);
-    throw new Error("expected CharacterPackError");
-  } catch (err) {
-    expect(err).toBeInstanceOf(CharacterPackError);
-    expect((err as CharacterPackError).field).toBe(field);
-  }
-}

@@ -210,7 +210,7 @@ describe("production bundle + baked asset budgets", () => {
       expect(found, `dist is missing baked asset ${stem}`).toBeTruthy();
       expect(found!).toMatch(HASHED_FILE);
     }
-    // The Character runtime index is now a real hashed fetch, not JSON compiled
+    // The Character runtime index is a real hashed fetch, not JSON compiled
     // into the initial JS bundle.
     const characterMeta = manifest.artifacts.find((artifact) => artifact.id === "character.atlas")!;
     const jsonAssets = bundle.fileList.filter((file) => file.path.endsWith(".json"));

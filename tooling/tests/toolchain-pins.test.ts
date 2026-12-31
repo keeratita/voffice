@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
@@ -122,8 +122,7 @@ describe("toolchain pins and workspace skeleton", () => {
     expect(tsconfig.compilerOptions?.["allowImportingTsExtensions"]).toBe(true);
   });
 
-  test("build output is untracked (only the rust-embed placeholder may be tracked)", () => {
-    expect(existsSync(path.join(ROOT, "client/dist/index.html"))).toBe(true);
+  test("client build output is untracked and ignored", () => {
     const tracked = execFileSync("git", ["ls-files", "client/dist"], {
       cwd: ROOT,
       encoding: "utf8",
@@ -131,6 +130,10 @@ describe("toolchain pins and workspace skeleton", () => {
       .trim()
       .split("\n")
       .filter(Boolean);
-    expect(tracked.filter((file) => file !== "client/dist/index.html")).toEqual([]);
+    expect(tracked).toEqual([]);
+    for (const file of ["client/dist/index.html", "client/dist/main-ABCDEFGH.js"]) {
+      const ignored = spawnSync("git", ["check-ignore", "-q", file], { cwd: ROOT });
+      expect(ignored.status, `${file} should be gitignored`).toBe(0);
+    }
   });
 });

@@ -33,9 +33,12 @@ interface Manifest {
 }
 
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as Manifest;
-const indexHtml = readFileSync(path.join(DIST, "index.html"), "utf8");
+const INDEX_HTML = path.join(DIST, "index.html");
+const indexHtml = existsSync(INDEX_HTML) ? readFileSync(INDEX_HTML, "utf8") : "";
 const BUILT =
-  !indexHtml.includes("Rust-embed placeholder") && existsSync(path.join(DIST, "assets"));
+  indexHtml.length > 0 &&
+  !indexHtml.includes("Rust-embed placeholder") &&
+  existsSync(path.join(DIST, "assets"));
 const HASHED_FILE = /-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/;
 
 describe("production bundle + baked asset budgets", () => {
@@ -131,10 +134,10 @@ describe("production bundle + baked asset budgets", () => {
 
   test("production dist stays within gzip/raw budgets with hashed immutable assets and no maps", () => {
     if (!BUILT) {
-      // Fast/local verify runs against the checked-in rust-embed placeholder
-      // when no production build is present; the full verify bundle stage
-      // re-runs this suite immediately after `bun run build`.
-      expect(indexHtml).toContain("Rust-embed placeholder");
+      // Fast/local verify may run before any production build. The server build
+      // script creates an ignored placeholder when `client/dist` is absent; the
+      // full verify bundle stage re-runs this suite right after `bun run build`.
+      if (indexHtml) expect(indexHtml).toContain("Rust-embed placeholder");
       return;
     }
     const bundle = probeBundle(DIST);

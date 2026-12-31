@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
 
@@ -225,8 +225,8 @@ describe("architecture boundaries", () => {
 
   test("active bundles avoid source maps", () => {
     const dist = path.join(ROOT, "client/dist");
-    if (!statSync(dist).isDirectory()) return;
-    // A built dist must never contain source maps; the checked-in placeholder
+    if (!existsSync(dist)) return;
+    // A built dist must never contain source maps; the generated placeholder
     // has no assets directory at all.
     const assets = path.join(dist, "assets");
     let hasMaps = false;

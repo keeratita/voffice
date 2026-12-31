@@ -311,7 +311,7 @@ async fn static_index_is_served() {
     assert_eq!(s, StatusCode::OK);
     assert!(body.contains("vOffice"));
     // Angular builder emits hashed root-level chunks; the SPA fallback must
-    // serve them (not index.html) with a JS content type. The checked-in
+    // serve them (not index.html) with a JS content type. The generated
     // placeholder has no script tag; only assert chunks when built assets
     // are embedded (verify:full/fresh build).
     if let Some(script) = body

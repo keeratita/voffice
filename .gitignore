@@ -10,10 +10,7 @@ target/
 .angular/
 node_modules/
 dist/
-# Only the committed rust-embed placeholder is tracked; build artifacts are not.
-!client/dist/
-client/dist/*
-!client/dist/index.html
+client/dist/
 
 # Environment & secrets
 .env

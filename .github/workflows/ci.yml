@@ -72,10 +72,10 @@ jobs:
       # populate Cargo's registry cache before running any of them.
       - name: Fetch Cargo dependencies
         run: cargo fetch --locked --manifest-path server/Cargo.toml
-      # Prebuild the helper once so parallel test workers use the binary
-      # directly instead of contending on Cargo's build-directory lock.
-      - name: Build offline png helper
-        run: cargo build --locked --release --manifest-path server/Cargo.toml -p voffice-tools --bin png-tool
+      # Prebuild the offline helpers once so parallel test workers use the
+      # binaries directly instead of contending on Cargo's build-directory lock.
+      - name: Build offline Rust helpers
+        run: cargo build --locked --release --manifest-path server/Cargo.toml -p voffice-tools --bins
       - name: Client tests (Bun + Angular/Vitest)
         run: bun run test:client
       - name: Tooling and ops tests

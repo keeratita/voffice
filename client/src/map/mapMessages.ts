@@ -51,10 +51,12 @@ export const MAP_ASSET_ERRORS = {
     `map update invalid: ${problems.join("; ")}`,
   mapUpdateShapeInvalid: "map update document shape invalid",
   mapUpdateSizeMismatch: "map update doc/fixtures size mismatch",
-  // Character atlas & baked world decoding
-  characterAtlasDomUnavailable: "browser Image/document unavailable for Character atlas loading",
-  characterAtlasCanvasUnavailable: "2D canvas unavailable for Character atlas decode",
-  characterAtlasLoadFailed: (url: string): string => `Character atlas image failed to load: ${url}`,
+  // Character pack & baked world decoding
+  characterPackDomUnavailable: "browser Image/document unavailable for Character pack loading",
+  characterPackCanvasUnavailable: "2D canvas unavailable for Character pack decode",
+  characterPackImageEmpty: "Character pack image has no dimensions",
+  characterPackImageLoadFailed: (url: string): string => `Character pack image failed to load: ${url}`,
+  characterPackIndexLabel: "Character pack index",
   missingBakedWorldImage: (key: string, artifactId: string): string =>
     `missing baked world image "${key}" (${artifactId}); load it before painting`,
   worldImageDomUnavailable: "browser Image/document unavailable for baked world loading",
@@ -106,10 +108,6 @@ export const MAP_CHARACTER_ERRORS = {
     `Character sheet ${sw}x${sh} disagrees with baked metadata ${mw}x${mh}`,
   cellSizeMismatch: (fw: number, fh: number, ew: number, eh: number): string =>
     `Character cell size ${fw}x${fh} must be ${ew}x${eh}`,
-  tooFewFrames: (count: number): string => `Character atlas has too few frames: ${count}`,
-  frameIndexOutOfRange: (index: number): string => `Character frame index out of range: ${index}`,
-  packedFrameIndexOutOfRange: (index: unknown): string =>
-    `Character packed frame index out of range: ${String(index)}`,
   unknownGroupPalette: (groupName: string, paletteId: unknown): string =>
     `Unknown palette for ${groupName}: ${String(paletteId)}`,
   paletteRampMismatch: (groupName: string, id: string, rampLen: number, keyLen: number): string =>
@@ -120,7 +118,10 @@ export const MAP_CHARACTER_ERRORS = {
     `Palette ${groupName}/${id} missing ramp entry ${index}`,
   localFrameOutOfRange: (max: number, got: number): string =>
     `Character local frame must be 0..${max}, got ${got}`,
-  basePaletteMissingInk: "Character basePalette is missing ink",
+  basePaletteMissingToken: (token: string): string =>
+    `Character basePalette is missing token ${token}`,
+  invalidCharacterPack: (field: string, detail: string): string =>
+    `Invalid Character pack (${field}): ${detail}`,
   previewCanvasUnavailable: "Character preview scratch canvas unavailable",
 } as const;
 

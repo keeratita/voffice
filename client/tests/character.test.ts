@@ -9,16 +9,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   CHARACTER_CATALOG,
-  CHARACTER_META,
   DEFAULT_CHARACTER_LOOK,
   WIRE_STYLE_PATTERN,
-  accessoryLayerBase,
-  bottomLayerBase,
   changeCharacterGender,
   characterLookKey,
   encodeCharacterStyle,
   hairAllowedForGender,
-  headLayerBase,
   listPresets,
   localFrameIndex,
   lookForStyle,
@@ -28,9 +24,7 @@ import {
   remapHairStyle,
   sanitizeCharacterLook,
   seatedLocalFrameIndex,
-  shoeLayerBase,
   structuralLayerOrder,
-  topLayerBase,
   tryDecodeCharacterStyle,
   validateCharacterLook,
   type CharacterLook,
@@ -46,7 +40,6 @@ import {
   seatDepthBiasFor,
   groundDepthFor,
   pickCharacterDepth,
-  recolorMapFor,
   writeCharacterIntoStage,
   type CharacterRenderSpec,
 } from "../src/map/stack/characterCompositor";
@@ -87,7 +80,7 @@ import type { MapDoc } from "../src/map/types";
 import type { SeatFixture } from "../src/map/stack/layoutFixtures";
 import { deriveCollision, innerBounds } from "../src/map/geometry";
 import { Nav } from "../src/nav";
-import { loadCharacterAtlasForTest } from "./helpers/characterAtlas";
+import { loadCharacterPackForTest } from "./helpers/characterPack";
 import { loadBakedWorldImagesForTest } from "./helpers/bakedWorld";
 
 const ROOT = resolve(__dirname, "..", "..");
@@ -96,8 +89,8 @@ const FIXTURES = JSON.parse(
   readFileSync(resolve(ROOT, "maps/layout-fixtures.json"), "utf8")
 ) as LayoutFixtures;
 
-const ATLAS = loadCharacterAtlasForTest();
-const COMP = new CharacterCompositor(ATLAS);
+const PACK = loadCharacterPackForTest();
+const COMP = new CharacterCompositor(PACK);
 
 function packedRgb(rgb: readonly number[]): number {
   return packColor([rgb[0], rgb[1], rgb[2]]);
@@ -105,30 +98,19 @@ function packedRgb(rgb: readonly number[]): number {
 
 function oracleFrame(lookRaw: CharacterLook, localFrame: number): PixelBufferLite {
   const look = sanitizeCharacterLook(lookRaw);
-  const fw = CHARACTER_META.frameW;
-  const fh = CHARACTER_META.frameH;
+  const fw = PACK.frameWidth;
+  const fh = PACK.frameHeight;
   const size = fw * fh;
   const out = new Uint32Array(size);
-  const layer = (base: number | null) => (base == null ? null : ATLAS.getCell(base + localFrame));
   const merge = (cell: { data: Uint32Array } | null) => {
     if (!cell) return;
     for (let i = 0; i < size; i++) if (cell.data[i] >>> 24) out[i] = cell.data[i];
   };
-  const bases: Record<string, number> = {
-    head: headLayerBase(look, CHARACTER_META),
-    top: topLayerBase(look.topStyle, CHARACTER_META, look.gender),
-    bottom: bottomLayerBase(look.bottomStyle, CHARACTER_META, look.gender),
-    shoes: shoeLayerBase(look.shoeStyle, CHARACTER_META, look.gender),
-  };
-  const keyMap: Record<string, string> = {
-    head: "head",
-    top: "top",
-    bottom: "bottom",
-    shoes: "shoes",
-  };
-  for (const key of structuralLayerOrder(look)) merge(layer(bases[keyMap[key]]));
+  for (const layer of structuralLayerOrder(look)) {
+    merge(PACK.cellForLook(look, layer, localFrame));
+  }
   const src = out.slice();
-  const ink = packedRgb(CHARACTER_META.basePalette.ink);
+  const ink = PACK.baseColor("ink");
   for (let y = 0; y < fh; y++) {
     for (let x = 0; x < fw; x++) {
       const i = y * fw + x;
@@ -141,11 +123,9 @@ function oracleFrame(lookRaw: CharacterLook, localFrame: number): PixelBufferLit
       if (n) out[i] = ink;
     }
   }
-  if (look.glassesStyle > 0) {
-    merge(layer(accessoryLayerBase("glasses", look.glassesStyle, CHARACTER_META)));
-  }
-  if (look.hatStyle > 0) merge(layer(accessoryLayerBase("hat", look.hatStyle, CHARACTER_META)));
-  const recolor = recolorMapFor(look, CHARACTER_META);
+  merge(PACK.cellForLook(look, "glasses", localFrame));
+  merge(PACK.cellForLook(look, "hat", localFrame));
+  const recolor = PACK.recolorMapFor(look);
   for (let i = 0; i < size; i++) {
     const px = out[i];
     if (px >>> 24) {
@@ -512,51 +492,49 @@ describe("Character catalog, look rules & wire encoding", () => {
 });
 
 describe("Character compositor", () => {
-  test("baked atlas satisfies the 40-frame/gendered-layer-set contract and anchors", () => {
-    expect(CHARACTER_META.frameCount).toBe(12680);
-    expect(CHARACTER_META.packedFrameCount).toBeGreaterThan(0);
-    expect(CHARACTER_META.packedFrameCount!).toBeLessThan(CHARACTER_META.frameCount);
-    expect(CHARACTER_META.frameMap?.length).toBe(12680);
-    expect(CHARACTER_META.frames).toEqual({
-      S: { stand: 0, walk: [1, 2, 3, 4, 5, 6, 7, 8] },
-      N: { stand: 9, walk: [10, 11, 12, 13, 14, 15, 16, 17] },
-      E: { stand: 18, walk: [19, 20, 21, 22, 23, 24, 25, 26] },
-      W: { stand: 27, walk: [28, 29, 30, 31, 32, 33, 34, 35] },
-      sitS: 36,
-      sitN: 37,
-      sitE: 38,
-      sitW: 39,
-    });
-    expect(CHARACTER_META.standAnchorRow).toBe(41);
-    expect(CHARACTER_META.sitContactRow).toBe(34);
-    expect(CHARACTER_META.heads.length).toBe(153);
-    expect(CHARACTER_META.tops.length).toBe(56);
-    expect(CHARACTER_META.bottoms.length).toBe(40);
-    expect(CHARACTER_META.shoes.length).toBe(32);
-    expect(CHARACTER_META.accessories.length).toBe(36);
-    expect(accessoryLayerBase("glasses", 1)).toBeGreaterThan(0);
-    expect(accessoryLayerBase("hat", 0)).toBeNull();
-    const cell = ATLAS.getCell(0);
+  test("baked Character pack satisfies the 40-frame/gendered-layer-set contract and anchors", () => {
+    expect(PACK.frameWidth).toBe(32);
+    expect(PACK.frameHeight).toBe(46);
+    expect(PACK.standAnchorRow).toBe(41);
+    expect(PACK.sitContactRow).toBe(34);
+    const sunny = lookFromPreset("sunny");
+    const cell = PACK.cellForLook(sunny, "head", 0)!;
     expect(cell.width).toBe(32);
     expect(cell.height).toBe(46);
-    expect(ATLAS.getCell(0)).toBe(cell); // lazy cache reuse
-    expect(() => ATLAS.getCell(-1)).toThrow(RangeError);
-    expect(() => ATLAS.getCell(12680)).toThrow(RangeError);
-    // Every catalog-derived layer base resolves to a full 40-frame set.
+    expect(PACK.cellForLook(sunny, "head", 0)).toBe(cell); // lazy cell cache reuse
+    expect(cell.data.length).toBe(32 * 46);
+    expect(() => PACK.cellForLook(sunny, "head", -1)).toThrow(RangeError);
+    expect(() => PACK.cellForLook(sunny, "head", 40)).toThrow(RangeError);
+    expect(PACK.cellForLook(sunny, "glasses", 0)).toBeNull();
+    expect(PACK.cellForLook(sunny, "hat", 0)).toBeNull();
+    expect(PACK.cellForLook({ ...sunny, glassesStyle: 1 }, "glasses", 0)).not.toBeNull();
+    expect(PACK.cellForLook({ ...sunny, hatStyle: 1 }, "hat", 0)).not.toBeNull();
+
+    // Every structural and equipped accessory layer resolves every local frame.
+    const structural = ["bottom", "shoes", "top", "head"] as const;
     for (const look of listPresets().map(lookFromPreset)) {
-      const bases = [
-        headLayerBase(look),
-        topLayerBase(look.topStyle, CHARACTER_META, look.gender),
-        bottomLayerBase(look.bottomStyle, CHARACTER_META, look.gender),
-        shoeLayerBase(look.shoeStyle, CHARACTER_META, look.gender),
-        accessoryLayerBase("glasses", look.glassesStyle),
-        accessoryLayerBase("hat", look.hatStyle),
-      ].filter((x): x is number => x != null);
-      for (const base of bases) {
-        expect(ATLAS.getCell(Math.min(base + 39, CHARACTER_META.frameCount - 1))).toBeDefined();
+      for (const layer of structural) {
+        for (let localFrame = 0; localFrame < 40; localFrame++) {
+          const part = PACK.cellForLook(look, layer, localFrame);
+          expect(part, `${look.topStyle}/${layer}/${localFrame}`).not.toBeNull();
+          expect(part!.width).toBe(32);
+          expect(part!.height).toBe(46);
+        }
+      }
+      for (const layer of ["glasses", "hat"] as const) {
+        const style = layer === "glasses" ? look.glassesStyle : look.hatStyle;
+        const part = PACK.cellForLook(look, layer, 39);
+        if (style === 0) expect(part).toBeNull();
+        else expect(part).not.toBeNull();
       }
     }
-    expect(cell.data.length).toBe(32 * 46);
+    // Unknown catalog style selections surface from the pack's addressing seam.
+    expect(() => PACK.cellForLook({ ...sunny, topStyle: 99 }, "top", 0)).toThrow(
+      /Missing top layer set style=99/
+    );
+    expect(() => PACK.cellForLook({ ...sunny, glassesStyle: 99 }, "glasses", 0)).toThrow(
+      /Missing glasses layer set style=99/
+    );
   });
 
   test("composes every preset × all 40 baked local frames (incl. directional sitS/N/E/W) hard-pixel/deterministic", () => {
@@ -636,8 +614,8 @@ describe("Character compositor", () => {
     }
     // Prove the order actually matters: swapping skirt/shoes changes pixels.
     const f = 1;
-    const shoes = ATLAS.getCell(shoeLayerBase(1, CHARACTER_META, skirtLook.gender) + f);
-    const bottom = ATLAS.getCell(bottomLayerBase(3, CHARACTER_META, skirtLook.gender) + f);
+    const shoes = PACK.cellForLook(skirtLook, "shoes", f)!;
+    const bottom = PACK.cellForLook(skirtLook, "bottom", f)!;
     let conflicts = 0;
     for (let i = 0; i < shoes.data.length; i++) {
       if (shoes.data[i] >>> 24 && bottom.data[i] >>> 24 && shoes.data[i] !== bottom.data[i])
@@ -666,7 +644,7 @@ describe("Character compositor", () => {
     const frame = 19;
     const got = COMP.getFrame(look, frame);
     const exp = oracleFrame(noAcc, frame);
-    const ink = packedRgb(CHARACTER_META.basePalette.ink);
+    const ink = PACK.baseColor("ink");
     let outlinePixels = 0;
     for (let i = 0; i < got.data.length; i++) {
       if (exp.data[i] === ink) {
@@ -686,7 +664,7 @@ describe("Character compositor", () => {
       (_px, i) => got.data[i] >>> 24 !== 0 && exp.data[i] >>> 24 === 0
     );
     expect(accessoriesAdded.length).toBeGreaterThan(5);
-    const glassesCell = ATLAS.getCell(accessoryLayerBase("glasses", 2)! + frame);
+    const glassesCell = PACK.cellForLook(look, "glasses", frame)!;
     let glassesVisible = 0;
     for (let i = 0; i < got.data.length; i++) {
       if (glassesCell.data[i] >>> 24) {
@@ -716,16 +694,9 @@ describe("Character compositor", () => {
     let diff = 0;
     for (let i = 0; i < a.data.length; i++) if (a.data[i] !== b.data[i]) diff++;
     expect(diff).toBeGreaterThan(80);
-    expect(headLayerBase(masc)).not.toBe(headLayerBase(fem));
-    expect(topLayerBase(masc.topStyle, CHARACTER_META, masc.gender)).not.toBe(
-      topLayerBase(fem.topStyle, CHARACTER_META, fem.gender)
-    );
-    expect(bottomLayerBase(masc.bottomStyle, CHARACTER_META, masc.gender)).not.toBe(
-      bottomLayerBase(fem.bottomStyle, CHARACTER_META, fem.gender)
-    );
-    expect(shoeLayerBase(masc.shoeStyle, CHARACTER_META, masc.gender)).not.toBe(
-      shoeLayerBase(fem.shoeStyle, CHARACTER_META, fem.gender)
-    );
+    for (const layer of ["head", "top", "bottom", "shoes"] as const) {
+      expect(PACK.cellForLook(masc, layer, 0)).not.toBe(PACK.cellForLook(fem, layer, 0));
+    }
     // A gender-restricted hair (Tousled) is rejected for fem.
     expect(
       validateCharacterLook({ ...fem, hairStyle: 0 }).some((p) => p.includes("hairStyle"))
@@ -740,8 +711,8 @@ describe("Character compositor", () => {
     const b = COMP.getFrame(silver, 3);
     expect(a).not.toBe(b);
     expect(Buffer.compare(Buffer.from(a.data.buffer), Buffer.from(b.data.buffer))).not.toBe(0);
-    const map = recolorMapFor(silver, CHARACTER_META);
-    const baseHairLit = packedRgb(CHARACTER_META.basePalette.hLit);
+    const map = PACK.recolorMapFor(silver);
+    const baseHairLit = PACK.baseColor("hLit");
     expect(map.get(baseHairLit)).toBe(packedRgb(paletteByGroup("hair", "silver")!.ramp[3]));
     expect(COMP.getFrame(silver, 3)).toBe(b);
     expect(COMP.getFrame(brown, 3)).toBe(a);
@@ -751,7 +722,7 @@ describe("Character compositor", () => {
     expect(stats.looks).toBe(2);
     expect(stats.frames).toBe(2);
     // Eviction keeps the cache bounded.
-    const small = new CharacterCompositor(ATLAS, { maxLooks: 2 });
+    const small = new CharacterCompositor(PACK, { maxLooks: 2 });
     small.getFrame(brown, 0);
     small.getFrame(silver, 0);
     small.getFrame({ ...brown, hair: "blonde" }, 0);
@@ -800,7 +771,7 @@ describe("Character depth placement, stage writes & picking", () => {
     expect(seatDepthBiasFor("north", true)).toBe(3.0);
     expect(seatDepthBiasFor("north")).toBe(3.0);
     const pose = { x: 500.4, y: 700.6, dir: "S" as const, moving: false, seated: null };
-    const spec = characterRenderSpec(pose, CHARACTER_META, fakeCameraDepth, mapH);
+    const spec = characterRenderSpec(pose, PACK, fakeCameraDepth, mapH);
     expect(spec.seated).toBe(false);
     expect(spec.localFrame).toBe(0);
     expect(spec.left).toBe(Math.round(500.4) - 16);
@@ -830,7 +801,7 @@ describe("Character depth placement, stage writes & picking", () => {
     // Side-facing (E/W) shadow narrows for the slimmer side stance and widens slightly on stride.
     const sideStand = characterRenderSpec(
       { ...pose, dir: "E", moving: false },
-      CHARACTER_META,
+      PACK,
       fakeCameraDepth,
       mapH
     );
@@ -840,7 +811,7 @@ describe("Character depth placement, stage writes & picking", () => {
     expect(spec.depthAt(10)).toBeGreaterThan(spec.depthAt(40));
     const walk = characterRenderSpec(
       { ...pose, dir: "E", moving: true, walkPhase: 9.7 },
-      CHARACTER_META,
+      PACK,
       fakeCameraDepth,
       mapH
     );
@@ -851,13 +822,13 @@ describe("Character depth placement, stage writes & picking", () => {
     const seat: SeatFixture = FIXTURES.seats.find((s) => s.facing === "south")!;
     const seated = characterRenderSpec(
       { x: seat.sx, y: seat.sy, dir: "S", moving: false, seated: seat, glideT: null },
-      CHARACTER_META,
+      PACK,
       fakeCameraDepth,
       mapH
     );
     expect(seated.localFrame).toBe(36);
     expect(seated.left).toBe(Math.round(seat.sitX) - 16);
-    expect(seated.top).toBe(Math.round(seat.sitY) - CHARACTER_META.sitContactRow);
+    expect(seated.top).toBe(Math.round(seat.sitY) - PACK.sitContactRow);
     expect(seated.shadow.visible).toBe(false);
     expect(characterShadowDots(seated.shadow)).toEqual([]);
     const sd = groundDepthFor(seat.sy, mapH, fakeCameraDepth);
@@ -874,7 +845,7 @@ describe("Character depth placement, stage writes & picking", () => {
     const northBacked = FIXTURES.seats.find((s) => s.id === "west_lounge_armchair_e-seat")!;
     const northSpec = characterRenderSpec(
       { x: northBacked.sx, y: northBacked.sy, dir: "N", moving: false, seated: northBacked },
-      CHARACTER_META,
+      PACK,
       fakeCameraDepth,
       mapH
     );
@@ -890,7 +861,7 @@ describe("Character depth placement, stage writes & picking", () => {
     const northStool = FIXTURES.seats.find((s) => s.id === "coffee_stool_1-seat")!;
     const stoolSpec = characterRenderSpec(
       { x: northStool.sx, y: northStool.sy, dir: "N", moving: false, seated: northStool },
-      CHARACTER_META,
+      PACK,
       fakeCameraDepth,
       mapH
     );
@@ -917,15 +888,15 @@ describe("Character depth placement, stage writes & picking", () => {
       glideFromX: fromX,
       glideFromY: fromY,
     };
-    const mid = characterRenderSpec(pose, CHARACTER_META, fakeCameraDepth, mapH);
+    const mid = characterRenderSpec(pose, PACK, fakeCameraDepth, mapH);
     const startLeft = Math.round(fromX) - 16;
     const endLeft = Math.round(seat.sitX) - 16;
     const k = 1 - (1 - 0.5) * (1 - 0.5);
     expect(mid.left).toBe(Math.round(startLeft + (endLeft - startLeft) * k));
-    const startTop = Math.round(fromY + 2) - CHARACTER_META.standAnchorRow;
-    const endTop = Math.round(seat.sitY) - CHARACTER_META.sitContactRow;
+    const startTop = Math.round(fromY + 2) - PACK.standAnchorRow;
+    const endTop = Math.round(seat.sitY) - PACK.sitContactRow;
     expect(mid.top).toBe(Math.round(startTop + (endTop - startTop) * k));
-    const done = characterRenderSpec({ ...pose, glideT: 1 }, CHARACTER_META, fakeCameraDepth, mapH);
+    const done = characterRenderSpec({ ...pose, glideT: 1 }, PACK, fakeCameraDepth, mapH);
     expect(done.left).toBe(endLeft);
     expect(done.top).toBe(endTop);
   });
@@ -946,7 +917,7 @@ describe("Character depth placement, stage writes & picking", () => {
     const pose = { x: 100, y: 100, dir: "S" as const, moving: false, seated: null };
     const spec: CharacterRenderSpec = characterRenderSpec(
       pose,
-      CHARACTER_META,
+      PACK,
       fakeCameraDepth,
       mapH
     );
@@ -990,7 +961,7 @@ describe("Character depth placement, stage writes & picking", () => {
 
   test("picking returns character depth only on opaque cell pixels and compares with props", () => {
     const pose = { x: 200, y: 300, dir: "S" as const, moving: false, seated: null };
-    const spec = characterRenderSpec(pose, CHARACTER_META, fakeCameraDepth, mapH);
+    const spec = characterRenderSpec(pose, PACK, fakeCameraDepth, mapH);
     let opaque = { x: 0, y: 0, r: 0 };
     let transparent = { x: 0, y: 0 };
     for (let r = 0; r < 46; r++) {
@@ -1041,7 +1012,7 @@ describe("Character depth placement, stage writes & picking", () => {
       ).toBe(model.volume.h - 1 > (candidate.surfaceZ ?? 12 + candidate.sitZ));
       const spec = characterRenderSpec(
         { x: candidate.sx, y: candidate.sy, dir: "S", moving: false, seated: candidate },
-        CHARACTER_META,
+        PACK,
         (sceneY, z) => composed.scene.cameraDepthOf(sceneY, z),
         DOC.size.h
       );
@@ -1050,7 +1021,7 @@ describe("Character depth placement, stage writes & picking", () => {
       facingCounts[candidate.facing]++;
       expect(spec.left, `${candidate.id} sitX anchor`).toBe(Math.round(candidate.sitX) - 16);
       expect(spec.top, `${candidate.id} sitY anchor`).toBe(
-        Math.round(candidate.sitY) - CHARACTER_META.sitContactRow
+        Math.round(candidate.sitY) - PACK.sitContactRow
       );
       expect(spec.localFrame, `${candidate.id} ${candidate.facing} seated frame`).toBe(
         seatedLocalFrameIndex(candidate.facing)
@@ -1117,7 +1088,7 @@ describe("Character depth placement, stage writes & picking", () => {
     // A standing Character slightly behind the sofa is partially occluded by it.
     const behindSpec = characterRenderSpec(
       { x: seat.sx, y: seat.sy - 14, dir: "S", moving: false, seated: null },
-      CHARACTER_META,
+      PACK,
       (sceneY, z) => composed.scene.cameraDepthOf(sceneY, z),
       DOC.size.h
     );
@@ -1179,7 +1150,7 @@ describe("Character depth placement, stage writes & picking", () => {
     // the wall blocks the rest and those hidden pixels are not pickable.
     const behindWallSpec = characterRenderSpec(
       { x: 184, y: 260, dir: "S", moving: false, seated: null },
-      CHARACTER_META,
+      PACK,
       wallCamera,
       DOC.size.h
     );
@@ -1230,7 +1201,7 @@ describe("Character depth placement, stage writes & picking", () => {
     // wins over every overlapping wall pixel and stays fully drawn.
     const frontWallSpec = characterRenderSpec(
       { x: 240, y: 295, dir: "S", moving: false, seated: null },
-      CHARACTER_META,
+      PACK,
       wallCamera,
       DOC.size.h
     );

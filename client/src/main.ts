@@ -129,7 +129,7 @@ class Boot {
     bootLoadingBridge.startAssets();
     const bootT0 = performance.now();
     // Critical set: shared layout geometry/fixtures, boot world tiles, base
-    // Character atlas. Any stage failure/stall → clean full-screen fallback.
+    // Character pack. Any stage failure/stall → clean full-screen fallback.
     const loaders = memoizedCriticalLoaders(browserCriticalLoaders());
     let bundle;
     try {
@@ -223,7 +223,7 @@ class Boot {
     await this.scene.initWorld(JSON.stringify(bundle.doc), {
       fixtures: bundle.fixtures,
       worldImages: bundle.worldImages,
-      characterAtlas: bundle.characterAtlas,
+      characterPack: bundle.characterPack,
     });
 
     this.conn = new Connection(this.state, {
@@ -310,7 +310,7 @@ class Boot {
       media: this.media,
       rooms: bundle.doc.rooms,
       regions: bundle.doc.regions ?? [],
-      characterAtlas: bundle.characterAtlas,
+      characterPack: bundle.characterPack,
       onSignOut: () => {
         this.media.closeAll();
       },

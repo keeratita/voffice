@@ -214,10 +214,8 @@ export {
 export type { SeatRegistry } from "./seats";
 
 export {
-  createCharacterAtlas,
   CharacterCompositor,
   MutableCharacterRenderSpec,
-  recolorMapFor,
   groundDepthFor,
   characterRenderSpec,
   characterShadowPixels,
@@ -232,7 +230,6 @@ export {
   seatDepthBiasFor,
 } from "./characterCompositor";
 export type {
-  CharacterAtlas,
   CharacterDir,
   CharacterDrawDir,
   CharacterCacheStats,

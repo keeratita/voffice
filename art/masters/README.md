@@ -78,7 +78,7 @@ Generated runtime layout (`client/src/assets/baked/`):
 ```text
 manifest.json                        ← voffice-delivery-manifest/1 (delivery classes/deps/sizes/hashes)
 <family>/<artifact>.png              ← baked hard-pixel target
-<family>/<artifact>.json             ← voffice-baked-art/1 metadata (frames/palette/slice/usage)
+<family>/<artifact>.json             ← voffice-baked-art/1 runtime index (frames/palette/anchors)
 ```
 
 `art/previews/pilot-<family>-{1,2,3}x.png` hold deterministic side-by-side review sheets;
@@ -88,7 +88,7 @@ manifest.json                        ← voffice-delivery-manifest/1 (delivery c
 
 | Family | Runtime consumer | Delivery class |
 |---|---|---|
-| `character` | Layered Character compositor (`characterCompositor.ts`), palette recolour cache | `boot-critical` |
+| `character` | Character pack module (`characterPack.ts`) + layered compositor palette cache | `boot-critical` |
 | `world` | Stack backdrop tile kit / Canvas2D backdrop painter; prop detail/material inputs | `contextual-lazy` |
 | `hud` | HUD decorative layer (9-slice frames, ornaments, icons) — never type/layout/states | `deferred-decorative` |
 

@@ -255,7 +255,7 @@ describe("Pipeline hardening", () => {
     expect(combined).not.toContain("baked art drift");
   });
 
-  test("author_character_masters --check is wired and matches committed masters", () => {
+  test("author_character_masters --check matches committed masters and generated catalog", () => {
     const result = spawnSync(
       process.execPath,
       ["scripts/author_character_masters.mjs", "--check"],
@@ -266,5 +266,6 @@ describe("Pipeline hardening", () => {
     );
     expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(result.stdout).toContain("author_character_masters check OK");
+    expect(result.stdout).toContain("catalog.generated.ts");
   });
 });

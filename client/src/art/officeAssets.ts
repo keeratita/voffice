@@ -3,7 +3,7 @@
 // Boot playable frame waits only for the critical set: shared layout geometry
 // (office.json + derived fixtures), twice-checked boot-critical world tiles
 // (wood floor + wall panel from the delivery manifest), and the boot-critical
-// Character atlas. Everything else is scheduled lazily after the scene is
+// Character pack. Everything else is scheduled lazily after the scene is
 // interactive:
 //   - contextual-lazy world tiles (carpets, terrazzo, rug motifs, fixtures,
 //     materials) load next and trigger a non-blocking repaint;
@@ -15,7 +15,7 @@
 
 import type { MapDoc } from "../map/types";
 import type { LayoutFixtures } from "../map/stack/layoutFixtures";
-import type { CharacterAtlas } from "../map/stack/characterCompositor";
+import type { CharacterPack } from "../map/character/characterPack";
 import {
   ALL_WORLD_IMAGE_KEYS,
   WORLD_ARTIFACT_IDS,
@@ -24,7 +24,7 @@ import {
   type WorldImageKey,
 } from "../map/stack/worldAssets";
 import { artifactsByClass, type DeliveryClass } from "./baked";
-import { loadCharacterAtlas } from "../map/character/atlasLoader";
+import { loadCharacterPack } from "../map/character/characterPackLoader";
 
 import { validateRoomRules } from "../map/geometry";
 
@@ -66,14 +66,14 @@ export interface OfficeCriticalLoaders {
   loadMap(): Promise<MapDoc>;
   loadFixtures(): Promise<LayoutFixtures>;
   loadWorldBoot(): Promise<WorldBakedImages>;
-  loadCharacterAtlas(): Promise<CharacterAtlas>;
+  loadCharacterPack(): Promise<CharacterPack>;
 }
 
 export interface CriticalAssetBundle {
   doc: MapDoc;
   fixtures: LayoutFixtures;
   worldImages: WorldBakedImages;
-  characterAtlas: CharacterAtlas;
+  characterPack: CharacterPack;
   timingsMs: Partial<Record<CriticalStage | "total", number>>;
 }
 
@@ -166,7 +166,7 @@ export function browserCriticalLoaders(): OfficeCriticalLoaders {
       return fixtures;
     },
     loadWorldBoot: () => loadWorldBakedImages(BOOT_WORLD_KEYS),
-    loadCharacterAtlas: () => loadCharacterAtlas(),
+    loadCharacterPack: () => loadCharacterPack(),
   };
 }
 
@@ -177,7 +177,7 @@ const CRITICAL_STAGE_LOADERS: Record<
   map: (loaders) => loaders.loadMap(),
   fixtures: (loaders) => loaders.loadFixtures(),
   "world-boot": (loaders) => loaders.loadWorldBoot(),
-  "character-atlas": (loaders) => loaders.loadCharacterAtlas(),
+  "character-atlas": (loaders) => loaders.loadCharacterPack(),
 };
 
 /** Cache + token helper so layout/art remains one fetch per page boot. */
@@ -185,12 +185,12 @@ export function memoizedCriticalLoaders(loaders: OfficeCriticalLoaders): OfficeC
   let mapP: Promise<MapDoc> | null = null;
   let fixturesP: Promise<LayoutFixtures> | null = null;
   let worldP: Promise<WorldBakedImages> | null = null;
-  let atlasP: Promise<CharacterAtlas> | null = null;
+  let packP: Promise<CharacterPack> | null = null;
   return {
     loadMap: () => (mapP ??= loaders.loadMap()),
     loadFixtures: () => (fixturesP ??= loaders.loadFixtures()),
     loadWorldBoot: () => (worldP ??= loaders.loadWorldBoot()),
-    loadCharacterAtlas: () => (atlasP ??= loaders.loadCharacterAtlas()),
+    loadCharacterPack: () => (packP ??= loaders.loadCharacterPack()),
   };
 }
 
@@ -232,16 +232,16 @@ export async function loadCriticalOfficeAssets(
   let doc: MapDoc | null = null;
   let fixtures: LayoutFixtures | null = null;
   let worldImages: WorldBakedImages | null = null;
-  let characterAtlas: CharacterAtlas | null = null;
+  let characterPack: CharacterPack | null = null;
   const timingsMs: Partial<Record<CriticalStage | "total", number>> = {};
   for (const [stage, value, end] of result) {
     timingsMs[stage] = Math.round(end - t0);
     if (stage === "map") doc = value as MapDoc;
     else if (stage === "fixtures") fixtures = value as LayoutFixtures;
     else if (stage === "world-boot") worldImages = value as WorldBakedImages;
-    else characterAtlas = value as CharacterAtlas;
+    else characterPack = value as CharacterPack;
   }
-  if (!doc || !fixtures || !worldImages || !characterAtlas) {
+  if (!doc || !fixtures || !worldImages || !characterPack) {
     throw new OfficeLoadError("unknown", MAP_ASSET_ERRORS.criticalBundleIncomplete);
   }
   if (doc.size.w !== fixtures.size.w || doc.size.h !== fixtures.size.h) {
@@ -256,7 +256,7 @@ export async function loadCriticalOfficeAssets(
     }
   }
   timingsMs.total = Math.round(timers.now() - t0);
-  return { doc, fixtures, worldImages, characterAtlas, timingsMs };
+  return { doc, fixtures, worldImages, characterPack, timingsMs };
 }
 
 // Lazy asset schedule.

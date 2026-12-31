@@ -391,7 +391,7 @@ export class OfficeScene {
     if (!assets) throw new Error(OFFICE_ERRORS.sceneInitAssets);
     this.fixtures = assets.fixtures;
     this.images = { ...assets.worldImages };
-    this.compositor = new CharacterCompositor(assets.characterAtlas);
+    this.compositor = new CharacterCompositor(assets.characterPack);
     this.propsById = new Map(
       this.fixtures.props.map((p) => [p.id, { object: p.object, label: p.label }])
     );

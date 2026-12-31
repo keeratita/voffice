@@ -879,12 +879,14 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
     ...groupLists,
     ...(assembly.metadata ?? {}),
   };
-  // Omit build-only layerRoles from the shipped runtime JSON to keep baked
-  // metadata compact; expose it on the in-memory object for `--measure`.
-  const { layerRoles: buildLayerRoles, ...runtimeMetadata } = metadata;
+  // Omit build-only layerRoles and the presentation catalog from the shipped
+  // runtime index: the catalog is generated into compile-time client code,
+  // while previews and `--measure` keep both on the in-memory object.
+  const runtimeMetadata = { ...metadata };
+  delete runtimeMetadata.layerRoles;
+  delete runtimeMetadata.customization;
   const metaText = `${JSON.stringify(runtimeMetadata)}\n`;
-  if (buildLayerRoles !== undefined) metadata.layerRoles = buildLayerRoles;
-  else metadata.layerRoles = sourcesMeta;
+  if (metadata.layerRoles === undefined) metadata.layerRoles = sourcesMeta;
   return {
     art: {
       id: assembly.id,

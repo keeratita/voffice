@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { decodePng } from "../../scripts/lib/png.mjs";
+import { CHARACTER_CATALOG, CHARACTER_CATALOG_SHA256 } from "../src/map/character/catalog";
 import {
   DELIVERY_CLASSES,
   deliveryManifest,
@@ -118,16 +119,14 @@ describe("baked delivery manifest contract", () => {
     }
   });
 
-  test("Character atlas satisfies the canonical catalog + 40-frame gendered layer contract", () => {
+  test("Character pack index satisfies the 40-frame gendered layer contract with a separate generated catalog", () => {
     const meta = JSON.parse(
       fs.readFileSync(path.join(BAKED_DIR, "character/character_sheet.json"), "utf8")
     );
-    const catalog = JSON.parse(
-      fs.readFileSync(
-        path.resolve(import.meta.dirname, "../../art/hero/customization.json"),
-        "utf8"
-      )
+    const catalogBytes = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../../art/hero/customization.json")
     );
+    const catalog = JSON.parse(catalogBytes.toString("utf8"));
     expect(meta.kind).toBe("cell-atlas");
     expect(meta.frameW).toBe(32);
     expect(meta.frameH).toBe(46);
@@ -157,7 +156,12 @@ describe("baked delivery manifest contract", () => {
     expect(meta.standAnchorRow).toBe(41);
     expect(meta.sitContactRow).toBe(34);
     expect(meta.basePalette).toEqual(meta.palette);
-    expect(meta.customization).toEqual(catalog);
+    expect("customization" in meta).toBe(false);
+    expect(meta.catalogSha256).toBe(CHARACTER_CATALOG_SHA256);
+    expect(CHARACTER_CATALOG_SHA256).toBe(
+      crypto.createHash("sha256").update(catalogBytes).digest("hex")
+    );
+    expect(CHARACTER_CATALOG).toEqual(catalog);
     expect(catalog.hairStyles.map((h: { name: string }) => h.name)).toEqual([
       "Tousled",
       "Long waves",

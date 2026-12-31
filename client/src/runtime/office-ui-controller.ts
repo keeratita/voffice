@@ -71,7 +71,8 @@ import {
 import { prepareChatImage, uploadChatAttachment } from "../chat-images";
 import { LIMITS, type AttachmentWire } from "../wire";
 import { encodeCharacterStyle, type CharacterLook } from "../map/character/catalog";
-import { CharacterCompositor, type CharacterAtlas } from "../map/stack/characterCompositor";
+import type { CharacterPack } from "../map/character/characterPack";
+import { CharacterCompositor } from "../map/stack/characterCompositor";
 
 import { ChatChannel, type ChatAckInput } from "./chat-channel";
 import { OfficeSpeechBubbles } from "./office-speech-bubbles";
@@ -105,8 +106,8 @@ export interface OfficeUiControllerOptions {
    * wall-less open areas; coffee is open floor). Metadata-only legacy fixtures
    * fall back to room regions merged with any panel labels. */
   regions?: Region[];
-  /** Boot-critical baked Character atlas (customizer preview compositor). */
-  characterAtlas?: CharacterAtlas;
+  /** Boot-critical baked Character pack (customizer preview compositor). */
+  characterPack?: CharacterPack;
   onSignOut(): void;
 }
 
@@ -147,8 +148,8 @@ export class OfficeUiController {
     this.rooms = opts.rooms;
     this.regions = activeRegions(opts.rooms, opts.regions ?? []);
     this.onSignOut = opts.onSignOut;
-    this.characterCompositor = opts.characterAtlas
-      ? new CharacterCompositor(opts.characterAtlas)
+    this.characterCompositor = opts.characterPack
+      ? new CharacterCompositor(opts.characterPack)
       : null;
     const controller = this;
     this.chatChannel = new ChatChannel({

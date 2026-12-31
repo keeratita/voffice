@@ -6,11 +6,11 @@ import type { LayoutFixtures, SeatFixture, WorldBakedImages } from "../map/stack
 import type { CharacterLook } from "../map/character/catalog";
 import type { CharacterController } from "../map/stack/characterController";
 import type {
-  CharacterAtlas,
   CharacterDir,
   CharacterPoseInput,
   MutableCharacterRenderSpec,
 } from "../map/stack/characterCompositor";
+import type { CharacterPack } from "../map/character/characterPack";
 import type { ClientState } from "../state";
 import { OFFICE_PROP_NAMES } from "./officeMessages";
 
@@ -27,7 +27,7 @@ export type WireFacing = "right" | "left";
 export interface OfficeWorldAssets {
   fixtures: LayoutFixtures;
   worldImages: WorldBakedImages;
-  characterAtlas: CharacterAtlas;
+  characterPack: CharacterPack;
 }
 
 export interface OfficeHooks {

@@ -76,7 +76,10 @@ Most commands can be scoped; for example `bun run verify --stage client` or
   with `bun run verify:pipeline`; the Rust `audit-map` tool independently checks geometry.
 - **Art** — edit layered masters and manifests under `art/masters/<family>/`, then run
   `bun scripts/bake_art.mjs --write`. Outputs go to `client/src/assets/baked/` with previews in
-  `art/previews/`. `--check` enforces hard alpha, palette limits and determinism.
+  `art/previews/`. `--check` enforces hard alpha, palette limits and determinism. Character
+  styles begin in `art/hero/customization.json` and `art/hero/hero_lib.js`; run
+  `bun scripts/author_character_masters.mjs --write` first to regenerate the Character masters
+  and `client/src/map/character/catalog.generated.ts`, then re-bake.
 - **Rules** — `maps/layout-rules.json` generates TypeScript/Rust constants via
   `bun run rules:gen`.
 - **Protocol** — `server/contract/` is the source of truth. Edit the contract and run

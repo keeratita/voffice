@@ -222,7 +222,7 @@ test("character atlas contract matches canonical catalog, 12680 frames, 317 gend
   assert.equal(meta.frameH, 46);
   assert.equal(meta.cols, 16);
   assert.equal(meta.frameCount, 12680);
-  assert.deepEqual(meta.customization, custom);
+  assert.equal("customization" in meta, false);
   assert.equal(meta.catalogSource, "art/hero/customization.json");
   assert.equal(
     meta.catalogSha256,

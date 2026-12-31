@@ -48,7 +48,7 @@ fixtures.
 The Angular shell mounts the canvas host and bridges, then runs the boot sequence:
 
 1. **Critical assets** — map document, layout fixtures, boot world tiles and the Character
-   atlas load in parallel with per-stage timeout handling. The first-load page displays a
+   pack load in parallel with per-stage timeout handling. The first-load page displays a
    pixel façade and progress meter while stages complete.
 2. **Session check** — a cookie-backed `GET /me` determines whether a returning member goes
    straight into the office or is handed to the focused login lobby. A critical failure or
@@ -68,11 +68,14 @@ everything up front.
   `StackStyle`) into native Canvas2D textures at integer zoom with smoothing disabled. An
   overview mode fits the whole floor plan with logical Region labels.
 - **Characters** — layered 2D pixel sprites (bodies, clothing, hair, accessories, including
-  seasonal styles and `Winter`/`Spooky`/`Lunar` presets) compose from baked atlases; looks
-  serialize as compact `c3<base36>` tokens (with legacy `c2`/`c1` decode) inside the existing avatar `style` field. The
-  controller handles keyboard movement, click-to-walk pathing, seat routing, sit/stand glides
-  and auto-sit. Build-only `layerRoles` metadata is omitted from shipped
-  `character_sheet.json` to keep baked metadata within budget.
+  seasonal styles and `Winter`/`Spooky`/`Lunar` presets) compose from baked Character packs;
+  looks serialize as compact `c3<base36>` tokens (with legacy `c2`/`c1` decode) inside the
+  existing avatar `style` field. The controller handles keyboard movement, click-to-walk
+  pathing, seat routing, sit/stand glides and auto-sit. The generated compile-time catalog
+  (`catalog.generated.ts`) owns option names, presets, look rules and wire encoding; the
+  runtime fetches the baked index alongside `character_sheet.png`, and the Character pack
+  module validates it and owns layer/frame addressing, palette derivation and cell caching.
+  Build-only `layerRoles` and the presentation catalog are omitted from the shipped index.
 - **World layers** — a depth-sorted scene combines floor/backdrop layers, baked props, painted
   wall-face occlusion, Characters, sliding doors, animated fountains, baristas and pets.
   Rendering uses opaque hard-alpha pixels, at most 256 colours per baked image and nearest-
@@ -205,8 +208,10 @@ message bodies, invitation codes and raw frame payloads.
   invariants.
 - **Art pipeline** — layered RGBA8 masters under `art/masters/<family>/` are baked by
   `scripts/bake_art.mjs` to palette-locked, hard-alpha runtime assets under
-  `client/src/assets/baked/` plus previews and metrics. `--check` verifies deterministic output
-  and pixel gates.
+  `client/src/assets/baked/` plus previews and metrics. `scripts/author_character_masters.mjs`
+  derives the Character masters plus `client/src/map/character/catalog.generated.ts` from
+  `art/hero/customization.json`. `--check` verifies deterministic output, generated drift and
+  pixel gates.
 - **Generated constants** — `maps/layout-rules.json` generates layout/voice constants for
   TypeScript and Rust via `bun run rules:gen`.
 - **Walking protocol** — clients advertise the additive `pose-batch` capability in

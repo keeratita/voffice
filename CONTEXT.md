@@ -60,6 +60,10 @@ eyes, top, bottom, shoes, glasses, hat, including seasonal styles and `Winter`/`
 recolouring caches per look. Look data stores as a compact `c3<base36>` token (with legacy `c2`/`c1` decode) in the avatar
 `style` field; presets and catalog editing belong to the Character customizer.
 
+**Character pack** — The baked runtime bundle of Character layer artwork, frame addressing,
+anchors and base palette from which a Character look is composed; selectable options, names,
+preset rules and style tokens live in the separate Character catalog.
+
 **Avatar** — A Participant's presence in the world: position, facing, Character look,
 availability, seated state and cosmetic hue.
 

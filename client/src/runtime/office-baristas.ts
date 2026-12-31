@@ -9,7 +9,7 @@
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
 import { OFFICE_ERRORS } from "./officeMessages";
-import { CHARACTER_META } from "../map/character/catalog";
+import type { CharacterPack } from "../map/character/characterPack";
 import {
   BARISTA_FRAME,
   BARISTA_GREET_FRAME_COUNT,
@@ -90,6 +90,7 @@ interface BaristaSprite {
 }
 
 export class OfficeBaristaLayer {
+  private readonly pack: CharacterPack;
   private readonly sprites: BaristaSprite[] = [];
   private readonly byId = new Map<string, BaristaSprite>();
   private readonly wallRowCache = new Map<number, number>();
@@ -104,6 +105,7 @@ export class OfficeBaristaLayer {
     depthCtx: BaristaDepthContext,
     specs: readonly EspressoBaristaSpec[] = ESPRESSO_BARISTAS
   ) {
+    this.pack = compositor.pack;
     const startMs = host.now();
     for (const spec of specs) {
       const sprite = this.createSprite(spec, compositor, depthCtx, startMs);
@@ -130,7 +132,7 @@ export class OfficeBaristaLayer {
         seated: null,
         glideT: null,
       },
-      CHARACTER_META,
+      this.pack,
       depthCtx.cameraDepth,
       depthCtx.mapH
     );
@@ -209,7 +211,7 @@ export class OfficeBaristaLayer {
         seated: null,
         glideT: null,
       },
-      CHARACTER_META,
+      this.pack,
       depthCtx.cameraDepth,
       depthCtx.mapH
     );
@@ -227,7 +229,7 @@ export class OfficeBaristaLayer {
     for (let r = 0; r < fh; r++) {
       const my = sprite.imgTop + r;
       if (my < 0 || my >= mapH) continue;
-      const baseRow = Math.max(0, Math.min(CHARACTER_META.frameH - 1, r - BARISTA_FRAME.padTop));
+      const baseRow = Math.max(0, Math.min(this.pack.frameHeight - 1, r - BARISTA_FRAME.padTop));
       const d = sprite.renderSpec.depthAt(baseRow);
       const rowOff = r * fw;
       for (let c = 0; c < fw; c++) {
@@ -310,7 +312,7 @@ export class OfficeBaristaLayer {
       // Check against the occluded texture buffer so counter/prop pixels never
       // masquerade as clickable barista hits.
       if ((sprite.scratch[r * BARISTA_FRAME.w + c]! >>> 24) === 0) continue;
-      const baseRow = Math.max(0, Math.min(CHARACTER_META.frameH - 1, r - BARISTA_FRAME.padTop));
+      const baseRow = Math.max(0, Math.min(this.pack.frameHeight - 1, r - BARISTA_FRAME.padTop));
       const d = sprite.renderSpec.depthAt(baseRow);
       if (d > bestDepth) {
         bestDepth = d;

@@ -22,7 +22,7 @@ use crate::config::SESSION_COOKIE;
 use crate::metrics::{Metrics, MetricsKey};
 use crate::protocol::{self, FrameKind, JoinPayload};
 use crate::session::Session;
-use crate::space::{JoinCapabilities, JoinClaimError, OutEvent, SessionOutbox, PING_MS};
+use crate::space::{JoinCapabilities, JoinClaimError, OutEvent, PING_MS};
 use crate::wire_codec::{deflate_json_frame, inflate_json_bounded, InflateError, InflateOutcome};
 
 /// First-frame (join) deadline: a pre-join connection must not park a socket
@@ -172,12 +172,11 @@ pub async fn ws_handler(
     ws.max_message_size(protocol::MAX_FRAME_BYTES)
         .max_frame_size(protocol::MAX_FRAME_BYTES)
         .on_upgrade(move |socket| async move {
-            // Both guards must live inside this future: dropping them before
-            // the socket handler is polled would defeat the global/per-session
-            // connection caps and remove the session slot.
+            // The global slot guard lives inside this future; the per-session
+            // lease moves into `handle_socket` so its cap stays active for the
+            // full connection lifecycle.
             let _slot = slot;
-            let _session_lease = session_lease;
-            handle_socket(state, session, session_cookie.0, socket).await;
+            handle_socket(state, session, session_cookie.0, session_lease, socket).await;
         })
         .into_response()
 }
@@ -220,6 +219,7 @@ async fn handle_socket(
     state: AppState,
     session: Session,
     session_cookie: String,
+    session_lease: crate::space::WsSocketLease,
     socket: WebSocket,
 ) {
     let mut ws = socket;
@@ -241,9 +241,8 @@ async fn handle_socket(
             return;
         }
     };
-    let mut join_owner: Option<(u64, tokio::sync::watch::Receiver<bool>)> = None;
     let mut supports_ws_deflate = false;
-    let joined = match first {
+    let attachment = match first {
         Some(Ok(Message::Text(text))) if text.len() <= protocol::MAX_FRAME_BYTES => {
             match protocol::Frame::parse(text.as_bytes()) {
                 Ok(frame) if frame.kind == FrameKind::Join => {
@@ -264,19 +263,13 @@ async fn handle_socket(
                                 .capabilities
                                 .iter()
                                 .any(|cap| cap == protocol::WS_DEFLATE_CAPABILITY);
-                            // Register a candidate generation; the previous
-                            // owner is signalled only when this join succeeds.
-                            let (generation, stop_rx) = space.begin_ws_join(&sid);
-                            match space.join_claimed_with_caps(&session, j.x, j.y, caps, generation)
-                            {
-                                Ok(_) => {
-                                    join_owner = Some((generation, stop_rx));
-                                    true
-                                }
+                            // RAII candidate claim: previous owner is signalled
+                            // only on success, and any error path clears the
+                            // candidate automatically on drop.
+                            let claim = session_lease.claim_join();
+                            match claim.join_with_caps(&session, j.x, j.y, caps) {
+                                Ok((attachment, _)) => Some(attachment),
                                 Err(JoinClaimError::Superseded) => {
-                                    // A newer same-cookie join claimed ownership
-                                    // while this one was pending.
-                                    space.end_ws_join(&sid, generation);
                                     if !close_socket(
                                         &mut ws,
                                         Some((protocol::WS_CLOSE_REPLACED, "replaced")),
@@ -288,9 +281,6 @@ async fn handle_socket(
                                     return;
                                 }
                                 Err(JoinClaimError::Refused(code)) => {
-                                    space.end_ws_join(&sid, generation);
-                                    // JoinRefused is bumped inside join_at — the single
-                                    // source of truth for refusals
                                     tracing::warn!(
                                         name = %crate::session::mask_name(&state.cfg.session_secret, &session.name),
                                         %code,
@@ -305,7 +295,7 @@ async fn handle_socket(
                                     {
                                         record_ws_write_error(&space, &sid, "join-refused");
                                     }
-                                    false
+                                    None
                                 }
                             }
                         }
@@ -321,7 +311,7 @@ async fn handle_socket(
                             {
                                 record_ws_write_error(&space, &sid, "error-frame");
                             }
-                            false
+                            None
                         }
                     }
                 }
@@ -337,7 +327,7 @@ async fn handle_socket(
                     {
                         record_ws_write_error(&space, &sid, "error-frame");
                     }
-                    false
+                    None
                 }
                 _ => {
                     if !send_error_frame(
@@ -351,12 +341,11 @@ async fn handle_socket(
                     {
                         record_ws_write_error(&space, &sid, "error-frame");
                     }
-                    false
+                    None
                 }
             }
         }
         Some(Ok(Message::Text(_))) => {
-            // oversized before parsing — the transport bound (protocol.rs)
             if !send_error_frame(
                 &mut ws,
                 &space,
@@ -368,26 +357,17 @@ async fn handle_socket(
             {
                 record_ws_write_error(&space, &sid, "error-frame");
             }
-            false
+            None
         }
-        _ => false,
+        _ => None,
     };
-    let Some((join_generation, mut stop_rx)) = join_owner else {
+    let Some(mut attachment) = attachment else {
         if !close_socket(&mut ws, None).await {
             record_ws_write_error(&space, &sid, "close");
         }
         return;
     };
-    if !joined {
-        space.end_ws_join(&sid, join_generation);
-        if !close_socket(&mut ws, None).await {
-            record_ws_write_error(&space, &sid, "close");
-        }
-        return;
-    }
     Metrics::bump(&space.metrics, &MetricsKey::WsOpens);
-    // Session ids are opaque identity tokens: debug logs carry only the
-    // peppered mask.
     tracing::debug!(
         sid = %crate::session::mask_name(&state.cfg.session_secret, &sid),
         deflate = supports_ws_deflate,
@@ -395,25 +375,7 @@ async fn handle_socket(
     );
 
     // --- the pump ---------------------------------------------------------
-    // Sleep on the session outbox's `Notify` instead of polling at 20 Hz:
-    // idle sockets consume zero wakeups, and actor/relay frames flush
-    // immediately instead of waiting for a 50 ms drain timer.
-    let Some(outbox) = space.outbox(&sid) else {
-        space.finish_ws_join(&sid, join_generation);
-        Metrics::bump(&space.metrics, &MetricsKey::WsCloses);
-        let close_ok = close_socket(&mut ws, None).await;
-        if !close_ok {
-            record_ws_write_error(&space, &sid, "close");
-        }
-        tracing::info!(
-            sid = %crate::session::mask_name(&state.cfg.session_secret, &sid),
-            reason = "outbox-missing",
-            peer_close_code = 0_u16,
-            close_ok,
-            "ws closed"
-        );
-        return;
-    };
+    let outbox = attachment.outbox().clone();
     let mut ping = tokio::time::interval(Duration::from_millis(PING_MS));
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut frame_times: VecDeque<Instant> = VecDeque::new();
@@ -423,25 +385,20 @@ async fn handle_socket(
     let exit_reason: &'static str;
     let mut peer_close_code = 0_u16;
     loop {
-        // A newer socket for the same session took ownership: notify it with
-        // the replacement close code and stop without tearing down the new row.
-        if *stop_rx.borrow() {
+        if attachment.is_replaced() {
             close_info = Some((protocol::WS_CLOSE_REPLACED, "replaced"));
             exit_reason = "replaced";
             break;
         }
-        // 1. flush whatever the actor queued (batched feed + single flush;
-        // ws-deflate runs outside the Space actor lock and is shared across
-        // recipient copies of each fan-out frame)
         match tokio::time::timeout(
             WS_WRITE_TIMEOUT,
-            flush(&mut ws, &space, &outbox, &sid, supports_ws_deflate),
+            flush(&mut ws, &space, &attachment, supports_ws_deflate),
         )
         .await
         {
             Ok(Ok(())) => {}
             Ok(Err(FlushError::Closed)) => {
-                close_info = outbox.close_info();
+                close_info = attachment.outbox().close_info();
                 exit_reason = if close_info.is_some() {
                     "replaced"
                 } else {
@@ -461,8 +418,8 @@ async fn handle_socket(
             }
         }
         tokio::select! {
-            changed = stop_rx.changed() => {
-                if changed.is_ok() && *stop_rx.borrow() {
+            changed = attachment.replaced_changed() => {
+                if changed.is_ok() && attachment.is_replaced() {
                     close_info = Some((protocol::WS_CLOSE_REPLACED, "replaced"));
                     exit_reason = "replaced";
                 } else {
@@ -486,7 +443,7 @@ async fn handle_socket(
                         if !handle_inbound_json(
                             &mut ws,
                             &space,
-                            &sid,
+                            &attachment,
                             text.as_bytes(),
                             &mut last_control_touch,
                         )
@@ -498,9 +455,6 @@ async fn handle_socket(
                         }
                     }
                     Ok(Message::Binary(data)) => {
-                        // Both binary paths share the same inbound frame
-                        // budget so unknown opcodes cannot bypass it with a
-                        // stream of actor-locking touch calls.
                         if !allow_inbound_frame(&mut frame_times, &space.metrics) {
                             continue;
                         }
@@ -521,7 +475,7 @@ async fn handle_socket(
                                     if !handle_inbound_json(
                                         &mut ws,
                                         &space,
-                                        &sid,
+                                        &attachment,
                                         &raw,
                                         &mut last_control_touch,
                                     )
@@ -533,7 +487,7 @@ async fn handle_socket(
                                     }
                                 }
                                 None => {
-                                    touch_throttled(&space, &sid, &mut last_control_touch);
+                                    touch_throttled(&attachment, &mut last_control_touch);
                                     let malformed = outcome.error != Some(InflateError::LimitExceeded);
                                     if malformed {
                                         if !send_error_frame(
@@ -572,15 +526,14 @@ async fn handle_socket(
                                 }
                             }
                         } else {
-                            // unknown binary opcode → ignored
-                            touch_throttled(&space, &sid, &mut last_control_touch);
+                            touch_throttled(&attachment, &mut last_control_touch);
                         }
                     }
                     Ok(Message::Ping(p)) => {
                         if !allow_inbound_frame(&mut frame_times, &space.metrics) {
                             continue;
                         }
-                        touch_throttled(&space, &sid, &mut last_control_touch);
+                        touch_throttled(&attachment, &mut last_control_touch);
                         if send_with_timeout(&mut ws, Message::Pong(p)).await.is_err() {
                             record_ws_write_error(&space, &sid, "pong");
                             exit_reason = "pong-write-error";
@@ -591,7 +544,7 @@ async fn handle_socket(
                         if !allow_inbound_frame(&mut frame_times, &space.metrics) {
                             continue;
                         }
-                        touch_throttled(&space, &sid, &mut last_control_touch);
+                        touch_throttled(&attachment, &mut last_control_touch);
                     }
                     Ok(Message::Close(frame)) => {
                         peer_close_code = frame.map(|f| f.code).unwrap_or(0);
@@ -606,14 +559,10 @@ async fn handle_socket(
                 }
             }
             _ = ping.tick() => {
-                // Live sockets must not outlive session expiry/revocation: a
-                // long-lived keepalive is re-checked against the session store
-                // on the same cadence as the ping.
                 if state.sessions.get(&session_cookie).is_none() {
                     exit_reason = "session-expired-or-revoked";
                     break;
                 }
-                // protocol ping — the client's pong keeps `space.touch` alive
                 if send_with_timeout(&mut ws, Message::Ping(Vec::new().into()))
                     .await
                     .is_err()
@@ -625,9 +574,7 @@ async fn handle_socket(
             }
         }
     }
-    // Ownership check and participant teardown are atomic: a replacement that
-    // took ownership while this socket was closing must be left untouched.
-    space.finish_ws_join(&sid, join_generation);
+    attachment.detach();
     Metrics::bump(&space.metrics, &MetricsKey::WsCloses);
     let close_ok = close_socket(&mut ws, close_info).await;
     if !close_ok {
@@ -676,79 +623,45 @@ fn record_inflated_work(window: &mut VecDeque<(Instant, usize)>, produced: usize
     }
 }
 
-fn touch_throttled(space: &crate::space::SpaceHandle, sid: &str, last_touch: &mut Instant) {
+fn touch_throttled(attachment: &crate::space::WsAttachment, last_touch: &mut Instant) {
     if last_touch.elapsed() >= CONTROL_TOUCH_INTERVAL {
-        space.touch(sid);
+        attachment.touch();
         *last_touch = Instant::now();
     }
 }
 
-fn default_wire_version() -> u8 {
-    protocol::VERSION
-}
-
-#[derive(serde::Deserialize)]
-struct WireMoveFrame<'a> {
-    #[serde(default = "default_wire_version")]
-    v: u8,
-    #[serde(borrow)]
-    t: std::borrow::Cow<'a, str>,
-    x: f64,
-    y: f64,
-    #[serde(default, borrow)]
-    dir: std::borrow::Cow<'a, str>,
-    #[serde(default)]
-    run: bool,
-    #[serde(default, borrow)]
-    seat: std::borrow::Cow<'a, str>,
-}
-
-fn try_decode_move_fast(raw: &[u8]) -> Option<WireMoveFrame<'_>> {
-    if raw.len() > 256 || !raw.windows(6).any(|w| w == b"\"move\"") {
-        return None;
-    }
-    let wm: WireMoveFrame<'_> = serde_json::from_slice(raw).ok()?;
-    (wm.t == "move" && wm.v == protocol::VERSION).then_some(wm)
-}
-
-/// Handle one parsed/parsing JSON frame. Returns `false` when a response write
-/// failed or timed out so the pump can tear the socket down promptly.
+/// Handle one JSON frame through the contract crate's zero-DOM fast decoder.
+/// Returns `false` when a response write failed or timed out so the pump can
+/// tear the socket down promptly.
 async fn handle_inbound_json(
     ws: &mut WebSocket,
     space: &crate::space::SpaceHandle,
-    sid: &str,
+    attachment: &crate::space::WsAttachment,
     raw: &[u8],
     last_control_touch: &mut Instant,
 ) -> bool {
-    if raw.len() > protocol::MAX_FRAME_BYTES {
-        // reject before parsing (transport bound)
-        touch_throttled(space, sid, last_control_touch);
-        return send_error_frame(
-            ws,
-            space,
-            ERR_BAD_FRAME,
-            MSG_BAD_FRAME_FRAME_TOO_LARGE,
-            false,
-        )
-        .await;
-    }
-    if let Some(m) = try_decode_move_fast(raw) {
-        space.handle_move_direct(sid, m.x, m.y, &m.dir, m.run, &m.seat);
-        return true;
-    }
-    match protocol::Frame::parse(raw) {
-        // Valid frames refresh liveness inside `handle`;
-        // avoid a second actor lock per inbound frame.
-        Ok(frame) => {
-            space.handle(sid, frame);
+    match protocol::Frame::parse_inbound_fast(raw) {
+        Ok(inbound) => {
+            attachment.handle_inbound(inbound);
             true
         }
+        Err(protocol::FrameError::TooLarge) => {
+            touch_throttled(attachment, last_control_touch);
+            send_error_frame(
+                ws,
+                space,
+                ERR_BAD_FRAME,
+                MSG_BAD_FRAME_FRAME_TOO_LARGE,
+                false,
+            )
+            .await
+        }
         Err(protocol::FrameError::UnknownVersion(_)) => {
-            touch_throttled(space, sid, last_control_touch);
+            touch_throttled(attachment, last_control_touch);
             send_error_frame(ws, space, ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION, false).await
         }
-        Err(_) => {
-            touch_throttled(space, sid, last_control_touch);
+        Err(protocol::FrameError::BadFrame) => {
+            touch_throttled(attachment, last_control_touch);
             send_error_frame(ws, space, ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME, false).await
         }
     }
@@ -798,11 +711,10 @@ enum FlushError {
 async fn flush(
     ws: &mut WebSocket,
     space: &crate::space::SpaceHandle,
-    outbox: &SessionOutbox,
-    sid: &str,
+    attachment: &crate::space::WsAttachment,
     supports_ws_deflate: bool,
 ) -> Result<(), FlushError> {
-    let Some(events) = space.drain_outbox(outbox, sid) else {
+    let Some(events) = attachment.drain_outbox() else {
         return Err(FlushError::Closed);
     };
     if events.is_empty() {
@@ -1704,33 +1616,5 @@ mod tests {
         assert_eq!(state.space.participant_count(), 1);
         let _ = ws2.close(None).await;
         server.abort();
-    }
-
-    #[test]
-    fn move_fast_decoder_borrows_plain_frames_and_defers_edge_cases() {
-        let plain =
-            br#"{"v":1,"t":"move","x":123.5,"y":456.25,"dir":"right","run":true,"seat":""}"#;
-        let m = try_decode_move_fast(plain).expect("plain move decodes");
-        assert_eq!(m.x, 123.5);
-        assert_eq!(m.y, 456.25);
-        assert_eq!(m.dir, "right");
-        assert!(matches!(m.dir, std::borrow::Cow::Borrowed(_)));
-        assert!(m.run);
-        assert!(m.seat.is_empty());
-
-        let defaults = br#"{"t":"move","x":1,"y":2,"extra":true}"#;
-        let m = try_decode_move_fast(defaults).expect("defaults + extra fields accepted");
-        assert_eq!(m.v, protocol::VERSION);
-        assert_eq!(m.dir, "");
-
-        let escaped = br#"{"v":1,"t":"move","x":1,"y":2,"dir":"ri\u0067ht"}"#;
-        let m = try_decode_move_fast(escaped).expect("escaped dir accepted");
-        assert_eq!(m.dir, "right");
-
-        let wrong_v = br#"{"v":2,"t":"move","x":1,"y":2}"#;
-        assert!(try_decode_move_fast(wrong_v).is_none());
-
-        let chat = br#"{"v":1,"t":"chat","kind":"nearby","text":"move"}"#;
-        assert!(try_decode_move_fast(chat).is_none());
     }
 }

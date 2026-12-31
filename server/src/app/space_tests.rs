@@ -24,9 +24,11 @@ fn test_handle() -> SpaceHandle {
         limits: crate::config::ScaleLimits::default(),
     });
     let map = Arc::new(crate::map::load_and_audit(&cfg.map_file).unwrap());
-    SpaceHandle::with_db(
+    let fixtures = std::fs::read_to_string(root.join("maps/layout-fixtures.json")).ok();
+    SpaceHandle::with_db_and_fixtures(
         cfg.clone(),
         map,
+        fixtures.as_deref(),
         Store::new(),
         vec![],
         vec![],
@@ -527,7 +529,7 @@ fn byte_budget_prunes_ephemeral_presence_and_keeps_reliable() {
 #[tokio::test]
 async fn reload_map_relocates_clears_seats_releases_claims_and_broadcasts_update() {
     let h = test_handle();
-    let old_map = h.map.clone();
+    let old_map = h.map_snapshot();
     let alice = session();
     h.join_at(&alice, 100, 1330.0, 520.0).unwrap();
     let _ = out_frames(&h, "p1");
@@ -581,8 +583,8 @@ async fn reload_map_relocates_clears_seats_releases_claims_and_broadcasts_update
     let walls = new_map.derive_collision();
     {
         let g = h.inner.lock().unwrap();
-        assert_eq!(g.map_rev, 2);
-        assert!(Arc::ptr_eq(&g.map, &new_map));
+        assert_eq!(g.world.map_rev(), 2);
+        assert!(Arc::ptr_eq(&g.world.map_doc(), &new_map));
         let p = g.participants.get("p1").unwrap();
         assert_ne!((p.x, p.y), (3000.0, 1400.0));
         assert!(new_map.in_bounds(p.x, p.y));
@@ -591,7 +593,7 @@ async fn reload_map_relocates_clears_seats_releases_claims_and_broadcasts_update
         assert!(g.claims.is_empty(), "removed pod claim released");
         assert!(!g.claims.contains_key(&old_pod));
         assert!(!g.region_sessions.contains_key("phantom_removed_region"));
-        assert_eq!(g.map_id, "default");
+        assert_eq!(g.world.map_id(), "default");
     }
     assert!(h.claims_table().is_empty());
 
@@ -662,7 +664,7 @@ fn outbox_drains_and_snapshots_read_without_locking_space_inner() {
     let expected_region = guard
         .participants
         .get(&s.id)
-        .and_then(|p| guard.map.region_of(p.x, p.y).map(|r| r.id.clone()));
+        .and_then(|p| guard.world.region_of(p.x, p.y).map(|r| r.id.clone()));
     assert!(!h.drain(&s.id).unwrap().is_empty());
     if let Some(region_id) = expected_region {
         assert_eq!(h.occupancy(&region_id), 1);
@@ -948,9 +950,10 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
     let alice = pod_member("p_alice", "alice", false);
     let bob = pod_member("p_bob", "bob", false);
     let keeper = pod_member("p_keeper", "keeper", true);
-    let guest_pass =
-        h.db.create_guest_pass("Guest", "keeper", crate::db::now_secs() + 3600, 1, &[])
-            .unwrap();
+    let guest_pass = h
+        .db()
+        .create_guest_pass("Guest", "keeper", crate::db::now_secs() + 3600, 1, &[])
+        .unwrap();
     let mut guest = pod_member("p_guest", "g1", false);
     guest.username = format!("guest:{}:g1", guest_pass.id);
 
@@ -974,10 +977,10 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
     // Verify pod1_plant base solid initially blocks (pod1_plant center is ~252,380).
     let (plant_x, plant_y) = {
         let g = h.inner.lock().unwrap();
-        let rect = g.pod_base_info["pod1"].plant_rect_global.unwrap();
+        let rect = g.world.pod_base_plant_rect("pod1").unwrap();
         (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0)
     };
-    assert!(h.inner.lock().unwrap().blocked(plant_x, plant_y));
+    assert!(h.inner.lock().unwrap().world.blocked(plant_x, plant_y));
 
     let valid_decor = serde_json::json!({
         "v": 1,
@@ -1035,10 +1038,10 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
     {
         let g = h.inner.lock().unwrap();
         assert!(
-            !g.blocked(plant_x, plant_y),
+            !g.world.blocked(plant_x, plant_y),
             "hidden base plant must not collide"
         );
-        assert!(g.blocked(148.0, 388.0), "placed lamp must collide");
+        assert!(g.world.blocked(148.0, 388.0), "placed lamp must collide");
     }
 
     // Late joiner receives sparse pod-decor-sync.
@@ -1093,7 +1096,7 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
 
     // Dynamic seat minted by added armchair accepts Move; removing armchair unseats Alice.
     let seat_id = "pd_pod1_arm1-seat";
-    assert!(h.inner.lock().unwrap().effective_seat(seat_id).is_some());
+    assert!(h.inner.lock().unwrap().world.seat(seat_id).is_some());
     h.handle_at(
         80,
         "p_alice",
@@ -1142,7 +1145,13 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
         crate::protocol::Frame::new(FrameKind::Release, serde_json::json!({ "region": "pod1" })),
     );
     assert!(!h.inner.lock().unwrap().claims.contains_key("pod1"));
-    assert!(h.inner.lock().unwrap().pod_decor.contains_key("pod1"));
+    assert!(h
+        .inner
+        .lock()
+        .unwrap()
+        .world
+        .pod_decor_rev("pod1")
+        .is_some());
 
     // Bob claims pod1 (walk through pod1's east doorway at y=330, clear of jambs 292..356).
     h.handle_at(
@@ -1181,14 +1190,20 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
             serde_json::json!({ "region": "pod1", "expectedRev": 1, "decor": no_chair }),
         ),
     );
-    assert_eq!(h.inner.lock().unwrap().pod_decor["pod1"].rev, 2);
+    assert_eq!(h.inner.lock().unwrap().world.pod_decor_rev("pod1"), Some(2));
     assert!(h.inner.lock().unwrap().participants["p_alice"]
         .seat
         .is_empty());
 
     // Keeper map edit deleting pod1 prunes pod_decor and broadcasts null.
     h.reload_map(custom_map(), "default", 2);
-    assert!(!h.inner.lock().unwrap().pod_decor.contains_key("pod1"));
+    assert!(h
+        .inner
+        .lock()
+        .unwrap()
+        .world
+        .pod_decor_rev("pod1")
+        .is_none());
     let _ = h.flush().await;
 }
 
@@ -1196,50 +1211,154 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
 fn pod8_north_door_rejects_wide_whiteboard_but_allows_flanking_clock() {
     let h = test_handle();
     let g = h.inner.lock().unwrap();
-    let room = g.map.rooms.iter().find(|r| r.id == "pod8").unwrap().clone();
-    let base = g.pod_base_info.get("pod8").cloned().unwrap_or_default();
-    drop(g);
-    let wide = serde_json::json!({
+    let wide_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "wall": [{ "id": "wb1", "object": "whiteboard", "variant": "plan", "x": 10, "y": 2 }]
-    });
-    let wide_doc: crate::protocol::PodDecorDoc = serde_json::from_value(wide).unwrap();
-    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &wide_doc).is_err());
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod8", &wide_doc).is_err());
 
-    let clock = serde_json::json!({
+    let clock_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "wall": [{ "id": "ck1", "object": "wall_clock", "variant": "morning", "x": 10, "y": 2 }]
-    });
-    let clock_doc: crate::protocol::PodDecorDoc = serde_json::from_value(clock).unwrap();
-    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &clock_doc).is_ok());
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod8", &clock_doc).is_ok());
 }
 
 #[test]
 fn pod_decor_validates_hidden_base_props() {
     let h = test_handle();
     let g = h.inner.lock().unwrap();
-    let room = g.map.rooms.iter().find(|r| r.id == "pod1").unwrap().clone();
-    let base = g.pod_base_info.get("pod1").cloned().unwrap_or_default();
-    drop(g);
 
     let ok_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "hiddenBaseProps": ["pod1_desk_mug"]
     }))
     .unwrap();
-    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &ok_doc).is_ok());
+    assert!(g.world.validate_pod_decor("pod1", &ok_doc).is_ok());
 
     let foreign_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "hiddenBaseProps": ["pod2_desk_mug"]
     }))
     .unwrap();
-    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &foreign_doc).is_err());
+    assert!(g.world.validate_pod_decor("pod1", &foreign_doc).is_err());
 
     let dup_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "hiddenBaseProps": ["pod1_desk_mug", "pod1_desk_mug"]
     }))
     .unwrap();
-    assert!(pod_decor::validate_pod_decor_for_test(&room, &base, &dup_doc).is_err());
+    assert!(g.world.validate_pod_decor("pod1", &dup_doc).is_err());
+}
+
+#[tokio::test]
+async fn flush_persists_queued_pod_decor_and_reload_respects_decor_and_sfu_revokes() {
+    let h = test_handle();
+    let revoked: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
+    let revoked_sink = revoked.clone();
+    h.set_sfu_revoker(Arc::new(move |_cfg, targets| {
+        revoked_sink.lock().unwrap().extend(targets);
+    }));
+
+    let alice = pod_member("p_alice", "alice", false);
+    h.join_at(&alice, 10, 184.0, 355.0).unwrap();
+    h.handle_at(
+        20,
+        "p_alice",
+        crate::protocol::Frame::new(FrameKind::Claim, serde_json::json!({ "region": "pod1" })),
+    );
+    let decor = serde_json::json!({
+        "v": 1,
+        "floorTheme": "sage",
+        "hideBasePlant": true,
+        "ground": [
+            { "id": "lamp1", "object": "floor_lamp", "variant": "linen", "x": 28, "y": 148 },
+            { "id": "arm1", "object": "armchair", "accent": "amber", "facing": "east", "x": 28, "y": 112 }
+        ]
+    });
+    h.handle_at(
+        40,
+        "p_alice",
+        crate::protocol::Frame::new(
+            FrameKind::PodDecorSet,
+            serde_json::json!({ "region": "pod1", "expectedRev": 0, "decor": decor }),
+        ),
+    );
+    // Simulate a queued pod_decor write stranded under retry backoff before shutdown flush.
+    {
+        let mut g = h.inner.lock().unwrap();
+        g.pending_pod_decor
+            .push(pod_decor::PendingPodDecorWrite::Upsert(
+                crate::db::PodDecorRow {
+                    region_id: "pod1".into(),
+                    updated_by: "alice".into(),
+                    revision: 99,
+                    decor_json: serde_json::to_string(&decor).unwrap(),
+                    updated_at: crate::db::now_secs(),
+                },
+            ));
+    }
+    h.flush().await;
+    let rows = Db::open(&h.cfg.data_dir).unwrap().load_pod_decor().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].revision, 99, "flush() persists pending_pod_decor");
+
+    // Sit Alice on the custom pod_decor armchair via the fast inbound move path.
+    let seat_id = "pd_pod1_arm1-seat";
+    let step1 = br#"{"v":1,"t":"move","x":166.0,"y":353.0,"dir":"left","run":false}"#;
+    h.handle_inbound_at(80, "p_alice", Frame::parse_inbound_fast(step1).unwrap());
+    let sit = br#"{"v":1,"t":"move","x":148.0,"y":352.0,"dir":"right","run":false,"seat":"pd_pod1_arm1-seat"}"#;
+    h.handle_inbound_at(140, "p_alice", Frame::parse_inbound_fast(sit).unwrap());
+    assert_eq!(
+        h.inner.lock().unwrap().participants["p_alice"].seat,
+        seat_id
+    );
+
+    // Reloading an equivalent map keeps Alice seated on her valid pod_decor chair
+    // and prunes a last_position inside the custom placed lamp solid.
+    {
+        let mut g = h.inner.lock().unwrap();
+        g.last_positions.insert("ghost".into(), (148.0, 388.0));
+        g.sfu = Some(crate::sfu::SfuConfig {
+            url: "ws://127.0.0.1:7880".into(),
+            api_url: "http://127.0.0.1:7880".into(),
+            api_key: "key".into(),
+            api_secret: "secret-secret-secret-secret-1234".into(),
+            ttl_seconds: 600,
+            opt_in_scopes: vec!["pod1".to_string()],
+        });
+        g.pending_sfu_revokes
+            .push(("room-old".into(), "alice-old".into()));
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let fixtures = std::fs::read_to_string(root.join("maps/layout-fixtures.json")).unwrap();
+    h.reload_map_with_fixtures(h.map_snapshot(), Some(&fixtures), "default", 2);
+    {
+        let g = h.inner.lock().unwrap();
+        assert_eq!(
+            g.participants["p_alice"].seat, seat_id,
+            "reload preserves valid Home pod decor seat"
+        );
+        assert!(
+            !g.last_positions.contains_key("ghost"),
+            "reload prunes last_positions inside Home pod decor solids"
+        );
+        assert!(
+            g.pending_sfu_revokes.is_empty(),
+            "reload drains pending_sfu_revokes"
+        );
+    }
+    assert!(
+        revoked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(r, id)| r == "room-old" && id == "alice-old"),
+        "reload dispatches SFU revocations through the adapter"
+    );
 }

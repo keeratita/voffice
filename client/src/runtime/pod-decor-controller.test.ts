@@ -104,4 +104,39 @@ describe("PodDecorController review regressions", () => {
     expect(podDecorBridge.baseProps()?.chair?.accent).toBe("mint");
     pod1.controller.close();
   });
+
+  it("applies semantic floor, rug, and base-prop commands and refreshes opaque thumb providers", () => {
+    const { controller } = makeHarness("pod6");
+    const firstThumbs = podDecorBridge.thumbs();
+    expect(firstThumbs).not.toBeNull();
+
+    podDecorBridge.setFloorTheme("sage");
+    expect(podDecorBridge.doc()?.floorTheme).toBe("sage");
+
+    podDecorBridge.toggleRug("border");
+    expect(podDecorBridge.doc()?.rug).toMatchObject({
+      pattern: "border",
+      theme: "sage",
+      x: 24,
+      y: 68,
+      w: 80,
+      h: 52,
+    });
+
+    podDecorBridge.setRugPattern("weave");
+    expect(podDecorBridge.doc()?.rug?.pattern).toBe("weave");
+    podDecorBridge.setRugTheme("coral");
+    expect(podDecorBridge.doc()?.rug?.theme).toBe("coral");
+
+    podDecorBridge.toggleHideBaseWallArt();
+    expect(podDecorBridge.doc()?.hideBaseWallArt).toBe(true);
+    podDecorBridge.toggleHideBasePlant();
+    expect(podDecorBridge.doc()?.hideBasePlant).toBe(true);
+
+    controller.onWorldImagesUpdated();
+    expect(podDecorBridge.thumbs()).not.toBe(firstThumbs);
+
+    controller.close();
+    expect(podDecorBridge.thumbs()).toBeNull();
+  });
 });

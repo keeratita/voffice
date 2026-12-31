@@ -25,7 +25,7 @@ impl SpaceInner {
                     }
                 }
             }
-            if self.map.region_of(p.x, p.y).is_none() {
+            if self.world.region_of(p.x, p.y).is_none() {
                 moved_floor_uids.insert(p.uid);
             } else if has_links {
                 removed_uids.insert(p.uid);
@@ -57,7 +57,7 @@ impl SpaceInner {
         let mut moved_indices: Vec<usize> = Vec::with_capacity(moved_floor_uids.len());
         let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
         for p in self.participants.values() {
-            if self.map.region_of(p.x, p.y).is_some() {
+            if self.world.region_of(p.x, p.y).is_some() {
                 continue;
             }
             let idx = positions.len();
@@ -171,8 +171,8 @@ impl SpaceInner {
         let mut stage_changed: HashSet<String> = HashSet::new();
         let mut stage_dissolved: HashSet<String> = HashSet::new();
         for (region, arrivals) in &region_order {
-            let kind = self.map.kind_of(region).unwrap_or("");
-            let cap = self.map.cap_of(region).unwrap_or(0) as usize;
+            let kind = self.world.kind_of(region).unwrap_or("");
+            let cap = self.world.cap_of(region).unwrap_or(0) as usize;
             // Listen-only stage needs a media distributor: with SFU enabled
             // listeners subscribe to speakers in the LiveKit room. Without
             // SFU a >10 large-room cohort falls back to bounded spatial
@@ -189,7 +189,8 @@ impl SpaceInner {
                 .iter()
                 .filter_map(|(_, id)| {
                     let p = self.participants.get(id)?;
-                    if self.map.region_of(p.x, p.y).map(|r| r.id.as_str()) != Some(region.as_str())
+                    if self.world.region_of(p.x, p.y).map(|r| r.id.as_str())
+                        != Some(region.as_str())
                     {
                         return None;
                     }
@@ -280,7 +281,7 @@ impl SpaceInner {
             let Some(p) = self.participants.get(id) else {
                 continue;
             };
-            if self.map.region_of(p.x, p.y).is_some() {
+            if self.world.region_of(p.x, p.y).is_some() {
                 continue;
             }
             let root = find(&mut parent, i);

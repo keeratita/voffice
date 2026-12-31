@@ -8,15 +8,15 @@ import { dispatchFrame } from "../src/app";
 import { ClientState } from "../src/state";
 
 vi.mock("../src/audio", () => ({ chime: vi.fn(), unlockAudio: vi.fn() }));
-import type { Frame } from "../src/wire";
+import type { ServerFrame } from "../src/wire";
 import type { AppDeps } from "../src/app";
 import { overlayBridge } from "../src/app/overlay-bridge";
 import { statusBridge } from "../src/app/status-bridge";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const frame = (t: string, payload: Record<string, unknown>): Frame =>
-  ({ v: 1, t, ...payload }) as unknown as Frame;
+const frame = (t: string, payload: Record<string, unknown>): ServerFrame =>
+  ({ v: 1, t, ...payload }) as unknown as ServerFrame;
 
 function makeDeps() {
   const state = new ClientState();

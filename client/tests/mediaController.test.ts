@@ -7,7 +7,9 @@ import {
   type MediaEvents,
   MeshTransport,
 } from "../src/media";
+import type { SfuBackend } from "../src/media/sfuBackend";
 import { AUDIO_PREFS_KEY } from "../src/audioPrefs";
+import { SFU_PUBLISH_SOURCES } from "../src/sfu";
 import type { Connection } from "../src/connection";
 
 function fakeConn(meId = "aaa") {
@@ -650,6 +652,161 @@ describe("MediaController share quality + presenter selection", () => {
 
       expect(a.ctl.selectPresenter("p2")).toBe(true);
       expect(a.transport.selectedPresenters).toEqual(["p2"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("MediaController + LocalMediaCapture + HybridMediaTransport wiring", () => {
+  function makeLiveTrack(kind: "audio" | "video") {
+    const listeners = new Map<string, Array<() => void>>();
+    const track = {
+      kind,
+      enabled: true,
+      readyState: "live",
+      stopped: false,
+      stop() {
+        this.stopped = true;
+        this.readyState = "ended";
+      },
+      addEventListener(type: string, cb: () => void) {
+        const list = listeners.get(type) ?? [];
+        list.push(cb);
+        listeners.set(type, list);
+      },
+      emit(type: string) {
+        for (const cb of listeners.get(type) ?? []) cb();
+      },
+    };
+    return track;
+  }
+
+  function makeLiveStream(tracks: Array<ReturnType<typeof makeLiveTrack>>): MediaStream {
+    return {
+      getTracks: () => tracks,
+      getAudioTracks: () => tracks.filter((t) => t.kind === "audio"),
+      getVideoTracks: () => tracks.filter((t) => t.kind === "video"),
+    } as unknown as MediaStream;
+  }
+
+  test("default hybrid wiring emits onMicChanged and onShareChanged once per toggle and syncs native share end", async () => {
+    const micTrack = makeLiveTrack("audio");
+    const shareVideo = makeLiveTrack("video");
+    const shareAudio = makeLiveTrack("audio");
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => makeLiveStream([micTrack])),
+        getDisplayMedia: vi.fn(async () => makeLiveStream([shareVideo, shareAudio])),
+      },
+    });
+    try {
+      const { conn } = fakeConn();
+      const mic = vi.fn();
+      const share = vi.fn();
+      const ctl = new MediaController(conn, { onError: vi.fn() }, mic, share);
+
+      expect(await ctl.setMic(true)).toBe(true);
+      expect(mic).toHaveBeenCalledTimes(1);
+      expect(mic).toHaveBeenLastCalledWith(true);
+
+      expect(await ctl.setMic(false)).toBe(true);
+      expect(mic).toHaveBeenCalledTimes(2);
+      expect(mic).toHaveBeenLastCalledWith(false);
+
+      expect(await ctl.setShare(true)).toBe(true);
+      expect(ctl.sharing).toBe(true);
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(share).toHaveBeenLastCalledWith(true);
+
+      // Native browser "Stop sharing" updates controller state and reports once.
+      shareVideo.readyState = "ended";
+      shareVideo.emit("ended");
+      await new Promise((r) => setTimeout(r, 0));
+      expect(ctl.sharing).toBe(false);
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(share).toHaveBeenLastCalledWith(false);
+      expect(shareAudio.stopped).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("native browser Stop sharing unpublishes from active SFU backend and clears controller state once", async () => {
+    const shareVideo = makeLiveTrack("video");
+    const shareStream = makeLiveStream([shareVideo]);
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => makeLiveStream([makeLiveTrack("audio")])),
+        getDisplayMedia: vi.fn(async () => shareStream),
+      },
+    });
+    try {
+      const { conn } = fakeConn();
+      const events: MediaEvents = { onError: vi.fn(), onShareAudio: vi.fn() };
+      const mic = vi.fn();
+      const share = vi.fn();
+      const publishScreenShare = vi.fn(async () => {});
+      const backend = {
+        kind: "livekit",
+        state: "connected",
+        room: "voffice-v1:region:large1",
+        connect: vi.fn(async () => {}),
+        disconnect: vi.fn(async () => {}),
+        publishMicrophone: vi.fn(async () => {}),
+        publishScreenShare,
+        setShareQuality: vi.fn(),
+        setShareAudioMuted: vi.fn(),
+        setPeerPlayback: vi.fn(),
+        forceMute: vi.fn(),
+        remotePeerGone: vi.fn(),
+        remoteShareStopped: vi.fn(),
+        peerLevels: vi.fn(() => new Map<string, number>()),
+        selectPresenter: vi.fn(),
+      } as unknown as SfuBackend;
+      const ctl = new MediaController(conn, events, mic, share, {
+        sfuFactory: async () => backend,
+      });
+      await ctl.applySfuGrant({
+        grantId: "g1",
+        scopeId: "region:large1",
+        room: "voffice-v1:region:large1",
+        identity: "aaa#12345678",
+        url: "wss://sfu.example.test",
+        accessToken: "header.payload.signature",
+        expiresAt: 2_000_000_000,
+        canPublish: true,
+        canSubscribe: true,
+        canPublishSources: [...SFU_PUBLISH_SOURCES],
+      });
+
+      expect(await ctl.setShare(true)).toBe(true);
+      expect(ctl.sharing).toBe(true);
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(publishScreenShare).toHaveBeenLastCalledWith(shareStream, {
+        muted: false,
+        quality: "balanced",
+      });
+
+      // Native browser "Stop sharing" while on SFU unpublishes and reports share=false once.
+      shareVideo.readyState = "ended";
+      shareVideo.emit("ended");
+      await new Promise((r) => setTimeout(r, 0));
+      expect(ctl.sharing).toBe(false);
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(share).toHaveBeenLastCalledWith(false);
+      expect(publishScreenShare).toHaveBeenLastCalledWith(null, {
+        muted: false,
+        quality: "balanced",
+      });
     } finally {
       vi.unstubAllGlobals();
     }

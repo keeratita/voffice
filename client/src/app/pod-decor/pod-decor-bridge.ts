@@ -1,9 +1,8 @@
 import { InjectionToken, signal } from "@angular/core";
-import type { LayoutFixtures } from "../../map/stack/layoutFixtures";
-import type { WorldBakedImages } from "../../map/stack/worldAssets";
 import type { PodDecorDoc } from "../../wire";
 
 export type PodDecorTab = "floor" | "wall" | "style" | "desk" | "furniture";
+export type PodDecorFacing = "north" | "south" | "east" | "west";
 
 export type PodDecorSelectionKind =
   | "wall"
@@ -26,7 +25,7 @@ export interface PodDecorBaseItemMeta {
   readonly label: string;
   readonly variant?: string;
   readonly accent?: string;
-  readonly facing?: "north" | "south" | "east" | "west";
+  readonly facing?: PodDecorFacing;
 }
 
 export interface PodDecorBasePropsMeta {
@@ -46,8 +45,23 @@ export interface PodDecorPlacementTool {
   object: string;
   variant?: string;
   accent?: string;
-  facing?: "north" | "south" | "east" | "west";
+  facing?: PodDecorFacing;
   support?: string;
+}
+
+/** Opaque thumbnail seam provided by the runtime so Angular UI never imports
+ * baked world atlases, fixtures, or voxel renderers. */
+export interface PodDecorThumbProvider {
+  wall(object: string, variant?: string): string | null;
+  carpet(theme: string): string | null;
+  rug(pattern: string, theme: string): string | null;
+  voxel(
+    surface: "ground" | "tabletop",
+    object: string,
+    variant?: string,
+    accent?: string,
+    facing?: PodDecorFacing
+  ): string | null;
 }
 
 export interface PodDecorHandlers {
@@ -56,7 +70,14 @@ export interface PodDecorHandlers {
   setTab(tab: PodDecorTab): void;
   selectTool(tool: PodDecorPlacementTool | null): void;
   rotateActiveTool(): void;
-  updateDoc(updater: (doc: PodDecorDoc) => PodDecorDoc): void;
+  setFloorTheme(theme: string | null): void;
+  toggleRug(pattern: string): void;
+  setRugPattern(pattern: string): void;
+  setRugTheme(theme: string): void;
+  setBaseChairAccent(accent: string | null): void;
+  setBasePlantVariant(variant: string): void;
+  toggleHideBaseWallArt(): void;
+  toggleHideBasePlant(): void;
   updateSelected(patch: PodDecorSelectedPatch): void;
   clearSelection(): void;
   rotateSelected(): void;
@@ -65,6 +86,17 @@ export interface PodDecorHandlers {
   undo(): void;
   redo(): void;
   resetPod(): void;
+}
+
+function titleWord(part: string): string {
+  const clean = part.replace(/_/g, " ").trim();
+  if (!clean) return "";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+/** Human-readable label for catalog variants (`"fig:clay"` -> `"Fig · Clay"`). */
+export function formatVariantLabel(raw: string): string {
+  return raw.split(":").map(titleWord).filter(Boolean).join(" · ");
 }
 
 /**
@@ -87,8 +119,7 @@ export class PodDecorBridge {
   readonly selection = signal<PodDecorSelection | null>(null);
   readonly activeTool = signal<PodDecorPlacementTool | null>(null);
   readonly baseProps = signal<PodDecorBasePropsMeta | null>(null);
-  readonly worldImages = signal<WorldBakedImages | null>(null);
-  readonly fixtures = signal<LayoutFixtures | null>(null);
+  readonly thumbs = signal<PodDecorThumbProvider | null>(null);
 
   private handlers: Partial<PodDecorHandlers> = {};
 
@@ -118,8 +149,36 @@ export class PodDecorBridge {
     this.handlers.rotateActiveTool?.();
   }
 
-  updateDoc(updater: (doc: PodDecorDoc) => PodDecorDoc): void {
-    this.handlers.updateDoc?.(updater);
+  setFloorTheme(theme: string | null): void {
+    this.handlers.setFloorTheme?.(theme);
+  }
+
+  toggleRug(pattern: string): void {
+    this.handlers.toggleRug?.(pattern);
+  }
+
+  setRugPattern(pattern: string): void {
+    this.handlers.setRugPattern?.(pattern);
+  }
+
+  setRugTheme(theme: string): void {
+    this.handlers.setRugTheme?.(theme);
+  }
+
+  setBaseChairAccent(accent: string | null): void {
+    this.handlers.setBaseChairAccent?.(accent);
+  }
+
+  setBasePlantVariant(variant: string): void {
+    this.handlers.setBasePlantVariant?.(variant);
+  }
+
+  toggleHideBaseWallArt(): void {
+    this.handlers.toggleHideBaseWallArt?.();
+  }
+
+  toggleHideBasePlant(): void {
+    this.handlers.toggleHideBasePlant?.();
   }
 
   updateSelected(patch: PodDecorSelectedPatch): void {
@@ -152,6 +211,25 @@ export class PodDecorBridge {
 
   resetPod(): void {
     this.handlers.resetPod?.();
+  }
+
+  resetSession(): void {
+    this.open.set(false);
+    this.region.set(null);
+    this.podLabel.set("Pod");
+    this.tab.set("floor");
+    this.doc.set(null);
+    this.baseDeskId.set(null);
+    this.supports.set([]);
+    this.hasNorthDoor.set(false);
+    this.canUndo.set(false);
+    this.canRedo.set(false);
+    this.saving.set(false);
+    this.statusMessage.set("");
+    this.selection.set(null);
+    this.activeTool.set(null);
+    this.baseProps.set(null);
+    this.thumbs.set(null);
   }
 }
 

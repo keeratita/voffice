@@ -4564,15 +4564,11 @@ async fn capacity_admits_100_ccu_with_headroom_and_refuses_overflow() {
     // A returning account at capacity replaces its own seat through the
     // claimed-generation path instead of being refused as overflow.
     let rejoin = sess("p000", "User0", false);
-    let (generation, _stop) = h.begin_ws_join("p000");
-    h.join_claimed_with_caps(
-        &rejoin,
-        HALL_B.0,
-        HALL_B.1,
-        JoinCapabilities::default(),
-        generation,
-    )
-    .expect("existing account can reclaim its own seat at capacity");
+    let lease = h.reserve_ws_socket("p000").unwrap();
+    let (_att, _) = lease
+        .claim_join()
+        .join_with_caps(&rejoin, HALL_B.0, HALL_B.1, JoinCapabilities::default())
+        .expect("existing account can reclaim its own seat at capacity");
     assert_eq!(
         h.participant_count(),
         128,
@@ -5065,35 +5061,41 @@ async fn ws_registry_caps_per_session_and_supersedes_older_duplicate_join() {
     // signals its pump; claiming a candidate alone must not.
     let mut dup = sess("sess-1", "Dup User", false);
     dup.username = "dup".into();
-    let (gen1, stop1) = h.begin_ws_join("sess-1");
-    h.join_claimed_with_caps(&dup, HALL_A.0, HALL_A.1, JoinCapabilities::default(), gen1)
+    let lease_dup = leases[0].claim_join();
+    let (att1, _) = lease_dup
+        .join_with_caps(&dup, HALL_A.0, HALL_A.1, JoinCapabilities::default())
         .unwrap();
-    assert!(!*stop1.borrow());
-    let (gen2, _stop2) = h.begin_ws_join("sess-1");
-    assert!(gen2 > gen1);
+    assert!(!att1.is_replaced());
+    let claim2 = leases[1].claim_join();
     assert!(
-        !*stop1.borrow(),
+        !att1.is_replaced(),
         "pending candidate must not stop the healthy active owner before it joins"
     );
-    h.join_claimed_with_caps(&dup, HALL_A.0, HALL_A.1, JoinCapabilities::default(), gen2)
+    let (att2, _) = claim2
+        .join_with_caps(&dup, HALL_A.0, HALL_A.1, JoinCapabilities::default())
         .unwrap();
-    assert!(*stop1.borrow(), "confirmed replacement signals old owner");
     assert!(
-        !h.end_ws_join("sess-1", gen1),
-        "superseded duplicate must not own teardown"
+        att1.is_replaced(),
+        "confirmed replacement signals old owner"
     );
+    assert!(!att1.detach(), "superseded duplicate must not own teardown");
     assert_eq!(h.participant_count(), 1, "one active Avatar per account");
 
     // Two overlapping claims: the newer wins; the older stale join must not
     // replace the newer participant or take over teardown.
-    let (gen3, _stop3) = h.begin_ws_join("sess-1");
-    let (gen4, stop4) = h.begin_ws_join("sess-1");
-    h.join_claimed_with_caps(&dup, HALL_A.0, HALL_A.1, JoinCapabilities::default(), gen4)
+    let claim3 = leases[0].claim_join();
+    let claim4 = leases[1].claim_join();
+    let (att4, _) = claim4
+        .join_with_caps(&dup, HALL_A.0, HALL_A.1, JoinCapabilities::default())
         .unwrap();
-    assert!(!*stop4.borrow());
+    assert!(!att4.is_replaced());
+    assert!(att2.is_replaced());
+    assert!(!att2.detach());
     assert_eq!(
-        h.join_claimed_with_caps(&dup, HALL_B.0, HALL_B.1, JoinCapabilities::default(), gen3)
-            .unwrap_err(),
+        claim3
+            .join_with_caps(&dup, HALL_B.0, HALL_B.1, JoinCapabilities::default())
+            .err()
+            .unwrap(),
         JoinClaimError::Superseded,
         "stale generation is rejected before reaching the actor"
     );
@@ -5102,43 +5104,32 @@ async fn ws_registry_caps_per_session_and_supersedes_older_duplicate_join() {
         1,
         "newer participant survives stale join"
     );
-    assert!(
-        !h.end_ws_join("sess-1", gen3),
-        "stale candidate does not own teardown"
-    );
-    assert!(
-        h.end_ws_join("sess-1", gen4),
-        "current owner generation owns teardown"
-    );
+    assert!(att4.detach(), "current owner generation owns teardown");
 
     // A refused pre-actor candidate must leave the active owner untouched and
     // its stop channel unsignaled.
     let mut active_session = dup.clone();
     active_session.id = "sess-2".into();
     active_session.username = "dup".into();
-    let (active, active_stop) = h.begin_ws_join("sess-2");
-    h.join_claimed_with_caps(
-        &active_session,
-        HALL_A.0,
-        HALL_A.1,
-        JoinCapabilities::default(),
-        active,
-    )
-    .unwrap();
-    let mut refused = active_session.clone();
-    refused.username = "guest:missing-pass:nonce".into();
-    let (candidate, _candidate_stop) = h.begin_ws_join("sess-2");
-    assert!(h
-        .join_claimed_with_caps(
-            &refused,
+    let lease_s2_a = h.reserve_ws_socket("sess-2").unwrap();
+    let lease_s2_b = h.reserve_ws_socket("sess-2").unwrap();
+    let (att_active, _) = lease_s2_a
+        .claim_join()
+        .join_with_caps(
+            &active_session,
             HALL_A.0,
             HALL_A.1,
             JoinCapabilities::default(),
-            candidate
         )
+        .unwrap();
+    let mut refused = active_session.clone();
+    refused.username = "guest:missing-pass:nonce".into();
+    assert!(lease_s2_b
+        .claim_join()
+        .join_with_caps(&refused, HALL_A.0, HALL_A.1, JoinCapabilities::default())
         .is_err());
     assert!(
-        !*active_stop.borrow(),
+        !att_active.is_replaced(),
         "failed replacement must not signal the active owner"
     );
     assert_eq!(
@@ -5146,8 +5137,7 @@ async fn ws_registry_caps_per_session_and_supersedes_older_duplicate_join() {
         1,
         "active participant remains joined"
     );
-    assert!(!h.end_ws_join("sess-2", candidate));
-    assert!(h.end_ws_join("sess-2", active));
+    assert!(att_active.detach());
 
     // Same cookie rejoining replaces its own participant row.
     let mut s = sess("p_dup", "Dup User", false);
@@ -5162,27 +5152,34 @@ async fn ws_owners_teardown_is_generation_fenced_against_replacement() {
     let h = handle("ws-finish-fenced");
     let mut s = sess("sess-fenced", "Frank", false);
     s.username = "frank".into();
-    let (gen1, stop1) = h.begin_ws_join("sess-fenced");
-    h.join_claimed_with_caps(&s, HALL_A.0, HALL_A.1, JoinCapabilities::default(), gen1)
+    let lease1 = h.reserve_ws_socket("sess-fenced").unwrap();
+    let lease2 = h.reserve_ws_socket("sess-fenced").unwrap();
+    let (att1, _) = lease1
+        .claim_join()
+        .join_with_caps(&s, HALL_A.0, HALL_A.1, JoinCapabilities::default())
         .unwrap();
     let _ = out(&h, "sess-fenced");
 
-    let (gen2, _stop2) = h.begin_ws_join("sess-fenced");
-    h.join_claimed_with_caps(&s, HALL_B.0, HALL_B.1, JoinCapabilities::default(), gen2)
+    let (att2, _) = lease2
+        .claim_join()
+        .join_with_caps(&s, HALL_B.0, HALL_B.1, JoinCapabilities::default())
         .unwrap();
-    assert!(*stop1.borrow(), "replacement signals the old active owner");
+    assert!(
+        att1.is_replaced(),
+        "replacement signals the old active owner"
+    );
     assert_eq!(h.participant_count(), 1);
 
     // The old owner's teardown must not remove the replacement row.
-    assert!(!h.finish_ws_join_at(200, "sess-fenced", gen1));
+    assert!(!att1.detach_at(200));
     assert_eq!(h.participant_count(), 1);
     assert!(
-        h.drain("sess-fenced").is_some(),
+        att2.drain_outbox().is_some(),
         "replacement outbox stays open"
     );
 
     // The current owner tears down its own generation atomically.
-    assert!(h.finish_ws_join_at(300, "sess-fenced", gen2));
+    assert!(att2.detach_at(300));
     assert_eq!(h.participant_count(), 0);
     assert!(h.drain("sess-fenced").is_none());
 }
@@ -5191,34 +5188,37 @@ async fn ws_owners_teardown_is_generation_fenced_against_replacement() {
 async fn refused_same_account_replacement_preserves_active_participant() {
     let h = handle("same-account-refused");
     let active_session = sess("active", "Dana", false);
-    let (active_gen, active_stop) = h.begin_ws_join("active");
-    h.join_claimed_with_caps(
-        &active_session,
-        HALL_A.0,
-        HALL_A.1,
-        JoinCapabilities::default(),
-        active_gen,
-    )
-    .unwrap();
+    let lease1 = h.reserve_ws_socket("active").unwrap();
+    let lease2 = h.reserve_ws_socket("active").unwrap();
+    let (att_active, _) = lease1
+        .claim_join()
+        .join_with_caps(
+            &active_session,
+            HALL_A.0,
+            HALL_A.1,
+            JoinCapabilities::default(),
+        )
+        .unwrap();
     let _ = out(&h, "active");
 
     // Ban the account while its avatar is still live, then attempt a
     // same-account claimed replacement that fails inside the actor join.
     h.seed_ban("dana");
-    let (candidate_gen, _candidate_stop) = h.begin_ws_join("active");
     assert_eq!(
-        h.join_claimed_with_caps(
-            &active_session,
-            HALL_B.0,
-            HALL_B.1,
-            JoinCapabilities::default(),
-            candidate_gen,
-        )
-        .unwrap_err(),
+        lease2
+            .claim_join()
+            .join_with_caps(
+                &active_session,
+                HALL_B.0,
+                HALL_B.1,
+                JoinCapabilities::default(),
+            )
+            .err()
+            .unwrap(),
         JoinClaimError::Refused("banned".into())
     );
     assert!(
-        !*active_stop.borrow(),
+        !att_active.is_replaced(),
         "failed same-account replacement must not signal the active owner"
     );
     assert_eq!(
@@ -5231,11 +5231,10 @@ async fn refused_same_account_replacement_preserves_active_participant() {
         "active username remains online"
     );
     assert!(
-        h.drain("active").is_some(),
+        att_active.drain_outbox().is_some(),
         "active outbox stays open after refused replacement"
     );
-    assert!(!h.end_ws_join("active", candidate_gen));
-    assert!(h.end_ws_join("active", active_gen));
+    assert!(att_active.detach());
 }
 
 #[tokio::test]

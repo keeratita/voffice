@@ -12,6 +12,7 @@ import { customizerBridge } from "./customizer-bridge";
 import { editorLauncherBridge } from "./editor-launcher-bridge";
 import { miniModeBridge } from "./mini-mode/mini-mode-bridge";
 import { overlayBridge } from "./overlay-bridge";
+import { podDecorBridge } from "./pod-decor/pod-decor-bridge";
 import { presenterBridge } from "./presenter-bridge";
 import { selfCardBridge } from "./self-card-bridge";
 import { statusBridge } from "./status-bridge";
@@ -42,6 +43,7 @@ export function resetAppSession(): void {
   presenterBridge.resetSession();
   statusBridge.resetSession();
   overlayBridge.resetSession();
+  podDecorBridge.resetSession();
   toastBridge.resetSession();
   miniModeBridge.resetSession();
   editorLauncherBridge.resetSession();

@@ -1,4 +1,4 @@
-//! Per-pod Gather.town-style live decoration overlay (Phase 1 + Phase 2).
+//! Per-pod live decoration overlay.
 //!
 //! Ownership is strictly separate from `MapDoc`: only the Home pod's current
 //! owner may edit or reset its decor, while the decor itself persists across
@@ -7,9 +7,6 @@
 //! derived from the physical `Room` rect (never `Region`).
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::OnceLock;
-
-use serde::Deserialize;
 
 use super::*;
 use crate::db::PodDecorRow;
@@ -17,8 +14,11 @@ use crate::domain::collision::circle_overlaps_rect;
 use crate::domain::generated_layout_rules as rules;
 use crate::map::{Room, SeatPoint, Wall};
 use crate::protocol::{
-    PodDecorDoc, PodDecorEntryWire, PodDecorPayload, PodDecorResetPayload, PodDecorSetPayload,
-    PodDecorSyncPayload, PodGroundItemWire, PodTabletopItemWire, PodWallItemWire,
+    PodDecorDoc, PodDecorPayload, PodDecorResetPayload, PodDecorSetPayload, PodDecorSyncPayload,
+    PodGroundItemWire, PodTabletopItemWire, PodWallItemWire,
+};
+use voffice_contract::{
+    derive_seat_anchor, pod_decor_catalog, DecorObjectSpec, PodDecorCatalogDef,
 };
 
 const DOOR_KEEP_OUT_DEPTH: f64 = 32.0;
@@ -34,129 +34,8 @@ const POD_DECOR_ID_MAX: usize = limits::POD_DECOR_ID_MAX;
 const POD_DECOR_WINDOW_MS: u64 = limits::POD_DECOR_WINDOW_MS;
 const POD_DECOR_RATE: usize = limits::POD_DECOR_RATE;
 
-#[derive(Debug, Clone, Deserialize)]
-struct RawSize {
-    w: f64,
-    h: f64,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawDecorObject {
-    surface: String,
-    #[serde(default)]
-    variants: Vec<String>,
-    #[serde(default)]
-    accents: Vec<String>,
-    #[serde(default)]
-    supports_tabletop: bool,
-    #[serde(default)]
-    allows_facing: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawDecorCatalog {
-    floor_themes: Vec<String>,
-    rug_patterns: Vec<String>,
-    rug_min_size: RawSize,
-    accent_keys: Vec<String>,
-    plant_variants: Vec<String>,
-    objects: HashMap<String, RawDecorObject>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct RawPropSeat {
-    suffix: String,
-    dx: f64,
-    dy: f64,
-    #[serde(rename = "standDistance")]
-    stand_distance: f64,
-    #[serde(rename = "standMode")]
-    stand_mode: String,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct RawPropEntry {
-    surface: String,
-    solid: bool,
-    footprint: Option<RawSize>,
-    #[serde(rename = "footprintRotates")]
-    footprint_rotates: bool,
-    seats: Vec<RawPropSeat>,
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct DecorObjectSpec {
-    pub(super) surface: String,
-    pub(super) solid: bool,
-    pub(super) w: f64,
-    pub(super) h: f64,
-    pub(super) footprint_rotates: bool,
-    pub(super) variants: HashSet<String>,
-    pub(super) accents: HashSet<String>,
-    pub(super) supports_tabletop: bool,
-    pub(super) allows_facing: bool,
-    seats: Vec<RawPropSeat>,
-}
-
-pub(super) struct PodDecorCatalog {
-    floor_themes: HashSet<String>,
-    rug_patterns: HashSet<String>,
-    rug_min_w: f64,
-    rug_min_h: f64,
-    accent_keys: HashSet<String>,
-    plant_variants: HashSet<String>,
-    objects: HashMap<String, DecorObjectSpec>,
-}
-
-static CATALOG: OnceLock<PodDecorCatalog> = OnceLock::new();
-
-pub(super) fn decor_catalog() -> &'static PodDecorCatalog {
-    CATALOG.get_or_init(|| {
-        let raw_decor: RawDecorCatalog =
-            serde_json::from_str(voffice_contract::POD_DECOR_CATALOG_JSON)
-                .expect("pod_decor_catalog.json valid");
-        let raw_props: HashMap<String, RawPropEntry> =
-            serde_json::from_str(voffice_contract::PROP_CATALOG_JSON)
-                .expect("prop_catalog.json valid");
-        let mut objects = HashMap::new();
-        for (id, d) in raw_decor.objects {
-            let p = raw_props
-                .get(&id)
-                .unwrap_or_else(|| panic!("pod decor object {id} missing from prop_catalog.json"));
-            let fp = p
-                .footprint
-                .as_ref()
-                .unwrap_or_else(|| panic!("pod decor object {id} missing footprint"));
-            objects.insert(
-                id,
-                DecorObjectSpec {
-                    surface: d.surface,
-                    solid: p.solid,
-                    w: fp.w,
-                    h: fp.h,
-                    footprint_rotates: p.footprint_rotates,
-                    variants: d.variants.into_iter().collect(),
-                    accents: d.accents.into_iter().collect(),
-                    supports_tabletop: d.supports_tabletop,
-                    allows_facing: d.allows_facing,
-                    seats: p.seats.clone(),
-                },
-            );
-        }
-        PodDecorCatalog {
-            floor_themes: raw_decor.floor_themes.into_iter().collect(),
-            rug_patterns: raw_decor.rug_patterns.into_iter().collect(),
-            rug_min_w: raw_decor.rug_min_size.w,
-            rug_min_h: raw_decor.rug_min_size.h,
-            accent_keys: raw_decor.accent_keys.into_iter().collect(),
-            plant_variants: raw_decor.plant_variants.into_iter().collect(),
-            objects,
-        }
-    })
+pub(super) fn decor_catalog() -> &'static PodDecorCatalogDef {
+    pod_decor_catalog()
 }
 
 /// Base furniture geometry extracted from `layout-fixtures.json` per pod so
@@ -318,28 +197,6 @@ fn oriented_size(spec: &DecorObjectSpec, facing: Option<&str>) -> (f64, f64) {
     }
 }
 
-fn rotate_offset(dx: f64, dy: f64, facing: &str) -> (f64, f64) {
-    match facing {
-        "north" => (dx, dy),
-        "south" => (-dx, -dy),
-        "east" => (-dy, dx),
-        "west" => (dy, -dx),
-        _ => (dx, dy),
-    }
-}
-
-fn stand_vector(facing: &str, mode: &str, dist: f64) -> (f64, f64) {
-    let base = match facing {
-        "north" => (0.0, 1.0),
-        "south" => (0.0, -1.0),
-        "east" => (-1.0, 0.0),
-        "west" => (1.0, 0.0),
-        _ => (0.0, 1.0),
-    };
-    let sign = if mode == "front" { -1.0 } else { 1.0 };
-    (base.0 * dist * sign, base.1 * dist * sign)
-}
-
 fn build_item_seats(
     region_id: &str,
     room: &Room,
@@ -349,35 +206,22 @@ fn build_item_seats(
     let mut out = HashMap::new();
     let facing = item.facing.as_deref().unwrap_or("south");
     for s in &spec.seats {
-        let suffix = if s.suffix.is_empty() {
-            "seat"
-        } else {
-            s.suffix.as_str()
-        };
+        let suffix = s
+            .suffix
+            .as_deref()
+            .filter(|v| !v.is_empty())
+            .unwrap_or("seat");
         let raw_id = format!("pd_{region_id}_{}-{suffix}", item.id);
         let seat_id: String = raw_id.chars().take(SEAT_ID_MAX).collect();
-        let (rx, ry) = rotate_offset(s.dx, s.dy, facing);
-        let sx = room.x + item.x + rx;
-        let sy = room.y + item.y + ry;
-        let dist = if s.stand_distance > 0.0 {
-            s.stand_distance
-        } else {
-            24.0
-        };
-        let mode = if s.stand_mode.is_empty() {
-            "behind"
-        } else {
-            s.stand_mode.as_str()
-        };
-        let (sdx, sdy) = stand_vector(facing, mode, dist);
+        let derived = derive_seat_anchor(room.x + item.x, room.y + item.y, facing, s, true);
         out.insert(
             seat_id.clone(),
             SeatPoint {
                 id: seat_id,
-                sx,
-                sy,
-                stand_x: sx + sdx,
-                stand_y: sy + sdy,
+                sx: derived.sx,
+                sy: derived.sy,
+                stand_x: derived.stand_x,
+                stand_y: derived.stand_y,
                 facing: facing.to_string(),
             },
         );
@@ -466,18 +310,31 @@ fn bfs_reachable(
     true
 }
 
-/// Extract per-pod base prop rectangles/anchors from `layout-fixtures.json`.
-pub(super) fn parse_pod_base_info(
+/// Extract per-pod base prop rectangles/anchors and bookable desk IDs from
+/// `layout-fixtures.json` in a single pass.
+pub(super) fn parse_fixtures_metadata(
     map: &MapDoc,
     fixtures_json: &str,
-) -> HashMap<String, PodBaseInfo> {
+) -> (HashMap<String, PodBaseInfo>, HashSet<String>) {
     let mut out: HashMap<String, PodBaseInfo> = HashMap::new();
+    let mut desks: HashSet<String> = HashSet::new();
     let Ok(val) = serde_json::from_str::<serde_json::Value>(fixtures_json) else {
-        return out;
+        return (out, desks);
     };
     let Some(props) = val.get("props").and_then(|v| v.as_array()) else {
-        return out;
+        return (out, desks);
     };
+    for p in props {
+        if p.get("object").and_then(|v| v.as_str()) == Some("desk") {
+            if let Some(id) = p
+                .get("id")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+            {
+                desks.insert(id.to_string());
+            }
+        }
+    }
     let seats_val = val.get("seats").and_then(|v| v.as_array());
     for room in map.rooms.iter().filter(|r| r.kind == "pod") {
         let mut info = PodBaseInfo::default();
@@ -529,32 +386,16 @@ pub(super) fn parse_pod_base_info(
         }
         out.insert(room.id.clone(), info);
     }
-    out
+    (out, desks)
 }
 
-pub(super) fn load_initial_fixtures_json(db: &Db) -> Option<String> {
-    if let Ok(Some(row)) = db.load_active_map() {
-        return Some(row.fixtures_json);
-    }
-    for candidate in [
-        "maps/layout-fixtures.json",
-        "../maps/layout-fixtures.json",
-        "../../maps/layout-fixtures.json",
-    ] {
-        if let Ok(text) = std::fs::read_to_string(candidate) {
-            return Some(text);
-        }
-    }
-    None
+pub(super) struct ValidatedDecor {
+    pub(super) solids_global: Vec<Wall>,
+    pub(super) removed_base_solids: Vec<Wall>,
+    pub(super) seats: HashMap<String, SeatPoint>,
 }
 
-struct ValidatedDecor {
-    solids_global: Vec<Wall>,
-    removed_base_solids: Vec<Wall>,
-    seats: HashMap<String, SeatPoint>,
-}
-
-fn validate_pod_decor(
+pub(super) fn validate_pod_decor(
     room: &Room,
     base: &PodBaseInfo,
     decor: &PodDecorDoc,
@@ -802,7 +643,7 @@ fn validate_pod_decor(
 
 fn validate_wall_item<'a>(
     item: &'a PodWallItemWire,
-    cat: &PodDecorCatalog,
+    cat: &PodDecorCatalogDef,
     bounds: &PodBounds,
     north_gaps: &[(f64, f64)],
     seen_ids: &mut HashSet<&'a str>,
@@ -848,7 +689,7 @@ fn validate_wall_item<'a>(
 
 fn validate_tabletop_item<'a>(
     item: &'a PodTabletopItemWire,
-    cat: &PodDecorCatalog,
+    cat: &PodDecorCatalogDef,
     placed_supports: &HashMap<&str, (f64, f64, usize)>,
     support_counts: &mut HashMap<&'a str, usize>,
     seen_ids: &mut HashSet<&'a str>,
@@ -896,98 +737,21 @@ impl SpaceInner {
                 return;
             }
         };
-        for row in rows {
-            let Some(room) = self
-                .map
-                .rooms
-                .iter()
-                .find(|r| r.id == row.region_id && r.kind == "pod")
-                .cloned()
-            else {
-                continue;
-            };
-            let Ok(decor) = serde_json::from_str::<PodDecorDoc>(&row.decor_json) else {
-                tracing::warn!(region = %row.region_id, "skipping unreadable pod_decor row");
-                continue;
-            };
-            let base = self
-                .pod_base_info
-                .get(&row.region_id)
-                .cloned()
-                .unwrap_or_default();
-            match validate_pod_decor(&room, &base, &decor, &[], &[]) {
-                Ok(validated) => {
-                    self.pod_decor.insert(
-                        row.region_id.clone(),
-                        PodDecorState {
-                            rev: row.revision,
-                            decor,
-                            solids_global: validated.solids_global,
-                            removed_base_solids: validated.removed_base_solids,
-                            seats: validated.seats,
-                        },
-                    );
-                }
-                Err(e) => {
-                    tracing::warn!(region = %row.region_id, code = %e.code, "skipping invalid persisted pod_decor row");
-                }
-            }
-        }
-        self.rebuild_pod_decor_indexes();
-    }
-
-    pub(super) fn rebuild_pod_decor_indexes(&mut self) {
-        self.pod_decor_solids.clear();
-        self.pod_decor_removed_solids.clear();
-        self.pod_decor_seats.clear();
-        for state in self.pod_decor.values() {
-            self.pod_decor_solids
-                .extend_from_slice(&state.solids_global);
-            self.pod_decor_removed_solids
-                .extend_from_slice(&state.removed_base_solids);
-            for (k, v) in &state.seats {
-                self.pod_decor_seats.insert(k.clone(), v.clone());
-            }
-        }
-    }
-
-    pub(super) fn effective_seat(&self, id: &str) -> Option<&SeatPoint> {
-        self.map.seat(id).or_else(|| self.pod_decor_seats.get(id))
+        self.world.load_pod_decor_rows(rows);
     }
 
     pub(super) fn pod_decor_sync_payload(&self) -> PodDecorSyncPayload {
-        let mut pods: Vec<PodDecorEntryWire> = self
-            .pod_decor
-            .iter()
-            .map(|(region, state)| PodDecorEntryWire {
-                region: region.clone(),
-                rev: state.rev,
-                decor: state.decor.clone(),
-            })
-            .collect();
-        pods.sort_by(|a, b| a.region.cmp(&b.region));
-        PodDecorSyncPayload { pods }
+        self.world.pod_decor_sync_payload()
     }
 
     fn send_pod_decor_snapshot(&self, recipient_id: &str, region: &str) {
-        let payload = match self.pod_decor.get(region) {
-            Some(state) => PodDecorPayload {
-                region: region.to_string(),
-                rev: state.rev,
-                decor: Some(state.decor.clone()),
-            },
-            None => PodDecorPayload {
-                region: region.to_string(),
-                rev: 0,
-                decor: None,
-            },
-        };
+        let payload = self.world.pod_decor_snapshot(region);
         if let Some(p) = self.participants.get(recipient_id) {
             p.frame(FrameKind::PodDecor, &payload);
         }
     }
 
-    fn broadcast_pod_decor(&self, payload: &PodDecorPayload) {
+    pub(super) fn broadcast_pod_decor(&self, payload: &PodDecorPayload) {
         let frame = encode_frame(FrameKind::PodDecor, payload);
         for p in self.participants.values() {
             p.enqueue_event(OutEvent::Frame(frame.clone()), OutPriority::Protected);
@@ -999,7 +763,7 @@ impl SpaceInner {
         id: &str,
         region: &str,
         now: u64,
-    ) -> Result<(String, Room), ErrorPayload> {
+    ) -> Result<String, ErrorPayload> {
         let (username, is_guest) = {
             let Some(me) = self.participants.get(id) else {
                 return Err(err(ERR_UNKNOWN_SESSION, MSG_JOIN_FIRST));
@@ -1009,15 +773,9 @@ impl SpaceInner {
         if is_guest {
             return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_GUEST_CLAIM));
         }
-        let Some(room) = self
-            .map
-            .rooms
-            .iter()
-            .find(|r| r.id == region && r.kind == "pod")
-            .cloned()
-        else {
+        if self.world.pod_room(region).is_none() {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
-        };
+        }
         let Some(claim) = self.claims.get(region) else {
             return Err(err(ERR_CLAIM_OWNED, MSG_CLAIM_OWNED_NOT_CLAIMED));
         };
@@ -1028,15 +786,11 @@ impl SpaceInner {
         if !Self::rate_ok(now, POD_DECOR_WINDOW_MS, POD_DECOR_RATE, &mut p.decor_ops) {
             return Err(err(ERR_RATE_LIMITED, MSG_RATE_LIMITED_POD_DECOR));
         }
-        Ok((username, room))
+        Ok(username)
     }
 
-    fn unseat_invalid_pod_occupants(&mut self, region: &str) {
-        let valid_seats: HashSet<String> = self
-            .pod_decor
-            .get(region)
-            .map(|s| s.seats.keys().cloned().collect())
-            .unwrap_or_default();
+    pub(super) fn unseat_invalid_pod_occupants(&mut self, region: &str) {
+        let valid_seats = self.world.valid_pod_seat_ids(region);
         let prefix = format!("pd_{region}_");
         for p in self.participants.values_mut() {
             if p.seat.starts_with(&prefix) && !valid_seats.contains(&p.seat) {
@@ -1056,73 +810,31 @@ impl SpaceInner {
         let req: PodDecorSetPayload = frame
             .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_POD_DECOR_SET))?;
-        let (username, room) = self.authorize_pod_decor_owner(&id, &req.region, now)?;
-        let current_rev = self.pod_decor.get(&req.region).map(|s| s.rev).unwrap_or(0);
-        if req.expected_rev != current_rev {
-            self.send_pod_decor_snapshot(&id, &req.region);
-            return Err(err(ERR_POD_DECOR_CONFLICT, MSG_POD_DECOR_CONFLICT));
-        }
-        let base = self
-            .pod_base_info
-            .get(&req.region)
-            .cloned()
-            .unwrap_or_default();
-        let prior_solids = self
-            .pod_decor
-            .get(&req.region)
-            .map(|s| s.solids_global.clone())
-            .unwrap_or_default();
+        let username = self.authorize_pod_decor_owner(&id, &req.region, now)?;
         let participants_in_pod: Vec<(f64, f64)> = self
             .participants
             .values()
             .filter(|p| {
-                self.map.region_of(p.x, p.y).map(|r| r.id.as_str()) == Some(req.region.as_str())
+                self.world.region_of(p.x, p.y).map(|r| r.id.as_str()) == Some(req.region.as_str())
             })
             .map(|p| (p.x, p.y))
             .collect();
-        let validated = match validate_pod_decor(
-            &room,
-            &base,
-            &req.decor,
-            &prior_solids,
+        let mutation = match self.world.apply_pod_decor(
+            &req.region,
+            &username,
+            req.expected_rev,
+            req.decor,
             &participants_in_pod,
         ) {
-            Ok(v) => v,
+            Ok(m) => m,
             Err(e) => {
                 self.send_pod_decor_snapshot(&id, &req.region);
                 return Err(e);
             }
         };
-        let next_rev = current_rev.saturating_add(1);
-        let decor_json = serde_json::to_string(&req.decor)
-            .map_err(|_| err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID))?;
-        let row = PodDecorRow {
-            region_id: req.region.clone(),
-            updated_by: username.clone(),
-            revision: next_rev,
-            decor_json,
-            updated_at: crate::db::now_secs(),
-        };
-        self.pod_decor.insert(
-            req.region.clone(),
-            PodDecorState {
-                rev: next_rev,
-                decor: req.decor.clone(),
-                solids_global: validated.solids_global,
-                removed_base_solids: validated.removed_base_solids,
-                seats: validated.seats,
-            },
-        );
-        self.rebuild_pod_decor_indexes();
         self.unseat_invalid_pod_occupants(&req.region);
-        self.pending_pod_decor
-            .push(PendingPodDecorWrite::Upsert(row));
-        let broadcast = PodDecorPayload {
-            region: req.region,
-            rev: next_rev,
-            decor: Some(req.decor),
-        };
-        self.broadcast_pod_decor(&broadcast);
+        self.pending_pod_decor.push(mutation.write);
+        self.broadcast_pod_decor(&mutation.broadcast);
         Ok(())
     }
 
@@ -1135,86 +847,18 @@ impl SpaceInner {
         let req: PodDecorResetPayload = frame
             .into_payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_POD_DECOR_RESET))?;
-        let (_username, _room) = self.authorize_pod_decor_owner(&id, &req.region, now)?;
-        let current_rev = self.pod_decor.get(&req.region).map(|s| s.rev).unwrap_or(0);
-        if let Some(expected) = req.expected_rev {
-            if expected != current_rev {
+        let _username = self.authorize_pod_decor_owner(&id, &req.region, now)?;
+        let mutation = match self.world.reset_pod_decor(&req.region, req.expected_rev) {
+            Ok(Some(m)) => m,
+            Ok(None) => return Ok(()),
+            Err(e) => {
                 self.send_pod_decor_snapshot(&id, &req.region);
-                return Err(err(ERR_POD_DECOR_CONFLICT, MSG_POD_DECOR_CONFLICT));
+                return Err(e);
             }
-        }
-        if self.pod_decor.remove(&req.region).is_none() {
-            return Ok(());
-        }
-        let next_rev = current_rev.saturating_add(1);
-        self.rebuild_pod_decor_indexes();
-        self.unseat_invalid_pod_occupants(&req.region);
-        self.pending_pod_decor
-            .push(PendingPodDecorWrite::Delete(req.region.clone()));
-        let broadcast = PodDecorPayload {
-            region: req.region,
-            rev: next_rev,
-            decor: None,
         };
-        self.broadcast_pod_decor(&broadcast);
+        self.unseat_invalid_pod_occupants(&req.region);
+        self.pending_pod_decor.push(mutation.write);
+        self.broadcast_pod_decor(&mutation.broadcast);
         Ok(())
     }
-
-    /// Revalidate or prune all pod decor rows after a Keeper map publish.
-    pub(super) fn reconcile_pod_decor_for_map(&mut self) {
-        let regions: Vec<String> = self.pod_decor.keys().cloned().collect();
-        let mut changed_broadcasts: Vec<PodDecorPayload> = Vec::new();
-        for region in regions {
-            let Some(room) = self
-                .map
-                .rooms
-                .iter()
-                .find(|r| r.id == region && r.kind == "pod")
-                .cloned()
-            else {
-                self.pod_decor.remove(&region);
-                self.pending_pod_decor
-                    .push(PendingPodDecorWrite::Delete(region.clone()));
-                changed_broadcasts.push(PodDecorPayload {
-                    region,
-                    rev: 0,
-                    decor: None,
-                });
-                continue;
-            };
-            let base = self.pod_base_info.get(&region).cloned().unwrap_or_default();
-            let current = self.pod_decor.get(&region).cloned().unwrap();
-            if let Ok(validated) = validate_pod_decor(&room, &base, &current.decor, &[], &[]) {
-                if let Some(entry) = self.pod_decor.get_mut(&region) {
-                    entry.solids_global = validated.solids_global;
-                    entry.removed_base_solids = validated.removed_base_solids;
-                    entry.seats = validated.seats;
-                }
-                continue;
-            }
-            let next_rev = current.rev.saturating_add(1);
-            self.pod_decor.remove(&region);
-            self.pending_pod_decor
-                .push(PendingPodDecorWrite::Delete(region.clone()));
-            changed_broadcasts.push(PodDecorPayload {
-                region,
-                rev: next_rev,
-                decor: None,
-            });
-        }
-        self.rebuild_pod_decor_indexes();
-        for payload in &changed_broadcasts {
-            self.unseat_invalid_pod_occupants(&payload.region);
-            self.broadcast_pod_decor(payload);
-        }
-    }
-}
-
-#[cfg(test)]
-pub(super) fn validate_pod_decor_for_test(
-    room: &Room,
-    base: &PodBaseInfo,
-    decor: &PodDecorDoc,
-) -> Result<(), ErrorPayload> {
-    validate_pod_decor(room, base, decor, &[], &[]).map(|_| ())
 }

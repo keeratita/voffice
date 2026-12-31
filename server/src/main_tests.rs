@@ -1233,7 +1233,9 @@ async fn guest_passes_issue_lowest_rank_sessions_geofence_and_revoke_live() {
 #[tokio::test]
 async fn desk_bookings_enforce_atomic_overlap_ics_and_no_show_release() {
     let st = persistent_state("desk-bookings");
-    load_boot_map(&st.cfg, st.accounts.db()).unwrap();
+    let (map, map_id, map_rev, fixtures_json) = load_boot_map(&st.cfg, st.accounts.db()).unwrap();
+    st.space
+        .reload_map_with_fixtures(map, Some(&fixtures_json), &map_id, map_rev);
     let router = app(st.clone());
     let now = voffice_server::db::now_secs();
     let start = now + 3600;
@@ -1418,7 +1420,7 @@ async fn map_admin_endpoints_require_keeper_and_reject_bad_specs() {
     // Seed revision 1 so failed publishes can be proven not to mutate DB.
     {
         let db = Db::open(&cfg.data_dir).unwrap();
-        let (_, id, rev) = load_boot_map(&cfg, &db).unwrap();
+        let (_, id, rev, _) = load_boot_map(&cfg, &db).unwrap();
         assert_eq!((id.as_str(), rev), ("default", 1));
     }
     let state = persistent_state(tag);
@@ -1599,7 +1601,7 @@ async fn map_publish_persists_serves_versioned_and_restarts() {
     let cfg = test_cfg(tag);
     {
         let db = Db::open(&cfg.data_dir).unwrap();
-        let (_, id, rev) = load_boot_map(&cfg, &db).unwrap();
+        let (_, id, rev, _) = load_boot_map(&cfg, &db).unwrap();
         assert_eq!((id.as_str(), rev), ("default", 1));
     }
     let state = persistent_state(tag);
@@ -1794,7 +1796,7 @@ async fn map_publish_persists_serves_versioned_and_restarts() {
 
     // Server restart reads the persisted custom revision from SQLite.
     let db = Db::open(&cfg.data_dir).unwrap();
-    let (doc, id, rev) = load_boot_map(&cfg, &db).unwrap();
+    let (doc, id, rev, _) = load_boot_map(&cfg, &db).unwrap();
     assert_eq!((id.as_str(), rev), ("default", 2));
     assert_eq!(doc.size.w, 560.0);
     assert_eq!(doc.rooms.len(), 2);

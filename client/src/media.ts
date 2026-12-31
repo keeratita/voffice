@@ -21,6 +21,12 @@ import {
 import { STUN_URLS, type SfuGrantPayload } from "./wire";
 import { VOICE_POLICY } from "./contracts/layout-rules.generated";
 import { HybridMediaTransport } from "./media/hybrid";
+import {
+  isLiveMediaTrack,
+  LocalMediaCapture,
+  type ShareReplacement,
+} from "./media/localCapture";
+import type { SfuBackend, SfuBackendOptions } from "./media/sfuBackend";
 
 const STUN_FALLBACK: RTCIceServer[] = STUN_URLS.map((urls) => ({ urls }));
 
@@ -134,32 +140,27 @@ export interface MediaTransport {
 export interface MediaSinksOptions {
   audioSinks?: AudioSinks;
   presenter?: VideoPresenter;
+  /** Shared local capture pipeline (used when coordinating Mesh + SFU). */
+  capture?: LocalMediaCapture;
   /** Per-peer playback snapshot applied when a remote audio track attaches. */
   playbackFor?: (peerId: string) => { volume: number; muted: boolean } | undefined;
+  /** Test seam: replace the lazily imported LiveKit SFU backend factory. */
+  sfuFactory?: (options: SfuBackendOptions) => Promise<SfuBackend>;
 }
 
 export class MeshTransport implements MediaTransport {
   static readonly MAX_PEERS = VOICE_POLICY.maxScope;
   private conn: Connection;
   public readonly peers = new Map<string, RTCPeerConnection>();
-  private localStream: MediaStream | null = null;
-  private shareStream: MediaStream | null = null;
   /** Per-peer dedicated audio transceiver carrying captured screen audio
    * (separate from the mic m-line; reused across share cycles). */
   private readonly shareAudioTx = new Map<string, RTCRtpTransceiver>();
-  private shareAudioMutedFlag = false;
-  private readonly endedShareAudio = new Set<MediaStreamTrack>();
   private events: MediaEvents;
-  private onMicChanged: (on: boolean) => void;
-  private onShareChanged: (on: boolean) => void;
   private audioSinks: AudioSinks;
   private presenter: VideoPresenter;
+  private readonly capture: LocalMediaCapture;
+  private readonly ownsCapture: boolean;
   private playbackFor?: (peerId: string) => { volume: number; muted: boolean } | undefined;
-  private preferredDeviceId: string | undefined;
-  /** Input processing constraints (defaults preserve browser defaults). */
-  private noiseSuppression = true;
-  private echoCancellation = true;
-  private shareQualityId: ShareQualityId = "balanced";
   private readonly levels = new AudioLevelBank();
   private readonly remoteAudio = new Map<string, MediaStream>();
   /** One peer can deliver both mic audio and share audio tracks; merge
@@ -171,89 +172,44 @@ export class MeshTransport implements MediaTransport {
   private iceServers: RTCIceServer[] = STUN_FALLBACK;
   private iceLoaded = false;
   private iceLoading: Promise<void> | null = null;
-  /** Bumped by closeAll/forceMute so in-flight permission/picker promises
-   * cannot install capture tracks or fire true callbacks after teardown. */
-  private lifecycle = 0;
 
   constructor(
     conn: Connection,
     events: MediaEvents,
-    onMicChanged: (on: boolean) => void,
-    onShareChanged: (on: boolean) => void,
+    _onMicChanged?: (on: boolean) => void,
+    _onShareChanged?: (on: boolean) => void,
     sinks: MediaSinksOptions = {}
   ) {
     this.conn = conn;
     this.events = events;
-    this.onMicChanged = onMicChanged;
-    this.onShareChanged = onShareChanged;
     this.audioSinks = sinks.audioSinks ?? new AudioSinks();
     this.presenter = sinks.presenter ?? new VideoPresenter();
     this.playbackFor = sinks.playbackFor;
-  }
-
-  private captureConstraints(deviceId?: string): MediaTrackConstraints {
-    const constraints: MediaTrackConstraints = {
-      echoCancellation: this.echoCancellation,
-      noiseSuppression: this.noiseSuppression,
-    };
-    if (deviceId) constraints.deviceId = { exact: deviceId };
-    return constraints;
-  }
-
-  private async captureAudio(): Promise<MediaStream> {
-    if (this.preferredDeviceId) {
-      try {
-        return await navigator.mediaDevices.getUserMedia({
-          audio: this.captureConstraints(this.preferredDeviceId),
-          video: false,
-        });
-      } catch {
-        // Saved device disappeared: fall back to the system default once.
-        this.preferredDeviceId = undefined;
-      }
-    }
-    return await navigator.mediaDevices.getUserMedia({
-      audio: this.captureConstraints(),
-      video: false,
-    });
+    this.ownsCapture = !sinks.capture;
+    this.capture =
+      sinks.capture ??
+      new LocalMediaCapture({
+        presenter: this.presenter,
+        onError: (message, code) => this.events.onError(message, code),
+        onShareAudio: (available, muted) => this.events.onShareAudio?.(available, muted),
+        onShareVideoEnded: () => void this.setShare(false),
+        onShareAudioEnded: (track) => this.detachShareAudioTrack(track),
+      });
   }
 
   setPreferredAudioDevice(deviceId: string | undefined): void {
-    this.preferredDeviceId = deviceId;
+    this.capture.setPreferredAudioDevice(deviceId);
   }
 
   /** Apply noise suppression / echo cancellation live when a mic track
    * exists and retain them for the next capture (device switches included). */
   setAudioProcessing(noiseSuppression: boolean, echoCancellation: boolean): void {
-    this.noiseSuppression = noiseSuppression;
-    this.echoCancellation = echoCancellation;
-    const tracks = this.localStream?.getAudioTracks() ?? [];
-    for (const track of tracks) {
-      const apply = (
-        track as unknown as { applyConstraints?: (c: MediaTrackConstraints) => Promise<void> }
-      ).applyConstraints;
-      if (typeof apply !== "function") continue;
-      try {
-        void Promise.resolve(
-          apply.call(track, {
-            echoCancellation: this.echoCancellation,
-            noiseSuppression: this.noiseSuppression,
-          })
-        ).catch(() => {
-          // Browser/device may ignore or reject processing constraints.
-        });
-      } catch {
-        // non-standard applyConstraints shape — keep the current track as-is
-      }
-    }
+    this.capture.setAudioProcessing(noiseSuppression, echoCancellation);
   }
 
   /** Local input meter: RMS lifted 4× so normal speech visibly moves the bars. */
   micLevel(): number {
-    const stream = this.localStream;
-    const track = stream?.getAudioTracks()[0];
-    if (!stream || !track || !track.enabled) return 0;
-    return this.levels.level("local", stream, true);
+    return this.capture.micLevel();
   }
 
   /** Remote speech levels for the roster/avatar speaking indicators. */
@@ -267,171 +223,65 @@ export class MeshTransport implements MediaTransport {
     return out;
   }
 
+  /** Bind the active microphone stream onto every peer's sendrecv audio transceiver. */
+  async publishMic(stream: MediaStream | null): Promise<void> {
+    if (!stream) return;
+    for (const [id, p] of this.peers) {
+      let fallbackAdded = false;
+      for (const t of stream.getAudioTracks()) {
+        if (!(await this.bindAudioTrack(id, p, t, stream))) fallbackAdded = true;
+      }
+      if (fallbackAdded) {
+        this.ignoreNegotiation.add(id);
+        this.requestRenegotiate(id);
+      }
+    }
+  }
+
   /** Mic is a conversation tool: enabled only inside scope; leaving force-mutes. */
   async setMic(on: boolean): Promise<boolean> {
-    const epoch = this.lifecycle;
-    try {
-      if (on) {
-        if (!this.localStream) {
-          const stream = await this.captureAudio();
-          if (epoch !== this.lifecycle) {
-            stream.getTracks().forEach((t) => t.stop());
-            return false;
-          }
-          this.localStream = stream;
-        }
-        // Bind the mic to the existing sendrecv audio transceiver via
-        // replaceTrack: the m-line already allows sending, so no SDP
-        // renegotiation (and no simultaneous-offer glare) is needed.
-        for (const [id, p] of this.peers) {
-          let fallbackAdded = false;
-          for (const t of this.localStream.getAudioTracks()) {
-            if (!(await this.bindAudioTrack(id, p, t, this.localStream))) fallbackAdded = true;
-            if (epoch !== this.lifecycle) return false;
-          }
-          if (fallbackAdded) {
-            this.ignoreNegotiation.add(id);
-            this.requestRenegotiate(id);
-          }
-        }
-      }
-      if (epoch !== this.lifecycle) return false;
-      // muting is a local track state — the peer mesh keeps negotiating
-      this.localStream?.getAudioTracks().forEach((t) => (t.enabled = on));
-      this.onMicChanged(on);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Capture screen video + optional tab/system audio. Browsers without
-   * display-audio support either return a video-only stream or reject an
-   * audio-enabled request with a constraints/type error — fall back once to
-   * video-only (never re-prompt after user cancellation/permission denial). */
-  private shareVideoConstraints(): MediaTrackConstraints {
-    const preset = sharePreset(this.shareQualityId);
-    return {
-      width: { max: preset.width },
-      height: { max: preset.height },
-      frameRate: { max: preset.frameRate },
-    };
-  }
-
-  private async captureDisplay(): Promise<MediaStream> {
-    const devices = navigator.mediaDevices;
-    const video = this.shareVideoConstraints();
-    try {
-      return await devices.getDisplayMedia({ video, audio: true });
-    } catch (err) {
-      const name = (err as { name?: string } | null)?.name ?? "";
-      const msg = String((err as { message?: string } | null)?.message ?? "").toLowerCase();
-      const unsupported =
-        name === "NotSupportedError" ||
-        name === "TypeError" ||
-        name === "OverconstrainedError" ||
-        name === "ConstraintNotSatisfiedError" ||
-        msg.includes("audio");
-      if (!unsupported) throw err;
-      try {
-        return await devices.getDisplayMedia({ video, audio: false });
-      } catch (retryErr) {
-        const retryName = (retryErr as { name?: string } | null)?.name ?? "";
-        const constraintRejected =
-          retryName === "OverconstrainedError" ||
-          retryName === "ConstraintNotSatisfiedError" ||
-          retryName === "TypeError";
-        if (!constraintRejected) throw retryErr;
-        // Mobile display capture can reject desktop-oriented size/rate
-        // constraints; keep the picker usable with an unconstrained video
-        // request instead of failing the share outright.
-        return await devices.getDisplayMedia({ video: true, audio: false });
-      }
-    }
-  }
-
-  private isLiveTrack(track: MediaStreamTrack): boolean {
-    return (track as unknown as { readyState?: string }).readyState !== "ended";
-  }
-
-  /** Live audio tracks from the active share stream (excluding ended tracks). */
-  private liveShareAudioTracks(): MediaStreamTrack[] {
-    if (!this.shareStream) return [];
-    return this.shareStream
-      .getAudioTracks()
-      .filter((t) => this.isLiveTrack(t) && !this.endedShareAudio.has(t));
+    return this.capture.setMic(on, (stream) => this.publishMic(stream));
   }
 
   /** Captured tab/system audio state + local sharer mute control. */
   shareAudioAvailable(): boolean {
-    return this.shareStream !== null && this.liveShareAudioTracks().length > 0;
+    return this.capture.shareAudioAvailable();
   }
 
   shareAudioMuted(): boolean {
-    return this.shareAudioAvailable() && this.shareAudioMutedFlag;
+    return this.capture.shareAudioMuted();
   }
 
-  /** Expose mesh-owned capture/preview streams for SFU publishing. */
+  /** Expose local capture/preview streams for SFU publishing. */
   localAudioStream(): MediaStream | null {
-    return this.localStream;
+    return this.capture.micStream;
   }
 
   shareMediaStream(): MediaStream | null {
-    return this.shareStream;
+    return this.capture.shareStream;
   }
 
   shareQuality(): ShareQualityId {
-    return this.shareQualityId;
+    return this.capture.shareQuality();
   }
 
   setShareAudioMuted(muted: boolean): boolean {
-    const tracks = this.liveShareAudioTracks();
-    if (!tracks.length) {
-      this.shareAudioMutedFlag = false;
-      return false;
-    }
-    this.shareAudioMutedFlag = muted;
-    for (const t of tracks) t.enabled = !muted;
-    this.events.onShareAudio?.(true, muted);
-    return true;
+    return this.capture.setShareAudioMuted(muted);
   }
 
-  /** Watch native track ends for the current share: video end stops the
-   * capture; audio end detaches that sender while video keeps sharing. */
-  private installShareEnded(stream: MediaStream): void {
-    for (const track of stream.getTracks()) {
-      const cb = () => {
-        if (this.shareStream !== stream) return;
-        if (track.kind === "video") {
-          void this.setShare(false);
-          return;
-        }
-        if (track.kind !== "audio") return;
-        this.endedShareAudio.add(track);
-        const media = stream as unknown as { removeTrack?: (t: MediaStreamTrack) => void };
+  /** Detach a single ended screen-share audio track across active peers. */
+  detachShareAudioTrack(track: MediaStreamTrack): void {
+    for (const [, p] of this.peers) {
+      for (const sender of p.getSenders()) {
+        if (sender.track !== track) continue;
+        const swap = sender.replaceTrack;
+        if (typeof swap !== "function") continue;
         try {
-          media.removeTrack?.(track);
+          void swap.call(sender, null).catch(() => {});
         } catch {
-          // stream may have already dropped the track
+          // ignore detachment failure; ended track no longer emits audio
         }
-        for (const [, p] of this.peers) {
-          for (const sender of p.getSenders()) {
-            if (sender.track !== track) continue;
-            const swap = sender.replaceTrack;
-            if (typeof swap !== "function") continue;
-            try {
-              void swap.call(sender, null).catch(() => {});
-            } catch {
-              // ignore detachment failure; ended track no longer emits audio
-            }
-          }
-        }
-        const available = this.shareAudioAvailable();
-        if (!available) this.shareAudioMutedFlag = false;
-        this.events.onShareAudio?.(available, available ? this.shareAudioMutedFlag : false);
-      };
-      const t = track as unknown as { addEventListener?: (type: string, cb: () => void) => void };
-      t.addEventListener?.("ended", cb);
+      }
     }
   }
 
@@ -485,17 +335,17 @@ export class MeshTransport implements MediaTransport {
     pc: RTCPeerConnection,
     initial: boolean
   ): Promise<boolean> {
-    const share = this.shareStream;
+    const share = this.capture.shareStream;
     if (!share) return false;
     let needsRenegotiate = false;
     for (const t of share.getVideoTracks()) {
-      if (!this.isLiveTrack(t)) continue;
+      if (!isLiveMediaTrack(t)) continue;
       if (!pc.getSenders().some((s) => s.track === t)) {
         pc.addTrack(t, share);
         if (!initial) needsRenegotiate = true;
       }
     }
-    const audio = this.liveShareAudioTracks()[0];
+    const audio = this.capture.liveShareAudioTracks()[0];
     if (audio) {
       const needs = await this.attachShareAudio(id, pc, audio, share, initial);
       if (needs) needsRenegotiate = true;
@@ -515,195 +365,126 @@ export class MeshTransport implements MediaTransport {
     }
   }
 
+  /** Publish or clear the captured screen-share tracks across peer connections. */
+  async publishShare(stream: MediaStream | null): Promise<void> {
+    if (stream) {
+      await this.attachShareTracksToPeers(false);
+      this.applyShareSenderBitrate(this.capture.shareQuality());
+      return;
+    }
+    const detaches: Promise<void>[] = [];
+    for (const tx of this.shareAudioTx.values()) {
+      const sender = tx.sender;
+      if (!sender || typeof sender.replaceTrack !== "function" || !sender.track) continue;
+      try {
+        detaches.push(sender.replaceTrack(null).catch(() => {}));
+      } catch {
+        // sender is already gone with its peer connection
+      }
+    }
+    if (detaches.length > 0) await Promise.all(detaches);
+  }
+
   /** Share the screen: STREAM scoped like audio, STATE rides presence, and
    * optional captured tab/system audio rides its own peer audio transceiver
    * (never a local sink -> no sharer echo). */
   async setShare(on: boolean): Promise<boolean> {
-    const epoch = this.lifecycle;
-    try {
-      if (on) {
-        const stream = await this.captureDisplay();
-        if (epoch !== this.lifecycle) {
-          stream.getTracks().forEach((t) => t.stop());
-          return false;
-        }
-        const previous = this.shareStream;
-        this.endedShareAudio.clear();
-        if (previous) {
-          this.shareStream = null;
-          previous.getTracks().forEach((t) => t.stop());
-        }
-        this.shareStream = stream;
-        this.shareAudioMutedFlag = false;
-        stream.getAudioTracks().forEach((t) => {
-          t.enabled = true;
-        });
-        this.installShareEnded(stream);
-        await this.attachShareTracksToPeers(false);
-        // Enforce the selected preset's sender bitrate on the freshly
-        // attached share senders (capture constraints alone do not cap them).
-        this.applyShareQuality();
-        // local muted preview of the outgoing share (video element muted:
-        // captured audio is sent to peers, never looped back locally)
-        this.presenter.showLocal(this.shareStream);
-        this.onShareChanged(on);
-        const available = this.shareAudioAvailable();
-        this.events.onShareAudio?.(available, available ? this.shareAudioMutedFlag : false);
-      } else {
-        const old = this.shareStream;
-        this.shareStream = null;
-        this.endedShareAudio.clear();
-        this.shareAudioMutedFlag = false;
-        const detaches: Promise<void>[] = [];
-        for (const tx of this.shareAudioTx.values()) {
-          const sender = tx.sender;
-          if (!sender || typeof sender.replaceTrack !== "function" || !sender.track) continue;
-          try {
-            detaches.push(sender.replaceTrack(null).catch(() => {}));
-          } catch {
-            // sender is already gone with its peer connection
-          }
-        }
-        await Promise.all(detaches);
-        old?.getTracks().forEach((t) => t.stop());
-        this.presenter.hideLocal();
-        this.onShareChanged(on);
-        this.events.onShareAudio?.(false, false);
-      }
-      return true;
-    } catch {
-      return false;
+    if (on) {
+      return this.capture.startShare((stream) => this.publishShare(stream));
     }
+    await this.capture.stopShare(() => this.publishShare(null));
+    return true;
   }
 
-  /** Replace the screen source while keeping the share active. The
-   * existing peer transceivers swap their outgoing video/audio tracks via
-   * replaceTrack (same kinds — no renegotiation unless audio newly appears)
-   * and the local preview switches over; mute state carries across replace. */
-  async replaceShare(): Promise<boolean> {
-    if (!this.shareStream) return this.setShare(true);
-    const epoch = this.lifecycle;
-    let stream: MediaStream | null = null;
-    try {
-      stream = await this.captureDisplay();
-      if (epoch !== this.lifecycle) {
-        stream.getTracks().forEach((t) => t.stop());
-        return false;
-      }
-      const old = this.shareStream;
-      if (!old || old === stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        return false;
-      }
-      const newVideo = stream.getVideoTracks().find((t) => this.isLiveTrack(t));
-      const newAudio = stream.getAudioTracks().find((t) => this.isLiveTrack(t)) ?? null;
-      if (!newVideo) {
-        stream.getTracks().forEach((t) => t.stop());
-        return false;
-      }
-      for (const extra of stream.getAudioTracks()) {
-        if (extra !== newAudio) extra.stop();
-      }
-      const oldVideos = old.getVideoTracks().filter((t) => this.isLiveTrack(t));
-      const oldAudios = this.liveShareAudioTracks();
-      const wantsMuted = this.shareAudioMutedFlag;
-      if (newAudio) newAudio.enabled = !wantsMuted;
-      let failed = false;
-      const renegPeers = new Set<string>();
-      for (const [id, p] of this.peers) {
-        let sentAudio = false;
-        for (const sender of p.getSenders()) {
-          const tr = sender.track;
-          if (!tr) continue;
-          if (oldVideos.includes(tr)) {
-            if (typeof sender.replaceTrack !== "function") {
-              failed = true;
-              continue;
-            }
-            try {
-              await sender.replaceTrack(newVideo);
-            } catch {
-              failed = true;
-            }
-          } else if (oldAudios.includes(tr)) {
-            sentAudio = true;
-            if (typeof sender.replaceTrack !== "function") {
-              failed = true;
-              continue;
-            }
-            try {
-              await sender.replaceTrack(newAudio ?? null);
-            } catch {
-              failed = true;
-            }
+  /** Swap screen-share video/audio tracks across active mesh peer connections. */
+  async replaceShareOnPeers(swap: ShareReplacement): Promise<boolean> {
+    const { oldVideos, oldAudios, newStream, newVideo, newAudio } = swap;
+    let failed = false;
+    const renegPeers = new Set<string>();
+    for (const [id, p] of this.peers) {
+      let sentAudio = false;
+      for (const sender of p.getSenders()) {
+        const tr = sender.track;
+        if (!tr) continue;
+        if (oldVideos.includes(tr)) {
+          if (typeof sender.replaceTrack !== "function") {
+            failed = true;
+            continue;
+          }
+          try {
+            await sender.replaceTrack(newVideo);
+          } catch {
+            failed = true;
+          }
+        } else if (oldAudios.includes(tr)) {
+          sentAudio = true;
+          if (typeof sender.replaceTrack !== "function") {
+            failed = true;
+            continue;
+          }
+          try {
+            await sender.replaceTrack(newAudio ?? null);
+          } catch {
+            failed = true;
           }
         }
-        if (newAudio && !sentAudio) {
-          const tx = this.shareAudioTx.get(id);
-          if (tx?.sender) {
-            if (tx.sender.track !== newAudio) {
-              if (typeof tx.sender.replaceTrack === "function") {
-                try {
-                  await tx.sender.replaceTrack(newAudio);
-                } catch {
-                  failed = true;
-                }
-              } else if (!p.getSenders().some((s) => s.track === newAudio)) {
-                p.addTrack(newAudio, stream);
-                renegPeers.add(id);
-              }
-            }
-          } else {
-            const addTx = p.addTransceiver as unknown as
-              | ((track?: MediaStreamTrack, init?: RTCRtpTransceiverInit) => RTCRtpTransceiver | undefined)
-              | undefined;
-            let created: RTCRtpTransceiver | undefined;
-            if (typeof addTx === "function") {
+      }
+      if (newAudio && !sentAudio) {
+        const tx = this.shareAudioTx.get(id);
+        if (tx?.sender) {
+          if (tx.sender.track !== newAudio) {
+            if (typeof tx.sender.replaceTrack === "function") {
               try {
-                created = addTx.call(p, newAudio, { direction: "sendonly", streams: [stream] });
+                await tx.sender.replaceTrack(newAudio);
               } catch {
-                created = undefined;
+                failed = true;
               }
-            }
-            if (created) {
-              this.shareAudioTx.set(id, created);
-              renegPeers.add(id);
             } else if (!p.getSenders().some((s) => s.track === newAudio)) {
-              p.addTrack(newAudio, stream);
+              p.addTrack(newAudio, newStream);
               renegPeers.add(id);
             }
           }
+        } else {
+          const addTx = p.addTransceiver as unknown as
+            | ((
+                track?: MediaStreamTrack,
+                init?: RTCRtpTransceiverInit
+              ) => RTCRtpTransceiver | undefined)
+            | undefined;
+          let created: RTCRtpTransceiver | undefined;
+          if (typeof addTx === "function") {
+            try {
+              created = addTx.call(p, newAudio, { direction: "sendonly", streams: [newStream] });
+            } catch {
+              created = undefined;
+            }
+          }
+          if (created) {
+            this.shareAudioTx.set(id, created);
+            renegPeers.add(id);
+          } else if (!p.getSenders().some((s) => s.track === newAudio)) {
+            p.addTrack(newAudio, newStream);
+            renegPeers.add(id);
+          }
         }
       }
-      if (failed) {
-        // Keep the previous capture untouched so nobody sees a half-swapped
-        // outgoing track; the user can retry from the local preview.
-        stream.getTracks().forEach((t) => t.stop());
-        return false;
-      }
-      old.getTracks().forEach((t) => t.stop());
-      this.endedShareAudio.clear();
-      this.shareStream = stream;
-      this.shareAudioMutedFlag = !!newAudio && wantsMuted;
-      if (newAudio) newAudio.enabled = !this.shareAudioMutedFlag;
-      this.installShareEnded(stream);
-      for (const id of renegPeers) {
-        this.ignoreNegotiation.add(id);
-        this.requestRenegotiate(id);
-      }
-      this.presenter.showLocal(stream);
-      this.events.onShareAudio?.(!!newAudio, !!newAudio && this.shareAudioMutedFlag);
-      return true;
-    } catch {
-      stream?.getTracks().forEach((t) => t.stop());
-      return false;
     }
+    if (failed) return false;
+    for (const id of renegPeers) {
+      this.ignoreNegotiation.add(id);
+      this.requestRenegotiate(id);
+    }
+    return true;
+  }
+
+  /** Replace the screen source while keeping the share active. */
+  async replaceShare(): Promise<boolean> {
+    if (!this.capture.shareStream) return this.setShare(true);
+    return this.capture.replaceShare((swap) => this.replaceShareOnPeers(swap));
   }
 
   forceMute(): void {
-    // Cancel in-flight permission/picker acquisitions and stop sharing too.
-    this.lifecycle++;
-    this.localStream?.getAudioTracks().forEach((t) => (t.enabled = false));
+    this.capture.disableMicAndCancelPending();
     void this.setShare(false);
   }
 
@@ -763,7 +544,7 @@ export class MeshTransport implements MediaTransport {
   private refreshRemoteAudio(peerId: string): void {
     const parts = this.remoteAudioParts.get(peerId);
     if (!parts) return;
-    const live = [...parts.values()].filter((p) => this.isLiveTrack(p.track));
+    const live = [...parts.values()].filter((p) => isLiveMediaTrack(p.track));
     if (!live.length) {
       this.clearRemoteAudio(peerId);
       return;
@@ -916,7 +697,7 @@ export class MeshTransport implements MediaTransport {
       this.conn.sendRelay("offer", id, offer.sdp ?? "", "");
       this.renegRetries.delete(id);
       // The renewal may have just added the screen-share video sender.
-      this.applyShareQuality();
+      this.applyShareSenderBitrate(this.capture.shareQuality());
     } catch (e) {
       // A dropped renewal must be retried, not lost: a NEW track kind
       // (screen share → video) has no m-line until a renewal lands.
@@ -1022,18 +803,19 @@ export class MeshTransport implements MediaTransport {
   private async attachLocalTracks(id: string, initial: boolean): Promise<void> {
     const pc = this.ensurePeer(id);
     let renegotiate = false;
-    if (this.localStream) {
-      for (const t of this.localStream.getTracks()) {
+    const localStream = this.capture.micStream;
+    if (localStream) {
+      for (const t of localStream.getTracks()) {
         if (t.kind === "audio") {
-          const bound = await this.bindAudioTrack(id, pc, t, this.localStream);
+          const bound = await this.bindAudioTrack(id, pc, t, localStream);
           if (!bound && !initial) renegotiate = true;
         } else if (!pc.getSenders().some((s) => s.track === t)) {
-          pc.addTrack(t, this.localStream);
+          pc.addTrack(t, localStream);
           if (!initial) renegotiate = true;
         }
       }
     }
-    if (this.shareStream) {
+    if (this.capture.shareStream) {
       if (await this.attachShareTracks(id, pc, initial)) renegotiate = true;
     }
     if (renegotiate) {
@@ -1123,7 +905,7 @@ export class MeshTransport implements MediaTransport {
     this.handshakeDone.add(peerId);
     // The offerer's renewal answer lands the share video m-line; re-apply the
     // preset bitrate now that the sender's parameters are negotiable.
-    this.applyShareQuality();
+    this.applyShareSenderBitrate(this.capture.shareQuality());
     this.drainRenegotiate(peerId);
   }
 
@@ -1206,34 +988,16 @@ export class MeshTransport implements MediaTransport {
    * apply its limitations to an active share (track constraints + sender
    * maxBitrate, best-effort where the browser supports them). */
   setShareQuality(quality: ShareQualityId): void {
-    this.shareQualityId = quality;
-    this.applyShareQuality();
+    this.capture.setShareQuality(quality);
+    this.applyShareSenderBitrate(quality);
   }
 
-  private applyShareQuality(): void {
-    const preset = sharePreset(this.shareQualityId);
-    const videoTracks = this.shareStream?.getVideoTracks() ?? [];
-    for (const track of videoTracks) {
-      const apply = (
-        track as unknown as { applyConstraints?: (c: MediaTrackConstraints) => Promise<void> }
-      ).applyConstraints;
-      if (typeof apply !== "function") continue;
-      try {
-        void Promise.resolve(
-          apply.call(track, {
-            width: { max: preset.width },
-            height: { max: preset.height },
-            frameRate: { max: preset.frameRate },
-          })
-        ).catch(() => {
-          // Browser may ignore or reject display track constraints.
-        });
-      } catch {
-        // non-standard applyConstraints shape — leave the track unchanged
-      }
-    }
-    if (!this.shareStream) return;
-    const tracks = new Set(videoTracks);
+  /** Apply the active preset's maxBitrate onto mesh screen-share video senders. */
+  applyShareSenderBitrate(quality: ShareQualityId): void {
+    const shareStream = this.capture.shareStream;
+    if (!shareStream) return;
+    const preset = sharePreset(quality);
+    const tracks = new Set(shareStream.getVideoTracks());
     for (const [, pc] of this.peers) {
       for (const sender of pc.getSenders()) {
         const track = sender.track;
@@ -1242,7 +1006,10 @@ export class MeshTransport implements MediaTransport {
           getParameters?: () => RTCRtpSendParameters;
           setParameters?: (params: RTCRtpSendParameters) => Promise<void>;
         };
-        if (typeof tunable.getParameters !== "function" || typeof tunable.setParameters !== "function") {
+        if (
+          typeof tunable.getParameters !== "function" ||
+          typeof tunable.setParameters !== "function"
+        ) {
           continue;
         }
         try {
@@ -1277,38 +1044,7 @@ export class MeshTransport implements MediaTransport {
    * the transmitted audio track on every bound transceiver. Permission or
    * missing-device failures surface through MediaEvents.onError. */
   async setAudioDevice(deviceId: string | undefined): Promise<boolean> {
-    const epoch = this.lifecycle;
-    try {
-      const previousEnabled = this.localStream
-        ? this.localStream.getAudioTracks().every((t) => t.enabled)
-        : false;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: this.captureConstraints(deviceId),
-        video: false,
-      });
-      if (epoch !== this.lifecycle) {
-        stream.getTracks().forEach((t) => t.stop());
-        return false;
-      }
-      const old = this.localStream;
-      this.levels.forget("local");
-      this.localStream = stream;
-      this.preferredDeviceId = deviceId;
-      stream.getAudioTracks().forEach((t) => (t.enabled = previousEnabled || false));
-      for (const [id, p] of this.peers) {
-        for (const t of stream.getAudioTracks()) {
-          await this.bindAudioTrack(id, p, t, stream);
-        }
-      }
-      old?.getTracks().forEach((t) => t.stop());
-      return true;
-    } catch {
-      this.events.onError(
-        "Microphone unavailable — check your browser permissions",
-        "permission_denied"
-      );
-      return false;
-    }
+    return this.capture.switchAudioDevice(deviceId, (stream) => this.publishMic(stream));
   }
 
   /** ICE restart for one established peer (RFC 8446 / WebRTC restartIce):
@@ -1333,7 +1069,6 @@ export class MeshTransport implements MediaTransport {
   }
 
   closeAll(): void {
-    this.lifecycle++;
     for (const pc of this.peers.values()) pc.close();
     this.peers.clear();
     this.audioAdded.clear();
@@ -1344,13 +1079,8 @@ export class MeshTransport implements MediaTransport {
     this.negotiating.clear();
     this.pendingRenegotiate.clear();
     this.renegRetries.clear();
-    this.localStream?.getTracks().forEach((t) => t.stop());
-    this.localStream = null;
-    this.shareStream?.getTracks().forEach((t) => t.stop());
-    this.shareStream = null;
     this.shareAudioTx.clear();
-    this.shareAudioMutedFlag = false;
-    this.endedShareAudio.clear();
+    if (this.ownsCapture) this.capture.closeAll();
     this.remoteAudioParts.clear();
     this.audioSinks.closeAll();
     this.presenter.clear();
@@ -1431,27 +1161,35 @@ export class MediaController {
     if (transportOverride) {
       this.transport = transportOverride;
     } else {
-      // Hybrid topology: the mesh transport stays the local capture /
-      // preview / device owner for <=10 cohorts; HybridMediaTransport swaps
-      // the media path to the lazily loaded LiveKit backend only on a valid
-      // SfuGrant (server-authoritative SFU cohort).
+      // Hybrid topology: one shared `LocalMediaCapture` pipeline feeds both
+      // peer transports symmetrically (`MeshTransport` for <=10 cohorts, lazily
+      // imported LiveKit SFU backend on a valid server-minted `SfuGrant`).
       const audioSinks = sinks.audioSinks ?? new AudioSinks();
       const presenter = sinks.presenter ?? new VideoPresenter();
       const playbackFor = (peerId: string) => ({
         volume: (playbackPrefs.peerVolumes.get(peerId) ?? 1) * playbackPrefs.outputVolume,
         muted: playbackPrefs.peerMuted.has(peerId),
       });
-      const mesh = new MeshTransport(conn, events, onMicChanged, onShareChanged, {
+      const capture = new LocalMediaCapture({
+        presenter,
+        onError: (message, code) => events.onError(message, code),
+        onShareAudio: (available, muted) => events.onShareAudio?.(available, muted),
+        onShareVideoEnded: () => this.handleExternalShareEnded(),
+      });
+      const mesh = new MeshTransport(conn, events, undefined, undefined, {
         ...sinks,
         audioSinks,
         presenter,
+        capture,
         playbackFor,
       });
       this.transport = new HybridMediaTransport({
         mesh,
+        capture,
         presenter,
         audioSinks,
         playbackFor,
+        sfuFactory: sinks.sfuFactory,
         events: { onError: (message, code) => events.onError(message, code) },
         resolveName: (peerId) => conn.state.participants?.get(peerId)?.name,
       });
@@ -1601,6 +1339,16 @@ export class MediaController {
     else if (on) this.events.onError("Screen share unavailable — try a different tab or browser");
     this.onShareChanged(on && ok);
     return ok;
+  }
+
+  /** Native browser "Stop sharing" ended the captured video track: clear
+   * session state, unpublish on the active Mesh or SFU transport, and report
+   * `share=false` once. */
+  private handleExternalShareEnded(): void {
+    const wasSharing = this.shareOn;
+    this.shareOn = false;
+    void this.transport.setShare(false);
+    if (wasSharing) this.onShareChanged(false);
   }
 
   /** Replace the active screen source without ending the shared stage. */

@@ -5,7 +5,15 @@
 import { describe, expect, test } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { parseFrame, buildFrame, VERSION, LIMITS, WIRE_ERROR_CODES } from "../src/wire";
+import {
+  parseFrame,
+  parseServerFrame,
+  buildFrame,
+  buildClientFrame,
+  VERSION,
+  LIMITS,
+  WIRE_ERROR_CODES,
+} from "../src/wire";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const FIXTURES = JSON.parse(
@@ -73,5 +81,28 @@ describe("server wire fixtures", () => {
     expect(LIMITS.maxFrameBytes).toBe(128 * 1024);
     expect(WIRE_ERROR_CODES).toContain("inviteInvalid".replace("Invalid", "_invalid") as never);
     expect(WIRE_ERROR_CODES).toContain("too_many_attempts");
+  });
+
+  test("directional parseServerFrame rejects C→S kinds and C→S payloads on bidirectional kinds", () => {
+    // Valid S→C frames pass strictly.
+    const chatOut = parseServerFrame(
+      JSON.stringify({ v: 1, t: "chat", kind: "region", text: "hi", name: "Ada", hue: "hsl(30,55%,45%)" })
+    );
+    expect(chatOut.t).toBe("chat");
+    // C→S-only frame kinds are rejected inbound.
+    expect(() =>
+      parseServerFrame(buildClientFrame("move", { x: 1, y: 2, dir: "right", run: false }))
+    ).toThrow("bad_frame");
+    expect(() => parseServerFrame(buildClientFrame("join", { x: 1, y: 2 }))).toThrow("bad_frame");
+    // C→S payload shapes on bidirectional kinds (missing S→C required fields) are rejected.
+    expect(() =>
+      parseServerFrame(buildClientFrame("chat", { kind: "region", text: "hi" }))
+    ).toThrow("bad_frame");
+    expect(() =>
+      parseServerFrame(buildClientFrame("stage", { action: "raise" }))
+    ).toThrow("bad_frame");
+    expect(() =>
+      parseServerFrame(buildClientFrame("dm-threads", {}))
+    ).toThrow("bad_frame");
   });
 });

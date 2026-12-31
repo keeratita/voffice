@@ -1,6 +1,5 @@
-// Screen-share controller extracted from `office-ui-controller.ts`
-// (module-size ratchet ARCH-01). Owns the imperative share/request/media state
-// machine and audience publishing; the HUD controller wires bridges + state.
+// Screen-share controller: owns the share/request/media state machine and
+// audience publishing; the HUD controller wires bridges and session state.
 
 import { presenterBridge } from "../app/presenter-bridge";
 import { selfCardBridge } from "../app/self-card-bridge";
@@ -314,10 +313,11 @@ export class ShareController {
   handlePresenterRefusal(code: string): void {
     this.rollbackShare();
     if (code === "presenter_limit") {
-      this.host.toast(
-        "Up to 4 people can present at once — someone needs to stop sharing",
-        PALETTE.brass
-      );
+      const msg =
+        LIMITS.presenterMax === 1
+          ? "Only one person can present at once — someone needs to stop sharing"
+          : `Up to ${LIMITS.presenterMax} people can present at once — someone needs to stop sharing`;
+      this.host.toast(msg, PALETTE.brass);
     } else {
       const holder =
         this.otherPresentersInScope()[0]?.name || presenterBridge.presenterName();

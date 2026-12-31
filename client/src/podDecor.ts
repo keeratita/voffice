@@ -5,10 +5,11 @@
 import { SIDE_WALL_WIDTH } from "./contracts/layout-rules.generated";
 import { POD_DECOR_CATALOG } from "./contracts/pod-decor.generated";
 import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
+import { COLLIDER, roomDoors } from "./map/geometry";
+import { deriveSeatAnchor } from "./map/seatAnchor";
 import type { Room, Wall } from "./map/types";
 import { northFaceHeight } from "./map/stack/backdrop";
 import type { Facing, LayoutFixtures, PropFixture, SeatFixture } from "./map/stack/layoutFixtures";
-import { facingYaw } from "./map/stack/seats";
 import { LIMITS } from "./wire";
 import type {
   PodDecorDoc,
@@ -21,7 +22,7 @@ import type {
 export const DOOR_KEEP_OUT_DEPTH = 32;
 export const WALL_BAND_PAD = 2;
 export const BFS_CELL = 16;
-export const COLLIDER_R = 10;
+export const COLLIDER_R = COLLIDER;
 
 export type PodDecorObjectId = keyof typeof POD_DECOR_CATALOG.objects;
 
@@ -81,16 +82,6 @@ export function clonePodDecorDoc(doc: PodDecorDoc): PodDecorDoc {
   };
 }
 
-function roomDoors(room: Room): Array<{ side: string; width: number; offset: number }> {
-  if (Array.isArray(room.doors) && room.doors.length > 0) {
-    return room.doors.map((d) => ({ side: d.side, width: d.width, offset: d.offset ?? 0 }));
-  }
-  if (room.door && room.doorW > 0) {
-    return [{ side: room.door, width: room.doorW, offset: 0 }];
-  }
-  return [];
-}
-
 /** Room-relative editable bounds derived strictly from physical `Room` (never `Region`). */
 export function podEditableBounds(room: Room): PodDecorBounds {
   const nf = Math.min(room.h, northFaceHeight(room.kind, room.northFace));
@@ -98,8 +89,9 @@ export function podEditableBounds(room: Room): PodDecorBounds {
   const doorKeepOuts: Wall[] = [];
   const northDoorGaps: Array<[number, number]> = [];
   for (const d of roomDoors(room)) {
-    const cx = room.w / 2 + d.offset;
-    const cy = room.h / 2 + d.offset;
+    const offset = d.offset ?? 0;
+    const cx = room.w / 2 + offset;
+    const cy = room.h / 2 + offset;
     if (d.side === "north") {
       doorKeepOuts.push({ x: cx - d.width / 2, y: nf, w: d.width, h: DOOR_KEEP_OUT_DEPTH });
       northDoorGaps.push([cx - d.width / 2, cx + d.width / 2]);
@@ -210,26 +202,6 @@ function localRectOf(room: Room, prop: PropFixture): Wall {
   };
 }
 
-function rotateOffset(dx: number, dy: number, facing: Facing): [number, number] {
-  switch (facing) {
-    case "north":
-      return [dx, dy];
-    case "south":
-      return [-dx, -dy];
-    case "east":
-      return [-dy, dx];
-    case "west":
-      return [dy, -dx];
-  }
-}
-
-function standVector(facing: Facing, mode: string, dist: number): [number, number] {
-  const base: [number, number] =
-    facing === "north" ? [0, 1] : facing === "south" ? [0, -1] : facing === "east" ? [-1, 0] : [1, 0];
-  const sign = mode === "front" ? -1 : 1;
-  return [base[0] * dist * sign, base[1] * dist * sign];
-}
-
 export function buildPodDecorSeats(
   regionId: string,
   room: Room,
@@ -240,34 +212,23 @@ export function buildPodDecorSeats(
     const prop = PROP_CATALOG[item.object];
     if (!prop?.seats?.length) continue;
     const facing = (item.facing ?? "south") as Facing;
-    const yaw = facingYaw(facing);
     for (const s of prop.seats) {
       const suffix = s.suffix || "seat";
       const id = `pd_${regionId}_${item.id}-${suffix}`.slice(0, 64);
-      const [rx, ry] = rotateOffset(s.dx ?? 0, s.dy ?? 0, facing);
-      const sx = room.x + item.x + rx;
-      const sy = room.y + item.y + ry;
-      const [sdx, sdy] = standVector(facing, s.standMode || "behind", s.standDistance || 24);
-      const sitZ = s.seatSurface?.z ?? s.sitZ ?? 11;
+      const anchor = deriveSeatAnchor({
+        propX: room.x + item.x,
+        propY: room.y + item.y,
+        facing,
+        slot: s,
+        rotateSlotOffset: true,
+      });
       out.push({
         id,
         objectId: `pd_${regionId}_${item.id}`,
         label: s.label || item.object.replace(/_/g, " "),
         category: s.category || item.object,
         zone: regionId,
-        sx,
-        sy,
-        sitX: sx,
-        sitY: sy,
-        sitZ,
-        surfaceZ: s.seatSurface?.z,
-        hasBackrest: s.seatSurface?.backrest,
-        standX: sx + sdx,
-        standY: sy + sdy,
-        yaw,
-        facing,
-        hitR: s.hitR ?? 18,
-        sitR: s.sitR ?? 15,
+        ...anchor,
       });
     }
   }

@@ -69,13 +69,13 @@ impl SpaceInner {
         username: &str,
     ) -> (f64, f64) {
         let valid = |x: f64, y: f64| -> bool {
-            if !self.map.in_bounds(x, y) || self.blocked(x, y) {
+            if !self.world.in_bounds(x, y) || self.world.blocked(x, y) {
                 return false;
             }
-            if self.map.region_of(x, y).map(|r| r.id.as_str()) == Some(rg.id.as_str()) {
+            if self.world.region_of(x, y).map(|r| r.id.as_str()) == Some(rg.id.as_str()) {
                 return false;
             }
-            if let Some(other) = self.map.region_of(x, y) {
+            if let Some(other) = self.world.region_of(x, y) {
                 if other.kind == "pod"
                     && self.pod_locked(&other.id)
                     && !self.pod_allows(&other.id, username)
@@ -115,13 +115,13 @@ impl SpaceInner {
                 y += 12.0;
             }
         }
-        best.unwrap_or_else(|| self.map.join_position(from_x, from_y))
+        best.unwrap_or_else(|| self.world.join_position(from_x, from_y))
     }
 
     /// Relocate a join coordinate that would place an unauthorized
     /// account inside a locked pod (e.g. its RAM last-position predates a lock).
     pub(super) fn admit_position(&self, x: f64, y: f64, username: &str) -> (f64, f64) {
-        if let Some(rg) = self.map.region_of(x, y) {
+        if let Some(rg) = self.world.region_of(x, y) {
             if rg.kind == "pod"
                 && ((self.pod_locked(&rg.id) && !self.pod_allows(&rg.id, username))
                     || self.room_timeout_blocks(username, &rg.id, self.now))
@@ -156,7 +156,7 @@ impl SpaceInner {
             }
         }
         let release = frame.kind == FrameKind::Release;
-        if self.map.cap_of(&c.region).is_none() || !c.region.starts_with("pod") {
+        if self.world.cap_of(&c.region).is_none() || !c.region.starts_with("pod") {
             return Err(err(ERR_CLAIM_NOT_INSIDE, MSG_CLAIM_NOT_INSIDE_NOT_POD));
         }
         let (username, name, hue, x, y) = {
@@ -183,7 +183,7 @@ impl SpaceInner {
             }
         }
         // claim: server-verified in-pod membership
-        if self.map.region_of(x, y).map(|r| r.id.clone()).as_deref() != Some(c.region.as_str()) {
+        if self.world.region_of(x, y).map(|r| r.id.clone()).as_deref() != Some(c.region.as_str()) {
             return Err(err(ERR_CLAIM_NOT_INSIDE, MSG_CLAIM_NOT_INSIDE_OUTSIDE));
         }
         if self.claims.values().any(|row| row.username == username) {
@@ -224,7 +224,7 @@ impl SpaceInner {
         let r: PodLockPayload = frame
             .payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_POD_LOCK))?;
-        if self.map.kind_of(&r.region) != Some("pod") {
+        if self.world.kind_of(&r.region) != Some("pod") {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
         }
         let (username, is_admin) = {
@@ -253,7 +253,7 @@ impl SpaceInner {
             let mut guests = HashSet::new();
             for p in self.participants.values() {
                 if p.username != claim.username
-                    && self.map.region_of(p.x, p.y).map(|rg| rg.id.as_str())
+                    && self.world.region_of(p.x, p.y).map(|rg| rg.id.as_str())
                         == Some(r.region.as_str())
                     && guests.len() < POD_GUESTS_MAX
                 {
@@ -333,7 +333,7 @@ impl SpaceInner {
         {
             return Err(err(ERR_ALREADY_ALLOWED, MSG_ALREADY_ALLOWED));
         }
-        let Some(rg) = self.map.region(&r.region) else {
+        let Some(rg) = self.world.region(&r.region) else {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
         };
         let dx = (rg.x - sender_x).max(0.0).max(sender_x - (rg.x + rg.w));
@@ -442,7 +442,7 @@ impl SpaceInner {
             .as_ref()
             .and_then(|tid| self.participants.get(tid))
             .map(|p| {
-                self.map.region_of(p.x, p.y).map(|rg| rg.id.as_str()) == Some(r.region.as_str())
+                self.world.region_of(p.x, p.y).map(|rg| rg.id.as_str()) == Some(r.region.as_str())
             })
             .unwrap_or(false);
         if let Some(tid) = target_id {
@@ -473,7 +473,7 @@ impl SpaceInner {
     /// Move a guest out of a locked pod to a walkable point outside its
     /// border; updates authoritative position/scopes and sends a self resync.
     pub(super) fn eject_from_region(&mut self, id: &str, region_id: &str, now: u64) {
-        let Some(rg) = self.map.region(region_id).cloned() else {
+        let Some(rg) = self.world.region(region_id).cloned() else {
             return;
         };
         let Some((x0, y0, username)) = self
@@ -483,7 +483,7 @@ impl SpaceInner {
         else {
             return;
         };
-        if self.map.region_of(x0, y0).map(|r| r.id.as_str()) != Some(region_id) {
+        if self.world.region_of(x0, y0).map(|r| r.id.as_str()) != Some(region_id) {
             return;
         }
         let (ex, ey) = self.ejection_point(&rg, x0, y0, &username);
@@ -509,7 +509,7 @@ impl SpaceInner {
         for list in self.region_arrival.values_mut() {
             list.retain(|(_, pid)| pid != id);
         }
-        if let Some(new_r) = self.map.region_of(ex, ey) {
+        if let Some(new_r) = self.world.region_of(ex, ey) {
             self.region_arrival
                 .entry(new_r.id.clone())
                 .or_default()

@@ -25,16 +25,16 @@ use crate::domain::voice_policy::{
 use crate::map::{MapDoc, Region};
 use crate::messages::*;
 use crate::metrics::{Metrics, MetricsKey};
-use crate::persistence::{self, BanRow, ClaimRow, SequenceGate};
+use crate::persistence::{self, BanRow, ClaimRow};
 use crate::protocol::limits;
 use crate::protocol::{
     self, AttachmentWire, AvatarPayload, BanWire, BansPayload, ChatAckPayload,
     ChatDeleteOutPayload, ChatDeletePayload, ChatEditOutPayload, ChatEditPayload, ChatKind,
     ChatOutPayload, ChatPayload, ChatReactionWire, ChatSearchPayload, ChatSearchResultsPayload,
-    ClaimPayload, ClaimWire, ClaimsPayload, ErrorPayload, Frame, FrameKind, HistoryPagePayload,
-    HistoryRequestPayload, KnockOutPayload, KnockPayload, KnockResultPayload, MediaStatePayload,
-    ModActionPayload, ModerationAction, ModerationPayload, MovePayload, PodGuestPayload,
-    PodLockPayload, PokeOutPayload, PokePayload, PresencePayload, PresenceStatus,
+    ClaimPayload, ClaimWire, ClaimsPayload, ErrorPayload, FastInbound, Frame, FrameKind,
+    HistoryPagePayload, HistoryRequestPayload, KnockOutPayload, KnockPayload, KnockResultPayload,
+    MediaStatePayload, ModActionPayload, ModerationAction, ModerationPayload, MovePayload,
+    PodGuestPayload, PodLockPayload, PokeOutPayload, PokePayload, PresencePayload, PresenceStatus,
     ReactionOutPayload, ReactionPayload, RelayPayload, RoleAction, RolePayload, RoleWire,
     RolesPayload, RoomTimeoutWire, ScopePayload, SfuGrantPayload, ShareEventKind,
     ShareEventPayload, ShareRequestAction, ShareRequestPayload, StageAction, StageActionPayload,
@@ -43,6 +43,7 @@ use crate::protocol::{
 };
 use crate::session::{hue_of, mask_name, Session, Store};
 
+mod attach;
 mod chat;
 mod interest;
 #[path = "space_maps.rs"]
@@ -58,7 +59,9 @@ mod sfu;
 mod share;
 mod stage;
 mod whispers;
+mod world;
 
+pub use attach::{WsAttachment, WsJoinClaim, WsSocketLease, MAX_WS_PER_SESSION};
 use outbox::{encode_frame, priority_for_kind, OutPriority, SpaceSnapshot};
 pub use outbox::{OutEvent, OutFrame, SessionOutbox, MAX_DELIVERABLE_PARTICIPANTS};
 
@@ -391,7 +394,7 @@ impl Participant {
 }
 
 struct SpaceInner {
-    map: Arc<MapDoc>,
+    world: world::ActiveWorld,
     pepper: String,
     participants: HashMap<String, Participant>,
     by_username: HashMap<String, String>, // username → session id (one Avatar per account)
@@ -412,15 +415,6 @@ struct SpaceInner {
     /// Locked-pod admitted guest handles per region (RAM per lock
     /// episode; cleared on unlock/release/ban; bounded by POD_GUESTS_MAX).
     admitted: HashMap<String, HashSet<String>>,
-    /// Per-pod base furniture rectangles/anchors extracted from fixtures.json.
-    pod_base_info: HashMap<String, pod_decor::PodBaseInfo>,
-    /// Active per-pod customization overlays (persist across release and ban).
-    pod_decor: HashMap<String, pod_decor::PodDecorState>,
-    /// Flattened custom solid rects and removed base plant rects for `blocked()`.
-    pod_decor_solids: Vec<crate::map::Wall>,
-    pod_decor_removed_solids: Vec<crate::map::Wall>,
-    /// Dynamic sit-able seat anchors minted from placed pod furniture.
-    pod_decor_seats: HashMap<String, crate::map::SeatPoint>,
     /// Queued pod_decor DB mutations flushed asynchronously outside the lock.
     pending_pod_decor: Vec<pod_decor::PendingPodDecorWrite>,
     /// Recent public chat notes (bounded by LIVE_CHAT_NOTES_MAX).
@@ -465,10 +459,6 @@ struct SpaceInner {
     /// Account store handle for validating offline whisper recipients.
     db: Db,
     pending_offers: HashSet<(String, String)>, // (sender, target) at offer time
-    walls: Vec<crate::map::Wall>,
-    wall_grid: crate::map::SpatialGrid,
-    map_id: String,
-    map_rev: u32,
     metrics: Arc<Metrics>,
     now: u64,
     /// Participant/occupancy state changed since the last published snapshot
@@ -496,8 +486,10 @@ struct SpaceInner {
 }
 
 impl SpaceInner {
+    #[allow(clippy::too_many_arguments)]
     fn new(
         map: Arc<MapDoc>,
+        fixtures_json: Option<&str>,
         cfg: &Config,
         claims: Vec<ClaimRow>,
         bans: Vec<BanRow>,
@@ -522,23 +514,20 @@ impl SpaceInner {
                 HashSet::new()
             }
         };
-        let walls = map.derive_collision();
-        let wall_grid = crate::map::SpatialGrid::from_walls(map.size.w, map.size.h, &walls);
-        let pod_base_info = pod_decor::load_initial_fixtures_json(&db)
-            .map(|text| pod_decor::parse_pod_base_info(&map, &text))
-            .unwrap_or_default();
+        let db_fixtures = if fixtures_json.is_none() {
+            db.load_active_map().ok().flatten().map(|r| r.fixtures_json)
+        } else {
+            None
+        };
+        let world = world::ActiveWorld::new(map, fixtures_json.or(db_fixtures.as_deref()));
         let mut inner = SpaceInner {
-            walls,
-            wall_grid,
+            world,
             max_participants,
             outboxes,
             any_pending_notify: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             presence_bin_pool: Vec::new(),
             presence_bin_scratch: Vec::new(),
-            map_id: "default".into(),
-            map_rev: 1,
             snapshot_dirty: false,
-            map,
             pepper,
             participants: HashMap::new(),
             by_username: HashMap::new(),
@@ -549,11 +538,6 @@ impl SpaceInner {
             region_arrival: HashMap::new(),
             claims: claim_rows,
             admitted: HashMap::new(),
-            pod_base_info,
-            pod_decor: HashMap::new(),
-            pod_decor_solids: Vec::new(),
-            pod_decor_removed_solids: Vec::new(),
-            pod_decor_seats: HashMap::new(),
             pending_pod_decor: Vec::new(),
             live_notes: HashMap::new(),
             live_note_order: VecDeque::new(),
@@ -595,15 +579,15 @@ impl SpaceInner {
         allowed: &HashSet<String>,
         requested: (f64, f64),
     ) -> Option<(f64, f64)> {
-        if let Some(r) = self.map.region_of(requested.0, requested.1) {
-            if allowed.contains(&r.id) && !self.blocked(requested.0, requested.1) {
+        if let Some(r) = self.world.region_of(requested.0, requested.1) {
+            if allowed.contains(&r.id) && !self.world.blocked(requested.0, requested.1) {
                 return Some(requested);
             }
         }
         let mut ids: Vec<&String> = allowed.iter().collect();
         ids.sort();
         for id in ids {
-            let Some(region) = self.map.region(id) else {
+            let Some(region) = self.world.region(id) else {
                 continue;
             };
             let inset = 20.0_f64.min(region.w / 2.0).min(region.h / 2.0);
@@ -611,10 +595,10 @@ impl SpaceInner {
             while y <= region.y + region.h - inset {
                 let mut x = region.x + inset;
                 while x <= region.x + region.w - inset {
-                    if self.map.in_bounds(x, y)
-                        && !self.blocked(x, y)
+                    if self.world.in_bounds(x, y)
+                        && !self.world.blocked(x, y)
                         && self
-                            .map
+                            .world
                             .region_of(x, y)
                             .map(|r| r.id == *id)
                             .unwrap_or(false)
@@ -627,24 +611,6 @@ impl SpaceInner {
             }
         }
         None
-    }
-
-    fn blocked(&self, x: f64, y: f64) -> bool {
-        if self.pod_decor_solids.is_empty() && self.pod_decor_removed_solids.is_empty() {
-            return self.wall_grid.blocked(&self.walls, x, y, COLLIDER);
-        }
-        if self.wall_grid.blocked_except(
-            &self.walls,
-            &self.pod_decor_removed_solids,
-            x,
-            y,
-            COLLIDER,
-        ) {
-            return true;
-        }
-        self.pod_decor_solids.iter().any(|w| {
-            crate::domain::collision::circle_overlaps_rect(x, y, COLLIDER, w.x, w.y, w.w, w.h)
-        })
     }
 
     /// Collect outboxes that received at least one frame since the last flush
@@ -717,7 +683,7 @@ impl SpaceInner {
             .get(&session.username)
             .copied()
             .unwrap_or((x, y));
-        let (mut x, mut y) = self.map.join_position(requested.0, requested.1);
+        let (mut x, mut y) = self.world.join_position(requested.0, requested.1);
         if let Some(allowed) = guest_regions.as_ref().filter(|set| !set.is_empty()) {
             (x, y) = self
                 .guest_join_point(allowed, (x, y))
@@ -813,7 +779,7 @@ impl SpaceInner {
             .insert(session.username.clone(), id.clone());
         // the arrival order of the join position: a joiner inside a Region is
         // part of its voice group from the first tick
-        if let Some(r) = self.map.region_of(x, y) {
+        if let Some(r) = self.world.region_of(x, y) {
             self.region_arrival
                 .entry(r.id.clone())
                 .or_default()
@@ -865,7 +831,7 @@ impl SpaceInner {
         // Defensive position-restore guarantee: remember the participant's
         // last coordinates even if their freshest position was server-relocated
         // or they left without a final move frame settling.
-        if self.map.in_bounds(p.x, p.y) {
+        if self.world.in_bounds(p.x, p.y) {
             self.last_positions.insert(p.username.clone(), (p.x, p.y));
         }
         tracing::info!(
@@ -919,7 +885,12 @@ impl SpaceInner {
     }
 
     // --- inbound pipeline: ban → rate-limit → authorize → execute --------
-    fn handle(&mut self, session_id: &str, frame: Frame, now: u64) -> Result<(), ErrorPayload> {
+    fn handle_inbound(
+        &mut self,
+        session_id: &str,
+        inbound: FastInbound<'_>,
+        now: u64,
+    ) -> Result<(), ErrorPayload> {
         self.now = now;
         let banned = {
             let me = self
@@ -934,6 +905,12 @@ impl SpaceInner {
         if let Some(p) = self.participants.get_mut(session_id) {
             p.last_seen = now;
         }
+        let frame = match inbound {
+            FastInbound::Move(m) => {
+                return self.handle_move_fields(session_id, m.x, m.y, &m.dir, m.run, &m.seat, now);
+            }
+            FastInbound::Frame(frame) => frame,
+        };
         match frame.kind {
             FrameKind::Move => self.handle_move(session_id, frame, now),
             FrameKind::Chat => self.handle_chat(session_id.to_string(), frame, now),
@@ -1291,66 +1268,16 @@ fn broadcast_gone(g: &mut SpaceInner, id: &str) {
 // The handle: Arc<Mutex> facade + persistence + the deterministic seam
 // --------------------------------------------------------------------------
 
-/// Per-session live WebSocket bookkeeping: limits how many sockets one session
-/// cookie can hold (pre-join included) and carries a stop signal so replacing
-/// a duplicate tab shuts the previous pump down instead of letting two pumps
-/// fight over one participant outbox.
-pub const MAX_WS_PER_SESSION: usize = 4;
-
-struct WsSessionSlot {
-    count: usize,
-    /// Generation currently owning the participant/outbox row.
-    active_generation: u64,
-    active_stop: Option<tokio::sync::watch::Sender<bool>>,
-    /// Latest claimed join generation awaiting actor join confirmation.
-    /// A newer claim replaces this without signalling the active owner yet,
-    /// so a refused replacement cannot terminate a healthy connection.
-    candidate: Option<(u64, tokio::sync::watch::Sender<bool>)>,
-}
-
-/// RAII lease decrementing the per-session socket count on disconnect.
-pub struct WsSocketLease {
-    registry: Arc<Mutex<HashMap<String, WsSessionSlot>>>,
-    session_id: String,
-}
-
-impl Drop for WsSocketLease {
-    fn drop(&mut self) {
-        let mut map = self.registry.lock().unwrap();
-        let remove = match map.get_mut(&self.session_id) {
-            Some(slot) => {
-                slot.count = slot.count.saturating_sub(1);
-                slot.count == 0
-            }
-            None => false,
-        };
-        if remove {
-            map.remove(&self.session_id);
-        }
-    }
-}
-
 pub struct SpaceHandle {
     inner: Arc<Mutex<SpaceInner>>,
     outboxes: Arc<RwLock<HashMap<String, SessionOutbox>>>,
     snapshot: Arc<RwLock<Arc<SpaceSnapshot>>>,
     pub cfg: Arc<Config>,
-    pub map: Arc<MapDoc>,
     pub sessions: Store,
     pub metrics: Arc<Metrics>,
     base: std::time::Instant,
-    write_lock: Arc<persistence::WriteLock>,
-    db: Db,
-    pending_writes: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
-    claim_gate: SequenceGate,
-    ban_gate: SequenceGate,
-    claims_write: Arc<persist::WriteGate>,
-    bans_write: Arc<persist::WriteGate>,
-    audit_write: Arc<persist::WriteGate>,
-    style_write: Arc<persist::WriteGate>,
-    pod_decor_write: Arc<persist::WriteGate>,
-    ws_sessions: Arc<Mutex<HashMap<String, WsSessionSlot>>>,
-    ws_generation: Arc<std::sync::atomic::AtomicU64>,
+    persistence: persist::SpacePersistence,
+    ws_registry: attach::WsRegistry,
     /// Injected Room Service revocation adapter (infra hook; None in bare tests).
     sfu_revoker: Arc<Mutex<Option<crate::sfu::SfuRevoker>>>,
 }
@@ -1375,10 +1302,23 @@ impl SpaceHandle {
         bans: Vec<BanRow>,
         db: Db,
     ) -> Self {
+        Self::with_db_and_fixtures(cfg, map, None, sessions, claims, bans, db)
+    }
+
+    pub fn with_db_and_fixtures(
+        cfg: Arc<Config>,
+        map: Arc<MapDoc>,
+        fixtures_json: Option<&str>,
+        sessions: Store,
+        claims: Vec<ClaimRow>,
+        bans: Vec<BanRow>,
+        db: Db,
+    ) -> Self {
         let shared = Arc::new(Metrics::default());
         let outboxes = Arc::new(RwLock::new(HashMap::new()));
         let inner = SpaceInner::new(
-            map.clone(),
+            map,
+            fixtures_json,
             &cfg,
             claims,
             bans,
@@ -1392,109 +1332,68 @@ impl SpaceHandle {
             outboxes,
             snapshot: Arc::new(RwLock::new(initial_snapshot)),
             cfg,
-            map,
             sessions,
             metrics: shared,
             base: std::time::Instant::now(),
-            write_lock: Arc::new(persistence::WriteLock::default()),
-            db,
-            pending_writes: Arc::new(Mutex::new(Vec::new())),
-            claim_gate: SequenceGate::default(),
-            ban_gate: SequenceGate::default(),
-            claims_write: Arc::new(persist::WriteGate::default()),
-            bans_write: Arc::new(persist::WriteGate::default()),
-            audit_write: Arc::new(persist::WriteGate::default()),
-            style_write: Arc::new(persist::WriteGate::default()),
-            pod_decor_write: Arc::new(persist::WriteGate::default()),
-            ws_sessions: Arc::new(Mutex::new(HashMap::new())),
-            ws_generation: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            persistence: persist::SpacePersistence::new(db),
+            ws_registry: attach::WsRegistry::default(),
             sfu_revoker: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// Reserve one per-session socket slot (enforced before the WS upgrade).
-    pub fn reserve_ws_socket(&self, session_id: &str) -> Option<WsSocketLease> {
-        let mut map = self.ws_sessions.lock().unwrap();
-        let slot = map.entry(session_id.to_string()).or_insert(WsSessionSlot {
-            count: 0,
-            active_generation: 0,
-            active_stop: None,
-            candidate: None,
-        });
-        if slot.count >= MAX_WS_PER_SESSION {
+    /// Unified post-lock commit for every `SpaceHandle` mutation: publishes the
+    /// read snapshot when forced or dirty, schedules off-lock DB writes, wakes
+    /// pending outboxes, revokes banned sessions, and dispatches SFU revocations.
+    fn commit(
+        &self,
+        mut g: std::sync::MutexGuard<'_, SpaceInner>,
+        force_snapshot: bool,
+        persist_styles: bool,
+    ) {
+        let revokes = std::mem::take(&mut g.pending_session_revokes);
+        let sfu_cfg = g.sfu.clone();
+        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
+        if force_snapshot || g.snapshot_dirty {
+            self.publish_snapshot(&mut g);
+        }
+        self.persistence
+            .schedule(&self.inner, &mut g, persist_styles);
+        let to_notify = g.take_pending_notifies();
+        drop(g);
+        notify_outboxes(to_notify);
+        for username in revokes {
+            self.sessions.revoke_all(&username);
+        }
+        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+    }
+
+    /// Reserve one per-session WebSocket slot (enforced before the WS upgrade).
+    /// Dropping the returned [`WsSocketLease`] releases the slot automatically.
+    pub fn reserve_ws_socket(self: &Arc<Self>, session_id: &str) -> Option<WsSocketLease> {
+        if !self.ws_registry.reserve(session_id) {
             return None;
         }
-        slot.count += 1;
-        Some(WsSocketLease {
-            registry: self.ws_sessions.clone(),
-            session_id: session_id.to_string(),
-        })
-    }
-
-    /// Claim candidate ownership of the participant row for this socket
-    /// generation. The previous active pump is not signalled until a join with
-    /// this generation succeeds (see `join_claimed_with_caps`). Returns
-    /// `(generation, stop_receiver)`.
-    pub fn begin_ws_join(&self, session_id: &str) -> (u64, tokio::sync::watch::Receiver<bool>) {
-        let generation = self
-            .ws_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            + 1;
-        let (tx, rx) = tokio::sync::watch::channel(false);
-        let mut map = self.ws_sessions.lock().unwrap();
-        let slot = map.entry(session_id.to_string()).or_insert(WsSessionSlot {
-            count: 0,
-            active_generation: 0,
-            active_stop: None,
-            candidate: None,
-        });
-        // Superseded pending candidates never joined; their receivers see a
-        // closed channel and the actor join check rejects them as stale.
-        slot.candidate = Some((generation, tx));
-        (generation, rx)
-    }
-
-    /// Release join ownership for this generation without actor teardown.
-    /// Intended for candidate cleanup/test seams; a live socket exit must use
-    /// [`Self::finish_ws_join`] so ownership check + participant drop are atomic.
-    pub fn end_ws_join(&self, session_id: &str, generation: u64) -> bool {
-        let mut map = self.ws_sessions.lock().unwrap();
-        let Some(slot) = map.get_mut(session_id) else {
-            return false;
-        };
-        if slot.active_generation == generation {
-            slot.active_generation = 0;
-            slot.active_stop = None;
-            return true;
-        }
-        if slot
-            .candidate
-            .as_ref()
-            .is_some_and(|(gen, _)| *gen == generation)
-        {
-            slot.candidate = None;
-        }
-        false
+        Some(WsSocketLease::new(self.clone(), session_id.to_string()))
     }
 
     /// Atomically verify socket ownership and drop the exact participant row
-    /// that generation owns. A newer join that takes ownership first makes
-    /// this a no-op, so a closing old socket cannot tear down its replacement.
-    pub fn finish_ws_join(&self, session_id: &str, generation: u64) -> bool {
-        self.finish_ws_join_at(now_ms(&self.base), session_id, generation)
-    }
-
-    /// Deterministic ownership-fenced leave seam (tests).
-    #[doc(hidden)]
-    pub fn finish_ws_join_at(&self, now: u64, session_id: &str, generation: u64) -> bool {
+    /// that generation owns. Invoked by [`WsAttachment::detach`] / `Drop`.
+    pub(super) fn finish_ws_join_internal(
+        &self,
+        now: u64,
+        session_id: &str,
+        generation: u64,
+    ) -> bool {
         let mut g = self.inner.lock().unwrap();
         let owned = {
-            let mut map = self.ws_sessions.lock().unwrap();
-            match map.get_mut(session_id) {
+            let mut map = self.ws_registry.lock_slots();
+            let (owned, remove) = match map.get_mut(session_id) {
                 Some(slot) if slot.active_generation == generation => {
                     slot.active_generation = 0;
                     slot.active_stop = None;
-                    true
+                    let empty =
+                        slot.count == 0 && slot.active_generation == 0 && slot.candidate.is_none();
+                    (true, empty)
                 }
                 Some(slot) => {
                     if slot
@@ -1504,10 +1403,16 @@ impl SpaceHandle {
                     {
                         slot.candidate = None;
                     }
-                    false
+                    let empty =
+                        slot.count == 0 && slot.active_generation == 0 && slot.candidate.is_none();
+                    (false, empty)
                 }
-                None => false,
+                None => (false, false),
+            };
+            if remove {
+                map.remove(session_id);
             }
+            owned
         };
         if !owned {
             return false;
@@ -1515,14 +1420,7 @@ impl SpaceHandle {
         g.now = now;
         g.drop_participant(session_id.to_string(), now, "leave");
         g.push_scope_diffs(now);
-        let sfu_cfg = g.sfu.clone();
-        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&mut g);
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
-        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+        self.commit(g, true, false);
         true
     }
 
@@ -1590,21 +1488,17 @@ impl SpaceHandle {
                 touched = true;
             }
         }
-        let to_notify = if touched {
+        if touched {
             g.dirty_claims = true;
             // propagate the renamed plaque immediately, not only on a later
             // persistence tick; the owner's presence name follows via dirty
             g.push_claims();
-            g.take_pending_notifies()
-        } else {
-            Vec::new()
-        };
-        drop(g);
-        notify_outboxes(to_notify);
+        }
+        self.commit(g, false, false);
     }
 
-    /// Realtime join (ws pump): register the session's avatar; the welcome is
-    /// queued in the participant's outbox.
+    /// Realtime join: register the session's avatar; the welcome is queued in
+    /// the participant's outbox.
     pub fn join(&self, session: &Session, x: f64, y: f64) -> Result<WelcomePayload, String> {
         self.join_with_caps(session, x, y, JoinCapabilities::default())
     }
@@ -1618,22 +1512,21 @@ impl SpaceHandle {
         caps: JoinCapabilities,
     ) -> Result<WelcomePayload, String> {
         self.join_at_with_caps_inner(session, now_ms(&self.base), x, y, caps, None)
+            .map(|(welcome, _)| welcome)
             .map_err(JoinClaimError::into_refusal)
     }
 
-    /// Realtime join fenced by a WS join-claim generation. The generation is
-    /// validated and committed atomically with the actor join; a stale
-    /// candidate returns [`JoinClaimError::Superseded`] without touching the
-    /// newer participant, and only a successful join signals the previous pump.
-    pub fn join_claimed_with_caps(
+    /// Generation-fenced join invoked by [`WsJoinClaim::join_with_caps`].
+    pub(super) fn join_claimed_internal(
         &self,
         session: &Session,
+        now: u64,
         x: f64,
         y: f64,
         caps: JoinCapabilities,
         generation: u64,
-    ) -> Result<WelcomePayload, JoinClaimError> {
-        self.join_at_with_caps_inner(session, now_ms(&self.base), x, y, caps, Some(generation))
+    ) -> Result<(WelcomePayload, SessionOutbox), JoinClaimError> {
+        self.join_at_with_caps_inner(session, now, x, y, caps, Some(generation))
     }
 
     /// Deterministic join (tests). Marks every participant dirty so the
@@ -1660,6 +1553,7 @@ impl SpaceHandle {
         caps: JoinCapabilities,
     ) -> Result<WelcomePayload, String> {
         self.join_at_with_caps_inner(session, now, x, y, caps, None)
+            .map(|(welcome, _)| welcome)
             .map_err(JoinClaimError::into_refusal)
     }
 
@@ -1671,11 +1565,11 @@ impl SpaceHandle {
         y: f64,
         caps: JoinCapabilities,
         claimed_generation: Option<u64>,
-    ) -> Result<WelcomePayload, JoinClaimError> {
+    ) -> Result<(WelcomePayload, SessionOutbox), JoinClaimError> {
+        let db = self.persistence.db();
         // Restore the persisted Character style for returning accounts (the
         // wire style token is opaque; unknown tokens fall back client-side).
-        let saved_style = self
-            .db
+        let saved_style = db
             .get_account(&session.username)
             .ok()
             .flatten()
@@ -1691,7 +1585,7 @@ impl SpaceHandle {
                 Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
                 return Err(JoinClaimError::Refused(ERR_GUEST_PASS_INVALID.to_string()));
             };
-            match self.db.guest_pass_scope(pass_id) {
+            match db.guest_pass_scope(pass_id) {
                 Ok(Some(allowed)) => {
                     if allowed.is_empty() {
                         None
@@ -1704,9 +1598,6 @@ impl SpaceHandle {
                     return Err(JoinClaimError::Refused(ERR_GUEST_PASS_INVALID.to_string()));
                 }
                 Err(e) => {
-                    // Count backend failures separately from credential
-                    // refusals; keep the per-attempt log at debug so an outage
-                    // plus guest reconnect retries cannot flood logs.
                     tracing::debug!(err = %e, "guest pass scope load failed; refusing join");
                     Metrics::bump(&self.metrics, &MetricsKey::JoinRefused);
                     Metrics::bump(&self.metrics, &MetricsKey::JoinBackendErrors);
@@ -1723,7 +1614,7 @@ impl SpaceHandle {
         let mut g = self.inner.lock().unwrap();
         g.now = now;
         let previous_stop = if let Some(generation) = claimed_generation {
-            let mut ws_map = self.ws_sessions.lock().unwrap();
+            let mut ws_map = self.ws_registry.lock_slots();
             let Some(slot) = ws_map.get_mut(&session.id) else {
                 return Err(JoinClaimError::Superseded);
             };
@@ -1767,6 +1658,8 @@ impl SpaceHandle {
             .values()
             .find(|row| row.username == session.username)
             .map(|row| row.region_id.clone());
+        let map_id = g.world.map_id().to_string();
+        let map_rev = g.world.map_rev();
         let welcome = WelcomePayload {
             id: session.id.clone(),
             name: session.name.clone(),
@@ -1778,10 +1671,10 @@ impl SpaceHandle {
                 .map(|p| p.is_moderator)
                 .unwrap_or(false),
             is_guest: session.is_guest(),
-            map_ref: format!("/maps/{}/{}/office.json", g.map_id, g.map_rev),
-            map_id: Some(g.map_id.clone()),
-            map_rev: Some(g.map_rev),
-            fixtures_ref: Some(format!("/maps/{}/{}/fixtures.json", g.map_id, g.map_rev)),
+            map_ref: format!("/maps/{map_id}/{map_rev}/office.json"),
+            map_id: Some(map_id.clone()),
+            map_rev: Some(map_rev),
+            fixtures_ref: Some(format!("/maps/{map_id}/{map_rev}/fixtures.json")),
             claims: g.wire_claims(),
             mine,
             style: g
@@ -1803,7 +1696,11 @@ impl SpaceHandle {
         let moderation_snapshot = g.moderation_payload(&session.username, now);
         let pod_decor_snapshot = g.pod_decor_sync_payload();
         let (self_muted, self_timed_out) = g.presence_flags(&session.username, now);
-        if let Some(p) = g.participants.get_mut(&session.id) {
+        let outbox = {
+            let p = g
+                .participants
+                .get_mut(&session.id)
+                .expect("joined participant row exists");
             p.frame(FrameKind::Welcome, &welcome);
             p.frame(FrameKind::Roles, &roles_snapshot);
             p.frame(FrameKind::Moderation, &moderation_snapshot);
@@ -1817,7 +1714,8 @@ impl SpaceHandle {
                 p.frame(FrameKind::Presence, other);
             }
             p.dirty = true;
-        }
+            p.outbox.clone()
+        };
         g.recompute_links();
         g.push_scope_diffs(now);
         g.push_presence_deltas();
@@ -1826,57 +1724,62 @@ impl SpaceHandle {
         {
             p.frame(FrameKind::DmThreads, &dm_threads);
         }
-        let sfu_cfg = g.sfu.clone();
-        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&mut g);
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
-        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
-        Ok(welcome)
+        self.commit(g, true, false);
+        Ok((welcome, outbox))
     }
 
     pub fn handle(&self, session_id: &str, frame: Frame) {
-        self.handle_at(now_ms(&self.base), session_id, frame)
+        self.handle_inbound(session_id, FastInbound::Frame(frame));
+    }
+
+    /// Unified inbound entry point accepting both zero-DOM fast `move` payloads
+    /// and generic parsed frames from `voffice_contract::Frame::parse_inbound_fast`.
+    pub fn handle_inbound(&self, session_id: &str, inbound: FastInbound<'_>) {
+        self.handle_inbound_at(now_ms(&self.base), session_id, inbound);
     }
 
     /// Deterministic handle (tests) — the realtime wrapper's clock is the
     /// only difference.
     #[doc(hidden)]
     pub fn handle_at(&self, now: u64, session_id: &str, frame: Frame) {
+        self.handle_inbound_at(now, session_id, FastInbound::Frame(frame));
+    }
+
+    /// Deterministic fast-inbound handle seam (tests).
+    #[doc(hidden)]
+    pub fn handle_inbound_at(&self, now: u64, session_id: &str, inbound: FastInbound<'_>) {
         let mut g = self.inner.lock().unwrap();
         g.now = now;
-        // Correlate chat/whisper rejections with the optimistic pending note
-        // so the client can flip that bubble to failed + retry (errors for
-        // other frame kinds stay uncorrelated).
-        let correlation = match frame.kind {
-            FrameKind::Chat | FrameKind::Whisper | FrameKind::ChatEdit | FrameKind::ChatDelete => {
-                frame
-                    .extract_str_field("id")
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
+        let (correlation, reconcile_sfu) = match &inbound {
+            FastInbound::Move(_) => (None, false),
+            FastInbound::Frame(frame) => {
+                let correlation = match frame.kind {
+                    FrameKind::Chat
+                    | FrameKind::Whisper
+                    | FrameKind::ChatEdit
+                    | FrameKind::ChatDelete => frame
+                        .extract_str_field("id")
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string),
+                    FrameKind::Reaction => frame
+                        .extract_str_field("target")
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string),
+                    _ => None,
+                };
+                let reconcile_sfu = matches!(
+                    frame.kind,
+                    FrameKind::ModAction
+                        | FrameKind::Kick
+                        | FrameKind::Ban
+                        | FrameKind::Unban
+                        | FrameKind::PodLock
+                        | FrameKind::PodGuest
+                );
+                (correlation, reconcile_sfu)
             }
-            FrameKind::Reaction => frame
-                .extract_str_field("target")
-                .filter(|s| !s.is_empty())
-                .map(str::to_string),
-            _ => None,
         };
-        let reconcile_sfu = matches!(
-            frame.kind,
-            FrameKind::ModAction
-                | FrameKind::Kick
-                | FrameKind::Ban
-                | FrameKind::Unban
-                | FrameKind::PodLock
-                | FrameKind::PodGuest
-        );
-        let rejected = g.handle(session_id, frame, now);
-        // Moderation/lock gates can change any cohort's SFU publish rights in
-        // the same actor boundary (immediate revoke + re-mint); routine
-        // move/chat/relay frames rely on the 20Hz scope/expiry reconciliation
-        // instead of rescanning every participant per frame.
+        let rejected = g.handle_inbound(session_id, inbound, now);
         if reconcile_sfu {
             g.sync_sfu_grants(now);
         }
@@ -1894,22 +1797,7 @@ impl SpaceHandle {
                 p.frame(FrameKind::Error, &payload);
             }
         }
-        let revokes = std::mem::take(&mut g.pending_session_revokes);
-        let sfu_cfg = g.sfu.clone();
-        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        // Snapshot readers only observe participant/ban/occupancy changes;
-        // rebuilding on every move/chat/relay frame is O(N) wasted work.
-        if g.snapshot_dirty {
-            self.publish_snapshot(&mut g);
-        }
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
-        for username in revokes {
-            self.sessions.revoke_all(&username);
-        }
-        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+        self.commit(g, false, false);
     }
 
     /// The 20Hz step (realtime wrapper) with tick-duration histogram.
@@ -1926,36 +1814,24 @@ impl SpaceHandle {
         g.now = now;
         let had_dirty = g.participants.values().any(|p| p.dirty);
         g.step(now);
-        // a push counter, not a tick counter — only when deltas were sent
         if had_dirty {
             Metrics::bump(&self.metrics, &MetricsKey::PresencePushes);
         }
-        let sfu_cfg = g.sfu.clone();
-        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        // Snapshot fields (occupancy, bans, online handles) only change on
-        // join/leave/ban/Region-cross; don't rebuild O(N) maps every tick.
-        if g.snapshot_dirty {
-            self.publish_snapshot(&mut g);
-        }
-        self.persist_if_dirty(&mut g, true);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
-        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+        self.commit(g, false, true);
     }
 
     pub fn leave(&self, session_id: &str) {
         self.leave_at(now_ms(&self.base), session_id)
     }
 
-    /// Live session ids currently connected as the given durable account
-    /// username (used to drop every WS immediately on credential rotation).
     /// Logical Region ids on the active map (guest-pass geofence validation).
     pub fn region_ids(&self) -> Vec<String> {
         let g = self.inner.lock().unwrap();
-        g.map.regions.iter().map(|r| r.id.clone()).collect()
+        g.world.regions().iter().map(|r| r.id.clone()).collect()
     }
 
+    /// Live session ids currently connected as the given durable account
+    /// username (used to drop every WS immediately on credential rotation).
     pub fn session_ids_for_username(&self, username: &str) -> Vec<String> {
         let g = self.inner.lock().unwrap();
         g.participants
@@ -1979,14 +1855,7 @@ impl SpaceHandle {
         g.now = now;
         g.drop_participant(session_id.to_string(), now, "leave");
         g.push_scope_diffs(now);
-        let sfu_cfg = g.sfu.clone();
-        let sfu_revokes = std::mem::take(&mut g.pending_sfu_revokes);
-        self.publish_snapshot(&mut g);
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
-        self.spawn_sfu_revokes(sfu_cfg, sfu_revokes);
+        self.commit(g, true, false);
     }
 
     /// Liveness heartbeat from the ws pump (any inbound frame or pong keeps
@@ -2054,67 +1923,17 @@ impl SpaceHandle {
         self.inner.lock().unwrap().now = ms;
     }
 
-    /// Flush pending persistence writes, awaited (test seam + graceful dump).
-    /// Snapshots the live tables unconditionally — the dirty-spawn may have
-    /// raced ahead, so this is the deterministic "make disk match now" call.
+    /// Flush pending persistence writes across every table (including Home pod
+    /// decor), awaited for deterministic tests and graceful shutdown.
     pub async fn flush(&self) {
-        // deterministic barrier: wait for every previously spawned write
-        // task before taking the final disk snapshot
-        let pending: Vec<tokio::task::JoinHandle<()>> = {
-            let mut q = self.pending_writes.lock().unwrap();
-            q.drain(..).collect()
-        };
-        for handle in pending {
-            let _ = handle.await;
-        }
-        // Snapshot and allocate publication sequences under the same actor
-        // lock so a concurrent mutation cannot allocate a newer sequence for
-        // an older snapshot (or vice versa).
-        let (claims, bans, audits, styles, claim_seq, ban_seq) = {
-            let mut g = self.inner.lock().unwrap();
-            (
-                snapshot_claims(&g),
-                snapshot_bans(&g),
-                std::mem::take(&mut g.pending_audit),
-                std::mem::take(&mut g.pending_styles),
-                self.claim_gate.allocate(),
-                self.ban_gate.allocate(),
-            )
-        };
-        let _w = self.write_lock.0.lock().await;
-        if !self.claim_gate.accepts(claim_seq) {
-            // A newer snapshot already landed while flush waited for the lock.
-        } else if let Err(e) = self.db.replace_claims(claims) {
-            tracing::error!(err = %e, "flush claims write failed");
-            self.inner.lock().unwrap().dirty_claims = true;
-        } else {
-            self.claim_gate.mark_written(claim_seq);
-        }
-        if !self.ban_gate.accepts(ban_seq) {
-            // A newer snapshot already landed while flush waited for the lock.
-        } else if let Err(e) = self.db.replace_bans(bans) {
-            tracing::error!(err = %e, "flush bans write failed");
-            self.inner.lock().unwrap().dirty_bans = true;
-        } else {
-            self.ban_gate.mark_written(ban_seq);
-        }
-        for (actor, action, target, detail) in audits {
-            if let Err(e) = self.db.audit(&actor, &action, &target, &detail) {
-                tracing::error!(err = %e, "flush audit write failed");
-            }
-        }
-        for (username, style) in styles {
-            if let Err(e) = self.db.update_account_style(&username, &style) {
-                tracing::error!(err = %e, "flush look write failed");
-            }
-        }
+        self.persistence.flush(&self.inner).await;
     }
 
     /// Test/diagnostic seam: how many persistence publications have been
     /// committed (newest winning snapshot sequence per table).
     #[doc(hidden)]
     pub fn persistence_seq(&self) -> (u64, u64) {
-        (self.claim_gate.written(), self.ban_gate.written())
+        self.persistence.persistence_seq()
     }
 
     #[doc(hidden)]
@@ -2125,7 +1944,7 @@ impl SpaceHandle {
 
     #[doc(hidden)]
     pub fn db(&self) -> &Db {
-        &self.db
+        self.persistence.db()
     }
 
     /// Test/diagnostic seam: sorted ids of participants currently sharing.
@@ -2168,12 +1987,13 @@ fn now_ms(base: &std::time::Instant) -> u64 {
 fn build_snapshot(g: &SpaceInner) -> SpaceSnapshot {
     let mut occupancy: HashMap<String, usize> = HashMap::new();
     for p in g.participants.values() {
-        if let Some(rg) = g.map.region_of(p.x, p.y) {
+        if let Some(rg) = g.world.region_of(p.x, p.y) {
             *occupancy.entry(rg.id.clone()).or_insert(0) += 1;
         }
     }
     SpaceSnapshot {
-        map: g.map.clone(),
+        map: g.world.map_doc(),
+        known_desks: g.world.known_desks(),
         occupancy,
         banned: g.bans.keys().cloned().collect(),
         online_usernames: g.by_username.keys().cloned().collect(),

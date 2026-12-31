@@ -7,31 +7,23 @@
 //! compiler in `client/src/map/compiler/layout.ts`.
 
 use std::collections::{HashMap, HashSet};
-use std::f64::consts::PI;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::domain::collision::circle_overlaps_rect;
+use crate::domain::generated_layout_rules as rules;
 use crate::infra::map::{
-    self, AuditProfile, MapDoc, Point, Region, Room, RoomDoor, SeatPoint, Size, Wall, WallSegment,
+    self, door_crossing_cells_for_gap, nav_flood_fill, nav_grid_for, one_connected_component,
+    seat_goal_cell_reachable, walkable_room_region_bounds, AuditProfile, MapDoc, Point, Region,
+    Room, RoomDoor, SeatPoint, Size, Wall, WallSegment,
 };
+use voffice_contract::{derive_seat_anchor, facing_yaw, pod_decor_catalog, prop_catalog};
 
-const CS: f64 = 16.0;
-const R_CLEAR: f64 = 10.0;
-const COLLIDER_R: f64 = 10.0;
-const SOUTH_CUTAWAY: f64 = 40.0;
-const SEAT_SQUASH: f64 = 0.68;
 const MAP_MAX_DIM: f64 = 8192.0;
 const MAX_ROOMS: usize = 512;
 const MAX_PROPS: usize = 4000;
 const MAX_REGIONS: usize = 1024;
-
-#[path = "map_compiler_helpers.rs"]
-mod helpers;
-use helpers::{
-    flood_fill, matching_facing, nav_component_stats, region_ids, seat_goal_cell_reachable,
-    NumberFinite,
-};
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -275,59 +267,6 @@ struct LayoutSpecV3 {
     portals: Vec<Value>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct SeatSurfaceDef {
-    dy: f64,
-    z: f64,
-    backrest: Option<bool>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct SeatSlotDef {
-    suffix: Option<String>,
-    label: Option<String>,
-    category: Option<String>,
-    dx: f64,
-    dy: f64,
-    #[serde(rename = "sitDX")]
-    sit_dx: Option<f64>,
-    #[serde(rename = "sitDY")]
-    sit_dy: Option<f64>,
-    #[serde(rename = "sitZ")]
-    sit_z: Option<f64>,
-    #[serde(rename = "standDistance")]
-    stand_distance: Option<f64>,
-    #[serde(rename = "standMode")]
-    stand_mode: Option<String>,
-    #[serde(rename = "hitR")]
-    hit_r: Option<f64>,
-    #[serde(rename = "sitR")]
-    sit_r: Option<f64>,
-    #[serde(rename = "seatSurface")]
-    seat_surface: Option<SeatSurfaceDef>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct FootprintDef {
-    w: f64,
-    h: f64,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct CatalogEntry {
-    surface: String,
-    solid: Option<bool>,
-    footprint: Option<FootprintDef>,
-    #[serde(rename = "footprintRotates")]
-    footprint_rotates: bool,
-    seats: Vec<SeatSlotDef>,
-    label: Option<String>,
-}
-
 #[derive(Debug, Clone)]
 struct SeatOut {
     value: Value,
@@ -396,16 +335,6 @@ impl PropOut {
     }
 }
 
-fn facing_yaw(facing: &str) -> Option<f64> {
-    match facing {
-        "south" => Some(0.0),
-        "north" => Some(PI),
-        "east" => Some(-PI / 2.0),
-        "west" => Some(PI / 2.0),
-        _ => None,
-    }
-}
-
 fn def_label(object: &str) -> String {
     match object {
         "chair" => "a chair".into(),
@@ -421,24 +350,9 @@ fn rect_intersects(a: [f64; 4], b: [f64; 4]) -> bool {
 }
 
 fn circle_blocked(rects: &[Wall], x: f64, y: f64, r: f64) -> bool {
-    rects.iter().any(|w| {
-        let cx = x.clamp(w.x, w.x + w.w);
-        let cy = y.clamp(w.y, w.y + w.h);
-        (x - cx).hypot(y - cy) < r
-    })
-}
-
-fn room_north_height(room: &Room) -> f64 {
-    let raw = room.north_face.unwrap_or({
-        // Client layout rules: pod 30, booth 40, meeting 40, large/coffee 48.
-        match room.kind.as_str() {
-            "pod" => 30.0,
-            "booth" | "meeting" => 40.0,
-            "large" | "coffee" => 48.0,
-            _ => 40.0,
-        }
-    });
-    raw.min(room.h)
+    rects
+        .iter()
+        .any(|w| circle_overlaps_rect(x, y, r, w.x, w.y, w.w, w.h))
 }
 
 fn room_door_specs(rs: &RoomSpec) -> Vec<DoorSpec> {
@@ -599,66 +513,6 @@ fn door_geometry(rt: &Room, wt: f64, dr: &RoomDoor, existing_ids: &HashSet<Strin
     }
 }
 
-fn door_crossing_cells(door: &DoorFx, nx: usize, ny: usize, cells: &[u8]) -> usize {
-    let [x0, y0, x1, y1] = door.gap;
-    let mut count = 0;
-    if door.side == "north" || door.side == "south" {
-        let cy = (y0 + y1) / 2.0;
-        let gy = (cy / CS).floor() as isize;
-        if gy < 0 || gy >= ny as isize {
-            return 0;
-        }
-        for gx in ((x0 / CS).floor() as isize)..=((x1 / CS).floor() as isize) {
-            if gx < 0 || gx >= nx as isize {
-                continue;
-            }
-            let c0 = gx as f64 * CS;
-            let c1 = c0 + CS;
-            if c1 > x0 && c0 < x1 && cells[gy as usize * nx + gx as usize] == 0 {
-                count += 1;
-            }
-        }
-    } else {
-        let cx = (x0 + x1) / 2.0;
-        let gx = (cx / CS).floor() as isize;
-        if gx < 0 || gx >= nx as isize {
-            return 0;
-        }
-        for gy in ((y0 / CS).floor() as isize)..=((y1 / CS).floor() as isize) {
-            if gy < 0 || gy >= ny as isize {
-                continue;
-            }
-            let c0 = gy as f64 * CS;
-            let c1 = c0 + CS;
-            if c1 > y0 && c0 < y1 && cells[gy as usize * nx + gx as usize] == 0 {
-                count += 1;
-            }
-        }
-    }
-    count
-}
-
-fn nav_grid(rects: &[Wall], width: f64, height: f64) -> (usize, usize, Vec<u8>) {
-    let nx = (width / CS).ceil() as usize;
-    let ny = (height / CS).ceil() as usize;
-    let mut cells = vec![0u8; nx * ny];
-    for gy in 0..ny {
-        for gx in 0..nx {
-            let cx = gx as f64 * CS;
-            let cy = gy as f64 * CS;
-            for w in rects {
-                if (w.x - R_CLEAR).max(cx) < (w.x + w.w + R_CLEAR).min(cx + CS)
-                    && (w.y - R_CLEAR).max(cy) < (w.y + w.h + R_CLEAR).min(cy + CS)
-                {
-                    cells[gy * nx + gx] = 1;
-                    break;
-                }
-            }
-        }
-    }
-    (nx, ny, cells)
-}
-
 pub fn compile_spec_json(spec_json: &str) -> Result<CompiledMap, Vec<Diagnostic>> {
     let mut diags: Vec<Diagnostic> = Vec::new();
     if spec_json.len() > 2 * 1024 * 1024 {
@@ -715,8 +569,8 @@ fn compile_spec(
         );
         return Err(diags.clone());
     }
-    if !NumberFinite::check(spec.size.w)
-        || !NumberFinite::check(spec.size.h)
+    if !spec.size.w.is_finite()
+        || !spec.size.h.is_finite()
         || spec.size.w <= 0.0
         || spec.size.h <= 0.0
         || spec.size.w > MAP_MAX_DIM
@@ -731,9 +585,7 @@ fn compile_spec(
         );
         return Err(diags.clone());
     }
-    if !NumberFinite::check(spec.wall_thickness)
-        || spec.wall_thickness <= 0.0
-        || spec.wall_thickness > 64.0
+    if !spec.wall_thickness.is_finite() || spec.wall_thickness <= 0.0 || spec.wall_thickness > 64.0
     {
         push_err(
             diags,
@@ -773,8 +625,8 @@ fn compile_spec(
     let frame_margin = spec.frame.as_ref().map(|f| f.margin).unwrap_or(0.0);
     let frame_thickness = spec.frame.as_ref().map(|f| f.thickness).unwrap_or(0.0);
     if spec.frame.is_some()
-        && (!NumberFinite::check(frame_margin)
-            || !NumberFinite::check(frame_thickness)
+        && (!frame_margin.is_finite()
+            || !frame_thickness.is_finite()
             || frame_margin < 0.0
             || frame_thickness <= 0.0
             || frame_margin > MAP_MAX_DIM
@@ -836,10 +688,10 @@ fn compile_spec(
         size.h
     };
     for b in &bars {
-        if !NumberFinite::check(b.x)
-            || !NumberFinite::check(b.y)
-            || !NumberFinite::check(b.w)
-            || !NumberFinite::check(b.h)
+        if !b.x.is_finite()
+            || !b.y.is_finite()
+            || !b.w.is_finite()
+            || !b.h.is_finite()
             || b.w <= 0.0
             || b.h <= 0.0
         {
@@ -891,9 +743,7 @@ fn compile_spec(
             );
             continue;
         }
-        if ![rs.x, rs.y, rs.w, rs.h]
-            .iter()
-            .all(|v| NumberFinite::check(*v))
+        if ![rs.x, rs.y, rs.w, rs.h].iter().all(|v| v.is_finite())
             || rs.w <= 0.0
             || rs.h <= 0.0
             || rs.x < inner_w
@@ -924,7 +774,7 @@ fn compile_spec(
                 );
                 continue;
             }
-            if !NumberFinite::check(d.width) || d.width < 48.0 || !NumberFinite::check(d.offset) {
+            if !d.width.is_finite() || d.width < 48.0 || !d.offset.is_finite() {
                 push_err(
                     diags,
                     "door_width",
@@ -977,26 +827,12 @@ fn compile_spec(
     if !diags.is_empty() {
         return Err(diags.clone());
     }
-    // Walled room regions mirror the walkable-room geometry (same formula as
-    // the TS compiler).
+    // Walled room regions mirror the walkable-room geometry (shared with map.rs).
     for rt in &rooms {
         if rt.open_area {
             continue;
         }
-        let shared_below = rooms.iter().find(|b| {
-            b.id != rt.id
-                && (rt.x + rt.w).min(b.x + b.w) > rt.x.max(b.x)
-                && (b.y - (rt.y + rt.h) - spec.wall_thickness).abs() <= 1.0
-        });
-        let ry = rt.y + room_north_height(rt);
-        let touches_outer_south = rt.y + rt.h >= inner_s - 1.0;
-        let r_bottom = if let Some(sb) = shared_below {
-            sb.y + room_north_height(sb) - spec.wall_thickness
-        } else if touches_outer_south {
-            rt.y + rt.h
-        } else {
-            rt.y + rt.h + SOUTH_CUTAWAY
-        };
+        let (ry, r_bottom) = walkable_room_region_bounds(rt, &rooms, spec.wall_thickness, inner_s);
         let rspec = spec
             .rooms
             .iter()
@@ -1029,7 +865,7 @@ fn compile_spec(
         );
         return Err(diags.clone());
     }
-    let mut region_ids: HashSet<String> = region_ids(&regions);
+    let mut region_ids: HashSet<String> = regions.iter().map(|r| r.id.clone()).collect();
     for src in &spec.open_regions {
         if !valid_snake(&src.id) {
             push_err(
@@ -1062,7 +898,7 @@ fn compile_spec(
             continue;
         }
         let r = &src.rect;
-        if ![r.x, r.y, r.w, r.h].iter().all(|v| NumberFinite::check(*v))
+        if ![r.x, r.y, r.w, r.h].iter().all(|v| v.is_finite())
             || r.w <= 0.0
             || r.h <= 0.0
             || r.x < inner_w
@@ -1119,20 +955,8 @@ fn compile_spec(
     }
 
     // --- prop catalog + props/seats/solids ---------------------------------
-    let catalog: HashMap<String, CatalogEntry> =
-        match serde_json::from_str(voffice_contract::PROP_CATALOG_JSON) {
-            Ok(c) => c,
-            Err(e) => {
-                push_err(
-                    diags,
-                    "catalog_invalid",
-                    format!("contract prop catalog invalid: {e}"),
-                    None,
-                    None,
-                );
-                return Err(diags.clone());
-            }
-        };
+    let catalog = prop_catalog();
+    let allowed_accents = &pod_decor_catalog().accent_keys;
     let mut props: Vec<PropOut> = Vec::new();
     let mut prop_rects: HashMap<String, [f64; 4]> = HashMap::new();
     let mut prop_by_id: HashMap<String, PropOut> = HashMap::new();
@@ -1166,7 +990,7 @@ fn compile_spec(
             );
             continue;
         }
-        if !NumberFinite::check(a.x) || !NumberFinite::check(a.y) {
+        if !a.x.is_finite() || !a.y.is_finite() {
             push_err(
                 diags,
                 "actor_position",
@@ -1246,7 +1070,7 @@ fn compile_spec(
                 );
                 continue;
             };
-            if !NumberFinite::check(x) || !NumberFinite::check(y) {
+            if !x.is_finite() || !y.is_finite() {
                 push_err(
                     diags,
                     "actor_position",
@@ -1281,7 +1105,7 @@ fn compile_spec(
             }));
             continue;
         }
-        let yaw_opt = matching_facing(p.facing.as_deref().unwrap_or("south"));
+        let yaw_opt = facing_yaw(p.facing.as_deref().unwrap_or("south"));
         let Some(yaw) = yaw_opt else {
             push_err(
                 diags,
@@ -1294,7 +1118,7 @@ fn compile_spec(
         };
         let facing = p.facing.clone().unwrap_or_else(|| "south".into());
         if let Some(accent) = &p.accent {
-            if !["coral", "blue", "mint", "sage", "amber", "cream"].contains(&accent.as_str()) {
+            if !allowed_accents.contains(accent.as_str()) {
                 push_err(
                     diags,
                     "prop_accent",
@@ -1336,7 +1160,7 @@ fn compile_spec(
                 );
                 continue;
             };
-            if !NumberFinite::check(x) || !NumberFinite::check(y) {
+            if !x.is_finite() || !y.is_finite() {
                 push_err(
                     diags,
                     "prop_position",
@@ -1364,7 +1188,7 @@ fn compile_spec(
                 facing: facing.clone(),
                 lift: 0,
                 layer: None,
-                solid: def.solid != Some(false),
+                solid: def.solid,
                 label: p.label.clone(),
                 variant: p.variant.clone().filter(|s| !s.is_empty()),
                 accent: p.accent.clone(),
@@ -1388,19 +1212,8 @@ fn compile_spec(
                     );
                     continue;
                 }
-                let sx = x + slot.dx;
-                let sy = y + slot.dy;
-                let fv = match facing.as_str() {
-                    "north" => (0.0, -1.0),
-                    "east" => (1.0, 0.0),
-                    "west" => (-1.0, 0.0),
-                    _ => (0.0, 1.0),
-                };
-                let mut sit_x = x + slot.sit_dx.unwrap_or(slot.dx);
-                let mut sit_y = y + slot.sit_dy.unwrap_or(-10.0);
-                let surface_def = slot.seat_surface.as_ref();
-                if let Some(sd) = surface_def {
-                    if sd.backrest.is_some() && !NumberFinite::check(sd.z) {
+                if let Some(sd) = slot.seat_surface {
+                    if sd.backrest.is_some() && !sd.z.is_finite() {
                         push_err(
                             diags,
                             "seat_surface",
@@ -1409,22 +1222,8 @@ fn compile_spec(
                             None,
                         );
                     }
-                    sit_x += -yaw.sin() * sd.dy;
-                    sit_y = y + slot.dy + yaw.cos() * sd.dy * SEAT_SQUASH - sd.z;
                 }
-                let sit_z = slot
-                    .sit_z
-                    .unwrap_or_else(|| surface_def.map(|s| (s.z - 12.0).max(0.0)).unwrap_or(0.0));
-                let surface_z = surface_def.map(|s| s.z).unwrap_or(12.0 + sit_z);
-                let has_backrest = surface_def.and_then(|s| s.backrest).unwrap_or(true);
-                let stand_distance = slot.stand_distance.unwrap_or(24.0);
-                let dir = if slot.stand_mode.as_deref() == Some("front") {
-                    1.0
-                } else {
-                    -1.0
-                };
-                let stand_x = sx + fv.0 * dir * stand_distance;
-                let stand_y = sy + fv.1 * dir * stand_distance;
+                let derived = derive_seat_anchor(x, y, &facing, slot, false);
                 let label = p
                     .label
                     .clone()
@@ -1433,24 +1232,26 @@ fn compile_spec(
                 let category = slot.category.clone().unwrap_or_else(|| "chair".into());
                 let val = json!({
                     "id": id, "objectId": p.id, "label": label, "category": category, "zone": zone,
-                    "sx": sx, "sy": sy, "sitX": sit_x, "sitY": sit_y, "sitZ": sit_z, "surfaceZ": surface_z,
-                    "hasBackrest": has_backrest, "standX": stand_x, "standY": stand_y, "yaw": yaw, "facing": facing,
-                    "hitR": slot.hit_r.unwrap_or(18.0), "sitR": slot.sit_r.unwrap_or(15.0),
+                    "sx": derived.sx, "sy": derived.sy, "sitX": derived.sit_x, "sitY": derived.sit_y,
+                    "sitZ": derived.sit_z, "surfaceZ": derived.surface_z,
+                    "hasBackrest": derived.has_backrest, "standX": derived.stand_x, "standY": derived.stand_y,
+                    "yaw": derived.yaw, "facing": facing,
+                    "hitR": derived.hit_r, "sitR": derived.sit_r,
                 });
                 seat_json.push(val.clone());
                 seat_points.push(SeatPoint {
                     id: id.clone(),
-                    sx,
-                    sy,
-                    stand_x,
-                    stand_y,
+                    sx: derived.sx,
+                    sy: derived.sy,
+                    stand_x: derived.stand_x,
+                    stand_y: derived.stand_y,
                     facing: facing.clone(),
                 });
                 seats.push(SeatOut {
                     value: val,
                     id,
-                    stand_x,
-                    stand_y,
+                    stand_x: derived.stand_x,
+                    stand_y: derived.stand_y,
                 });
             }
             if prop.solid {
@@ -1583,7 +1384,7 @@ fn compile_spec(
                 );
                 continue;
             };
-            if !NumberFinite::check(x) || !NumberFinite::check(y) {
+            if !x.is_finite() || !y.is_finite() {
                 push_err(
                     diags,
                     "prop_position",
@@ -1710,8 +1511,7 @@ fn compile_spec(
         })
         .collect();
     for seg in &wall_segments {
-        if !(seg.w > 0.0 && seg.h > 0.0) || ![seg.x, seg.y].iter().all(|v| NumberFinite::check(*v))
-        {
+        if !(seg.w > 0.0 && seg.h > 0.0) || ![seg.x, seg.y].iter().all(|v| v.is_finite()) {
             push_err(
                 diags,
                 "wall_segment",
@@ -1727,7 +1527,7 @@ fn compile_spec(
     for f in &spec.floor_zones {
         if ![f.rect.x, f.rect.y, f.rect.w, f.rect.h]
             .iter()
-            .all(|v| NumberFinite::check(*v))
+            .all(|v| v.is_finite())
             || f.rect.w <= 0.0
             || f.rect.h <= 0.0
             || f.rect.x < 0.0
@@ -1792,8 +1592,8 @@ fn compile_spec(
         w.extend(solids_rects.iter().cloned());
         w
     };
-    let (nx, ny, cells) = nav_grid(&walls, size.w, size.h);
-    let (total_free, reached) = nav_component_stats(nx, ny, &cells);
+    let (nx, ny, cells) = nav_grid_for(&walls, size.w, size.h);
+    let (total_free, reached) = one_connected_component(nx, ny, &cells);
     if total_free == 0 {
         push_err(
             diags,
@@ -1821,7 +1621,7 @@ fn compile_spec(
         for dr in &rt.doors {
             let mut d = door_geometry(rt, spec.wall_thickness, dr, &door_ids);
             door_ids.insert(d.id.clone());
-            let crossing = door_crossing_cells(&d, nx, ny, &cells);
+            let crossing = door_crossing_cells_for_gap(&d.side, d.gap, nx, ny, &cells);
             let want = if rt.kind == "coffee" || d.connecting {
                 2
             } else {
@@ -1881,7 +1681,7 @@ fn compile_spec(
     }
     let mut starts: Vec<Value> = Vec::new();
     if let Some(sp) = &spec.spawn {
-        if !NumberFinite::check(sp.x) || !NumberFinite::check(sp.y) {
+        if !sp.x.is_finite() || !sp.y.is_finite() {
             push_err(
                 diags,
                 "spawn_invalid",
@@ -1907,7 +1707,7 @@ fn compile_spec(
         start_defs.push(s);
     }
     for s in &start_defs {
-        if !NumberFinite::check(s.x) || !NumberFinite::check(s.y) {
+        if !s.x.is_finite() || !s.y.is_finite() {
             push_err(
                 diags,
                 "start_invalid",
@@ -1917,7 +1717,7 @@ fn compile_spec(
             );
             continue;
         }
-        if circle_blocked(&walls, s.x, s.y, COLLIDER_R) {
+        if circle_blocked(&walls, s.x, s.y, rules::COLLIDER_RADIUS) {
             push_err(
                 diags,
                 "spawn_blocked",
@@ -1926,8 +1726,8 @@ fn compile_spec(
                 None,
             );
         }
-        let gx = (s.x / CS).floor() as isize;
-        let gy = (s.y / CS).floor() as isize;
+        let gx = (s.x / rules::CS).floor() as isize;
+        let gy = (s.y / rules::CS).floor() as isize;
         if gx < 0
             || gy < 0
             || gx >= nx as isize
@@ -1959,21 +1759,22 @@ fn compile_spec(
 
     // seat invariants: finite, concave seat stand clear + reachable from spawn
     let spawn_point = spec.spawn.as_ref().map(|s| (s.x, s.y));
-    let mut reached_cells: Option<HashSet<usize>> = None;
+    let mut reached_cells: Option<Vec<bool>> = None;
     if let Some((sx, sy)) = spawn_point {
-        let sgx = (sx / CS).floor() as isize;
-        let sgy = (sy / CS).floor() as isize;
+        let sgx = (sx / rules::CS).floor() as isize;
+        let sgy = (sy / rules::CS).floor() as isize;
         if sgx >= 0
             && sgy >= 0
             && (sgx as usize) < nx
             && (sgy as usize) < ny
             && cells[sgy as usize * nx + sgx as usize] == 0
         {
-            reached_cells = Some(flood_fill(nx, ny, &cells, sgy as usize * nx + sgx as usize));
+            reached_cells =
+                Some(nav_flood_fill(nx, ny, &cells, sgy as usize * nx + sgx as usize).1);
         }
     }
     for seat in &seats {
-        if !NumberFinite::check(seat.stand_x) || !NumberFinite::check(seat.stand_y) {
+        if !seat.stand_x.is_finite() || !seat.stand_y.is_finite() {
             push_err(
                 diags,
                 "seat_anchor",
@@ -1983,7 +1784,7 @@ fn compile_spec(
             );
             continue;
         }
-        if circle_blocked(&walls, seat.stand_x, seat.stand_y, COLLIDER_R) {
+        if circle_blocked(&walls, seat.stand_x, seat.stand_y, rules::COLLIDER_RADIUS) {
             push_err(
                 diags,
                 "seat_blocked",
@@ -1995,8 +1796,8 @@ fn compile_spec(
                 None,
             );
         }
-        let gx = (seat.stand_x / CS).floor() as isize;
-        let gy = (seat.stand_y / CS).floor() as isize;
+        let gx = (seat.stand_x / rules::CS).floor() as isize;
+        let gy = (seat.stand_y / rules::CS).floor() as isize;
         if gx < 0 || gy < 0 || gx >= nx as isize || gy >= ny as isize {
             push_err(
                 diags,
@@ -2011,7 +1812,7 @@ fn compile_spec(
             ny,
             gx as usize,
             gy as usize,
-            reached_cells.as_ref(),
+            reached_cells.as_deref(),
         ) {
             push_err(
                 diags,

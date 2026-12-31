@@ -137,7 +137,7 @@ export function rebuildPodDecorGeometry(params: {
     nearStand: (x, y, scale = 1) => {
       const k = scale <= 0 ? 1 : scale;
       let best = baseSeats.nearStand(x, y, k);
-      let bestD = best ? Math.hypot(x - best.sx, y - best.sy) : Infinity;
+      let bestD = best ? Math.hypot(x - best.standX, y - best.standY) : Infinity;
       for (const seat of extraSeats) {
         const d = Math.hypot(x - seat.standX, y - seat.standY);
         if (d <= seat.sitR * k && d < bestD) {

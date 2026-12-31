@@ -35,6 +35,11 @@ there into proximity Floor groups for voice and Nearby chat.
 exclusively. Pods can be locked; owners admit/revoke RAM-only guests, and visitors may knock
 within a short radius of a locked door.
 
+**Home pod decoration** — Live customization of a claimed Home pod's carpet, area rug, wall
+art, desk items, and furniture. Only the current pod owner may edit or reset their pod's
+decor; changes save live and persist separately from the shared Map, while keeping doorways
+clear and every seat reachable.
+
 **Focus booth** — A small enclosed non-claimable room (capacity 2) used for focused calls;
 its id never matches `pod*`.
 

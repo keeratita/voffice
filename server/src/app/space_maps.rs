@@ -1,5 +1,5 @@
 //! Live map reload methods: revision tracking, map snapshot, and
-//! relocation/pruning + MapUpdate.
+//! overlay-aware relocation/pruning + MapUpdate.
 
 use super::*;
 
@@ -8,8 +8,7 @@ impl SpaceHandle {
     /// (main calls this after loading the SQLite map row).
     pub fn set_map_revision(&self, map_id: &str, map_rev: u32) {
         let mut g = self.inner.lock().unwrap();
-        g.map_id = map_id.to_string();
-        g.map_rev = map_rev;
+        g.world.set_revision(map_id, map_rev);
     }
 
     /// Current authoritative map doc snapshot.
@@ -17,10 +16,19 @@ impl SpaceHandle {
         self.snapshot.read().unwrap().map.clone()
     }
 
+    /// O(1) lock-free desk catalog check against the active map fixtures.
+    /// Returns `true` when booted without fixture metadata (e.g. bare map tests).
+    pub fn is_known_desk(&self, target_id: &str) -> bool {
+        match self.snapshot.read().unwrap().known_desks.as_ref() {
+            Some(desks) => desks.contains(target_id),
+            None => true,
+        }
+    }
+
     /// Live Map Editor publish: atomically swap the authoritative
-    /// map, relocate trapped avatars, clear invalid seats, prune dead RAM
-    /// caches, auto-release removed pod claims (audited) and broadcast
-    /// `map-update` + refreshed presence/scopes without dropping connections.
+    /// map, reconcile Home pod overlays, relocate trapped avatars, clear
+    /// invalid seats, prune dead RAM caches, auto-release removed pod claims
+    /// (audited), and broadcast `map-update` + refreshed presence/scopes.
     pub fn reload_map(&self, new_map: Arc<MapDoc>, map_id: &str, map_rev: u32) {
         self.reload_map_with_fixtures(new_map, None, map_id, map_rev);
     }
@@ -35,23 +43,28 @@ impl SpaceHandle {
         let now = now_ms(&self.base);
         let mut g = self.inner.lock().unwrap();
         g.now = now;
-        let collision = new_map.derive_collision();
-        let wall_grid =
-            crate::map::SpatialGrid::from_walls(new_map.size.w, new_map.size.h, &collision);
-        if let Some(fixtures) = fixtures_json {
-            g.pod_base_info = pod_decor::parse_pod_base_info(&new_map, fixtures);
-        } else if let Some(fixtures) = pod_decor::load_initial_fixtures_json(&g.db) {
-            g.pod_base_info = pod_decor::parse_pod_base_info(&new_map, &fixtures);
+        let db_fixtures = if fixtures_json.is_none() {
+            g.db.load_active_map()
+                .ok()
+                .flatten()
+                .map(|r| r.fixtures_json)
+        } else {
+            None
+        };
+        let reload = g.world.reload(
+            new_map,
+            fixtures_json.or(db_fixtures.as_deref()),
+            map_id,
+            map_rev,
+        );
+        g.pending_pod_decor.extend(reload.pending_writes);
+        for payload in &reload.changed_broadcasts {
+            g.unseat_invalid_pod_occupants(&payload.region);
+            g.broadcast_pod_decor(payload);
         }
-        g.map = new_map;
-        g.walls = collision;
-        g.wall_grid = wall_grid;
-        g.map_id = map_id.to_string();
-        g.map_rev = map_rev;
-        g.reconcile_pod_decor_for_map();
-        let map = g.map.clone();
 
-        // Relocate trapped participants / validate seats before mutating rows.
+        // Relocate trapped participants / validate seats against the active
+        // world (base map + reconciled Home pod overlays) before mutating rows.
         let ids: Vec<String> = g.participants.keys().cloned().collect();
         let mut updates: Vec<(String, f64, f64, bool)> = Vec::with_capacity(ids.len());
         for id in &ids {
@@ -62,17 +75,17 @@ impl SpaceHandle {
             let old_y = p.y;
             let username = p.username.clone();
             let seat_id = p.seat.clone();
-            let candidate =
-                if map.in_bounds(old_x, old_y) && !map.blocked(&g.walls, old_x, old_y, COLLIDER) {
-                    (old_x, old_y)
-                } else {
-                    map.join_position(old_x, old_y)
-                };
+            let candidate = if g.world.in_bounds(old_x, old_y) && !g.world.blocked(old_x, old_y) {
+                (old_x, old_y)
+            } else {
+                g.world.join_position(old_x, old_y)
+            };
             let (nx, ny) = g.admit_position(candidate.0, candidate.1, &username);
             let seat_valid = if seat_id.is_empty() {
                 true
             } else {
-                map.seat(&seat_id)
+                g.world
+                    .seat(&seat_id)
                     .map(|s| {
                         (nx - s.sx).hypot(ny - s.sy) <= SEAT_PROXIMITY_R
                             || (nx - s.stand_x).hypot(ny - s.stand_y) <= SEAT_PROXIMITY_R
@@ -97,14 +110,19 @@ impl SpaceHandle {
             g.moved_ids.insert(id);
         }
 
-        // Prune RAM caches invalid under the new geometry/regions.
-        let walls = g.walls.clone();
-        g.last_positions
-            .retain(|_, (x, y)| map.in_bounds(*x, *y) && !map.blocked(&walls, *x, *y, COLLIDER));
+        // Prune RAM caches invalid under the new effective geometry/regions.
+        {
+            let SpaceInner {
+                world,
+                last_positions,
+                ..
+            } = &mut *g;
+            last_positions.retain(|_, (x, y)| world.in_bounds(*x, *y) && !world.blocked(*x, *y));
+        }
         let live_regions: HashSet<String> = g
             .participants
             .values()
-            .filter_map(|p| map.region_of(p.x, p.y).map(|r| r.id.clone()))
+            .filter_map(|p| g.world.region_of(p.x, p.y).map(|r| r.id.clone()))
             .collect();
         let stale_sessions: Vec<String> = g
             .region_sessions
@@ -115,15 +133,14 @@ impl SpaceHandle {
         for room in stale_sessions {
             g.clear_region_session(&room);
         }
+        let allowed_regions: HashSet<String> =
+            g.world.regions().iter().map(|r| r.id.clone()).collect();
         g.stage_speakers
-            .retain(|region, _| map.region(region).is_some());
+            .retain(|region, _| allowed_regions.contains(region));
         g.stage_queue
-            .retain(|region, _| map.region(region).is_some());
+            .retain(|region, _| allowed_regions.contains(region));
         g.stage_yielded
-            .retain(|region, _| map.region(region).is_some());
-        let live_requests: HashSet<String> = g.share_requests.keys().cloned().collect();
-        // Scope-region grants/requests tied to removed Regions are dropped.
-        let allowed_regions: HashSet<String> = map.regions.iter().map(|r| r.id.clone()).collect();
+            .retain(|region, _| allowed_regions.contains(region));
         g.share_requests.retain(|_, req| {
             req.scope_region
                 .as_ref()
@@ -137,11 +154,10 @@ impl SpaceHandle {
                 .map(|r| allowed_regions.contains(r))
                 .unwrap_or(true)
         });
-        let _ = live_requests;
         let removed_claims: Vec<(String, String)> = g
             .claims
             .iter()
-            .filter(|(rid, _)| map.kind_of(rid) != Some("pod"))
+            .filter(|(rid, _)| g.world.kind_of(rid) != Some("pod"))
             .map(|(rid, row)| (rid.clone(), row.username.clone()))
             .collect();
         for (rid, username) in removed_claims {
@@ -155,8 +171,9 @@ impl SpaceHandle {
                 rid,
             ));
         }
-        let pod_ids: HashSet<String> = map
-            .regions
+        let pod_ids: HashSet<String> = g
+            .world
+            .regions()
             .iter()
             .filter(|r| r.kind == "pod")
             .map(|r| r.id.clone())
@@ -169,7 +186,8 @@ impl SpaceHandle {
             .participants
             .values()
             .filter_map(|p| {
-                map.region_of(p.x, p.y)
+                g.world
+                    .region_of(p.x, p.y)
                     .map(|r| (r.id.clone(), p.id.clone(), p.uid))
             })
             .collect();
@@ -194,10 +212,6 @@ impl SpaceHandle {
         g.push_scope_diffs(now);
         g.push_resyncs();
         g.push_presence_deltas();
-        self.publish_snapshot(&mut g);
-        self.persist_if_dirty(&mut g, false);
-        let to_notify = g.take_pending_notifies();
-        drop(g);
-        notify_outboxes(to_notify);
+        self.commit(g, true, false);
     }
 }

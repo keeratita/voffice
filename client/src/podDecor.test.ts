@@ -96,7 +96,7 @@ describe("podDecor contract & geometry parity", () => {
     expect(validatePodDecor(clock, pod8, base).ok).toBe(true);
   });
 
-  it("validates Phase 2 furniture, doorway keep-out, occupant overlap, and dynamic seats", () => {
+  it("validates furniture, doorway keep-out, occupant overlap, and cushion-aligned dynamic seats", () => {
     const pod1 = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
     const base = extractPodBaseProps(pod1, FIXTURES);
     const doc = {
@@ -112,7 +112,15 @@ describe("podDecor contract & geometry parity", () => {
     expect(buildPodDecorSolids(pod1, doc)).toHaveLength(1);
     const seats = buildPodDecorSeats("pod1", pod1, doc);
     expect(seats).toHaveLength(1);
-    expect(seats[0]!.id).toBe("pd_pod1_arm1-seat");
+    const seat = seats[0]!;
+    expect(seat.id).toBe("pd_pod1_arm1-seat");
+    // Cushion-surface anchor lifts sitY by -surface.z (13px) and derives sitZ = max(0, 13 - 12) = 1.
+    expect(seat.sitY).toBeCloseTo(seat.sy - 13, 6);
+    expect(seat.sitX).toBeCloseTo(seat.sx + 3.5, 6);
+    expect(seat.sitZ).toBe(1);
+    expect(seat.surfaceZ).toBe(13);
+    expect(seat.hasBackrest).toBe(true);
+    expect(seat.standX).toBeCloseTo(seat.sx + 32, 6);
 
     // Solid blocking east doorway rejected.
     const blockedDoor = {

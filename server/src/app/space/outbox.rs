@@ -584,6 +584,7 @@ impl SessionOutbox {
 #[derive(Debug, Clone)]
 pub(super) struct SpaceSnapshot {
     pub(super) map: Arc<MapDoc>,
+    pub(super) known_desks: Option<Arc<HashSet<String>>>,
     pub(super) occupancy: HashMap<String, usize>,
     pub(super) banned: HashSet<String>,
     pub(super) online_usernames: HashSet<String>,

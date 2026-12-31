@@ -7,6 +7,7 @@
 // idle and turning around to shake his butt when clicked.
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
+import { OFFICE_ERRORS } from "./officeMessages";
 import type { LayoutFixtures } from "../map/stack/layoutFixtures";
 import {
   CORGI_ANIM_FRAME,
@@ -116,7 +117,7 @@ export class OfficeCorgiLayer {
     canvas.width = CORGI_ANIM_FRAME.w;
     canvas.height = CORGI_ANIM_FRAME.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Corgi overlay requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.corgiCanvasContext);
     const imageData = ctx.createImageData(CORGI_ANIM_FRAME.w, CORGI_ANIM_FRAME.h);
     const image = this.host.createSprite({
       canvas,

@@ -12,6 +12,7 @@ import type {
   MutableCharacterRenderSpec,
 } from "../map/stack/characterCompositor";
 import type { ClientState } from "../state";
+import { OFFICE_PROP_NAMES } from "./officeMessages";
 
 export const ZOOM_SNAP_MS = 360;
 export const TAG_GAP = 8;
@@ -106,47 +107,7 @@ export const ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" s
 export const ICON_MIC_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M3 3 21 21"/></svg>';
 export const ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="4" y="6" width="16" height="11" rx="1"/><path d="M12 2.5 9.2 5.7h5.6z"/></svg>';
 
-export const PROP_NAMES: Record<string, string> = {
-  desk: "a desk",
-  chair: "a chair",
-  plant_small: "a small plant",
-  plant_large: "a large plant",
-  floor_lamp: "a floor lamp",
-  cabinet: "a cabinet",
-  bookshelf: "a bookshelf",
-  monitor: "a monitor",
-  keyboard: "a keyboard",
-  mug: "a mug",
-  paper: "a sheet of paper",
-  long_table: "a long table",
-  meeting_table: "a meeting table",
-  sofa: "a sofa",
-  armchair: "an armchair",
-  coffee_table: "a coffee table",
-  counter_bar: "the coffee bar",
-  bar_return: "the bar return",
-  bar_stool: "a bar stool",
-  communal_table: "a communal table",
-  communal_bench: "a communal bench",
-  bistro_table: "a bistro table",
-  side_table: "a side table",
-  high_table: "a high table",
-  garden_bench: "a garden bench",
-  fountain: "a fountain",
-  reception_desk: "the reception desk",
-  sleeping_cat: "a sleeping cat",
-  ficus_tree: "a ficus tree",
-  topiary_tree: "a topiary tree",
-  coffee_cart: "the coffee cart",
-  menu_easel: "a menu easel",
-  pastry_case: "a pastry case",
-  coffee_machine: "the espresso machine",
-  cash_register: "a cash register",
-  low_coffee_station: "a coffee station",
-  retro_fridge: "a retro fridge",
-  vending_machine: "a vending machine",
-  bench_tree: "a tree",
-};
+export const PROP_NAMES: Record<string, string> = OFFICE_PROP_NAMES;
 
 export function hexFromToken(token: Parameters<typeof packToken>[0]): number {
   const packed = packToken(token);

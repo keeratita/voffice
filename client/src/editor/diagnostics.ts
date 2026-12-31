@@ -3,6 +3,7 @@
 
 import type { LayoutSpecV3, RoomSpecV3 } from "../map/compiler/types";
 import type { LayoutFixtures } from "../map/stack/layoutFixtures";
+import { EDITOR_ERRORS } from "./editor-messages";
 
 export type DiagSeverity = "error" | "warning";
 
@@ -28,7 +29,7 @@ export function normalizeDiagnostics(items: readonly RawDiagnostic[] | undefined
   return items.map((d) => ({
     severity: d.severity === "warning" ? "warning" : "error",
     code: d.code ?? "diagnostic",
-    message: d.message ?? d.code ?? "Map issue",
+    message: d.message ?? d.code ?? EDITOR_ERRORS.defaultDiagnostic,
     ...(d.entityId ? { entityId: d.entityId } : {}),
     ...(d.focusRect ? { focusRect: d.focusRect } : {}),
   }));

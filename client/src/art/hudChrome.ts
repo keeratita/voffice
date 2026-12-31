@@ -11,6 +11,7 @@ import dividerUrl from "../assets/baked/hud/divider.png";
 import ornamentUrl from "../assets/baked/hud/ornament_corner.png";
 import iconsUrl from "../assets/baked/hud/icons_sheet.png";
 import skeletonUrl from "../assets/baked/hud/skeleton_frame_9slice.png";
+import { MAP_ASSET_ERRORS } from "../map/mapMessages";
 
 export type HudChromeStatus = "pending" | "ready" | "fallback";
 
@@ -46,12 +47,12 @@ export function hudIconHtml(icon: HudIconId, fallbackSvg: string): string {
 function preloadImage(url: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (typeof Image === "undefined") {
-      reject(new Error("Image unavailable"));
+      reject(new Error(MAP_ASSET_ERRORS.imageUnavailable));
       return;
     }
     const img = new Image();
     img.onload = () => resolve();
-    img.onerror = () => reject(new Error(`HUD chrome asset failed: ${url}`));
+    img.onerror = () => reject(new Error(MAP_ASSET_ERRORS.hudChromeFailed(url)));
     img.src = url;
   });
 }

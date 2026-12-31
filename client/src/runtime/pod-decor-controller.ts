@@ -39,6 +39,7 @@ import {
   type PodDecorBounds,
   validatePodDecor,
 } from "../podDecor";
+import { POD_DECOR_ERRORS, POD_DECOR_LABELS, POD_DECOR_STATUS } from "../podDecorMessages";
 import type { ClientState } from "../state";
 import type { PodDecorDoc } from "../wire";
 import {
@@ -247,7 +248,7 @@ export class PodDecorController {
 
   open(region: string): void {
     if (this.host.state.home !== region) {
-      this.host.toast("Claim this pod before decorating it", PALETTE.brass);
+      this.host.toast(POD_DECOR_ERRORS.claimPodFirst, PALETTE.brass);
       return;
     }
     const room = this.host.rooms().find((r) => r.id === region && r.kind === "pod");
@@ -279,7 +280,7 @@ export class PodDecorController {
     podDecorBridge.previewValid.set(true);
     podDecorBridge.previewReason.set("");
     podDecorBridge.invalidFeedback.set(null);
-    podDecorBridge.statusMessage.set("Select an object to place or click an item to edit");
+    podDecorBridge.statusMessage.set(POD_DECOR_STATUS.selectOrEdit);
     podDecorBridge.open.set(true);
     this.host.focusPodCamera(room, defaultViewportInsets());
     this.refreshGhost();
@@ -316,7 +317,7 @@ export class PodDecorController {
   }
 
   private reportInvalid(reason: string): void {
-    const clean = reason || "Can't place there";
+    const clean = reason || POD_DECOR_ERRORS.cantPlaceThere;
     this.invalidSeq++;
     podDecorBridge.statusMessage.set(clean);
     podDecorBridge.invalidFeedback.set({ reason: clean, seq: this.invalidSeq });
@@ -658,7 +659,7 @@ export class PodDecorController {
       this.setSelection(candidate.selection);
       return;
     }
-    if (!candidate) this.reportInvalid("Can't place there");
+    if (!candidate) this.reportInvalid(POD_DECOR_ERRORS.cantPlaceThere);
     this.activeTool = null;
     podDecorBridge.activeTool.set(null);
     this.refreshGhost();
@@ -845,14 +846,14 @@ export class PodDecorController {
     podDecorBridge.baseDeskId.set(base.desk?.id ?? null);
     podDecorBridge.hasNorthDoor.set(bounds.northDoorGaps.length > 0);
     podDecorBridge.baseProps.set({
-      desk: base.desk ? this.baseItemMeta(base.desk, "Pod desk") : null,
-      chair: base.chair ? this.baseItemMeta(base.chair, "Pod chair") : null,
-      plant: base.plant ? this.baseItemMeta(base.plant, "Pod plant") : null,
+      desk: base.desk ? this.baseItemMeta(base.desk, POD_DECOR_LABELS.surfaces.podDesk) : null,
+      chair: base.chair ? this.baseItemMeta(base.chair, POD_DECOR_LABELS.surfaces.podChair) : null,
+      plant: base.plant ? this.baseItemMeta(base.plant, POD_DECOR_LABELS.surfaces.podPlant) : null,
       wallArt: base.wallArt ? this.baseItemMeta(base.wallArt) : null,
       tabletop: base.tabletop.map((tp) => this.baseItemMeta(tp)),
     });
     const supports: Array<{ id: string; label: string }> = [];
-    if (base.desk) supports.push({ id: base.desk.id, label: "Pod desk" });
+    if (base.desk) supports.push({ id: base.desk.id, label: POD_DECOR_LABELS.surfaces.podDesk });
     for (const g of this.draftDoc?.ground ?? []) {
       const meta = POD_DECOR_CATALOG.objects[g.object];
       if (meta?.supportsTabletop) supports.push({ id: g.id, label: meta.label });
@@ -910,7 +911,7 @@ export class PodDecorController {
       this.participantsInPod(room)
     );
     if (!verdict.ok) {
-      this.reportInvalid(verdict.reason || "Can't place there");
+      this.reportInvalid(verdict.reason || POD_DECOR_ERRORS.cantPlaceThere);
       return false;
     }
     if (pushUndo) {
@@ -985,7 +986,7 @@ export class PodDecorController {
     const room = this.currentRoom();
     if (room) this.syncBridgeMeta(room);
     podDecorBridge.saving.set(false);
-    podDecorBridge.statusMessage.set("Saved live");
+    podDecorBridge.statusMessage.set(POD_DECOR_STATUS.savedLive);
     this.refreshGhost();
   }
 
@@ -1032,8 +1033,8 @@ export class PodDecorController {
     if (this.commitDoc(next)) {
       this.setTool(null);
       this.setSelection(null);
-      podDecorBridge.statusMessage.set("Reset to defaults — Undo available");
-      podDecorBridge.announce("Room reset to defaults. Undo is available.");
+      podDecorBridge.statusMessage.set(POD_DECOR_STATUS.resetToDefaults);
+      podDecorBridge.announce(POD_DECOR_STATUS.resetAnnouncement);
     }
   }
 
@@ -1200,7 +1201,7 @@ export class PodDecorController {
       }
     } else {
       // Invalid drop: snap back to origin, keep item selected, and explain why.
-      this.reportInvalid(finalEval.verdict.reason || "Can't place there");
+      this.reportInvalid(finalEval.verdict.reason || POD_DECOR_ERRORS.cantPlaceThere);
     }
     this.refreshGhost();
     return true;
@@ -1238,7 +1239,7 @@ export class PodDecorController {
           this.setSelection(candidate.selection);
           if (podDecorBridge.stickyPlace()) {
             podDecorBridge.stickyPlace.set(false);
-            podDecorBridge.statusMessage.set("Placed — capacity limit reached");
+            podDecorBridge.statusMessage.set(POD_DECOR_STATUS.placedLimitReached);
           }
         }
       }

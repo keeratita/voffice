@@ -9,6 +9,7 @@ import type { Connection } from "../connection";
 import type { Region } from "../map";
 import { nearestLockedPod } from "../pods";
 import type { ClientState } from "../state";
+import { POD_MESSAGES } from "./officeMessages";
 
 export interface PodControllerHost {
   state: ClientState;
@@ -51,7 +52,7 @@ export class PodController {
         if (statusBridge.knockPending() === region) statusBridge.setKnockPending(null);
       }, 30_000);
     }
-    this.host.toast(`Knocked on ${podName} — waiting for the owner`, this.host.state.meHue);
+    this.host.toast(POD_MESSAGES.knockedWaiting(podName), this.host.state.meHue);
   }
 
   private guestIdentity(region: string, username: string): { name: string; hue: string } {
@@ -78,10 +79,10 @@ export class PodController {
     this.host.conn.sendPodGuest(region, username, admit);
     this.host.toast(
       admit
-        ? `Admitted ${name} to ${podName}`
+        ? POD_MESSAGES.admittedGuest(name, podName)
         : removingGuest
-          ? `Removed ${name} from ${podName}`
-          : `Declined ${name} for ${podName}`,
+          ? POD_MESSAGES.removedGuest(name, podName)
+          : POD_MESSAGES.declinedGuest(name, podName),
       admit ? this.host.state.meHue : PALETTE.brass
     );
   }
@@ -110,8 +111,8 @@ export class PodController {
     const podName = this.podLabel(result.region);
     this.host.toast(
       result.accepted
-        ? `${result.by} let you into ${podName} — head in`
-        : `${result.by} declined your knock on ${podName}`,
+        ? POD_MESSAGES.knockAccepted(result.by, podName)
+        : POD_MESSAGES.knockDeclined(result.by, podName),
       result.accepted ? this.host.state.meHue : PALETTE.brass
     );
   }

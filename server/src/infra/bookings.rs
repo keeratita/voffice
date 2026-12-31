@@ -277,11 +277,8 @@ pub async fn booking_ics(State(state): State<AppState>, Path(file): Path<String>
         .get(&row.username)
         .map(|a| a.display_name)
         .unwrap_or_else(|| row.username.clone());
-    let summary = format!("Desk booking · {}", row.target_id);
-    let description = format!(
-        "{} has reserved desk {} in vOffice",
-        owner_name, row.target_id
-    );
+    let summary = crate::messages::bookings::ics_summary(&row.target_id);
+    let description = crate::messages::bookings::ics_description(&owner_name, &row.target_id);
     let ics = format!(
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//vOffice//Desk Booking//EN\r\nCALSCALE:GREGORIAN\r\n\
          BEGIN:VEVENT\r\nUID:{uid}@voffice\r\nDTSTAMP:{stamp}\r\nDTSTART:{start}\r\nDTEND:{end}\r\n\

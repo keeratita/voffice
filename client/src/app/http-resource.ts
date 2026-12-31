@@ -4,10 +4,10 @@ import {
   type HttpResourceRequest,
 } from "@angular/common/http";
 import { effect, type WritableSignal } from "@angular/core";
+import { SHELL_ERRORS } from "./shell-messages";
 
 /** Shared copy for transport failures so every Surface reports offline alike. */
-export const NETWORK_ERROR_COPY =
-  "Couldn't reach the office — check your connection and try again.";
+export const NETWORK_ERROR_COPY = SHELL_ERRORS.network;
 
 export {
   DEFAULT_REQUEST_TIMEOUT_MS,

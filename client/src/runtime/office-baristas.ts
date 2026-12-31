@@ -8,6 +8,7 @@
 // Characters walking south of the bar draw cleanly in front of them.
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
+import { OFFICE_ERRORS } from "./officeMessages";
 import { CHARACTER_META } from "../map/character/catalog";
 import {
   BARISTA_FRAME,
@@ -140,7 +141,7 @@ export class OfficeBaristaLayer {
     canvas.width = BARISTA_FRAME.w;
     canvas.height = BARISTA_FRAME.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Barista overlay requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.baristaCanvasContext);
     const imageData = ctx.createImageData(BARISTA_FRAME.w, BARISTA_FRAME.h);
     const image = this.host.createSprite({
       canvas,

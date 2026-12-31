@@ -163,6 +163,7 @@ import {
   type OfficeWorldAssets,
   type WireFacing,
 } from "./office-scene-types";
+import { OFFICE_ERRORS, OFFICE_LABELS, OFFICE_STATUS } from "./officeMessages";
 export type {
   OfficeHooks,
   OfficePick,
@@ -353,7 +354,7 @@ export class OfficeScene {
     canvas.height = h;
     parentEl.appendChild(canvas);
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("OfficeScene requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.sceneCanvasContext);
     ctx.imageSmoothingEnabled = false;
     this.canvas = canvas;
     this.ctx = ctx;
@@ -387,7 +388,7 @@ export class OfficeScene {
   /** Parse the shared map doc + stack fixtures/baked assets before create. */
   async initWorld(fileText: string, assets?: OfficeWorldAssets): Promise<void> {
     this.doc = JSON.parse(fileText) as MapDoc;
-    if (!assets) throw new Error("OfficeScene.initWorld requires StackWorldAssets");
+    if (!assets) throw new Error(OFFICE_ERRORS.sceneInitAssets);
     this.fixtures = assets.fixtures;
     this.images = { ...assets.worldImages };
     this.compositor = new CharacterCompositor(assets.characterAtlas);
@@ -1141,7 +1142,7 @@ export class OfficeScene {
     canvas.width = CHAR_W;
     canvas.height = CHAR_H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Character texture requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.characterCanvasContext);
     const imageData = ctx.createImageData(CHAR_W, CHAR_H);
     return { canvas, ctx, imageData };
   }
@@ -1165,8 +1166,8 @@ export class OfficeScene {
     tag.innerHTML =
       `<span class="dot"></span><span class="nm"></span>` +
       `<span class="badges">` +
-      `<span class="badge mic off" role="img" aria-label="microphone off" title="microphone">${ICON_MIC_OFF}</span>` +
-      `<span class="badge share off" role="img" aria-label="not sharing screen" title="sharing screen">${ICON_SHARE}</span>` +
+      `<span class="badge mic off" role="img" aria-label="${OFFICE_LABELS.micOff}" title="${OFFICE_LABELS.microphone}">${ICON_MIC_OFF}</span>` +
+      `<span class="badge share off" role="img" aria-label="${OFFICE_LABELS.notSharingScreen}" title="${OFFICE_LABELS.sharingScreen}">${ICON_SHARE}</span>` +
       `</span>`;
     (tag.querySelector(".nm") as HTMLSpanElement).textContent = name;
     const hueHex = hslToHex(hue);
@@ -1179,13 +1180,13 @@ export class OfficeScene {
     const isLocal = id === this.hud.state.meId;
     if (isLocal) {
       tag.tabIndex = -1;
-      tag.setAttribute("aria-label", `${name} (you)`);
+      tag.setAttribute("aria-label", OFFICE_LABELS.avatarSelfAria(name));
     } else {
       // Neighbours are keyboard-focusable proxy buttons even when the
       // canvas itself is not; Enter/Space opens the same avatar menu.
       tag.tabIndex = 0;
       tag.setAttribute("role", "button");
-      tag.setAttribute("aria-label", `${name} — open avatar menu`);
+      tag.setAttribute("aria-label", OFFICE_LABELS.avatarPeerAria(name));
       tag.addEventListener("keydown", (e: KeyboardEvent) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -1590,10 +1591,10 @@ export class OfficeScene {
     }
 
     if (res.satDown) {
-      this.hud.characterCue?.(`Sitting on ${res.satDown.label}`);
+      this.hud.characterCue?.(OFFICE_STATUS.sittingOn(res.satDown.label));
     }
     if (res.stoodUp) {
-      this.hud.characterCue?.("Standing up");
+      this.hud.characterCue?.(OFFICE_STATUS.standingUp);
     }
     // Glide finished no extra cue; the sit cue already announced entry.
     this.notifyLocalSeat();
@@ -1647,14 +1648,16 @@ export class OfficeScene {
     const wasSeated = this.controller.isSeated;
     if (seat) {
       this.controller.clickSeat(seat);
-      if (wasSeated && !this.controller.isSeated) this.hud.characterCue?.("Standing up");
-      else if (this.controller.getTarget()) this.hud.characterCue?.(`Heading to ${seat.label}`);
-      else if (this.controller.isSeated) this.hud.characterCue?.(`Sitting on ${seat.label}`);
+      if (wasSeated && !this.controller.isSeated) this.hud.characterCue?.(OFFICE_STATUS.standingUp);
+      else if (this.controller.getTarget())
+        this.hud.characterCue?.(OFFICE_STATUS.headingTo(seat.label));
+      else if (this.controller.isSeated)
+        this.hud.characterCue?.(OFFICE_STATUS.sittingOn(seat.label));
     } else {
       const ok = this.controller.clickFloor(wx, wy);
       if (wasSeated) {
-        if (ok) this.hud.characterCue?.("Standing up");
-        else this.hud.characterCue?.("Standing up");
+        if (ok) this.hud.characterCue?.(OFFICE_STATUS.standingUp);
+        else this.hud.characterCue?.(OFFICE_STATUS.standingUp);
       }
     }
     this.syncLocalStateFromController();
@@ -1710,7 +1713,9 @@ export class OfficeScene {
           best = {
             kind: "character",
             id: characterPickId(view.isLocal, view.id),
-            name: view.isLocal ? "Character (you)" : `Character (${view.name})`,
+            name: view.isLocal
+              ? OFFICE_LABELS.characterSelfName
+              : OFFICE_LABELS.characterPeerName(view.name),
             depth: d,
             participantId: view.id,
             isLocal: view.isLocal,

@@ -29,6 +29,7 @@ import { loadCharacterAtlas } from "../map/character/atlasLoader";
 import { validateRoomRules } from "../map/geometry";
 
 import { MapRepository } from "../map/repository";
+import { MAP_ASSET_ERRORS, MAP_BOOT_FALLBACK, MAP_LOGS } from "../map/mapMessages";
 
 export const OFFICE_MAP_URL = "/maps/office.json";
 export const OFFICE_FIXTURES_URL = "/maps/layout-fixtures.json";
@@ -102,7 +103,7 @@ export function withTimeout<T>(
     const id = timers.setTimeout(() => {
       if (settled) return;
       settled = true;
-      reject(new OfficeLoadError(stage, `${stage} did not load within ${Math.round(ms)} ms`, true));
+      reject(new OfficeLoadError(stage, MAP_ASSET_ERRORS.stageTimeout(stage, ms), true));
     }, ms);
     promise.then(
       (value) => {
@@ -126,7 +127,7 @@ export function withTimeout<T>(
 export function browserCriticalLoaders(): OfficeCriticalLoaders {
   const fetchJson = async <T>(url: string, label: string): Promise<T> => {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`${label} load failed: ${res.status} ${url}`);
+    if (!res.ok) throw new Error(MAP_ASSET_ERRORS.loadFailed(label, res.status, url));
     return (await res.json()) as T;
   };
   // Boot map loading goes through the single MapRepository seam (
@@ -138,10 +139,10 @@ export function browserCriticalLoaders(): OfficeCriticalLoaders {
       try {
         doc = await mapRepository.load();
       } catch (err) {
-        throw new Error(err instanceof Error ? err.message : "map load failed");
+        throw new Error(err instanceof Error ? err.message : MAP_ASSET_ERRORS.mapLoadFailed);
       }
       if (!doc?.size?.w || !doc?.size?.h || !Array.isArray(doc.rooms)) {
-        throw new Error("map document shape invalid");
+        throw new Error(MAP_ASSET_ERRORS.mapDocShapeInvalid);
       }
       const ruleProblems = validateRoomRules(
         doc,
@@ -150,14 +151,17 @@ export function browserCriticalLoaders(): OfficeCriticalLoaders {
           : "voffice-layout-v4"
       );
       if (ruleProblems.length) {
-        throw new Error(`map document violates layout rules: ${ruleProblems.join("; ")}`);
+        throw new Error(MAP_ASSET_ERRORS.mapDocViolatesRules(ruleProblems));
       }
       return doc;
     },
     loadFixtures: async () => {
-      const fixtures = await fetchJson<LayoutFixtures>(OFFICE_FIXTURES_URL, "layout fixtures");
+      const fixtures = await fetchJson<LayoutFixtures>(
+        OFFICE_FIXTURES_URL,
+        MAP_ASSET_ERRORS.layoutFixturesLabel
+      );
       if (!fixtures?.size?.w || !Array.isArray(fixtures.seats) || !Array.isArray(fixtures.props)) {
-        throw new Error("layout fixtures shape invalid");
+        throw new Error(MAP_ASSET_ERRORS.layoutFixturesShapeInvalid);
       }
       return fixtures;
     },
@@ -220,7 +224,7 @@ export async function loadCriticalOfficeAssets(
       } catch (err) {
         // Progress observers are presentation-only and must never fail loading
         // or mask a concurrent OfficeLoadError from another stage.
-        console.error(`critical load progress observer failed after ${stage}`, err);
+        console.error(MAP_LOGS.progressObserverFailed(stage), err);
       }
       return [stage, value, timers.now()] as const;
     })
@@ -238,17 +242,17 @@ export async function loadCriticalOfficeAssets(
     else characterAtlas = value as CharacterAtlas;
   }
   if (!doc || !fixtures || !worldImages || !characterAtlas) {
-    throw new OfficeLoadError("unknown", "critical asset bundle incomplete");
+    throw new OfficeLoadError("unknown", MAP_ASSET_ERRORS.criticalBundleIncomplete);
   }
   if (doc.size.w !== fixtures.size.w || doc.size.h !== fixtures.size.h) {
     throw new OfficeLoadError(
       "fixtures",
-      `layout fixtures ${fixtures.size.w}x${fixtures.size.h} disagree with map ${doc.size.w}x${doc.size.h}`
+      MAP_ASSET_ERRORS.fixturesMapSizeMismatch(fixtures.size.w, fixtures.size.h, doc.size.w, doc.size.h)
     );
   }
   for (const key of BOOT_WORLD_KEYS) {
     if (!worldImages[key]) {
-      throw new OfficeLoadError("world-boot", `boot-critical world image missing: ${key}`);
+      throw new OfficeLoadError("world-boot", MAP_ASSET_ERRORS.bootWorldImageMissing(key));
     }
   }
   timingsMs.total = Math.round(timers.now() - t0);
@@ -295,7 +299,7 @@ export function withLazyTimeout<T>(
     const id = timers.setTimeout(() => {
       if (settled) return;
       settled = true;
-      reject(new Error(`${stage} assets did not load within ${Math.round(ms)} ms`));
+      reject(new Error(MAP_ASSET_ERRORS.lazyStageTimeout(stage, ms)));
     }, ms);
     promise.then(
       (value) => {
@@ -399,9 +403,9 @@ export function resolveBootFallbackElements(doc: Document = document): BootFallb
 export function bootFallbackDetail(reason: string | OfficeLoadError): string {
   return reason instanceof OfficeLoadError
     ? reason.timedOut
-      ? "A required asset took too long to arrive."
-      : "A required asset failed to load."
-    : "The office could not start.";
+      ? MAP_BOOT_FALLBACK.timedOut
+      : MAP_BOOT_FALLBACK.failed
+    : MAP_BOOT_FALLBACK.couldNotStart;
 }
 
 export function showBootFallback(

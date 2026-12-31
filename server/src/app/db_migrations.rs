@@ -9,6 +9,7 @@ use sqlx::AnyPool;
 
 use super::db_sql::{Dialect, SqlSession, SqlVal};
 use super::now_secs;
+use crate::messages::db as msg;
 use crate::persistence::StoreError;
 
 const SQLITE_MIGRATIONS: &[(i64, &str)] = &[
@@ -1129,18 +1130,14 @@ pub(super) async fn migrate(
                 session.execute_raw("BEGIN").await?;
                 if let Err(err) = session.execute_raw("SET LOCAL lock_timeout = '10s'").await {
                     let _ = session.rollback().await;
-                    return Err(StoreError::Load(format!(
-                        "migration lock timeout setup failed: {err}"
-                    )));
+                    return Err(StoreError::Load(msg::migration_lock_timeout_setup(&err)));
                 }
                 if let Err(err) = session
                     .execute_raw("SELECT pg_advisory_xact_lock(51220042)")
                     .await
                 {
                     let _ = session.rollback().await;
-                    return Err(StoreError::Load(format!(
-                        "migration advisory lock failed: {err}"
-                    )));
+                    return Err(StoreError::Load(msg::migration_advisory_lock_failed(&err)));
                 }
             }
             let result = apply_pending(&session, dialect, limit).await;
@@ -1156,14 +1153,12 @@ pub(super) async fn migrate(
             let lock = session
                 .fetch_optional("SELECT GET_LOCK('voffice-schema-migrate', 30)", &[])
                 .await
-                .map_err(|e| StoreError::Load(format!("migration lock: {e}")))?
+                .map_err(|e| StoreError::Load(msg::migration_lock_error(&e)))?
                 .map(|row| row.i64(0))
                 .transpose()?
                 .unwrap_or(0);
             if lock != 1 {
-                return Err(StoreError::Load(
-                    "migration lock busy (another instance is migrating)".into(),
-                ));
+                return Err(StoreError::Load(msg::MIGRATION_LOCK_BUSY.into()));
             }
             let result = apply_pending(&session, dialect, limit).await;
             let released = match session
@@ -1210,7 +1205,7 @@ async fn apply_pending(
                     );
                     continue;
                 }
-                return Err(StoreError::Load(format!("migration {version}: {err}")));
+                return Err(StoreError::Load(msg::migration_failed(version, &err)));
             }
         }
         let now = now_secs();
@@ -1220,7 +1215,7 @@ async fn apply_pending(
                 &[version.into(), SqlVal::Int(now)],
             )
             .await
-            .map_err(|e| StoreError::Load(format!("migration {version} record: {e}")))?;
+            .map_err(|e| StoreError::Load(msg::migration_record_failed(version, &e)))?;
     }
     Ok(())
 }

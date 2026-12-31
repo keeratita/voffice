@@ -9,6 +9,7 @@
 
 import { sharePreset, type ShareQualityId } from "../sharePrefs";
 import type { MediaErrorCode } from "../media";
+import { MEDIA_ERRORS } from "../mediaMessages";
 import { AudioLevelBank } from "./levelMeter";
 import type { SfuLocalMedia } from "./sfuBackend";
 import type { VideoPresenter } from "./videoPresenter";
@@ -319,10 +320,7 @@ export class LocalMediaCapture {
       old?.getTracks().forEach((t) => t.stop());
       return true;
     } catch {
-      this.onError?.(
-        "Microphone unavailable — check your browser permissions",
-        "permission_denied"
-      );
+      this.onError?.(MEDIA_ERRORS.micUnavailable, "permission_denied");
       return false;
     }
   }

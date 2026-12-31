@@ -65,18 +65,25 @@ import type {
   Selection,
   ServerDiagnosticResponse,
 } from "../../editor/shell-types";
+import {
+  EDITOR_ERRORS,
+  EDITOR_HISTORY,
+  EDITOR_LABELS,
+  EDITOR_LOGS,
+  EDITOR_STATUS,
+} from "../../editor/editor-messages";
 
 const TOOLS: Array<{ id: EditorTool; label: string }> = [
-  { id: "select", label: "Select" },
-  { id: "room", label: "Room" },
-  { id: "door", label: "Door" },
-  { id: "prop", label: "Prop" },
-  { id: "region", label: "Region" },
-  { id: "spawn", label: "Spawn" },
-  { id: "start", label: "Start" },
-  { id: "wall", label: "Wall" },
-  { id: "floor", label: "Floor" },
-  { id: "erase", label: "Erase" },
+  { id: "select", label: EDITOR_LABELS.tools.select },
+  { id: "room", label: EDITOR_LABELS.tools.room },
+  { id: "door", label: EDITOR_LABELS.tools.door },
+  { id: "prop", label: EDITOR_LABELS.tools.prop },
+  { id: "region", label: EDITOR_LABELS.tools.region },
+  { id: "spawn", label: EDITOR_LABELS.tools.spawn },
+  { id: "start", label: EDITOR_LABELS.tools.start },
+  { id: "wall", label: EDITOR_LABELS.tools.wall },
+  { id: "floor", label: EDITOR_LABELS.tools.floor },
+  { id: "erase", label: EDITOR_LABELS.tools.erase },
 ];
 
 const ROOM_KINDS = ["open_room", "pod", "booth", "meeting", "large", "coffee"];
@@ -144,33 +151,28 @@ export class EditorShellComponent {
   readonly propFacing = signal<"south" | "north" | "east" | "west">("south");
   readonly propAccent = signal("");
   readonly propVariant = signal("");
-  readonly regionName = signal("Studio");
+  readonly regionName = signal<string>(EDITOR_LABELS.defaultRegionName);
   readonly floorKind = signal("wood");
   readonly floorTheme = signal("sand");
   readonly floorPattern = signal<"" | "border" | "weave" | "herringbone">("");
   readonly preparing = signal(true);
   readonly loadStep = signal(0);
   readonly loadPercent = signal(10);
-  readonly loadStatus = signal("Checking Keeper access & active revision…");
-  readonly loadMeta = signal("Keeper workspace");
-  readonly loadingSteps = [
-    "Check Keeper access",
-    "Unroll the layout",
-    "Load materials & atlases",
-    "Compose & pixel audit",
-  ] as const;
+  readonly loadStatus = signal<string>(EDITOR_STATUS.checkingAccess);
+  readonly loadMeta = signal<string>(EDITOR_LABELS.keeperWorkspace);
+  readonly loadingSteps = EDITOR_LABELS.loadingSteps;
   readonly diagnostics = signal<EditorDiagnostic[]>([]);
-  readonly editorStatus = signal("Loading map…");
-  readonly pixelSummary = signal("—");
+  readonly editorStatus = signal<string>(EDITOR_STATUS.loadingMap);
+  readonly pixelSummary = signal<string>(EDITOR_LABELS.emptyMetric);
   readonly walktest = signal(false);
-  readonly walkStatus = signal("Walktest off");
+  readonly walkStatus = signal<string>(EDITOR_STATUS.walktestOff);
   readonly selected = signal<Selection | null>(null);
   readonly highlight = signal<FlatRect | null>(null);
   readonly revision = signal(1);
   readonly publishing = signal(false);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
-  readonly hoverCoords = signal("x 0 · y 0");
+  readonly hoverCoords = signal<string>(EDITOR_LABELS.initialCoords);
   readonly mapW = signal(960);
   readonly mapH = signal(640);
   readonly showCollision = signal(true);
@@ -322,8 +324,8 @@ export class EditorShellComponent {
     this.initController = controller;
     this.preparing.set(true);
     this.ready.set(false);
-    this.loadMeta.set("Keeper workspace");
-    this.setLoading(0, 10, "Checking Keeper access & active revision…");
+    this.loadMeta.set(EDITOR_LABELS.keeperWorkspace);
+    this.setLoading(0, 10, EDITOR_STATUS.checkingAccess);
     const startedAt = performance.now();
     try {
       const parsed = await fetchWithTimeout(
@@ -334,10 +336,10 @@ export class EditorShellComponent {
           if (!res.ok) {
             throw new Error(
               res.status === 403
-                ? "Map Editor is keeper-only."
+                ? EDITOR_ERRORS.keeperOnly
                 : res.status === 401
-                  ? "Sign in as a keeper to open the Map Editor."
-                  : `Couldn't load map (${res.status}).`
+                  ? EDITOR_ERRORS.signInAsKeeper
+                  : EDITOR_ERRORS.loadMapStatus(res.status)
             );
           }
           return readMapApiJson(res);
@@ -345,7 +347,7 @@ export class EditorShellComponent {
       );
       if (!alive()) return;
       if (!parsed || typeof parsed !== "object") {
-        throw new Error("Map API returned an invalid response.");
+        throw new Error(EDITOR_ERRORS.invalidApiResponse);
       }
       const data = parsed as {
         mapId?: string;
@@ -354,12 +356,16 @@ export class EditorShellComponent {
         spec?: Record<string, unknown>;
       };
       const rawSpec = data.spec;
-      if (!rawSpec || typeof rawSpec !== "object")
-        throw new Error("Active map has no layout spec.");
+      if (!rawSpec || typeof rawSpec !== "object") throw new Error(EDITOR_ERRORS.noLayoutSpec);
       const mapId = data.mapId ?? "default";
       const revision = data.revision ?? 1;
-      const name = data.name ?? "vOffice Map";
-      this.setLoading(1, 34, "Unrolling rooms, doors & props…", `${name} · rev ${revision}`);
+      const name = data.name ?? EDITOR_LABELS.defaultMapName;
+      this.setLoading(
+        1,
+        34,
+        EDITOR_STATUS.unrollingLayout,
+        EDITOR_STATUS.mapRevisionMeta(name, revision)
+      );
       const spec = normalizeEditorSpec(rawSpec, { mapId, revision, name });
       if (!alive()) return;
       this.revision.set(revision);
@@ -371,25 +377,25 @@ export class EditorShellComponent {
       this.setLoading(
         2,
         58,
-        "Loading tiles, props & paper textures…",
-        `${name} · rev ${revision} · ${spec.rooms.length} rooms · ${spec.props.length} props`
+        EDITOR_STATUS.loadingMaterials,
+        EDITOR_STATUS.mapAssetsMeta(name, revision, spec.rooms.length, spec.props.length)
       );
       const images = await loadWorldBakedImages(ALL_WORLD_IMAGE_KEYS);
       if (!alive()) return;
       this.images = images;
-      this.setLoading(3, 84, "Composing the office & auditing every pixel…");
+      this.setLoading(3, 84, EDITOR_STATUS.composingOffice);
       this.ready.set(true);
       this.syncFromSpec();
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       if (!alive()) return;
       this.viewport.observeViewport();
-      this.editorStatus.set("Map loaded — select a tool or click something");
+      this.editorStatus.set(EDITOR_STATUS.mapLoaded);
       await this.compileNow();
       if (!alive()) return;
       if (this.diagnostics().length === 0) {
-        this.editorStatus.set("Map loaded — select a tool or click something");
+        this.editorStatus.set(EDITOR_STATUS.mapLoaded);
       }
-      this.setLoading(4, 100, "The drafting table is ready — rolling out the blueprint…");
+      this.setLoading(4, 100, EDITOR_STATUS.readyToRollOut);
       // Give the drafting-table loader a brief beat on fast local/dev loads so
       // arriving through the lazy chunk never feels like a hard flash.
       const remaining = 620 - (performance.now() - startedAt);
@@ -405,7 +411,7 @@ export class EditorShellComponent {
       this.preparing.set(false);
       this.ready.set(false);
       this.error.set(err instanceof Error ? err.message : String(err));
-      this.editorStatus.set("Map Editor failed to load");
+      this.editorStatus.set(EDITOR_ERRORS.failedToLoad);
       afterNextRender(
         () => {
           if (this.error()) document.getElementById("editorRetry")?.focus();
@@ -426,7 +432,7 @@ export class EditorShellComponent {
     this.workerDisabled = false;
     this.stopWalktestLoop();
     this.walktest.set(false);
-    this.walkStatus.set("Walktest off");
+    this.walkStatus.set(EDITOR_STATUS.walktestOff);
     this.viewport.reset();
     this.store = null;
     this.images = null;
@@ -440,8 +446,8 @@ export class EditorShellComponent {
     this.diagnostics.set([]);
     this.selected.set(null);
     this.highlight.set(null);
-    this.pixelSummary.set("—");
-    this.editorStatus.set("Loading map…");
+    this.pixelSummary.set(EDITOR_LABELS.emptyMetric);
+    this.editorStatus.set(EDITOR_STATUS.loadingMap);
     this.revision.set(1);
     const win = window as unknown as Record<string, unknown>;
     if (win["__vofficeEditor"] === this.editorDebugHandle) delete win["__vofficeEditor"];
@@ -527,7 +533,7 @@ export class EditorShellComponent {
     addStart: (start: { id: string; label?: string; x: number; y: number; zone?: string }) => {
       this.store?.addStart({
         id: start.id,
-        label: start.label ?? "Route start",
+        label: start.label ?? EDITOR_LABELS.defaultRouteStartLabel,
         x: start.x,
         y: start.y,
         zone: start.zone ?? "office",
@@ -631,11 +637,11 @@ export class EditorShellComponent {
         if (!pending) return;
         this.pendingWorker.delete(response.id);
         if (response.ok && response.output) pending.resolve(response.output);
-        else pending.reject(new Error(response.error ?? "worker compile failed"));
+        else pending.reject(new Error(response.error ?? EDITOR_ERRORS.workerCompileFailed));
       };
       worker.onerror = (event) => {
         this.disableWorker(
-          new WorkerUnavailableError(event.message || "compose worker failed to load")
+          new WorkerUnavailableError(event.message || EDITOR_ERRORS.workerLoadFailed)
         );
       };
       this.compileWorker = worker;
@@ -665,7 +671,7 @@ export class EditorShellComponent {
     this.disposeWorker(err);
   }
 
-  private tearDownWorker(err: Error = new Error("editor worker disposed")): void {
+  private tearDownWorker(err: Error = new Error(EDITOR_ERRORS.workerDisposed)): void {
     this.disposeWorker(err);
   }
 
@@ -680,9 +686,7 @@ export class EditorShellComponent {
         const pending = this.pendingWorker.get(id);
         if (!pending) return;
         this.pendingWorker.delete(id);
-        pending.reject(
-          new ComposeTimeoutError("Compose timed out — try simplifying the map or editing again")
-        );
+        pending.reject(new ComposeTimeoutError(EDITOR_ERRORS.composeTimedOut));
       }, COMPILE_WORKER_TIMEOUT_MS);
       const pending = {
         resolve: (output: EditorCompileOutput) => {
@@ -755,18 +759,15 @@ export class EditorShellComponent {
       if (this.destroyed || seq !== this.compileSeq) return;
       if (worker) {
         if (err instanceof ComposeTimeoutError) {
-          this.tearDownWorker(new Error("editor worker timed out"));
-          console.warn(
-            "[editor] compose worker timed out; will start a fresh worker next edit",
-            err
-          );
-          this.applyCompileFailure(err, "compose_timeout", "Layout compose timed out");
+          this.tearDownWorker(new Error(EDITOR_ERRORS.workerTimedOut));
+          console.warn(EDITOR_LOGS.composeWorkerTimedOut, err);
+          this.applyCompileFailure(err, "compose_timeout", EDITOR_ERRORS.layoutComposeTimedOut);
           return;
         }
         if (err instanceof WorkerUnavailableError) {
           // Missing/CSP-blocked worker script or postMessage failure: latch
           // the main-thread fallback so the editor stays usable.
-          console.warn("[editor] compose worker unavailable; compiling on main thread", err);
+          console.warn(EDITOR_LOGS.composeWorkerUnavailable, err);
           this.disableWorker(err);
           try {
             output = this.compileSynchronously(specSnapshot, images);
@@ -780,7 +781,7 @@ export class EditorShellComponent {
           // snapshot the worker just failed on; report the error and retry
           // with a fresh worker on the next edit.
           this.tearDownWorker(failure);
-          console.warn("[editor] compose worker failed; will retry with a fresh worker", failure);
+          console.warn(EDITOR_LOGS.composeWorkerFailed, failure);
           this.applyCompileFailure(failure);
           return;
         }
@@ -796,7 +797,7 @@ export class EditorShellComponent {
   private applyCompileFailure(
     err: unknown,
     code = "spec_invalid",
-    status = "Layout compile failed"
+    status: string = EDITOR_ERRORS.layoutCompileFailed
   ): void {
     this.compiledDoc = null;
     this.compiledFixtures = null;
@@ -807,7 +808,7 @@ export class EditorShellComponent {
     };
     this.diagnostics.set([diag]);
     this.editorStatus.set(status);
-    this.pixelSummary.set("—");
+    this.pixelSummary.set(EDITOR_LABELS.emptyMetric);
     this.syncCanvasSize();
     this.drawOverlay();
   }
@@ -842,7 +843,7 @@ export class EditorShellComponent {
           message: output.renderError,
         },
       ];
-      this.pixelSummary.set("Render failed");
+      this.pixelSummary.set(EDITOR_ERRORS.renderFailed);
       this.pixelAuditOk = false;
     } else if (output.audit) {
       const audit = output.audit;
@@ -856,12 +857,17 @@ export class EditorShellComponent {
             {
               severity: "warning",
               code: "pixel_budget",
-              message: `Pixel audit: ${audit.distinctColors} colours / ${audit.partialAlpha} partial-alpha (limit 256 opaque / 0 partial)`,
+              message: EDITOR_ERRORS.pixelBudgetWarning(audit.distinctColors, audit.partialAlpha),
             },
           ];
         }
         this.pixelSummary.set(
-          `${audit.distinctColors} colours / ${audit.partialAlpha} partial-alpha · ${audit.width}×${audit.height}`
+          EDITOR_STATUS.pixelSummary(
+            audit.distinctColors,
+            audit.partialAlpha,
+            audit.width,
+            audit.height
+          )
         );
         const base = this.baseCanvas()?.nativeElement;
         if (base) {
@@ -870,12 +876,12 @@ export class EditorShellComponent {
       }
     }
     this.diagnostics.set(diags);
-    if (this.editorStatus() === "Layout compile failed") this.editorStatus.set("");
+    if (this.editorStatus() === EDITOR_ERRORS.layoutCompileFailed) this.editorStatus.set("");
     const errCount = diags.filter((d) => d.severity === "error").length;
     this.editorStatus.set(
       errCount > 0
-        ? `${errCount} issue${errCount === 1 ? "" : "s"} — click a diagnostic to focus`
-        : `Map valid · ${spec.rooms.length} rooms · ${spec.props.length} props`
+        ? EDITOR_STATUS.issuesCount(errCount)
+        : EDITOR_STATUS.mapValid(spec.rooms.length, spec.props.length)
     );
     this.syncCanvasSize();
     this.viewport.applyCompileFit();
@@ -917,7 +923,7 @@ export class EditorShellComponent {
     const on = Boolean((e.target as HTMLInputElement | null)?.checked);
     this.setOverlayFlag(key, on);
     this.editorStatus.set(
-      `${key} overlay ${on ? "on" : "off"}${key === "nav" ? ` · ${this.navFreeCellCount()} free nav cells` : ""}`
+      EDITOR_STATUS.overlayToggled(key, on, key === "nav" ? this.navFreeCellCount() : undefined)
     );
     this.drawOverlay();
   }
@@ -937,7 +943,7 @@ export class EditorShellComponent {
     const room = this.selectedRoom();
     const kind = textFromEvent(e);
     if (!room || !this.store) return;
-    this.store.batch("Edit room floor", (spec) => {
+    this.store.batch(EDITOR_HISTORY.editRoomFloor, (spec) => {
       const r = spec.rooms.find((x) => x.id === room.id);
       if (r) r.floor = { ...(r.floor ?? { theme: "sand" }), kind };
       const zone = (spec.floorZones ?? []).find((f) => f.roomId === room.id);
@@ -1029,7 +1035,7 @@ export class EditorShellComponent {
     if (!PROP_CATALOG[object]) return;
     this.selectedObject.set(object);
     this.tool.set("prop");
-    this.editorStatus.set(`Place ${PROP_CATALOG[object].label ?? object} — click the map`);
+    this.editorStatus.set(EDITOR_STATUS.placeObject(PROP_CATALOG[object].label ?? object));
     this.drawOverlay();
   }
   updateSelectedRoomField(field: "x" | "y" | "w" | "h", e: Event): void {
@@ -1059,7 +1065,7 @@ export class EditorShellComponent {
     try {
       const id = this.store.duplicateRoom(room.id);
       this.selected.set({ kind: "room", id });
-      this.editorStatus.set(`Duplicated ${room.id} → ${id}`);
+      this.editorStatus.set(EDITOR_STATUS.duplicated(room.id, id));
       this.bumpTick();
     } catch (err) {
       this.editorStatus.set(err instanceof Error ? err.message : String(err));
@@ -1072,7 +1078,7 @@ export class EditorShellComponent {
     try {
       const id = this.store.duplicateProp(prop.id);
       this.selected.set({ kind: "prop", id });
-      this.editorStatus.set(`Duplicated ${prop.id} → ${id}`);
+      this.editorStatus.set(EDITOR_STATUS.duplicated(prop.id, id));
       this.bumpTick();
     } catch (err) {
       this.editorStatus.set(err instanceof Error ? err.message : String(err));
@@ -1093,21 +1099,23 @@ export class EditorShellComponent {
             : undefined;
         const mapId = String(rawMeta?.mapId ?? "default");
         const revision = Number(rawMeta?.revision ?? this.revision());
-        const name = String(rawMeta?.name ?? "Imported Map");
+        const name = String(rawMeta?.name ?? EDITOR_LABELS.importedMapName);
         const spec = normalizeEditorSpec(raw, { mapId, revision, name });
-        this.store?.replaceSpec(spec, "Import layout JSON");
+        this.store?.replaceSpec(spec, EDITOR_HISTORY.importLayoutJson);
         this.selected.set(null);
         this.highlight.set(null);
         this.tool.set("select");
         this.lastPointer = null;
         this.stopWalktest();
         this.revision.set(revision);
-        this.editorStatus.set(`Imported ${file.name}`);
+        this.editorStatus.set(EDITOR_STATUS.imported(file.name));
         this.bumpTick();
         if (input) input.value = "";
       })
       .catch((err) => {
-        this.editorStatus.set(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
+        this.editorStatus.set(
+          EDITOR_ERRORS.importFailed(err instanceof Error ? err.message : String(err))
+        );
         if (input) input.value = "";
       });
   }
@@ -1276,7 +1284,7 @@ export class EditorShellComponent {
         const x = snapValue(p.x, e.altKey);
         const y = snapValue(p.y, e.altKey);
         this.store.moveProp(drag.propId, x, y);
-        this.editorStatus.set(`Moved ${drag.propId}`);
+        this.editorStatus.set(EDITOR_STATUS.moved(drag.propId));
       }
       this.drawOverlay();
       return;
@@ -1302,7 +1310,7 @@ export class EditorShellComponent {
       });
       this.selected.set({ kind: "room", id });
       this.tool.set("select");
-      this.editorStatus.set(`Added ${kind} ${id} — add a door so it connects to nav`);
+      this.editorStatus.set(EDITOR_STATUS.addedRoom(kind, id));
     } else if (drag.kind === "region") {
       let rect = moved
         ? this.rectForDrag("region", drag.start, p, e.altKey)
@@ -1318,7 +1326,7 @@ export class EditorShellComponent {
       });
       this.selected.set({ kind: "region", id });
       this.tool.set("select");
-      this.editorStatus.set(`Added open Region ${name}`);
+      this.editorStatus.set(EDITOR_STATUS.addedOpenRegion(name));
     } else if (drag.kind === "wall") {
       const dx = Math.abs(p.x - drag.start.x);
       const dy = Math.abs(p.y - drag.start.y);
@@ -1353,7 +1361,7 @@ export class EditorShellComponent {
       this.store.addWall(wall);
       this.selected.set({ kind: "wall", id });
       this.tool.set("select");
-      this.editorStatus.set(`Added wall ${id}`);
+      this.editorStatus.set(EDITOR_STATUS.addedWall(id));
     }
     this.bumpTick();
     this.drawOverlay();
@@ -1388,7 +1396,7 @@ export class EditorShellComponent {
   }
 
   private setHoverCoords(p: MapPoint): void {
-    this.hoverCoords.set(`x ${Math.round(p.x)} · y ${Math.round(p.y)}`);
+    this.hoverCoords.set(EDITOR_LABELS.coords(p.x, p.y));
   }
 
   private rectForDrag(
@@ -1521,7 +1529,7 @@ export class EditorShellComponent {
     const object = this.selectedObject();
     const def = PROP_CATALOG[object];
     if (!def) {
-      this.editorStatus.set(`Unknown catalog object ${object}`);
+      this.editorStatus.set(EDITOR_ERRORS.unknownCatalogObject(object));
       return;
     }
     const zone = this.zoneAt(p);
@@ -1556,7 +1564,7 @@ export class EditorShellComponent {
         });
       const support = supports[0];
       if (!support || typeof support.x !== "number" || typeof support.y !== "number") {
-        this.editorStatus.set("Tabletop items need a ground support prop under the cursor");
+        this.editorStatus.set(EDITOR_ERRORS.tabletopNeedsSupport);
         return;
       }
       const dx = snapValue(p.x - support.x, fine);
@@ -1585,7 +1593,7 @@ export class EditorShellComponent {
       });
     }
     this.selected.set({ kind: "prop", id });
-    this.editorStatus.set(`Placed ${id}`);
+    this.editorStatus.set(EDITOR_STATUS.placed(id));
     this.drawOverlay();
   }
 
@@ -1596,7 +1604,7 @@ export class EditorShellComponent {
       .reverse()
       .find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
     if (!room) {
-      this.editorStatus.set("Click inside a room to add a door");
+      this.editorStatus.set(EDITOR_ERRORS.doorNeedsRoom);
       return;
     }
     const side = this.doorSide();
@@ -1611,12 +1619,12 @@ export class EditorShellComponent {
     const index = room.doors?.length ?? 0;
     this.store.addDoor(room.id, { side, width, offset });
     this.selected.set({ kind: "door", roomId: room.id, index });
-    this.editorStatus.set(`Added ${side} door to ${room.id}`);
+    this.editorStatus.set(EDITOR_STATUS.addedDoor(side, room.id));
   }
 
   private placeSpawn(p: MapPoint, fine: boolean): void {
     this.store?.setSpawn(snapValue(p.x, fine), snapValue(p.y, fine));
-    this.editorStatus.set("Spawn set");
+    this.editorStatus.set(EDITOR_STATUS.spawnSet);
   }
 
   private placeStart(p: MapPoint, fine: boolean): void {
@@ -1628,12 +1636,12 @@ export class EditorShellComponent {
     const id = `start_${n}`;
     this.store.addStart({
       id,
-      label: `Route start ${n}`,
+      label: EDITOR_LABELS.numberedRouteStartLabel(n),
       x: snapValue(p.x, fine),
       y: snapValue(p.y, fine),
       zone: this.zoneAt(p),
     });
-    this.editorStatus.set(`Added route start ${id}`);
+    this.editorStatus.set(EDITOR_STATUS.addedRouteStart(id));
   }
 
   private paintFloorAt(p: MapPoint): void {
@@ -1642,18 +1650,18 @@ export class EditorShellComponent {
       theme: this.floorTheme(),
       ...(this.floorPattern() ? { pattern: this.floorPattern() } : {}),
     });
-    this.editorStatus.set(changed ? "Floor painted" : "No floor zone at this point");
+    this.editorStatus.set(changed ? EDITOR_STATUS.floorPainted : EDITOR_STATUS.noFloorZone);
   }
 
   private eraseAt(p: MapPoint): void {
     const hit = this.hitTest(p);
     if (!hit || !this.store) {
-      this.editorStatus.set("Nothing to erase here");
+      this.editorStatus.set(EDITOR_ERRORS.nothingToErase);
       return;
     }
     this.selected.set(hit);
     this.deleteSelection();
-    this.editorStatus.set("Deleted");
+    this.editorStatus.set(EDITOR_STATUS.deleted);
   }
 
   private walkClick(p: MapPoint): void {
@@ -1661,9 +1669,9 @@ export class EditorShellComponent {
     if (!ctrl) return;
     const seat = this.walkSeats?.atPoint(p.x, p.y, 1);
     if (seat && ctrl.clickSeat(seat)) {
-      this.walkStatus.set(`Walking to ${seat.id}`);
+      this.walkStatus.set(EDITOR_STATUS.walkingToSeat(seat.id));
     } else if (ctrl.clickFloor(p.x, p.y)) {
-      this.walkStatus.set("Walking…");
+      this.walkStatus.set(EDITOR_STATUS.walking);
     }
     this.walkLabel = this.walkStatus();
   }
@@ -1672,7 +1680,7 @@ export class EditorShellComponent {
     const seat = this.walkSeats?.byId.get(seatId);
     if (!seat || !this.walkController) return false;
     const ok = this.walkController.clickSeat(seat);
-    if (ok) this.walkStatus.set(`Walking to ${seat.id}`);
+    if (ok) this.walkStatus.set(EDITOR_STATUS.walkingToSeat(seat.id));
     return ok;
   }
 
@@ -1855,7 +1863,7 @@ export class EditorShellComponent {
       y = Math.max(16, Math.min(spec.size.h - dims.h - 16, y));
     }
     const blueprint = buildTemplateBlueprint(id, roomId, x, y);
-    this.store.batch(`Stamp ${id} template`, (draft) => {
+    this.store.batch(EDITOR_HISTORY.stampTemplate(id), (draft) => {
       draft.rooms.push(blueprint.room);
       draft.floorZones = draft.floorZones ?? [];
       draft.floorZones.push(blueprint.floor);
@@ -1864,7 +1872,7 @@ export class EditorShellComponent {
     this.lastPointer = { x: x + dims.w + 32, y };
     this.selected.set({ kind: "room", id: roomId });
     this.bumpTick();
-    this.editorStatus.set(`Stamped ${roomId} template`);
+    this.editorStatus.set(EDITOR_STATUS.stampedTemplate(roomId));
   }
 
   // --- walktest ------------------------------------------------------------
@@ -1878,11 +1886,11 @@ export class EditorShellComponent {
 
   private startWalktest(): void {
     if (!this.compiledDoc || !this.compiledFixtures) {
-      this.editorStatus.set("Map hasn't compiled yet");
+      this.editorStatus.set(EDITOR_ERRORS.notCompiledYet);
       return;
     }
     if (this.diagnostics().some((d) => d.severity === "error")) {
-      this.editorStatus.set("Fix map diagnostics before Test Walk");
+      this.editorStatus.set(EDITOR_ERRORS.fixDiagnosticsBeforeWalk);
       return;
     }
     const doc = this.compiledDoc;
@@ -1908,14 +1916,16 @@ export class EditorShellComponent {
       const spawn = fixtures.spawn ?? { x: doc.size.w / 2, y: doc.size.h / 2 };
       controller = new CharacterController(ctx, { x: spawn.x, y: spawn.y });
     } catch (err) {
-      this.editorStatus.set(`Walktest failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.editorStatus.set(
+        EDITOR_ERRORS.walktestFailed(err instanceof Error ? err.message : String(err))
+      );
       return;
     }
     this.walkController = controller;
     this.walkSeats = seats;
     this.walkKeys.clear();
     this.walkLabel = "";
-    this.walkStatus.set("Walking — WASD, arrows, or click the floor / a chair");
+    this.walkStatus.set(EDITOR_STATUS.walktestControls);
     this.walktest.set(true);
     this.walkLast = performance.now();
     this.walkRaf = requestAnimationFrame((now) => this.walkTick(now));
@@ -1939,7 +1949,7 @@ export class EditorShellComponent {
   private stopWalktest(): void {
     this.stopWalktestLoop();
     this.walktest.set(false);
-    this.walkStatus.set("Walktest off");
+    this.walkStatus.set(EDITOR_STATUS.walktestOff);
     this.drawOverlay();
   }
 
@@ -1956,10 +1966,10 @@ export class EditorShellComponent {
     if (this.walkKeys.has("s") || this.walkKeys.has("arrowdown")) dy += 1;
     const res = ctrl.step(dt, { dx, dy, run: this.walkKeys.has("shift") }, { allowAutoSit: true });
     let label = "";
-    if (res.seated) label = `Seated at ${res.seated.id}`;
-    else if (res.moving || ctrl.moving) label = "Walking…";
-    else if (ctrl.getTarget()) label = "Walking to target…";
-    else label = "Standing — WASD or click a chair";
+    if (res.seated) label = EDITOR_STATUS.seatedAt(res.seated.id);
+    else if (res.moving || ctrl.moving) label = EDITOR_STATUS.walking;
+    else if (ctrl.getTarget()) label = EDITOR_STATUS.walkingToTarget;
+    else label = EDITOR_STATUS.standingControls;
     if (label !== this.walkLabel) {
       this.walkLabel = label;
       this.walkStatus.set(label);
@@ -1973,7 +1983,7 @@ export class EditorShellComponent {
   async validateRemote(): Promise<void> {
     if (!this.store || this.publishing()) return;
     this.publishing.set(true);
-    this.editorStatus.set("Validating…");
+    this.editorStatus.set(EDITOR_STATUS.validating);
     try {
       const res = await fetchWithTimeout(
         "/admin/maps/default/validate",
@@ -1989,23 +1999,23 @@ export class EditorShellComponent {
       const data = res.body;
       if (res.ok && data.ok) {
         this.diagnostics.set(normalizeDiagnostics(data.diagnostics));
-        this.editorStatus.set("Server validation passed");
+        this.editorStatus.set(EDITOR_STATUS.serverValidationPassed);
       } else {
         const ds = normalizeDiagnostics(data.diagnostics);
         if (data.diagnostics?.length) this.diagnostics.set(ds);
         this.editorStatus.set(
           res.status === 403
-            ? "Only keepers can validate maps"
+            ? EDITOR_ERRORS.onlyKeepersValidate
             : ds.length
-              ? `Validation failed: ${ds.length} issue${ds.length === 1 ? "" : "s"}`
-              : `Validation failed (${res.status})`
+              ? EDITOR_ERRORS.validationFailedCount(ds.length)
+              : EDITOR_ERRORS.validationFailedStatus(res.status)
         );
       }
     } catch (err) {
       this.editorStatus.set(
         isAbortError(err)
-          ? "Validation timed out — try again"
-          : `Validation unavailable: ${err instanceof Error ? err.message : String(err)}`
+          ? EDITOR_ERRORS.validationTimedOut
+          : EDITOR_ERRORS.validationUnavailable(err instanceof Error ? err.message : String(err))
       );
     } finally {
       this.publishing.set(false);
@@ -2016,11 +2026,11 @@ export class EditorShellComponent {
     if (!this.store || this.publishing()) return;
     const localErrors = this.diagnostics().filter((d) => d.severity === "error");
     if (localErrors.length > 0 || !this.pixelAuditOk) {
-      this.editorStatus.set("Fix diagnostics and the pixel audit before publishing");
+      this.editorStatus.set(EDITOR_ERRORS.fixBeforePublish);
       return;
     }
     this.publishing.set(true);
-    this.editorStatus.set("Publishing…");
+    this.editorStatus.set(EDITOR_STATUS.publishing);
     try {
       const res = await fetchWithTimeout(
         "/admin/maps/default/publish",
@@ -2040,7 +2050,7 @@ export class EditorShellComponent {
         const spec = this.store.spec;
         if (spec.meta) spec.meta.revision = rev;
         this.diagnostics.set([]);
-        this.editorStatus.set(`Published revision ${rev} live to connected clients`);
+        this.editorStatus.set(EDITOR_STATUS.publishedRevision(rev));
         this.publishing.set(false);
         return;
       }
@@ -2048,16 +2058,16 @@ export class EditorShellComponent {
       if (ds.length) this.diagnostics.set(ds);
       this.editorStatus.set(
         res.status === 403
-          ? "Only keepers can publish maps"
+          ? EDITOR_ERRORS.onlyKeepersPublish
           : ds.length
-            ? `Publish rejected: ${ds.length} issue${ds.length === 1 ? "" : "s"}`
-            : `Publish failed (${res.status})`
+            ? EDITOR_ERRORS.publishRejectedCount(ds.length)
+            : EDITOR_ERRORS.publishFailedStatus(res.status)
       );
     } catch (err) {
       this.editorStatus.set(
         isAbortError(err)
-          ? "Publish timed out — try again"
-          : `Publish failed: ${err instanceof Error ? err.message : String(err)}`
+          ? EDITOR_ERRORS.publishTimedOut
+          : EDITOR_ERRORS.publishFailed(err instanceof Error ? err.message : String(err))
       );
     } finally {
       this.publishing.set(false);
@@ -2067,7 +2077,7 @@ export class EditorShellComponent {
   exportJson(): void {
     if (!this.store) return;
     if (this.diagnostics().some((d) => d.severity === "error") || !this.pixelAuditOk) {
-      this.editorStatus.set("Fix diagnostics and the pixel audit before exporting");
+      this.editorStatus.set(EDITOR_ERRORS.fixBeforeExport);
       return;
     }
     const payload = formatEditorExportJson(this.store.spec, this.revision());
@@ -2078,7 +2088,7 @@ export class EditorShellComponent {
     pulse.download = "layout-v3.json";
     pulse.click();
     URL.revokeObjectURL(url);
-    this.editorStatus.set("Exported layout-v3.json");
+    this.editorStatus.set(EDITOR_STATUS.exportedLayout);
   }
 
   newBlankMap(): void {
@@ -2086,7 +2096,12 @@ export class EditorShellComponent {
     const blank: LayoutSpecV3 = {
       schema: "voffice-layout/3",
       version: 3,
-      meta: { mapId: "default", revision: this.revision(), name: "Editor Map", profile: "custom" },
+      meta: {
+        mapId: "default",
+        revision: this.revision(),
+        name: EDITOR_LABELS.blankMapName,
+        profile: "custom",
+      },
       size: { w: 960, h: 640 },
       wallThickness: 7,
       bars: [],
@@ -2100,7 +2115,10 @@ export class EditorShellComponent {
           h: 192,
           cap: 0,
           doors: [{ side: "south", width: 64, offset: 0 }],
-          region: { name: "Studio", plaque: "STUDIO" },
+          region: {
+            name: EDITOR_LABELS.defaultRegionName,
+            plaque: EDITOR_LABELS.defaultRegionPlaque,
+          },
           floor: { kind: "wood", theme: "sand" },
         },
       ],
@@ -2120,19 +2138,25 @@ export class EditorShellComponent {
           rect: { x: 96, y: 96, w: 256, h: 192 },
         },
       ],
-      spawn: { id: "office_spawn", label: "Office floor spawn", x: 480, y: 480, zone: "office" },
+      spawn: {
+        id: "office_spawn",
+        label: EDITOR_LABELS.defaultSpawnLabel,
+        x: 480,
+        y: 480,
+        zone: "office",
+      },
       starts: [],
       walls: [],
       actors: [],
       portals: [],
     };
-    this.store.replaceSpec(blank, "New blank map");
+    this.store.replaceSpec(blank, EDITOR_HISTORY.newBlankMap);
     this.selected.set(null);
     this.highlight.set(null);
     this.tool.set("select");
     this.lastPointer = null;
     this.stopWalktest();
-    this.editorStatus.set("Started from a blank 960×640 map");
+    this.editorStatus.set(EDITOR_STATUS.startedBlankMap);
     this.bumpTick();
   }
 

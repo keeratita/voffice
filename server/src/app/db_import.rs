@@ -11,6 +11,7 @@ use sqlx::AnyPool;
 use super::db_sql::{Dialect, SqlSession, SqlVal};
 use super::now_secs;
 use crate::accounts::AccountRow;
+use crate::messages::db as msg;
 use crate::persistence::{BanRow, ClaimRow, StoreError, SPACE_ID};
 use crate::session::hue_of;
 
@@ -39,7 +40,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
         if !present.is_empty() {
             let backup_dir = dir.join("pre-sqlite-backup");
             std::fs::create_dir_all(&backup_dir)
-                .map_err(|e| StoreError::Load(format!("backup dir: {e}")))?;
+                .map_err(|e| StoreError::Load(msg::backup_dir_error(&e)))?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
@@ -50,7 +51,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
                 let dst = backup_dir.join(name);
                 if !dst.exists() {
                     std::fs::copy(dir.join(name), &dst)
-                        .map_err(|e| StoreError::Load(format!("backup {name}: {e}")))?;
+                        .map_err(|e| StoreError::Load(msg::backup_file_error(name, &e)))?;
                     #[cfg(unix)]
                     {
                         use std::os::unix::fs::PermissionsExt;
@@ -66,11 +67,11 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
             match std::fs::read_to_string(dir.join(name)) {
                 Ok(text) if text.trim().is_empty() => Ok(Vec::new()),
                 Ok(text) => serde_json::from_str(&text)
-                    .map_err(|e| StoreError::Load(format!("{}: {e}", dir.join(name).display()))),
+                    .map_err(|e| StoreError::Load(msg::path_error(&dir.join(name).display(), &e))),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-                Err(e) => Err(StoreError::Load(format!(
-                    "{}: {e}",
-                    dir.join(name).display()
+                Err(e) => Err(StoreError::Load(msg::path_error(
+                    &dir.join(name).display(),
+                    &e,
                 ))),
             }
         };
@@ -80,7 +81,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
 
         for raw in accounts_raw {
             let mut row: AccountRow = serde_json::from_value(raw)
-                .map_err(|e| StoreError::Load(format!("accounts.json row: {e}")))?;
+                .map_err(|e| StoreError::Load(msg::import_row_error("accounts.json", &e)))?;
             if row.hue.is_empty() {
                 row.hue = hue_of(&row.display_name);
             }
@@ -115,7 +116,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
         }
         for raw in bans_raw {
             let mut row: BanRow = serde_json::from_value(raw)
-                .map_err(|e| StoreError::Load(format!("bans.json row: {e}")))?;
+                .map_err(|e| StoreError::Load(msg::import_row_error("bans.json", &e)))?;
             if row.space_id != SPACE_ID {
                 continue;
             }
@@ -152,7 +153,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
         }
         for raw in claims_raw {
             let mut row: ClaimRow = serde_json::from_value(raw)
-                .map_err(|e| StoreError::Load(format!("claims.json row: {e}")))?;
+                .map_err(|e| StoreError::Load(msg::import_row_error("claims.json", &e)))?;
             if row.space_id != SPACE_ID {
                 continue;
             }
@@ -194,7 +195,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
         session
             .execute("INSERT INTO meta VALUES ('json_imported', ?)", &[marker.into()])
             .await
-            .map_err(|e| StoreError::Load(format!("import marker: {e}")))?;
+            .map_err(|e| StoreError::Load(msg::import_marker_error(&e)))?;
         Ok(())
     }
     .await;
@@ -203,7 +204,7 @@ pub(super) async fn import_json_if_needed(pool: &AnyPool, dir: &Path) -> Result<
             session
                 .commit()
                 .await
-                .map_err(|e| StoreError::Load(format!("import commit: {e}")))?;
+                .map_err(|e| StoreError::Load(msg::import_commit_error(&e)))?;
             Ok(())
         }
         Err(err) => {

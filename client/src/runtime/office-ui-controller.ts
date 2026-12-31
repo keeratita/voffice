@@ -51,7 +51,15 @@ import {
   type PresenceStatus,
 } from "../presence";
 import { SpeakingTracker } from "../speaking";
-import { newMessageId, friendlyChatError } from "../messages";
+import { newMessageId, friendlyChatError, CHAT_ERRORS, CHAT_ERROR_REASONS } from "../messages";
+import {
+  OFFICE_ERRORS,
+  OFFICE_LABELS,
+  OFFICE_NOTIFICATIONS,
+  OFFICE_STATUS,
+  OFFICE_TOASTS,
+  POD_MESSAGES,
+} from "./officeMessages";
 import { prepareChatImage, uploadChatAttachment } from "../chat-images";
 import { LIMITS, type AttachmentWire } from "../wire";
 import { encodeCharacterStyle, type CharacterLook } from "../map/character/catalog";
@@ -152,7 +160,7 @@ export class OfficeUiController {
         this.speechBubbles.show(
           senderId,
           note.who,
-          note.text || (note.attachment ? "[Image]" : ""),
+          note.text || (note.attachment ? OFFICE_LABELS.imagePlaceholder : ""),
           note.hue,
           this.scene.avatarScreenPos(senderId)
         );
@@ -228,8 +236,7 @@ export class OfficeUiController {
     customizerBridge.setCompositor(this.characterCompositor);
     customizerBridge.register({
       saveLook: (look) => this.saveCustomizerLook(look),
-      invalidLook: () =>
-        this.toast("That Character look isn't valid — try a preset", PALETTE.brass),
+      invalidLook: () => this.toast(OFFICE_ERRORS.invalidCharacterLook, PALETTE.brass),
       expanded: (expanded) => selfCardBridge.setCustomizerExpanded(expanded),
     });
 
@@ -300,11 +307,11 @@ export class OfficeUiController {
       whisper: (id, username) => {
         if (this.state.participantById(id)) this.startWhisper(id);
         else if (username) this.startWhisperMember(username);
-        else this.toast("That person stepped out — pick another colleague", this.state.meHue);
+        else this.toast(OFFICE_ERRORS.personSteppedOut, this.state.meHue);
       },
       poke: (id) => {
         if (!this.state.participantById(id)) {
-          this.toast("They're not at their desk right now — try again shortly", PALETTE.brass);
+          this.toast(OFFICE_ERRORS.notAtDesk, PALETTE.brass);
           return;
         }
         this.conn.sendPoke(id);
@@ -314,7 +321,10 @@ export class OfficeUiController {
         this.conn.sendModAction("room_timeout", username, { durationS: 300, region });
         const target = [...this.state.participants.values()].find((p) => p.username === username);
         this.toast(
-          `Removed ${target?.name ?? username} from ${this.podController.podLabel(region)} for 5 minutes`,
+          POD_MESSAGES.removedFromPodForFiveMinutes(
+            target?.name ?? username,
+            this.podController.podLabel(region)
+          ),
           this.state.meHue
         );
       },
@@ -325,7 +335,7 @@ export class OfficeUiController {
       keeperUnlock: (region) => {
         if (typeof this.conn.sendPodLock !== "function") return;
         this.conn.sendPodLock(region, false);
-        this.toast(`Unlocked ${this.podController.podLabel(region)} (keeper override)`, this.state.meHue);
+        this.toast(POD_MESSAGES.keeperUnlocked(this.podController.podLabel(region)), this.state.meHue);
       },
       reconnect: () => this.conn.connect(),
     });
@@ -353,7 +363,7 @@ export class OfficeUiController {
       selectTab: () => this.chatChannel.refresh(),
       send: (text, attachment, replyTo) => {
         if (this.state.meTimedOut) {
-          this.toast("Timed out — chat is locked until your timeout ends", PALETTE.brass);
+          this.toast(OFFICE_ERRORS.chatTimedOutLocked, PALETTE.brass);
           return;
         }
         this.chatChannel.send(text, attachment, replyTo);
@@ -402,11 +412,11 @@ export class OfficeUiController {
       },
       kick: (person) => {
         this.conn.sendKick(person.id);
-        this.toast(`Kicked ${person.name}`, person.hue);
+        this.toast(OFFICE_TOASTS.kicked(person.name), person.hue);
       },
       ban: (person) => {
         this.conn.sendBan(person.id);
-        this.toast(`${person.name} filed away`, person.hue);
+        this.toast(OFFICE_TOASTS.banned(person.name), person.hue);
         this.conn.sendBansRequest();
       },
       unban: (username) => {
@@ -416,24 +426,31 @@ export class OfficeUiController {
       mute: (person, muted) => {
         if (!person.username) return;
         this.conn.sendModAction(muted ? "mute" : "unmute", person.username);
-        this.toast(`${muted ? "Muted" : "Unmuted"} ${person.name}`, person.hue);
+        this.toast(OFFICE_TOASTS.muteChanged(person.name, muted), person.hue);
       },
       timeout: (person, durationS) => {
         if (!person.username) return;
         this.conn.sendModAction("timeout", person.username, { durationS });
-        const label = durationS >= 3600 ? "1 hour" : durationS >= 900 ? "15 minutes" : "5 minutes";
-        this.toast(`${person.name} timed out for ${label}`, person.hue);
+        const label =
+          durationS >= 3600
+            ? OFFICE_LABELS.durationHour
+            : durationS >= 900
+              ? OFFICE_LABELS.durationFifteenMinutes
+              : OFFICE_LABELS.durationFiveMinutes;
+        this.toast(OFFICE_TOASTS.timedOutFor(person.name, label), person.hue);
       },
       clearTimeout: (person) => {
         if (!person.username) return;
         this.conn.sendModAction("untimeout", person.username);
-        this.toast(`${person.name}'s timeout cleared`, person.hue);
+        this.toast(OFFICE_TOASTS.timeoutCleared(person.name), person.hue);
       },
       setRole: (person, grant) => {
         if (!person.username || !this.state.isAdmin) return;
         this.conn.sendRoleAction(grant ? "grant" : "revoke", person.username);
         this.toast(
-          grant ? `${person.name} is now a moderator` : `${person.name} is no longer a moderator`,
+          grant
+            ? OFFICE_TOASTS.moderatorGranted(person.name)
+            : OFFICE_TOASTS.moderatorRevoked(person.name),
           person.hue
         );
       },
@@ -496,9 +513,7 @@ export class OfficeUiController {
       names: () => {
         const enabled = this.scene.toggleObjectNames();
         selfCardBridge.setNamesPressed(enabled);
-        this.characterCue(
-          enabled ? "Object names on — hover an object to see its name" : "Object names off"
-        );
+        this.characterCue(enabled ? OFFICE_STATUS.objectNamesOn : OFFICE_STATUS.objectNamesOff);
       },
     });
 
@@ -533,7 +548,7 @@ export class OfficeUiController {
     this.renderPlaques();
     this.renderDots();
     this.syncSelfCard();
-    this.toast(`Now known as ${profile.name}`, profile.hue);
+    this.toast(OFFICE_TOASTS.renamed(profile.name), profile.hue);
   }
 
   /** Restore an existing session from `GET /me` on reload without showing
@@ -581,7 +596,7 @@ export class OfficeUiController {
     this.syncSelfCard();
     // join the space (the scene draws us at the join position)
     this.conn.connect();
-    this.toast(`Welcome back, ${name}`, hue);
+    this.toast(OFFICE_TOASTS.welcomeBack(name), hue);
   }
 
   async signOut(): Promise<void> {
@@ -708,7 +723,7 @@ export class OfficeUiController {
     const text = raw.trim();
     if (!text) return;
     if (this.state.meTimedOut) {
-      this.toast("Timed out — chat is locked until your timeout ends", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.chatTimedOutLocked, PALETTE.brass);
       return;
     }
     const here = this.regionAt(this.state.meX, this.state.meY);
@@ -733,11 +748,11 @@ export class OfficeUiController {
       // vOffice to read the actual message.
       sendBrowserNotification(
         kind === "mention"
-          ? `${note.who} mentioned you`
+          ? OFFICE_NOTIFICATIONS.mentionedYou(note.who)
           : note.groupId
-            ? `${note.who} sent a group whisper`
-            : `${note.who} whispered you`,
-        "Open vOffice to read it",
+            ? OFFICE_NOTIFICATIONS.groupWhisper(note.who)
+            : OFFICE_NOTIFICATIONS.whisperedYou(note.who),
+        OFFICE_NOTIFICATIONS.openToRead,
         note.id
       );
     }
@@ -755,21 +770,21 @@ export class OfficeUiController {
     }
     this.chatChannel.onError(err.code, err.message);
     if (err.code === "undeliverable") {
-      if (err.message === "cannot whisper yourself") {
-        this.toast("That's you — pick someone else to whisper to", PALETTE.brass);
-      } else if (err.message === "addressee not connected") {
-        this.toast("No colleague with that handle — check the spelling", PALETTE.brass);
+      if (err.message === CHAT_ERROR_REASONS.cannotWhisperYourself) {
+        this.toast(OFFICE_ERRORS.cannotWhisperYourself, PALETTE.brass);
+      } else if (err.message === CHAT_ERROR_REASONS.addresseeNotConnected) {
+        this.toast(OFFICE_ERRORS.noColleagueWithHandle, PALETTE.brass);
       } else {
-        this.toast("That whisper couldn't be delivered", PALETTE.brass);
+        this.toast(OFFICE_ERRORS.whisperUndeliverable, PALETTE.brass);
       }
     } else if (err.code === "unknown_target" && err.message === "not banned") {
-      this.toast("That account is no longer banned", PALETTE.brass);
-    } else if (err.code === "unknown_target" && err.message === "message not found") {
-      this.toast("That note is no longer here", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.accountNotBanned, PALETTE.brass);
+    } else if (err.code === "unknown_target" && err.message === CHAT_ERROR_REASONS.messageNotFound) {
+      this.toast(CHAT_ERRORS.noteNotFound, PALETTE.brass);
     } else if (err.code === "unknown_target") {
-      this.toast("That person stepped out — try again", PALETTE.brass);
-    } else if (err.code === "forbidden" && err.message.includes("author")) {
-      this.toast("Only the author can change that note", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.personSteppedOutRetry, PALETTE.brass);
+    } else if (err.code === "forbidden" && err.message.includes(CHAT_ERROR_REASONS.authorToken)) {
+      this.toast(CHAT_ERRORS.authorOnly, PALETTE.brass);
     } else if (
       err.code === "attachment_unavailable" ||
       err.code === "attachment_invalid" ||
@@ -785,7 +800,7 @@ export class OfficeUiController {
       err.code === "rate_limited" &&
       (err.message === "edit" || err.message === "reaction" || err.message === "search")
     ) {
-      this.toast("Slow down — try again in a moment", PALETTE.brass);
+      this.toast(CHAT_ERRORS.rateLimited, PALETTE.brass);
     } else if (
       err.code === "bad_frame" &&
       (err.message === "reaction" ||
@@ -799,7 +814,7 @@ export class OfficeUiController {
     } else if (err.code === "invalid_move") {
       // Server position resyncs can arrive in bursts while the client
       // reconciles; keep one "move rejected" notice instead of stacking rows.
-      toastBridge.showIfAbsent(err.message || "move rejected", PALETTE.brass);
+      toastBridge.showIfAbsent(err.message || OFFICE_ERRORS.moveRejected, PALETTE.brass);
     } else if (err.code === "not_in_scope") {
       // Listen-only demotion / scope move error path: stop local capture and
       // clear cards even when the scope delta alone did not trip forceMute
@@ -810,38 +825,38 @@ export class OfficeUiController {
     } else if (err.code === "presenter_taken" || err.code === "presenter_limit") {
       this.shareController.handlePresenterRefusal(err.code);
     } else if (err.code === "no_presenter") {
-      this.toast("No one is presenting right now — start sharing directly", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.noPresenter, PALETTE.brass);
     } else if (err.code === "share_request_full") {
-      this.toast("Too many presenter requests are waiting — try again shortly", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.shareRequestFull, PALETTE.brass);
     } else if (err.code === "timed_out") {
-      chatBridge.setModerationBlocked(true, "Timed out — chat is locked until your timeout ends");
-      this.toast("You're timed out — wait for it to end", PALETTE.brass);
+      chatBridge.setModerationBlocked(true, OFFICE_ERRORS.chatTimedOutLocked);
+      this.toast(OFFICE_ERRORS.timedOutWait, PALETTE.brass);
     } else if (err.code === "muted") {
-      this.toast("You're server-muted — mic and share are locked", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.serverMuted, PALETTE.brass);
     } else if (err.code === "room_timeout") {
-      this.toast("That pod is temporarily off-limits — try again later", PALETTE.brass);
+      this.toast(POD_MESSAGES.roomTimeout, PALETTE.brass);
     } else if (err.code === "invalid_seat") {
-      this.toast("Couldn't sit there — try another seat", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.invalidSeat, PALETTE.brass);
     } else if (err.code === "pod_locked") {
-      this.toast("That pod is locked — knock to ask its owner", PALETTE.brass);
+      this.toast(POD_MESSAGES.locked, PALETTE.brass);
     } else if (err.code === "pod_not_owned") {
-      this.toast("Only the pod's owner can do that", PALETTE.brass);
+      this.toast(POD_MESSAGES.notOwned, PALETTE.brass);
     } else if (err.code === "pod_unlocked") {
       this.podController.clearKnockPending();
-      this.toast("That pod is no longer locked", PALETTE.brass);
+      this.toast(POD_MESSAGES.unlocked, PALETTE.brass);
     } else if (err.code === "not_near_pod") {
       this.podController.clearKnockPending();
-      this.toast("Move closer to the pod door to knock", PALETTE.brass);
+      this.toast(POD_MESSAGES.notNearPod, PALETTE.brass);
     } else if (err.code === "owner_offline") {
       this.podController.clearKnockPending();
-      this.toast("The pod owner is away — try again later", PALETTE.brass);
+      this.toast(POD_MESSAGES.ownerOffline, PALETTE.brass);
     } else if (err.code === "already_allowed") {
       this.podController.clearKnockPending();
-      this.toast("You're already allowed into that pod", PALETTE.brass);
+      this.toast(POD_MESSAGES.alreadyAllowed, PALETTE.brass);
     } else if (err.code === "pod_evicted") {
-      this.toast("You were removed from the locked pod", PALETTE.brass);
+      this.toast(POD_MESSAGES.evicted, PALETTE.brass);
     } else if (err.code === "pod_guest_limit") {
-      this.toast("That pod's guest list is full", PALETTE.brass);
+      this.toast(POD_MESSAGES.guestLimit, PALETTE.brass);
     } else if (
       err.code === "pod_decor_invalid" ||
       err.code === "pod_decor_conflict" ||
@@ -850,14 +865,14 @@ export class OfficeUiController {
     ) {
       this.podDecorController.onServerError(err.code, err.message);
     } else if (err.code === "rate_limited" && err.message === "pod-decor") {
-      this.podDecorController.onServerError(err.code, "Slow down — try again in a moment");
+      this.podDecorController.onServerError(err.code, CHAT_ERRORS.rateLimited);
     } else if (err.code === "rate_limited" && err.message === "knock") {
       this.podController.clearKnockPending();
-      this.toast("Slow down — try knocking again in a moment", PALETTE.brass);
+      this.toast(POD_MESSAGES.knockRateLimited, PALETTE.brass);
     } else if (err.code === "rate_limited" && (err.message === "pod" || err.message === "claim")) {
-      this.toast("Slow down — try again in a moment", PALETTE.brass);
+      this.toast(CHAT_ERRORS.rateLimited, PALETTE.brass);
     } else if (err.code === "forbidden") {
-      this.toast("Admin action refused", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.adminActionRefused, PALETTE.brass);
     } else {
       this.toast(err.message, PALETTE.brass);
     }
@@ -883,9 +898,7 @@ export class OfficeUiController {
         // Repeat notices carry the lock state; keep the ownership claim copy
         // minimal and let updateClaimUI flip the chip label.
         this.toast(
-          claim.locked
-            ? `${label} locked — outsiders must knock`
-            : `${label} unlocked — open to the office`,
+          claim.locked ? POD_MESSAGES.lockedNotice(label) : POD_MESSAGES.unlockedNotice(label),
           this.state.meHue
         );
       }
@@ -934,9 +947,9 @@ export class OfficeUiController {
     statusBridge.setGearVisible(st.isAdmin || st.isModerator);
     statusBridge.setEditorVisible(st.isAdmin);
     if (mine && !was) {
-      this.toast("You're now a moderator", st.meHue);
+      this.toast(OFFICE_TOASTS.youAreModerator, st.meHue);
     } else if (!mine && was) {
-      this.toast("Moderator role removed", PALETTE.brass);
+      this.toast(OFFICE_TOASTS.moderatorRoleRemoved, PALETTE.brass);
       if (!st.isAdmin && cabinetBridge.open()) cabinetBridge.close();
     }
     this.syncSelfCard();
@@ -956,23 +969,20 @@ export class OfficeUiController {
     st.meTimedOut = stateView.timeoutMs > 0;
     st.meRoomTimeouts = stateView.roomTimeouts.map((r) => ({ ...r }));
     selfCardBridge.setModeration(st.meMuted, st.meTimedOut);
-    chatBridge.setModerationBlocked(
-      st.meTimedOut,
-      "Timed out — chat is locked until your timeout ends"
-    );
+    chatBridge.setModerationBlocked(st.meTimedOut, OFFICE_ERRORS.chatTimedOutLocked);
     if ((st.meMuted || st.meTimedOut) && (st.micLive || st.shareLive)) {
       this.media.forceMute?.();
       this.forceMute();
     }
     if (st.meMuted && !wasMuted) {
-      this.toast("You've been server-muted — mic and share are locked", PALETTE.brass);
+      this.toast(OFFICE_TOASTS.serverMuted, PALETTE.brass);
     } else if (!st.meMuted && wasMuted) {
-      this.toast("Your server mute was lifted", st.meHue);
+      this.toast(OFFICE_TOASTS.serverMuteLifted, st.meHue);
     }
     if (st.meTimedOut && !wasTimedOut) {
-      this.toast("You've been timed out — chat and media are locked", PALETTE.brass);
+      this.toast(OFFICE_TOASTS.timedOut, PALETTE.brass);
     } else if (!st.meTimedOut && wasTimedOut) {
-      this.toast("Your timeout has ended", st.meHue);
+      this.toast(OFFICE_TOASTS.timeoutEnded, st.meHue);
     }
     if (st.meId) {
       const me = st.participantById(st.meId);
@@ -1016,7 +1026,7 @@ export class OfficeUiController {
     // A moderation restriction locks arming the microphone (off stays on).
     if (on && (st.meTimedOut || st.meMuted)) {
       this.toast(
-        st.meTimedOut ? "Timed out — microphone is locked" : "Server-muted — microphone is locked",
+        st.meTimedOut ? OFFICE_ERRORS.micTimedOutLocked : OFFICE_ERRORS.micServerMutedLocked,
         PALETTE.brass
       );
       return;
@@ -1025,11 +1035,11 @@ export class OfficeUiController {
     // must always remain possible (leaving a scope can lock the buttons while
     // a race is still settling).
     if (on && !this.canTalk()) {
-      this.toast("Mic is locked — step into a region or near someone", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.micLockedOutsideScope, PALETTE.brass);
       return;
     }
     if (on && this.media.preferences?.pttEnabled) {
-      this.toast(`Push-to-talk is on — hold ${PUSH_TO_TALK_KEY_LABEL} to talk`, PALETTE.brass);
+      this.toast(OFFICE_ERRORS.pushToTalkHint(PUSH_TO_TALK_KEY_LABEL), PALETTE.brass);
       return;
     }
     this.micBusy = true;
@@ -1077,9 +1087,9 @@ export class OfficeUiController {
       const copy =
         status === "dnd"
           ? text
-            ? `Do not disturb · ${text} — alerts silenced`
-            : "Do not disturb — alerts silenced"
-          : `Status set: ${presenceSummary(status, text) || presenceStatusLabel(status)}`;
+            ? OFFICE_TOASTS.dndWithText(text)
+            : OFFICE_TOASTS.dnd
+          : OFFICE_TOASTS.statusSet(presenceSummary(status, text) || presenceStatusLabel(status));
       this.toast(copy, st.meHue);
     }
   }
@@ -1116,7 +1126,13 @@ export class OfficeUiController {
   syncSelfCard(): void {
     const st = this.state;
     const canTalk = this.canTalk();
-    selfCardBridge.setProfile(st.meName || "you", st.meHue, st.isAdmin, st.isModerator, st.meGuest);
+    selfCardBridge.setProfile(
+      st.meName || OFFICE_LABELS.youFallback,
+      st.meHue,
+      st.isAdmin,
+      st.isModerator,
+      st.meGuest
+    );
     selfCardBridge.setUsername(st.meUsername);
     chatBridge.setGuest(st.meGuest);
     selfCardBridge.setModeration(st.meMuted, st.meTimedOut);
@@ -1150,19 +1166,19 @@ export class OfficeUiController {
     if (pinned && (!st.shareLive || !this.canTalk())) {
       selfCardBridge.setSharePinMovement(false);
       this.scene.setMovementPinned?.(false);
-      this.toast("Pin movement is available while sharing inside a region", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.pinMovementUnavailable, PALETTE.brass);
       return;
     }
     selfCardBridge.setSharePinMovement(pinned);
     this.scene.setMovementPinned?.(pinned);
-    this.toast(pinned ? "Movement pinned while sharing" : "Movement unpinned", st.meHue);
+    this.toast(pinned ? OFFICE_TOASTS.movementPinned : OFFICE_TOASTS.movementUnpinned, st.meHue);
   }
 
   forceMute(): void {
     const st = this.state;
     if (st.micLive) {
       st.micLive = false;
-      this.toast("Out of voice — mic muted", st.meHue);
+      this.toast(OFFICE_TOASTS.outOfVoiceMuted, st.meHue);
     }
     if (st.shareLive) {
       st.shareLive = false;
@@ -1213,7 +1229,7 @@ export class OfficeUiController {
     audioBridge.setDevices(
       devices.map((device, i) => ({
         deviceId: device.deviceId,
-        label: device.label || `Microphone ${i + 1}`,
+        label: device.label || OFFICE_LABELS.microphoneFallback(i + 1),
       }))
     );
   }
@@ -1355,7 +1371,7 @@ export class OfficeUiController {
         const region = this.regionById(regionId);
         space = region ? regionName(region) : regionId;
       } else {
-        space = "Nearby";
+        space = OFFICE_LABELS.nearby;
       }
     }
     const ids = active ? this.voiceScopeIds() : [];
@@ -1378,14 +1394,14 @@ export class OfficeUiController {
     const listenOnly = st.meListenOnly;
     const stage = meId ? this.buildVoiceStage(st, meId, regionId, active) : null;
     const label = !active
-      ? "Outside voice area"
+      ? OFFICE_STATUS.outsideVoiceArea
       : stage
         ? ownRole === "speaker"
-          ? "On stage"
-          : "Listening to stage"
+          ? OFFICE_STATUS.onStage
+          : OFFICE_STATUS.listeningToStage
         : others > 0
-          ? `In voice with ${others}`
-          : "In voice";
+          ? OFFICE_STATUS.inVoiceWith(others)
+          : OFFICE_STATUS.inVoice;
     const speakingIds = members
       .filter((m) => m.speaking)
       .map((m) => m.id)
@@ -1437,7 +1453,7 @@ export class OfficeUiController {
       // Join-muted default: joining a conversation never arms the mic
       // implicitly. (Solo in a region has no one to hear yet, so skip the
       // notice until someone actually shares the voice scope.)
-      this.toast(`${space} voice with ${others} — mic starts muted`, st.meHue);
+      this.toast(OFFICE_TOASTS.voiceJoinedMuted(space, others), st.meHue);
     }
     if (
       this.officeActive &&
@@ -1446,7 +1462,7 @@ export class OfficeUiController {
       this.lastStageNoticeKey !== stage.region
     ) {
       this.lastStageNoticeKey = stage.region;
-      this.toast(`${space} is listen-only — raise your hand to speak`, st.meHue);
+      this.toast(OFFICE_TOASTS.stageListenOnly(space), st.meHue);
     }
   }
 
@@ -1458,7 +1474,7 @@ export class OfficeUiController {
   private runHome(): void {
     const st = this.state;
     if (!st.home) {
-      this.toast("Run home is locked — claim a pod first", PALETTE.brass);
+      this.toast(POD_MESSAGES.runHomeLocked, PALETTE.brass);
       return;
     }
     const home = this.regionById(st.home);
@@ -1468,13 +1484,13 @@ export class OfficeUiController {
     if (!home || !homeRoom) return;
     const here = this.regionAt(st.meX, st.meY);
     if (here && here.id === st.home) {
-      this.toast(`You're already home at ${regionName(home)}`, st.meHue);
+      this.toast(POD_MESSAGES.alreadyHome(regionName(home)), st.meHue);
       return;
     }
     // the scene runs the jog to the physical pod room; it reports position via
     // onMove and settle via onRunHomeEnd
     const ok = this.scene.runHomeTo(homeRoom);
-    if (!ok) this.toast("Couldn't find a path home — you're boxed in", PALETTE.brass);
+    if (!ok) this.toast(POD_MESSAGES.noPathHome, PALETTE.brass);
   }
 
   // --- claims chip (Angular app-office-status owns the chip; HUD routes the action) ----
@@ -1485,7 +1501,7 @@ export class OfficeUiController {
     if (st.home && st.home !== here.id) {
       const mine = this.regionById(st.home);
       this.toast(
-        `You already own ${mine ? regionName(mine) : "a pod"} — release it before claiming another`,
+        POD_MESSAGES.alreadyOwnPod(mine ? regionName(mine) : POD_MESSAGES.aPodFallback),
         PALETTE.brass
       );
       return;
@@ -1493,14 +1509,14 @@ export class OfficeUiController {
     if (st.home === here.id) {
       this.conn.sendRelease(here.id);
       st.home = null;
-      this.toast(`${regionName(here)} is released — free for anyone`, st.meHue);
+      this.toast(POD_MESSAGES.podReleased(regionName(here)), st.meHue);
     } else {
       const owner = this.state.claimOwner(here.id);
       if (owner) {
-        this.toast(`${regionName(here)} is owned by ${owner}`, PALETTE.brass);
+        this.toast(POD_MESSAGES.podOwnedBy(regionName(here), owner), PALETTE.brass);
       } else {
         this.conn.sendClaim(here.id);
-        this.toast(`${regionName(here)} is now your pod`, st.meHue);
+        this.toast(POD_MESSAGES.podClaimed(regionName(here)), st.meHue);
       }
     }
     this.updateClaimUI();
@@ -1516,7 +1532,7 @@ export class OfficeUiController {
     const inPod = !!here && here.kind === "pod";
     if (inPod) {
       if (st.home === here!.id) {
-        statusBridge.setClaim("Release my pod", false);
+        statusBridge.setClaim(POD_MESSAGES.releaseMyPod, false);
       } else if (st.home) {
         // One Home pod per account: don't advertise a claim action in other
         // pods (the server would refuse claim_limit anyway).
@@ -1524,9 +1540,9 @@ export class OfficeUiController {
       } else {
         const owner = st.claimOwner(here!.id);
         if (owner && owner !== st.meName) {
-          statusBridge.setClaim(`Owned by ${owner}`, true);
+          statusBridge.setClaim(POD_MESSAGES.ownedBy(owner), true);
         } else {
-          statusBridge.setClaim("Claim pod", false);
+          statusBridge.setClaim(POD_MESSAGES.claimPod, false);
         }
       }
     } else {
@@ -1535,10 +1551,15 @@ export class OfficeUiController {
     // Lock and Decorate chips only while standing inside your own claimed pod.
     if (inPod && here && st.home === here.id) {
       const locked = !!st.claims.get(here.id)?.locked;
-      statusBridge.setAuthoredLock(true, locked, locked ? "Unlock pod" : "Lock pod", here.id);
+      statusBridge.setAuthoredLock(
+        true,
+        locked,
+        locked ? POD_MESSAGES.unlockPod : POD_MESSAGES.lockPod,
+        here.id
+      );
       statusBridge.setDecorate(true, here.id);
     } else {
-      statusBridge.setAuthoredLock(false, false, "Lock pod", null);
+      statusBridge.setAuthoredLock(false, false, POD_MESSAGES.lockPod, null);
       statusBridge.setDecorate(false, null);
       if (this.podDecorController.currentRegion() && this.podDecorController.currentRegion() !== here?.id) {
         this.podDecorController.close();
@@ -1620,7 +1641,9 @@ export class OfficeUiController {
     // room must lock them immediately (they were only synced on toggles)
     this.syncSelfCard();
     statusBridge.setRegion(
-      here ? regionName(here) + (st.home === here.id ? " · yours" : "") : "Open floor"
+      here
+        ? regionName(here) + (st.home === here.id ? OFFICE_LABELS.yoursSuffix : "")
+        : OFFICE_LABELS.openFloor
     );
     statusBridge.setOccupancy(occ, here ? here.cap : null);
     // the contextual chat rail slot and channel feed follow the room you're in
@@ -1697,14 +1720,14 @@ export class OfficeUiController {
       if (r.kind === "pod") {
         const claim = st.claims.get(r.id);
         const owner = st.claimOwner(r.id);
-        if (owner) label = owner + "'s";
+        if (owner) label = POD_MESSAGES.ownerPossessive(owner);
         let occ = 0;
         for (const pp of st.participants.values()) {
           const pos = posOf(pp);
           if (this.regionAt(pos.x, pos.y)?.id === r.id) occ++;
         }
         label += ` · ${occ}/${r.cap}`;
-        if (claim?.locked) label += " · LOCKED";
+        if (claim?.locked) label += POD_MESSAGES.lockedSuffix;
       }
       return { id: r.id, base, label, small: r.kind === "pod" };
     });
@@ -1746,7 +1769,7 @@ export class OfficeUiController {
           name: p.name,
           hue: p.hue,
           isMe: p.id === st.meId,
-          where: region ? regionName(region) : "Open floor",
+          where: region ? regionName(region) : OFFICE_LABELS.openFloor,
           status: p.status ?? "online",
           statusText: p.statusText ?? "",
           muted: !!p.muted,
@@ -1913,7 +1936,7 @@ export class OfficeUiController {
       username,
     });
     if (member && !member.online) {
-      this.toast(`Now whispering to ${name} — offline, notes wait for them`, member.hue);
+      this.toast(OFFICE_TOASTS.whisperingOffline(name), member.hue);
     }
     this.chatChannel.refresh();
     chatBridge.requestComposerFocus();
@@ -1933,7 +1956,7 @@ export class OfficeUiController {
       if (handles.length >= LIMITS.dmGroupMax) break;
     }
     if (handles.length === 0) {
-      this.toast("Pick at least one colleague for the group", PALETTE.brass);
+      this.toast(OFFICE_ERRORS.pickGroupColleague, PALETTE.brass);
       return;
     }
     const members: WhisperGroupMember[] = handles.map((username) => {
@@ -1974,7 +1997,7 @@ export class OfficeUiController {
       }
     }
     if (!from) {
-      this.toast(`Pick ${who} in Whispers to reply`, this.state.meHue);
+      this.toast(OFFICE_TOASTS.pickInWhispersToReply(who), this.state.meHue);
       return;
     }
     const peer = this.state.participantById(from);
@@ -1992,7 +2015,7 @@ export class OfficeUiController {
       this.startWhisperMember(named[0]!.username);
       return;
     }
-    this.toast(`Couldn't address ${who} — pick them in the Whispers directory`, this.state.meHue);
+    this.toast(OFFICE_TOASTS.cannotAddressWhisper(who), this.state.meHue);
   }
 
   /** Fetch the authenticated colleague directory (GET /members) for the
@@ -2093,7 +2116,7 @@ export class OfficeUiController {
       const me = st.participantById(st.meId);
       if (me) me.style = style;
     }
-    this.toast("Character customized", hue);
+    this.toast(OFFICE_TOASTS.characterCustomized, hue);
   }
 
   // --- presence-driven particle/peer visibility (single owner: scene

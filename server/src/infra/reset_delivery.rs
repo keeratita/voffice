@@ -16,6 +16,8 @@ use tokio::net::TcpStream;
 use tokio_rustls::rustls::{ClientConfig, RootCertStore};
 use tokio_rustls::TlsConnector;
 
+use crate::messages::reset_delivery as msg;
+
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_SMTP_LINE: usize = 4 * 1024;
 
@@ -128,11 +130,11 @@ pub async fn deliver(username: &str, reset_url: &str, expires_at: i64) -> Result
             }
             Err(_) => {
                 tracing::warn!(channel = "smtp", "reset delivery timed out");
-                Err("timeout".into())
+                Err(msg::TIMEOUT.into())
             }
         };
     }
-    Err("no delivery channel configured".into())
+    Err(msg::NO_CHANNEL.into())
 }
 
 async fn send_webhook(
@@ -165,11 +167,11 @@ async fn send_webhook(
     let resp = req
         .send()
         .await
-        .map_err(|e| format!("webhook request failed: {}", e.without_url()))?;
+        .map_err(|e| msg::webhook_request_failed(&e.without_url()))?;
     if resp.status().is_success() {
         Ok(())
     } else {
-        Err(format!("webhook http {}", resp.status().as_u16()))
+        Err(msg::webhook_http_status(resp.status().as_u16()))
     }
 }
 
@@ -223,7 +225,7 @@ fn tls_connector(host: &str) -> Result<TlsConnector, String> {
     let provider = std::sync::Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(|e| format!("tls config: {e}"))?
+        .map_err(|e| msg::tls_config_error(&e))?
         .with_root_certificates(roots)
         .with_no_client_auth();
     let _ = host;
@@ -232,15 +234,15 @@ fn tls_connector(host: &str) -> Result<TlsConnector, String> {
 
 async fn upgrade_tls(stream: SmtpStream, host: &str) -> Result<SmtpStream, String> {
     let SmtpStream::Plain(plain) = stream else {
-        return Err("tls already active".into());
+        return Err(msg::TLS_ALREADY_ACTIVE.into());
     };
     let connector = tls_connector(host)?;
     let server_name = tokio_rustls::rustls::pki_types::ServerName::try_from(host.to_string())
-        .map_err(|_| "invalid smtp host".to_string())?;
+        .map_err(|_| msg::SMTP_HOST_INVALID.to_string())?;
     let tls = connector
         .connect(server_name, plain)
         .await
-        .map_err(|e| format!("tls: {e}"))?;
+        .map_err(|e| msg::tls_connect_error(&e))?;
     Ok(SmtpStream::Tls(Box::new(tls)))
 }
 
@@ -248,12 +250,12 @@ async fn read_line(stream: &mut SmtpStream) -> Result<String, String> {
     let mut bytes = Vec::with_capacity(64);
     loop {
         if bytes.len() > MAX_SMTP_LINE {
-            return Err("smtp line too long".into());
+            return Err(msg::SMTP_LINE_TOO_LONG.into());
         }
         let mut byte = [0u8; 1];
         let n = stream.read(&mut byte).await.map_err(|e| e.to_string())?;
         if n == 0 {
-            return Err("smtp connection closed".into());
+            return Err(msg::SMTP_CONNECTION_CLOSED.into());
         }
         bytes.push(byte[0]);
         if byte[0] == b'\n' {
@@ -268,9 +270,11 @@ async fn read_response(stream: &mut SmtpStream) -> Result<(u16, String), String>
     let code = loop {
         let line = read_line(stream).await?;
         if line.len() < 3 {
-            return Err("malformed smtp response".into());
+            return Err(msg::SMTP_RESPONSE_MALFORMED.into());
         }
-        let code = line[..3].parse::<u16>().map_err(|_| "bad smtp code")?;
+        let code = line[..3]
+            .parse::<u16>()
+            .map_err(|_| msg::SMTP_CODE_INVALID)?;
         let continuation = line.as_bytes().get(3) == Some(&b'-');
         text.push_str(&line[4.min(line.len())..]);
         text.push('\n');
@@ -296,7 +300,7 @@ async fn expect(stream: &mut SmtpStream, line: &str, codes: &[u16]) -> Result<()
         Ok(())
     } else {
         // Do not echo unbounded/untrusted SMTP server text into logs.
-        Err(format!("smtp rejected with code {code}"))
+        Err(msg::smtp_rejected(code))
     }
 }
 
@@ -312,7 +316,7 @@ async fn send_smtp(smtp: &SmtpSettings, username: &str, reset_url: &str) -> Resu
     let addr = format!("{}:{}", smtp.host, smtp.port);
     let plain = TcpStream::connect(&addr)
         .await
-        .map_err(|e| format!("connect: {e}"))?;
+        .map_err(|e| msg::connect_error(&e))?;
     let mut stream = if smtp.tls == "implicit" {
         upgrade_tls(SmtpStream::Plain(plain), &smtp.host).await?
     } else {
@@ -320,7 +324,7 @@ async fn send_smtp(smtp: &SmtpSettings, username: &str, reset_url: &str) -> Resu
     };
     let (greeting, _) = read_response(&mut stream).await?;
     if greeting != 220 {
-        return Err(format!("smtp greeting code {greeting}"));
+        return Err(msg::smtp_greeting_code(greeting));
     }
     let ehlo_host = "voffice.local";
     expect(&mut stream, &format!("EHLO {ehlo_host}"), &[250]).await?;
@@ -347,11 +351,10 @@ async fn send_smtp(smtp: &SmtpSettings, username: &str, reset_url: &str) -> Resu
     )
     .await?;
     expect(&mut stream, "DATA", &[354]).await?;
-    let body = format!(
-        "From: {}\r\nTo: {}\r\nSubject: vOffice password reset\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello,\r\n\r\nA password reset was requested for the vOffice account \"{}\".\r\nOpen this link within 15 minutes to choose a new password:\r\n{}\r\n\r\nIf you did not ask for a reset, you can ignore this message.\r\n",
-        sanitize_header(&smtp.from),
-        sanitize_header(&smtp.to),
-        sanitize_header(username),
+    let body = msg::email_message(
+        &sanitize_header(&smtp.from),
+        &sanitize_header(&smtp.to),
+        &sanitize_header(username),
         reset_url,
     );
     for line in body.replace('\r', "").split('\n') {
@@ -372,7 +375,7 @@ async fn send_smtp(smtp: &SmtpSettings, username: &str, reset_url: &str) -> Resu
     stream.flush().await.map_err(|e| e.to_string())?;
     let (code, _text) = read_response(&mut stream).await?;
     if code != 250 {
-        return Err(format!("smtp data rejected with code {code}"));
+        return Err(msg::smtp_data_rejected(code));
     }
     let _ = command(&mut stream, "QUIT").await;
     Ok(())

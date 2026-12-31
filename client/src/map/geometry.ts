@@ -19,6 +19,7 @@ import {
   ROOM_DOOR_WIDTHS,
   EXPECTED_ROOM_COUNTS,
 } from "../contracts/layout-rules.generated";
+import { MAP_COMPILER_ERRORS, MAP_LABELS } from "./mapMessages";
 
 export {
   CS,
@@ -74,26 +75,26 @@ export function validateRoomRules(
   for (const room of doc.rooms ?? []) {
     if (custom) {
       if (!CUSTOM_ROOM_KINDS.has(room.kind)) {
-        problems.push(`unknown room kind ${room.kind} (${room.id})`);
+        problems.push(MAP_COMPILER_ERRORS.unknownRoomKindWithId(room.kind, room.id));
         continue;
       }
       if (![room.x, room.y, room.w, room.h, room.cap].every((n) => Number.isFinite(n))) {
-        problems.push(`room ${room.id}: non-finite geometry`);
+        problems.push(MAP_COMPILER_ERRORS.roomNonFiniteGeometry(room.id));
         continue;
       }
       if (!(room.w > 0) || !(room.h > 0) || !(room.cap >= 0)) {
-        problems.push(`room ${room.id}: invalid size/cap`);
+        problems.push(MAP_COMPILER_ERRORS.roomInvalidSizeCap(room.id));
       }
       for (const door of roomDoors(room)) {
         if (!(["north", "south", "east", "west"] as const).includes(door.side)) {
-          problems.push(`room ${room.id}: bad door side ${door.side}`);
+          problems.push(MAP_COMPILER_ERRORS.roomBadDoorSide(room.id, door.side));
         }
         const min = door.connecting ? 64 : 48;
         if (!(door.width >= min)) {
-          problems.push(`room ${room.id}: door width ${door.width} < ${min}`);
+          problems.push(MAP_COMPILER_ERRORS.roomDoorWidthBelowMin(room.id, door.width, min));
         }
         if (door.offset !== undefined && !Number.isFinite(door.offset)) {
-          problems.push(`room ${room.id}: non-finite door offset`);
+          problems.push(MAP_COMPILER_ERRORS.roomNonFiniteDoorOffset(room.id));
         }
       }
       // open_room / custom caps are allowed; ground/tabletop/wall geometry
@@ -101,7 +102,7 @@ export function validateRoomRules(
       if (doc.wallSegments) {
         for (const seg of doc.wallSegments) {
           if (![seg.x, seg.y, seg.w, seg.h].every((n) => Number.isFinite(n)) || !(seg.w > 0 && seg.h > 0)) {
-            problems.push(`wall ${seg.id}: invalid geometry`);
+            problems.push(MAP_COMPILER_ERRORS.wallInvalidGeometry(seg.id));
           }
         }
       }
@@ -109,21 +110,23 @@ export function validateRoomRules(
     }
     const rule = ROOM_RULES[room.kind];
     if (!rule) {
-      problems.push(`unknown room kind ${room.kind} (${room.id})`);
+      problems.push(MAP_COMPILER_ERRORS.unknownRoomKindWithId(room.kind, room.id));
       continue;
     }
     counts[room.kind] = (counts[room.kind] ?? 0) + 1;
     if (room.cap !== ROOM_CAPS[room.kind]) {
-      problems.push(`room ${room.id}: cap ${room.cap} != ${ROOM_CAPS[room.kind]}`);
+      problems.push(MAP_COMPILER_ERRORS.roomCapMismatch(room.id, room.cap, ROOM_CAPS[room.kind]));
     }
     if (room.doorW !== ROOM_DOOR_WIDTHS[room.kind]) {
-      problems.push(`room ${room.id}: doorW ${room.doorW} != ${ROOM_DOOR_WIDTHS[room.kind]}`);
+      problems.push(
+        MAP_COMPILER_ERRORS.roomDoorWMismatch(room.id, room.doorW, ROOM_DOOR_WIDTHS[room.kind])
+      );
     }
   }
   if (custom) return problems;
   for (const [kind, expected] of Object.entries(EXPECTED_ROOM_COUNTS)) {
     if ((counts[kind] ?? 0) !== expected) {
-      problems.push(`room count ${kind}: ${counts[kind] ?? 0} != ${expected}`);
+      problems.push(MAP_COMPILER_ERRORS.roomCountMismatch(kind, counts[kind] ?? 0, expected));
     }
   }
   return problems;
@@ -402,11 +405,11 @@ export function regionOf<T extends RegionBounds>(
 export function regionName(rt: { id: string; kind: string; name?: string }): string {
   if (rt.name) return rt.name;
   const n = rt.id.replace(/[^0-9]/g, "");
-  if (rt.kind === "pod") return `Pod ${n}`;
-  if (rt.kind === "booth") return `Focus Booth ${n}`;
-  if (rt.kind === "meeting") return `Meeting Room ${n}`;
-  if (rt.kind === "large") return `Large Room ${n}`;
-  if (rt.kind === "coffee") return "Coffee Shop";
+  if (rt.kind === "pod") return MAP_LABELS.rooms.pod(n);
+  if (rt.kind === "booth") return MAP_LABELS.rooms.focusBooth(n);
+  if (rt.kind === "meeting") return MAP_LABELS.rooms.meetingRoom(n);
+  if (rt.kind === "large") return MAP_LABELS.rooms.largeRoom(n);
+  if (rt.kind === "coffee") return MAP_LABELS.rooms.coffeeShop;
   return rt.id;
 }
 
@@ -418,10 +421,10 @@ export function regionDisplayName(rt: Region): string {
   const authored = rt.name?.trim();
   if (authored && authored !== rt.id) return authored;
   const n = rt.id.replace(/[^0-9]/g, "");
-  if (rt.kind === "pod") return n ? `Pod ${n}` : "Pod";
-  if (rt.kind === "booth") return n ? `Booth ${n}` : "Booth";
-  if (rt.kind === "meeting") return n ? `Meeting ${n}` : "Meeting";
-  if (rt.kind === "large") return n ? `Large ${n}` : "Large";
+  if (rt.kind === "pod") return MAP_LABELS.rooms.podShort(n);
+  if (rt.kind === "booth") return MAP_LABELS.rooms.boothShort(n);
+  if (rt.kind === "meeting") return MAP_LABELS.rooms.meetingShort(n);
+  if (rt.kind === "large") return MAP_LABELS.rooms.largeShort(n);
   if (rt.kind === "open") {
     return rt.id
       .split("_")
@@ -526,13 +529,13 @@ export function assertMatchesGolden(doc: MapDoc, golden: Golden): string[] {
   const collision = deriveCollision(doc);
   const { nx, ny, cells } = navGrid(collision, doc.size.w, doc.size.h);
   if (golden.walls && JSON.stringify(rectTuples(walls)) !== JSON.stringify(golden.walls)) {
-    problems.push("structural walls drifted from the golden fixture");
+    problems.push(MAP_COMPILER_ERRORS.wallsDrifted);
   }
   if (golden.solids && JSON.stringify(rectTuples(solids)) !== JSON.stringify(golden.solids)) {
-    problems.push("furniture solids drifted from the golden fixture");
+    problems.push(MAP_COMPILER_ERRORS.solidsDrifted);
   }
   if (nx !== golden.nav.nx || ny !== golden.nav.ny || b64encode(cells) !== golden.nav.cells) {
-    problems.push(`nav grid drifted: got ${nx}x${ny}, golden ${golden.nav.nx}x${golden.nav.ny}`);
+    problems.push(MAP_COMPILER_ERRORS.navGridDrifted(nx, ny, golden.nav.nx, golden.nav.ny));
   }
   return problems;
 }

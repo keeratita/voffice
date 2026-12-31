@@ -23,6 +23,7 @@ use sqlx::pool::PoolConnection;
 use sqlx::{Any, AnyPool, Arguments, AssertSqlSafe, Row, Value};
 use tokio::sync::mpsc as tokio_mpsc;
 
+use crate::messages::db as msg;
 use crate::persistence::StoreError;
 
 pub(super) const SQLITE_DB_FILE: &str = "voffice.sqlite3";
@@ -56,10 +57,8 @@ impl DatabaseBackend {
             "sqlite" | "sqlite3" => Ok(Self::Sqlite),
             "postgres" | "postgresql" | "pg" => Ok(Self::Postgres),
             "mysql" | "mariadb" => Ok(Self::MySql),
-            "" => Err("database backend cannot be empty".into()),
-            other => Err(format!(
-                "unsupported database backend {other:?} (expected sqlite, postgres, or mysql)"
-            )),
+            "" => Err(msg::BACKEND_EMPTY.into()),
+            other => Err(msg::unsupported_backend(other)),
         }
     }
 
@@ -230,12 +229,7 @@ impl DatabaseSettings {
                     .as_deref()
                     .map(str::trim)
                     .filter(|v| !v.is_empty())
-                    .ok_or_else(|| {
-                        StoreError::Load(format!(
-                            "backend {} requires VOFFICE_DB_URL",
-                            self.backend
-                        ))
-                    })?;
+                    .ok_or_else(|| StoreError::Load(msg::backend_requires_url(&self.backend)))?;
                 Ok(normalize_url_scheme(raw))
             }
         }
@@ -249,16 +243,12 @@ fn percent_decode_path(raw: &str) -> Result<String, StoreError> {
     while i < bytes.len() {
         if bytes[i] == b'%' {
             if i + 2 >= bytes.len() {
-                return Err(StoreError::Load(
-                    "sqlite URL has invalid percent escape".into(),
-                ));
+                return Err(StoreError::Load(msg::SQLITE_URL_PERCENT_ESCAPE.into()));
             }
             let hi = (bytes[i + 1] as char).to_digit(16);
             let lo = (bytes[i + 2] as char).to_digit(16);
             let (Some(hi), Some(lo)) = (hi, lo) else {
-                return Err(StoreError::Load(
-                    "sqlite URL has invalid percent escape".into(),
-                ));
+                return Err(StoreError::Load(msg::SQLITE_URL_PERCENT_ESCAPE.into()));
             };
             out.push(((hi << 4) | lo) as u8);
             i += 3;
@@ -267,10 +257,10 @@ fn percent_decode_path(raw: &str) -> Result<String, StoreError> {
             i += 1;
         }
     }
-    let text = String::from_utf8(out)
-        .map_err(|_| StoreError::Load("sqlite URL path is not UTF-8".into()))?;
+    let text =
+        String::from_utf8(out).map_err(|_| StoreError::Load(msg::SQLITE_URL_NOT_UTF8.into()))?;
     if text.contains('\0') {
-        return Err(StoreError::Load("sqlite URL path contains NUL".into()));
+        return Err(StoreError::Load(msg::SQLITE_URL_CONTAINS_NUL.into()));
     }
     Ok(text)
 }
@@ -282,16 +272,10 @@ fn resolve_sqlite_url(explicit: Option<&str>, data_dir: &Path) -> Result<String,
     let (path_raw, query_raw) = match explicit {
         Some(raw) => {
             let Some((scheme, after)) = raw.split_once(':') else {
-                return Err(StoreError::Load(format!(
-                    "sqlite backend URL must start with sqlite:, got {}",
-                    redact_url(raw)
-                )));
+                return Err(StoreError::Load(msg::sqlite_url_scheme(&redact_url(raw))));
             };
             if !scheme.eq_ignore_ascii_case("sqlite") {
-                return Err(StoreError::Load(format!(
-                    "sqlite backend URL must start with sqlite:, got {}",
-                    redact_url(raw)
-                )));
+                return Err(StoreError::Load(msg::sqlite_url_scheme(&redact_url(raw))));
             }
             let rest = after.strip_prefix("//").unwrap_or(after);
             let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -303,7 +287,7 @@ fn resolve_sqlite_url(explicit: Option<&str>, data_dir: &Path) -> Result<String,
                 path
             } else {
                 std::env::current_dir()
-                    .map_err(|e| StoreError::Load(format!("current dir: {e}")))?
+                    .map_err(|e| StoreError::Load(msg::current_dir_error(&e)))?
                     .join(path)
             };
             (abs.to_string_lossy().into_owned(), String::new())
@@ -315,17 +299,13 @@ fn resolve_sqlite_url(explicit: Option<&str>, data_dir: &Path) -> Result<String,
         path_raw.clone()
     };
     if decoded_path.is_empty() || decoded_path == ":memory:" {
-        return Err(StoreError::Load(
-            "in-memory SQLite is not supported (persistence needs a file)".into(),
-        ));
+        return Err(StoreError::Load(msg::SQLITE_IN_MEMORY_UNSUPPORTED.into()));
     }
     let mut opts: HashMap<String, String> = url::form_urlencoded::parse(query_raw.as_bytes())
         .into_owned()
         .collect();
     if opts.get("mode").map(String::as_str) == Some("memory") {
-        return Err(StoreError::Load(
-            "in-memory SQLite is not supported (persistence needs a file)".into(),
-        ));
+        return Err(StoreError::Load(msg::SQLITE_IN_MEMORY_UNSUPPORTED.into()));
     }
     opts.entry("mode".into()).or_insert_with(|| "rwc".into());
     opts.entry("cache".into())
@@ -477,7 +457,7 @@ fn build_args(params: &[SqlVal]) -> Result<AnyArguments, StoreError> {
             SqlVal::NullText => args.add(Option::<String>::None),
             SqlVal::NullBytes => args.add(Option::<Vec<u8>>::None),
         };
-        result.map_err(|e| StoreError::Db(format!("bind parameter: {e}")))?;
+        result.map_err(|e| StoreError::Db(msg::bind_parameter_error(&e)))?;
     }
     Ok(args)
 }
@@ -492,7 +472,7 @@ impl SqlRow {
         self.row
             .values
             .get(idx)
-            .ok_or_else(|| StoreError::Db(format!("row missing column {idx}")))
+            .ok_or_else(|| StoreError::Db(msg::row_missing_column(idx)))
     }
 
     fn kind(&self, idx: usize) -> Result<sqlx::any::AnyTypeInfoKind, StoreError> {
@@ -504,33 +484,33 @@ impl SqlRow {
         use sqlx::any::AnyTypeInfoKind as K;
         let value = self.value(idx)?;
         if value.is_null() {
-            return Err(StoreError::Db(format!("null integer in column {idx}")));
+            return Err(StoreError::Db(msg::null_integer_column(idx)));
         }
         match self.kind(idx)? {
             K::Bool => self
                 .row
                 .try_get::<bool, _>(idx)
                 .map(i64::from)
-                .map_err(|_| StoreError::Db(format!("invalid integer in column {idx}"))),
+                .map_err(|_| StoreError::Db(msg::invalid_integer_column(idx))),
             K::SmallInt => self
                 .row
                 .try_get::<i16, _>(idx)
                 .map(i64::from)
-                .map_err(|_| StoreError::Db(format!("invalid integer in column {idx}"))),
+                .map_err(|_| StoreError::Db(msg::invalid_integer_column(idx))),
             K::Integer => self
                 .row
                 .try_get::<i32, _>(idx)
                 .map(i64::from)
-                .map_err(|_| StoreError::Db(format!("invalid integer in column {idx}"))),
+                .map_err(|_| StoreError::Db(msg::invalid_integer_column(idx))),
             K::BigInt => self
                 .row
                 .try_get::<i64, _>(idx)
-                .map_err(|_| StoreError::Db(format!("invalid integer in column {idx}"))),
+                .map_err(|_| StoreError::Db(msg::invalid_integer_column(idx))),
             K::Text => self
                 .text(idx)?
                 .parse::<i64>()
-                .map_err(|_| StoreError::Db(format!("invalid integer in column {idx}"))),
-            _ => Err(StoreError::Db(format!("invalid integer in column {idx}"))),
+                .map_err(|_| StoreError::Db(msg::invalid_integer_column(idx))),
+            _ => Err(StoreError::Db(msg::invalid_integer_column(idx))),
         }
     }
 
@@ -545,11 +525,11 @@ impl SqlRow {
     pub(super) fn text(&self, idx: usize) -> Result<String, StoreError> {
         let value = self.value(idx)?;
         if value.is_null() {
-            return Err(StoreError::Db(format!("null text in column {idx}")));
+            return Err(StoreError::Db(msg::null_text_column(idx)));
         }
         self.row
             .try_get::<String, _>(idx)
-            .map_err(|_| StoreError::Db(format!("invalid text in column {idx}")))
+            .map_err(|_| StoreError::Db(msg::invalid_text_column(idx)))
     }
 
     pub(super) fn opt_text(&self, idx: usize) -> Result<Option<String>, StoreError> {
@@ -563,12 +543,12 @@ impl SqlRow {
     pub(super) fn bytes(&self, idx: usize) -> Result<Vec<u8>, StoreError> {
         let value = self.value(idx)?;
         if value.is_null() {
-            return Err(StoreError::Db(format!("null blob in column {idx}")));
+            return Err(StoreError::Db(msg::null_blob_column(idx)));
         }
         self.row
             .try_get::<Vec<u8>, _>(idx)
             .or_else(|_| self.text(idx).map(String::into_bytes))
-            .map_err(|_| StoreError::Db(format!("invalid blob in column {idx}")))
+            .map_err(|_| StoreError::Db(msg::invalid_blob_column(idx)))
     }
 
     pub(super) fn bool(&self, idx: usize) -> Result<bool, StoreError> {
@@ -596,7 +576,7 @@ impl SqlSession {
         let conn = pool
             .acquire()
             .await
-            .map_err(|e| StoreError::Db(format!("database acquire: {e}")))?;
+            .map_err(|e| StoreError::Db(msg::database_acquire_error(&e)))?;
         Ok(Self::new(conn, dialect))
     }
 
@@ -605,7 +585,7 @@ impl SqlSession {
     ) -> Result<tokio::sync::MutexGuard<'_, Option<DbConnection>>, StoreError> {
         let guard = self.conn.lock().await;
         if guard.is_none() {
-            return Err(StoreError::Db("database connection was discarded".into()));
+            return Err(StoreError::Db(msg::CONNECTION_DISCARDED.into()));
         }
         Ok(guard)
     }
@@ -618,7 +598,7 @@ impl SqlSession {
         let result = sqlx::query_with(AssertSqlSafe(rendered.as_ref()), args)
             .execute(&mut **conn)
             .await
-            .map_err(|e| StoreError::Db(format!("database execute: {e}")))?;
+            .map_err(|e| StoreError::Db(msg::database_execute_error(&e)))?;
         Ok(result.rows_affected())
     }
 
@@ -634,7 +614,7 @@ impl SqlSession {
         let rows = sqlx::query_with(AssertSqlSafe(rendered.as_ref()), args)
             .fetch_all(&mut **conn)
             .await
-            .map_err(|e| StoreError::Db(format!("database query: {e}")))?;
+            .map_err(|e| StoreError::Db(msg::database_query_error(&e)))?;
         Ok(rows.into_iter().map(|row| SqlRow { row }).collect())
     }
 
@@ -650,7 +630,7 @@ impl SqlSession {
         let row = sqlx::query_with(AssertSqlSafe(rendered.as_ref()), args)
             .fetch_optional(&mut **conn)
             .await
-            .map_err(|e| StoreError::Db(format!("database query: {e}")))?;
+            .map_err(|e| StoreError::Db(msg::database_query_error(&e)))?;
         Ok(row.map(|row| SqlRow { row }))
     }
 
@@ -660,7 +640,7 @@ impl SqlSession {
         sqlx::raw_sql(AssertSqlSafe(sql))
             .execute(&mut **conn)
             .await
-            .map_err(|e| StoreError::Db(format!("database execute: {e}")))?;
+            .map_err(|e| StoreError::Db(msg::database_execute_error(&e)))?;
         Ok(())
     }
 
@@ -705,9 +685,7 @@ impl Queued {
             .compare_exchange(JOB_QUEUED, JOB_STARTED, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            Err(StoreError::Db(
-                "database operation cancelled before execution".into(),
-            ))
+            Err(StoreError::Db(msg::OPERATION_CANCELLED.into()))
         } else {
             (self.job)(pool).await
         };
@@ -743,18 +721,16 @@ impl EngineHandle {
             &self.write_tx
         };
         sender.try_send(queued).map_err(|e| match e {
-            tokio_mpsc::error::TrySendError::Full(_) => {
-                StoreError::Db("database queue full; try again shortly".into())
-            }
+            tokio_mpsc::error::TrySendError::Full(_) => StoreError::Db(msg::QUEUE_FULL.into()),
             tokio_mpsc::error::TrySendError::Closed(_) => {
-                StoreError::Db("database worker unavailable".into())
+                StoreError::Db(msg::WORKER_UNAVAILABLE.into())
             }
         })?;
         let boxed = wait_submit_recv(&done_rx, &state)??;
         boxed
             .downcast::<T>()
             .map(|value| *value)
-            .map_err(|_| StoreError::Db("internal result type mismatch".into()))
+            .map_err(|_| StoreError::Db(msg::RESULT_TYPE_MISMATCH.into()))
     }
 
     fn submit_job<T, F, Fut>(
@@ -837,11 +813,9 @@ pub(super) fn wait_recv<T>(rx: &Receiver<T>) -> Result<T, StoreError> {
     let wait = || {
         rx.recv_timeout(Duration::from_secs(120))
             .map_err(|e| match e {
-                mpsc::RecvTimeoutError::Timeout => {
-                    StoreError::Load("database startup timed out".into())
-                }
+                mpsc::RecvTimeoutError::Timeout => StoreError::Load(msg::STARTUP_TIMED_OUT.into()),
                 mpsc::RecvTimeoutError::Disconnected => {
-                    StoreError::Load("database worker stopped during startup".into())
+                    StoreError::Load(msg::WORKER_STOPPED_STARTUP.into())
                 }
             })
     };
@@ -869,18 +843,12 @@ fn wait_submit_recv<T>(rx: &Receiver<T>, state: &AtomicU8) -> Result<T, StoreErr
                         )
                         .is_ok()
                     {
-                        StoreError::Db(
-                            "database queue wait timed out; operation was not executed".into(),
-                        )
+                        StoreError::Db(msg::QUEUE_WAIT_TIMED_OUT.into())
                     } else {
-                        StoreError::Db(
-                            "database operation timed out; outcome is indeterminate".into(),
-                        )
+                        StoreError::Db(msg::OPERATION_TIMED_OUT.into())
                     }
                 }
-                mpsc::RecvTimeoutError::Disconnected => {
-                    StoreError::Db("database worker stopped".into())
-                }
+                mpsc::RecvTimeoutError::Disconnected => StoreError::Db(msg::WORKER_STOPPED.into()),
             })
     };
     match tokio::runtime::Handle::try_current() {
@@ -913,7 +881,7 @@ pub(super) fn start_engine(
             {
                 Ok(runtime) => runtime,
                 Err(err) => {
-                    let _ = init_tx.send(Err(StoreError::Load(format!("database runtime: {err}"))));
+                    let _ = init_tx.send(Err(StoreError::Load(msg::runtime_error(&err))));
                     return;
                 }
             };
@@ -952,7 +920,7 @@ pub(super) fn start_engine(
                 let _ = writer_task.await;
             });
         })
-        .map_err(|e| StoreError::Load(format!("database worker thread: {e}")))?;
+        .map_err(|e| StoreError::Load(msg::worker_thread_error(&e)))?;
 
     wait_recv(&init_rx)??;
     Ok(EngineHandle {
@@ -988,7 +956,7 @@ async fn connect_pools(
     read_pool_size: usize,
 ) -> Result<(AnyPool, AnyPool), StoreError> {
     let options = AnyConnectOptions::from_str(url)
-        .map_err(|_e| StoreError::Load(format!("{backend} connection URL: {}", redact_url(url))))?;
+        .map_err(|_e| StoreError::Load(msg::connection_url_error(&backend, &redact_url(url))))?;
     let sqlite = dialect == Dialect::Sqlite;
     let write_pool = sqlite_pool_options(
         AnyPoolOptions::new()
@@ -998,7 +966,7 @@ async fn connect_pools(
     )
     .connect_with(options.clone())
     .await
-    .map_err(|e| StoreError::Load(format!("{backend} connect failed: {e}")))?;
+    .map_err(|e| StoreError::Load(msg::connect_failed(&backend, &e)))?;
     let read_pool = sqlite_pool_options(
         AnyPoolOptions::new()
             .max_connections(read_pool_size.clamp(1, 16) as u32)
@@ -1007,7 +975,7 @@ async fn connect_pools(
     )
     .connect_with(options)
     .await
-    .map_err(|e| StoreError::Load(format!("{backend} read pool connect failed: {e}")))?;
+    .map_err(|e| StoreError::Load(msg::read_pool_connect_failed(&backend, &e)))?;
     Ok((write_pool, read_pool))
 }
 

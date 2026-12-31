@@ -7,6 +7,7 @@
 import type { LayoutFixtures } from "./stack/layoutFixtures";
 import { deriveCollision, deriveWalls, validateRoomRules } from "./geometry";
 import type { MapDoc, Room, Wall } from "./types";
+import { MAP_ASSET_ERRORS } from "./mapMessages";
 
 export interface MapPackageRefs {
   mapId: string;
@@ -38,7 +39,7 @@ export class MapRepository {
 
   private async fetchJson<T>(url: string, label: string): Promise<T> {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`${label} load failed: ${res.status} ${url}`);
+    if (!res.ok) throw new Error(MAP_ASSET_ERRORS.loadFailed(label, res.status, url));
     return (await res.json()) as T;
   }
 
@@ -47,7 +48,7 @@ export class MapRepository {
   async load(): Promise<MapDoc> {
     if (this.doc) return this.doc;
     const res = await fetch(this.url);
-    if (!res.ok) throw new Error(`map load failed: ${res.status} ${this.url}`);
+    if (!res.ok) throw new Error(MAP_ASSET_ERRORS.loadFailed("map", res.status, this.url));
     const text = await res.text();
     const doc = JSON.parse(text) as MapDoc;
     this.setDoc(doc);
@@ -58,14 +59,14 @@ export class MapRepository {
    * adopt it as the cached repository snapshot. */
   async loadPackage(refs: MapPackageRefs): Promise<MapPackage> {
     const [doc, fixtures] = await Promise.all([
-      this.fetchJson<MapDoc>(refs.mapRef, "map update"),
-      this.fetchJson<LayoutFixtures>(refs.fixturesRef, "map fixtures update"),
+      this.fetchJson<MapDoc>(refs.mapRef, MAP_ASSET_ERRORS.mapUpdateLabel),
+      this.fetchJson<LayoutFixtures>(refs.fixturesRef, MAP_ASSET_ERRORS.mapFixturesUpdateLabel),
     ]);
     const profile = doc.schema === "voffice-map/3" || doc.profile === "custom" ? "custom" : "voffice-layout-v4";
     const problems = validateRoomRules(doc, profile);
-    if (problems.length) throw new Error(`map update invalid: ${problems.join("; ")}`);
+    if (problems.length) throw new Error(MAP_ASSET_ERRORS.mapUpdateInvalid(problems));
     if (!doc?.size?.w || !doc?.size?.h || !Array.isArray(doc.rooms)) {
-      throw new Error("map update document shape invalid");
+      throw new Error(MAP_ASSET_ERRORS.mapUpdateShapeInvalid);
     }
     if (
       !fixtures?.size ||
@@ -74,7 +75,7 @@ export class MapRepository {
       !Array.isArray(fixtures.props) ||
       !Array.isArray(fixtures.seats)
     ) {
-      throw new Error("map update doc/fixtures size mismatch");
+      throw new Error(MAP_ASSET_ERRORS.mapUpdateSizeMismatch);
     }
     this.setDoc(doc, fixtures);
     this.rev = { mapId: refs.mapId, mapRev: refs.mapRev };

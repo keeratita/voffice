@@ -11,6 +11,7 @@
 // seat glide 140–280 ms ease-out. No bounce/loop; movement cancels glide.
 
 import type { SeatRegistry } from "./map/stack/seats";
+import { ZONE_CUE_LABELS } from "./connectionMessages";
 
 export const MOTION_MS = {
   instant: 0,
@@ -173,9 +174,15 @@ export class ZoneCueModel {
     this.current = regionId;
     if (to !== null) {
       const label = this.labelOf(to);
-      return { from, to, label, text: `Entering ${label}`, changed: true };
+      return { from, to, label, text: ZONE_CUE_LABELS.entering(label), changed: true };
     }
-    return { from, to, label: "Open floor", text: "Back to Open floor", changed: true };
+    return {
+      from,
+      to,
+      label: ZONE_CUE_LABELS.openFloor,
+      text: ZONE_CUE_LABELS.backToOpenFloor,
+      changed: true,
+    };
   }
 
   reset(): void {

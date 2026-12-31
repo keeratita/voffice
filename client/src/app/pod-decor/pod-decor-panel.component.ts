@@ -20,6 +20,12 @@ import {
   type PodDecorSupportCapacity,
 } from "../../podDecor";
 import {
+  POD_DECOR_ERRORS,
+  POD_DECOR_HINTS,
+  POD_DECOR_LABELS,
+  POD_DECOR_STATUS,
+} from "../../podDecorMessages";
+import {
   formatVariantLabel,
   POD_DECOR_BRIDGE,
   type PodDecorTab,
@@ -131,10 +137,10 @@ export class PodDecorPanelComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly catalog = POD_DECOR_CATALOG;
   readonly tabs: Array<{ id: PodDecorTab; label: string }> = [
-    { id: "room", label: "Room" },
-    { id: "floor", label: "Floor" },
-    { id: "wall", label: "Wall" },
-    { id: "desk", label: "Desk" },
+    { id: "room", label: POD_DECOR_LABELS.tabs.room },
+    { id: "floor", label: POD_DECOR_LABELS.tabs.floor },
+    { id: "wall", label: POD_DECOR_LABELS.tabs.wall },
+    { id: "desk", label: POD_DECOR_LABELS.tabs.desk },
   ];
 
   readonly phoneLayout = signal(false);
@@ -495,30 +501,24 @@ export class PodDecorPanelComponent {
   readonly placingHint = computed<string>(() => {
     const tool = this.bridge.activeTool();
     if (!tool) return "";
-    if (tool.kind === "wall") return "Click on the north wall · Esc cancels";
-    if (tool.kind === "tabletop") return "Click on a desk or table surface · Esc cancels";
-    return "Click inside your pod · Esc cancels";
+    if (tool.kind === "wall") return POD_DECOR_HINTS.placeWall;
+    if (tool.kind === "tabletop") return POD_DECOR_HINTS.placeTabletop;
+    return POD_DECOR_HINTS.placeGround;
   });
 
   readonly previewState = computed<PlacementPreview>(() => {
     const valid = this.bridge.previewValid();
     const reason = this.bridge.previewReason();
-    return { valid, reason: valid ? "" : reason || "Can't place there" };
+    return { valid, reason: valid ? "" : reason || POD_DECOR_ERRORS.cantPlaceThere };
   });
 
   readonly browseGuidance = computed<string>(() => {
     if (this.bridge.activeTool()) return "";
-    if (this.bridge.selection()) {
-      return "Edit the selected object in its label. Drag it in the room or use the label controls.";
-    }
-    if (this.bridge.tab() === "room") {
-      return "Style the whole room, restore hidden defaults, or pick an object from the placement tabs.";
-    }
-    if (this.bridge.tab() === "floor")
-      return "Drag a floor card into the pod, or click to arm placement.";
-    if (this.bridge.tab() === "wall")
-      return "Drag a wall card onto the north wall, or click to arm placement.";
-    return "Drag a desk card onto the desk surface, or click to arm placement.";
+    if (this.bridge.selection()) return POD_DECOR_HINTS.browseSelected;
+    if (this.bridge.tab() === "room") return POD_DECOR_HINTS.browseRoom;
+    if (this.bridge.tab() === "floor") return POD_DECOR_HINTS.browseFloor;
+    if (this.bridge.tab() === "wall") return POD_DECOR_HINTS.browseWall;
+    return POD_DECOR_HINTS.browseDesk;
   });
 
   readonly statusTone = computed<"busy" | "ok" | "warn">(() => {
@@ -528,8 +528,8 @@ export class PodDecorPanelComponent {
   });
 
   readonly statusText = computed<string>(() => {
-    if (this.bridge.saving()) return "Saving…";
-    return this.bridge.statusMessage() || "Ready";
+    if (this.bridge.saving()) return POD_DECOR_STATUS.saving;
+    return this.bridge.statusMessage() || POD_DECOR_STATUS.ready;
   });
 
   readonly isCustomized = computed(() => isPodDecorCustomized(this.bridge.doc()));
@@ -542,7 +542,7 @@ export class PodDecorPanelComponent {
     return this.catalog.floorThemes.map((theme) => ({
       id: theme,
       label: formatVariantLabel(theme),
-      ariaLabel: `Carpet theme — ${formatVariantLabel(theme)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.carpetTheme(formatVariantLabel(theme)),
       thumb: thumbs?.carpet(theme) ?? null,
     }));
   });
@@ -554,7 +554,7 @@ export class PodDecorPanelComponent {
     return this.catalog.rugPatterns.map((pattern) => ({
       id: pattern,
       label: formatVariantLabel(pattern),
-      ariaLabel: `Area rug — ${formatVariantLabel(pattern)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.areaRugPattern(formatVariantLabel(pattern)),
       thumb: thumbs?.rug(pattern, previewTheme) ?? null,
     }));
   });
@@ -566,7 +566,7 @@ export class PodDecorPanelComponent {
     return this.catalog.floorThemes.map((theme) => ({
       id: theme,
       label: formatVariantLabel(theme),
-      ariaLabel: `Rug color — ${formatVariantLabel(theme)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.rugColor(formatVariantLabel(theme)),
       thumb: thumbs?.rug(rug.pattern, theme) ?? null,
     }));
   });
@@ -673,7 +673,7 @@ export class PodDecorPanelComponent {
   }
 
   tabTitle(tab: PodDecorTab): string {
-    return this.tabs.find((item) => item.id === tab)?.label ?? "Room";
+    return this.tabs.find((item) => item.id === tab)?.label ?? POD_DECOR_LABELS.surfaces.room;
   }
 
   isRowSelected(row: PodInventoryRow): boolean {
@@ -704,7 +704,11 @@ export class PodDecorPanelComponent {
       top,
       overWorld: drag.overWorld,
       valid: !drag.overWorld || preview.valid,
-      statusText: !drag.overWorld ? "Drop in pod" : preview.valid ? "Place here" : preview.reason,
+      statusText: !drag.overWorld
+        ? POD_DECOR_STATUS.dropInPod
+        : preview.valid
+          ? POD_DECOR_STATUS.placeHere
+          : preview.reason,
     };
   });
 
@@ -931,13 +935,15 @@ export class PodDecorPanelComponent {
   }
 
   editorHint(inspector: SelectedInspector): string {
-    if (inspector.isHidden) return "Hidden default — Restore brings it back into the pod.";
+    if (inspector.isHidden) return POD_DECOR_HINTS.editorHidden;
     const parts: string[] = [];
-    parts.push(inspector.canMove ? "Drag to move · Arrow keys nudge" : "Use the controls to edit");
-    if (inspector.canRotate) parts.push("R rotates");
-    if (inspector.canPlaceAnother) parts.push("Place another arms a new ghost");
-    if (inspector.secondaryAction === "restore") parts.push("Reset position returns it");
-    parts.push("Esc closes");
+    parts.push(
+      inspector.canMove ? POD_DECOR_HINTS.editorDragToMove : POD_DECOR_HINTS.editorUseControls
+    );
+    if (inspector.canRotate) parts.push(POD_DECOR_HINTS.editorRotate);
+    if (inspector.canPlaceAnother) parts.push(POD_DECOR_HINTS.editorPlaceAnother);
+    if (inspector.secondaryAction === "restore") parts.push(POD_DECOR_HINTS.editorResetPosition);
+    parts.push(POD_DECOR_HINTS.editorEscCloses);
     return parts.join(" · ");
   }
 
@@ -1010,8 +1016,8 @@ export class PodDecorPanelComponent {
 
   sheetHandleLabel(): string {
     const state = this.sheetState();
-    const label = state === "peek" ? "Peek" : state === "half" ? "Half" : "Tall";
-    return `Decorator sheet: ${label}. Tap or drag to resize.`;
+    const label = POD_DECOR_LABELS.sheetStates[state];
+    return POD_DECOR_HINTS.sheetHandleLabel(label);
   }
 
   onSheetHandleClick(): void {

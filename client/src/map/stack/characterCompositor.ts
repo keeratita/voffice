@@ -41,6 +41,7 @@ import {
 import { STACK_SQUASH } from "./volumes";
 import type { SeatFixture } from "./layoutFixtures";
 import type { Stage } from "./vendor/ply2d";
+import { MAP_CHARACTER_ERRORS } from "../mapMessages";
 
 /** Standing Character depth bias against the stack z-buffer. */
 export const CHARACTER_DEPTH_BIAS = 0.25;
@@ -100,26 +101,31 @@ export function createCharacterAtlas(
 ): CharacterAtlas {
   if (sheet.width !== meta.width || sheet.height !== meta.height) {
     throw new RangeError(
-      `Character sheet ${sheet.width}x${sheet.height} disagrees with baked metadata ${meta.width}x${meta.height}`
+      MAP_CHARACTER_ERRORS.sheetSizeMismatch(sheet.width, sheet.height, meta.width, meta.height)
     );
   }
   if (meta.frameW !== CHARACTER_FRAME_WIDTH || meta.frameH !== CHARACTER_FRAME_HEIGHT) {
     throw new RangeError(
-      `Character cell size ${meta.frameW}x${meta.frameH} must be ${CHARACTER_FRAME_WIDTH}x${CHARACTER_FRAME_HEIGHT}`
+      MAP_CHARACTER_ERRORS.cellSizeMismatch(
+        meta.frameW,
+        meta.frameH,
+        CHARACTER_FRAME_WIDTH,
+        CHARACTER_FRAME_HEIGHT
+      )
     );
   }
   if (meta.frameCount < CHARACTER_LOCAL_FRAME_COUNT * 50) {
-    throw new RangeError(`Character atlas has too few frames: ${meta.frameCount}`);
+    throw new RangeError(MAP_CHARACTER_ERRORS.tooFewFrames(meta.frameCount));
   }
   const packedCount = meta.packedFrameCount ?? meta.frameCount;
   const cells = new Map<number, PixelBuffer>();
   const getCell = (frameIndex: number): PixelBuffer => {
     if (!Number.isInteger(frameIndex) || frameIndex < 0 || frameIndex >= meta.frameCount) {
-      throw new RangeError(`Character frame index out of range: ${frameIndex}`);
+      throw new RangeError(MAP_CHARACTER_ERRORS.frameIndexOutOfRange(frameIndex));
     }
     const packedIndex = meta.frameMap ? meta.frameMap[frameIndex] : frameIndex;
     if (!Number.isInteger(packedIndex) || packedIndex < 0 || packedIndex >= packedCount) {
-      throw new RangeError(`Character packed frame index out of range: ${String(packedIndex)}`);
+      throw new RangeError(MAP_CHARACTER_ERRORS.packedFrameIndexOutOfRange(packedIndex));
     }
     const hit = cells.get(packedIndex);
     if (hit) return hit;
@@ -175,19 +181,26 @@ export function recolorMapFor(
     const group = catalog.groups[groupName];
     if (!group) continue;
     const palette = paletteByGroup(groupName, look[groupName], catalog);
-    if (!palette) throw new Error(`Unknown palette for ${groupName}: ${String(look[groupName])}`);
+    if (!palette) {
+      throw new Error(MAP_CHARACTER_ERRORS.unknownGroupPalette(groupName, look[groupName]));
+    }
     if (group.keys.length !== palette.ramp.length) {
       throw new Error(
-        `Palette ${groupName}/${palette.id} has ${palette.ramp.length} ramp entries for ${group.keys.length} keys`
+        MAP_CHARACTER_ERRORS.paletteRampMismatch(
+          groupName,
+          palette.id,
+          palette.ramp.length,
+          group.keys.length
+        )
       );
     }
     group.keys.forEach((key, i) => {
       const src = base.get(key);
       const ramp = palette.ramp[i];
       if (src === undefined) {
-        throw new Error(`Palette group ${groupName} key ${key} missing from base palette`);
+        throw new Error(MAP_CHARACTER_ERRORS.paletteKeyMissing(groupName, key));
       }
-      if (!ramp) throw new Error(`Palette ${groupName}/${palette.id} missing ramp entry ${i}`);
+      if (!ramp) throw new Error(MAP_CHARACTER_ERRORS.paletteRampMissing(groupName, palette.id, i));
       map.set(src, packColor(ramp as unknown as Rgb));
     });
   }
@@ -295,7 +308,7 @@ export class CharacterCompositor {
       localFrame >= CHARACTER_COMPOSED_FRAME_COUNT
     ) {
       throw new RangeError(
-        `Character local frame must be 0..${CHARACTER_COMPOSED_FRAME_COUNT - 1}, got ${localFrame}`
+        MAP_CHARACTER_ERRORS.localFrameOutOfRange(CHARACTER_COMPOSED_FRAME_COUNT - 1, localFrame)
       );
     }
     const entry = this.resolveEntry(lookRaw);
@@ -323,7 +336,7 @@ export class CharacterCompositor {
       localFrame >= CHARACTER_COMPOSED_FRAME_COUNT
     ) {
       throw new RangeError(
-        `Character local frame must be 0..${CHARACTER_COMPOSED_FRAME_COUNT - 1}, got ${localFrame}`
+        MAP_CHARACTER_ERRORS.localFrameOutOfRange(CHARACTER_COMPOSED_FRAME_COUNT - 1, localFrame)
       );
     }
     const look = sanitizeCharacterLook(lookRaw, this.catalog);
@@ -357,7 +370,7 @@ export class CharacterCompositor {
 
     // Union ink outline around the merged structural silhouette (4-neighbour).
     const ink = this.base.get("ink");
-    if (ink === undefined) throw new Error("Character basePalette is missing ink");
+    if (ink === undefined) throw new Error(MAP_CHARACTER_ERRORS.basePaletteMissingInk);
     const src = out.slice();
     for (let y = 0; y < fh; y++) {
       for (let x = 0; x < fw; x++) {
@@ -740,7 +753,7 @@ export function drawCharacterCell(
   if (scratchPreviewCanvas.width !== cell.width) scratchPreviewCanvas.width = cell.width;
   if (scratchPreviewCanvas.height !== cell.height) scratchPreviewCanvas.height = cell.height;
   const sctx = scratchPreviewCanvas.getContext("2d");
-  if (!sctx) throw new Error("Character preview scratch canvas unavailable");
+  if (!sctx) throw new Error(MAP_CHARACTER_ERRORS.previewCanvasUnavailable);
   sctx.putImageData(image, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(

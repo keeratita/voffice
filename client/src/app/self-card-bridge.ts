@@ -1,5 +1,6 @@
 import { computed, InjectionToken, signal } from "@angular/core";
 import type { ShareQualityId } from "../sharePrefs";
+import { SELF_CARD_LABELS } from "./self-card/self-card-messages";
 
 /** Incoming request from a scope viewer asking to present. */
 export interface ShareRequestPromptView {
@@ -42,7 +43,7 @@ export interface SelfCardHandlers {
  */
 export class SelfCardBridge {
   readonly officeVisible = signal(false);
-  readonly name = signal("you");
+  readonly name = signal<string>(SELF_CARD_LABELS.role.you);
   /** Durable account handle for own-content checks (bookings, etc.). */
   readonly username = signal("");
   readonly hue = signal("");
@@ -112,7 +113,7 @@ export class SelfCardBridge {
     isModerator = false,
     isGuest = false
   ): void {
-    this.name.set(name || "you");
+    this.name.set(name || SELF_CARD_LABELS.role.you);
     this.hue.set(hue);
     this.isAdmin.set(isAdmin);
     this.isModerator.set(!isAdmin && isModerator);
@@ -285,7 +286,7 @@ export class SelfCardBridge {
   /** Drop card UI state on sign-out / before sign-in. */
   resetSession(): void {
     this.officeVisible.set(false);
-    this.name.set("you");
+    this.name.set(SELF_CARD_LABELS.role.you);
     this.username.set("");
     this.hue.set("");
     this.isAdmin.set(false);

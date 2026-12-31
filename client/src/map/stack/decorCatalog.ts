@@ -27,6 +27,7 @@ import {
   type VaseFloral,
 } from "./decorModels";
 import type { LayoutFixtures, PropFixture } from "./layoutFixtures";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export const PLANT_SPECIES = [
   "fig",
@@ -188,11 +189,9 @@ function plantSilhouette(choice: string): string {
 /** Validate an explicit variant or throw a descriptive error (fail-fast layout). */
 export function normalizeDecorVariant(object: string, variant: string): string {
   const spec = FAMILY_SPECS[object];
-  if (!spec) throw new RangeError(`object "${object}" has no decor variant family`);
+  if (!spec) throw new RangeError(MAP_RUNTIME_ERRORS.noDecorVariantFamily(object));
   if (!spec.pool.includes(variant)) {
-    throw new RangeError(
-      `object "${object}" variant "${variant}" is not in [${spec.pool.join(", ")}]`
-    );
+    throw new RangeError(MAP_RUNTIME_ERRORS.invalidDecorVariant(object, variant, spec.pool));
   }
   return variant;
 }
@@ -310,7 +309,7 @@ export function resolveDecorVariant(
       : spec.pool[fnv1a32(`${prop.zone}:${prop.id}:${spec.family}`) % spec.pool.length];
   }
   if (prop.variant && choice !== prop.variant) {
-    throw new RangeError(`prop ${prop.id}: explicit variant "${prop.variant}" was not honoured`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.explicitVariantNotHonoured(prop.id, prop.variant));
   }
   return {
     family: spec.family,

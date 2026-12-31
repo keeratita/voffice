@@ -5,6 +5,7 @@
 import { PROP_CATALOG } from "../contracts/prop-catalog.generated";
 import { upgradeSpecV2toV3 } from "../map/compiler/layout";
 import type { LayoutSpecV3 } from "../map/compiler/types";
+import { EDITOR_LABELS } from "./editor-messages";
 import { cloneSpec } from "./store";
 
 export interface EditorSpecMeta {
@@ -54,7 +55,7 @@ export function exportEditorSpec(spec: LayoutSpecV3, fallbackRevision: number): 
   exportSpec.meta = {
     mapId: exportSpec.meta?.mapId ?? "default",
     revision: exportSpec.meta?.revision ?? fallbackRevision,
-    name: exportSpec.meta?.name ?? "vOffice Map",
+    name: exportSpec.meta?.name ?? EDITOR_LABELS.defaultMapName,
     profile: "custom",
   };
   return exportSpec;

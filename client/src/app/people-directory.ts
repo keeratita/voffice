@@ -1,6 +1,7 @@
 import type { PresenceStatus } from "../presence";
 import { normalizePresenceStatus, presenceSummary, sanitizeStatusText } from "../presence";
 import type { ChatDirectoryUser } from "./chat-bridge";
+import { SHELL_LABELS } from "./shell-messages";
 
 /** One row of the office people directory / roster. */
 export interface OnlineUser {
@@ -78,7 +79,7 @@ export function mergeRosterPeople(
       name: member.name,
       hue: member.hue,
       isMe: false,
-      where: member.online ? "In the office" : "Out of office",
+      where: member.online ? SHELL_LABELS.people.inOffice : SHELL_LABELS.people.outOfOffice,
       online: member.online,
       present: false,
     });

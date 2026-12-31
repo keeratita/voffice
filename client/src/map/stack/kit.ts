@@ -19,6 +19,7 @@ import { box, model } from "./volumes";
 import type { StackToken } from "./palette";
 import { DECOR_MODELS } from "./decorModels";
 import { FOUNTAIN_FOOTPRINT, fountainVolume } from "./fountain";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export type KitSurface = "ground" | "tabletop";
 
@@ -57,7 +58,7 @@ export function tabletopZ(support: BuiltVolume | KitModel | number): number {
         ? support.volume.h
         : support.h;
   if (!Number.isInteger(height) || height <= 0) {
-    throw new RangeError(`support height must be a positive integer, got ${String(height)}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.supportHeightPositiveInt(height));
   }
   return height + (TABLETOP_LIFT - 1);
 }

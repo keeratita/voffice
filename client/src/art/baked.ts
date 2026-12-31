@@ -5,6 +5,7 @@
 // decorative chrome behind skeleton states without blocking input.
 
 import rawManifest from "../assets/baked/manifest.json";
+import { MAP_ASSET_ERRORS } from "../map/mapMessages";
 
 export const DELIVERY_CLASSES = [
   "boot-critical",
@@ -55,46 +56,59 @@ function isPositiveInt(n: unknown): boolean {
 /** Structural validation for the committed delivery manifest (no I/O). */
 export function validateDeliveryManifest(m: DeliveryManifest): string[] {
   const problems: string[] = [];
-  if (m?.schema !== "voffice-delivery-manifest/1") problems.push(`unsupported schema ${String(m?.schema)}`);
-  if (!Array.isArray(m?.artifacts)) return [...problems, "artifacts must be an array"];
+  if (m?.schema !== "voffice-delivery-manifest/1")
+    problems.push(MAP_ASSET_ERRORS.manifestUnsupportedSchema(m?.schema));
+  if (!Array.isArray(m?.artifacts)) return [...problems, MAP_ASSET_ERRORS.manifestArtifactsNotArray];
   const ids = new Set<string>();
   for (const a of m.artifacts) {
-    if (!a || typeof a.id !== "string" || !a.id) problems.push("artifact missing id");
-    else if (ids.has(a.id)) problems.push(`duplicate artifact id ${a.id}`);
+    if (!a || typeof a.id !== "string" || !a.id)
+      problems.push(MAP_ASSET_ERRORS.manifestArtifactMissingId);
+    else if (ids.has(a.id)) problems.push(MAP_ASSET_ERRORS.manifestDuplicateArtifactId(a.id));
     else ids.add(a.id);
     if (!DELIVERY_CLASSES.includes(a.deliveryClass)) {
-      problems.push(`artifact ${a.id}: invalid deliveryClass ${String(a.deliveryClass)}`);
+      problems.push(MAP_ASSET_ERRORS.manifestInvalidDeliveryClass(a.id, a.deliveryClass));
     }
-    if (!Array.isArray(a.dependencies)) problems.push(`artifact ${a.id}: dependencies must be an array`);
+    if (!Array.isArray(a.dependencies)) problems.push(MAP_ASSET_ERRORS.manifestDepsNotArray(a.id));
     for (const key of ["image", "meta"] as const) {
       const rel = a[key];
-      if (typeof rel !== "string" || !rel) problems.push(`artifact ${a.id}: missing ${key}`);
+      if (typeof rel !== "string" || !rel)
+        problems.push(MAP_ASSET_ERRORS.manifestMissingField(a.id, key));
       else if (rel.startsWith("/") || rel.split("/").includes("..")) {
-        problems.push(`artifact ${a.id}: unsafe ${key} path ${rel}`);
+        problems.push(MAP_ASSET_ERRORS.manifestUnsafePath(a.id, key, rel));
       }
     }
     if (!isPositiveInt(a.width) || !isPositiveInt(a.height)) {
-      problems.push(`artifact ${a.id}: width/height must be positive integers`);
+      problems.push(MAP_ASSET_ERRORS.manifestInvalidDimensions(a.id));
     }
-    if (!isPositiveInt(a.supersample)) problems.push(`artifact ${a.id}: supersample must be a positive integer`);
-    if (typeof a.bytes !== "number" || a.bytes <= 0) problems.push(`artifact ${a.id}: invalid bytes`);
-    if (!/^[0-9a-f]{64}$/.test(a.sha256 ?? "")) problems.push(`artifact ${a.id}: invalid sha256`);
-    if (!/^[0-9a-f]{64}$/.test(a.metaSha256 ?? "")) problems.push(`artifact ${a.id}: invalid metaSha256`);
+    if (!isPositiveInt(a.supersample)) {
+      problems.push(MAP_ASSET_ERRORS.manifestInvalidSupersample(a.id));
+    }
+    if (typeof a.bytes !== "number" || a.bytes <= 0) {
+      problems.push(MAP_ASSET_ERRORS.manifestInvalidBytes(a.id));
+    }
+    if (!/^[0-9a-f]{64}$/.test(a.sha256 ?? "")) {
+      problems.push(MAP_ASSET_ERRORS.manifestInvalidSha256(a.id));
+    }
+    if (!/^[0-9a-f]{64}$/.test(a.metaSha256 ?? "")) {
+      problems.push(MAP_ASSET_ERRORS.manifestInvalidMetaSha256(a.id));
+    }
   }
   for (const a of m.artifacts) {
     for (const dep of a.dependencies ?? []) {
-      if (!ids.has(dep)) problems.push(`artifact ${a.id}: unknown dependency ${dep}`);
-      if (dep === a.id) problems.push(`artifact ${a.id}: self dependency`);
+      if (!ids.has(dep)) problems.push(MAP_ASSET_ERRORS.manifestUnknownDep(a.id, dep));
+      if (dep === a.id) problems.push(MAP_ASSET_ERRORS.manifestSelfDep(a.id));
     }
   }
   for (const cls of DELIVERY_CLASSES) {
     if (!Array.isArray(m.byClass?.[cls])) {
-      problems.push(`byClass.${cls} missing`);
+      problems.push(MAP_ASSET_ERRORS.manifestByClassMissing(cls));
       continue;
     }
     const expected = m.artifacts.filter((a) => a.deliveryClass === cls).map((a) => a.id).sort();
     const got = [...m.byClass[cls]].sort();
-    if (JSON.stringify(expected) !== JSON.stringify(got)) problems.push(`byClass.${cls} does not match artifacts`);
+    if (JSON.stringify(expected) !== JSON.stringify(got)) {
+      problems.push(MAP_ASSET_ERRORS.manifestByClassMismatch(cls));
+    }
   }
   return problems;
 }

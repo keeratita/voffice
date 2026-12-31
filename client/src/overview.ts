@@ -9,6 +9,7 @@ import type { ClientState, Participant } from "./state";
 import type { Region } from "./map";
 import { regionDisplayName, regionOf } from "./map";
 import { contrastRatio, hexToRgb, hslToHex, PALETTE, rgbToHex } from "./colors";
+import { OVERVIEW_LABELS } from "./connectionMessages";
 
 /** Two-character avatar initials: uppercase first, then slice so expanding
  * Unicode cases (`ß` → `SS`) can never exceed the two-glyph contract. */
@@ -362,8 +363,8 @@ export class OverviewLayer {
           badge = document.createElement("div");
           badge.className = "ov-share-badge";
           badge.setAttribute("role", "img");
-          badge.setAttribute("aria-label", "Screen share active");
-          badge.title = "Screen share active";
+          badge.setAttribute("aria-label", OVERVIEW_LABELS.screenShareActive);
+          badge.title = OVERVIEW_LABELS.screenShareActive;
           badge.textContent = "▣";
           badge.style.display = "none";
           this.root.appendChild(badge);
@@ -484,9 +485,9 @@ export class OverviewLayer {
       v.el.classList.toggle("sharing", v.sharing);
     }
     const aria = isSelf
-      ? `${p.name} (you)${p.share ? ", sharing screen" : ""} — your Character`
-      : `${p.name}${p.share ? ", sharing screen" : ""} — open avatar menu`;
-    const title = p.share ? `${p.name} is sharing their screen` : "";
+      ? OVERVIEW_LABELS.selfAria(p.name, !!p.share)
+      : OVERVIEW_LABELS.peerAria(p.name, !!p.share);
+    const title = p.share ? OVERVIEW_LABELS.sharingScreenTitle(p.name) : "";
     if (v.aria !== aria) {
       v.aria = aria;
       v.el.setAttribute("aria-label", aria);

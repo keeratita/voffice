@@ -2,18 +2,14 @@
 // state, roster, self-card and tests share one normalization/label contract.
 
 import { LIMITS, type PresenceStatus } from "./wire";
+import { PRESENCE_LABELS } from "./connectionMessages";
 
 export type { PresenceStatus } from "./wire";
 
 export const PRESENCE_STATUSES: readonly PresenceStatus[] = ["online", "away", "busy", "dnd"];
 export const PRESENCE_TEXT_MAX = LIMITS.statusTextMax;
 
-const STATUS_LABELS: Record<PresenceStatus, string> = {
-  online: "Online",
-  away: "Away",
-  busy: "Busy",
-  dnd: "Do not disturb",
-};
+const STATUS_LABELS: Record<PresenceStatus, string> = PRESENCE_LABELS;
 
 /** Coerce any raw/legacy value to a supported availability state. */
 export function normalizePresenceStatus(raw: unknown): PresenceStatus {

@@ -13,26 +13,35 @@ use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
 use crate::db::{CreateOutcome, Db};
+use crate::messages::accounts as msg;
 use crate::session::hue_of;
 
 pub use crate::domain::identity::{
     normalize_username, validate_password, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,
 };
 
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum AccountError {
-    #[error("store load {0}")]
     Load(String),
-    #[error("username taken")]
     Taken,
-    #[error("invite invalid")]
     InviteInvalid,
-    #[error("password hashing failed")]
     Hash,
 }
+
+impl std::fmt::Display for AccountError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Load(detail) => f.write_str(&msg::load_error(detail)),
+            Self::Taken => f.write_str(msg::USERNAME_TAKEN),
+            Self::InviteInvalid => f.write_str(msg::INVITE_INVALID),
+            Self::Hash => f.write_str(msg::PASSWORD_HASH_FAILED),
+        }
+    }
+}
+
+impl std::error::Error for AccountError {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccountRow {

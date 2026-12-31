@@ -11,6 +11,7 @@ import { PALETTE } from "../colors";
 import type { Connection } from "../connection";
 import type { Region } from "../map";
 import {
+  CHAT_ERRORS,
   applyReactionState,
   friendlyChatError,
   messageTimestamp,
@@ -19,6 +20,7 @@ import {
   parseAttachmentWire,
   textMentionsUser,
 } from "../messages";
+import { CHAT_CHANNEL_MESSAGES, OFFICE_ERRORS, OFFICE_NOTIFICATIONS } from "./officeMessages";
 import { isDoNotDisturb } from "../presence";
 import type { ChatNote, ClientState, DmThreadState } from "../state";
 import {
@@ -701,7 +703,9 @@ export class ChatChannel {
     if (note.kind === "whisper") {
       if (!viewing && alertsAllowed) {
         this.host.toast(
-          note.groupId ? `${note.who} sent a group whisper` : `${note.who} whispered you`,
+          note.groupId
+            ? OFFICE_NOTIFICATIONS.groupWhisper(note.who)
+            : OFFICE_NOTIFICATIONS.whisperedYou(note.who),
           note.hue
         );
         this.host.alertChat?.("whisper", note);
@@ -709,7 +713,7 @@ export class ChatChannel {
     } else if (note.mentionsMe && alertsAllowed) {
       // Mention alerts are explicit even if the channel is on screen, and
       // drive the optional chat sound + browser notification.
-      this.host.toast(`${note.who} mentioned you`, note.hue);
+      this.host.toast(OFFICE_NOTIFICATIONS.mentionedYou(note.who), note.hue);
       this.host.alertChat?.("mention", note);
     }
   }
@@ -730,16 +734,16 @@ export class ChatChannel {
       if (note.groupId) {
         this.host.toast(
           ack.offline
-            ? "Group whisper sent — offline members get it when they return"
-            : "Group whisper sent",
+            ? CHAT_CHANNEL_MESSAGES.groupWhisperSentOffline
+            : CHAT_CHANNEL_MESSAGES.groupWhisperSent,
           st.meHue
         );
       } else {
-        const whom = note.to ?? "them";
+        const whom = note.to ?? CHAT_CHANNEL_MESSAGES.themFallback;
         this.host.toast(
           ack.offline
-            ? `Whisper left for ${whom} — delivered when they return`
-            : `Whisper slipped under ${whom}'s door`,
+            ? CHAT_CHANNEL_MESSAGES.whisperLeftOffline(whom)
+            : CHAT_CHANNEL_MESSAGES.whisperDelivered(whom),
           st.meHue
         );
       }
@@ -828,10 +832,7 @@ export class ChatChannel {
     if (!isOwnSent) return false;
     const hasAttachment = !!(note?.attachment ?? view?.attachment);
     if (!v && !hasAttachment) {
-      this.host.toast(
-        "A note needs some text — add a caption before saving",
-        PALETTE.brass
-      );
+      this.host.toast(CHAT_CHANNEL_MESSAGES.editNeedsText, PALETTE.brass);
       return false;
     }
     if (typeof this.host.conn.sendChatEdit !== "function") return false;
@@ -886,7 +887,7 @@ export class ChatChannel {
     const note = st.findChatNote(id);
     if (!note || !note.me || note.status !== "failed") return false;
     if (chatBridge.moderationBlocked()) {
-      note.error = "Not sent — you're timed out until your timeout ends";
+      note.error = CHAT_ERRORS.timedOut;
       this.refresh();
       return false;
     }
@@ -974,31 +975,31 @@ export class ChatChannel {
     const v = text.trim();
     const att = attachment ? parseAttachmentWire(attachment) : undefined;
     if (attachment && !att) {
-      this.host.toast("That image attachment is invalid", PALETTE.brass);
+      this.host.toast(CHAT_CHANNEL_MESSAGES.invalidAttachment, PALETTE.brass);
       return;
     }
     if (!v && !att) return;
     if (chatBridge.moderationBlocked()) {
       this.host.toast(
-        chatBridge.moderationReason() || "Timed out — chat is locked until your timeout ends",
+        chatBridge.moderationReason() || OFFICE_ERRORS.chatTimedOutLocked,
         PALETTE.brass
       );
       return;
     }
     if (this.host.conn.isLive && !this.host.conn.isLive()) {
-      this.host.toast("Chat paused while disconnected — your note wasn't sent", PALETTE.brass);
+      this.host.toast(CHAT_CHANNEL_MESSAGES.pausedDisconnected, PALETTE.brass);
       return;
     }
     const st = this.host.state;
     const tab = chatBridge.activeTab();
     if (tab === "everyone") {
-      this.host.toast("World chat is disabled — use Here or Messages", PALETTE.brass);
+      this.host.toast(CHAT_ERRORS.worldChatDisabled, PALETTE.brass);
       return;
     }
     if (tab === "nearby") {
       const peers = st.meId ? st.scopeOf.get(st.meId)?.size ?? 0 : 0;
       if (peers === 0) {
-        this.host.toast("No one is nearby yet — walk closer or enter a room", PALETTE.brass);
+        this.host.toast(CHAT_ERRORS.noOneNearby, PALETTE.brass);
         return;
       }
     }
@@ -1019,7 +1020,7 @@ export class ChatChannel {
     if (tab === "region") {
       const here = this.host.regionAt(st.meX, st.meY);
       if (!here) {
-        this.host.toast("The open floor has no channel — walk into a region", PALETTE.brass);
+        this.host.toast(CHAT_CHANNEL_MESSAGES.openFloorNoChannel, PALETTE.brass);
         return;
       }
       const note: ChatNote = { ...base, kind: "region", text: v, room: here.id };
@@ -1079,7 +1080,7 @@ export class ChatChannel {
       const target = peer?.id ?? handle;
       const toName = peer?.name ?? member?.name ?? (handle ? `@${handle}` : null);
       if (!target || !toName) {
-        this.host.toast("Choose a colleague first in Messages", PALETTE.brass);
+        this.host.toast(CHAT_CHANNEL_MESSAGES.chooseColleagueFirst, PALETTE.brass);
         return;
       }
       const threadKey =

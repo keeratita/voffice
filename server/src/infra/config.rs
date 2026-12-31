@@ -6,24 +6,32 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use thiserror::Error;
-
 use crate::app::redis::RedisSettings;
 use crate::db::{
     DatabaseBackend, DatabaseSettings, DbConfig, ATTACHMENT_TOTAL_MAX_BYTES, CHAT_HISTORY_MAX_TOTAL,
 };
+use crate::messages::config as msg;
 
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum ConfigError {
-    #[error("missing required env var {0}")]
     Missing(String),
-    #[error("DATA_DIR cannot overlap the served tree: {0}")]
     DataDirOverlap(String),
-    #[error("invalid configuration: {0}")]
     Invalid(String),
-    #[error("{0}")]
     Io(String),
 }
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing(name) => f.write_str(&msg::missing(name)),
+            Self::DataDirOverlap(detail) => f.write_str(&msg::data_dir_overlap(detail)),
+            Self::Invalid(detail) => f.write_str(&msg::invalid(detail)),
+            Self::Io(detail) => f.write_str(detail),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
 
 pub const SESSION_COOKIE: &str = "vo_session";
 
@@ -257,10 +265,10 @@ fn env_or(name: &str, default: &str) -> String {
 fn random_secret() -> Result<String, ConfigError> {
     let mut bytes = [0u8; 16];
     let mut f = std::fs::File::open("/dev/urandom")
-        .map_err(|e| ConfigError::Io(format!("SESSION_SECRET: /dev/urandom: {e}")))?;
+        .map_err(|e| ConfigError::Io(msg::random_secret_io(&e)))?;
     use std::io::Read;
     f.read_exact(&mut bytes)
-        .map_err(|e| ConfigError::Io(format!("SESSION_SECRET: /dev/urandom: {e}")))?;
+        .map_err(|e| ConfigError::Io(msg::random_secret_io(&e)))?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
@@ -268,10 +276,10 @@ impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         let port: u16 = env_or("PORT", "8080")
             .parse()
-            .map_err(|e| ConfigError::Io(format!("PORT invalid: {e}")))?;
+            .map_err(|e| ConfigError::Io(msg::port_invalid(&e)))?;
         let origin: url::Url = env_or("VOFFICE_ORIGIN", "http://localhost:8080")
             .parse()
-            .map_err(|e| ConfigError::Io(format!("VOFFICE_ORIGIN invalid: {e}")))?;
+            .map_err(|e| ConfigError::Io(msg::origin_invalid(&e)))?;
 
         let data_dir = PathBuf::from(env_or("DATA_DIR", "./data"));
         let map_file = PathBuf::from(env_or("VOFFICE_MAP", "maps/office.json"));
@@ -308,7 +316,7 @@ impl Config {
     fn check_data_dir(&self) -> Result<(), ConfigError> {
         // create first so a fresh DATA_DIR survives canonicalization
         std::fs::create_dir_all(&self.data_dir)
-            .map_err(|e| ConfigError::Io(format!("DATA_DIR: {e}")))?;
+            .map_err(|e| ConfigError::Io(msg::data_dir_io(&e)))?;
         set_mode_0700(&self.data_dir)?;
         let data = canon(&self.data_dir)?;
         let mut servers = vec![PathBuf::from("client/dist"), PathBuf::from("maps")];
@@ -319,10 +327,9 @@ impl Config {
         for served in servers {
             if let Ok(s) = canon(&served) {
                 if data.starts_with(&s) || s.starts_with(&data) {
-                    return Err(ConfigError::DataDirOverlap(format!(
-                        "{} overlaps served tree {}",
-                        self.data_dir.display(),
-                        served.display()
+                    return Err(ConfigError::DataDirOverlap(msg::data_dir_overlap_detail(
+                        &self.data_dir.display(),
+                        &served.display(),
                     )));
                 }
             }
@@ -336,7 +343,7 @@ impl Config {
 }
 
 fn canon(p: &Path) -> Result<PathBuf, ConfigError> {
-    std::fs::canonicalize(p).map_err(|e| ConfigError::Io(format!("{}: {e}", p.display())))
+    std::fs::canonicalize(p).map_err(|e| ConfigError::Io(msg::path_io(&p.display(), &e)))
 }
 
 fn nonempty_env(name: &str) -> Option<String> {
@@ -350,15 +357,14 @@ fn reject_legacy_env_aliases(aliases: &[(&str, &str)]) -> Result<(), ConfigError
     let found: Vec<String> = aliases
         .iter()
         .filter_map(|(legacy, canonical)| {
-            nonempty_env(legacy).map(|_| format!("{legacy} (use {canonical})"))
+            nonempty_env(legacy).map(|_| msg::legacy_env_alias_entry(legacy, canonical))
         })
         .collect();
     if found.is_empty() {
         Ok(())
     } else {
-        Err(ConfigError::Invalid(format!(
-            "legacy persistence environment variable(s) are no longer accepted: {}; rename to the canonical VOFFICE_* names and unset the old variables",
-            found.join(", ")
+        Err(ConfigError::Invalid(msg::legacy_env_aliases(
+            &found.join(", "),
         )))
     }
 }
@@ -369,8 +375,7 @@ fn reject_legacy_env_aliases(aliases: &[(&str, &str)]) -> Result<(), ConfigError
 pub fn validate_redis_session_secret() -> Result<(), ConfigError> {
     let Some(secret) = nonempty_env("SESSION_SECRET") else {
         return Err(ConfigError::Invalid(
-            "VOFFICE_REDIS_URL requires an explicit SESSION_SECRET (32+ bytes; generate with `openssl rand -hex 32`); the per-boot random log-mask fallback cannot sign a shared cache"
-                .into(),
+            msg::REDIS_SESSION_SECRET_REQUIRED.into(),
         ));
     };
     if matches!(
@@ -378,10 +383,7 @@ pub fn validate_redis_session_secret() -> Result<(), ConfigError> {
         "change-me-32-hex-bytes" | "change-me" | "changeme" | "secret"
     ) || secret.len() < 32
     {
-        return Err(ConfigError::Invalid(
-            "SESSION_SECRET with VOFFICE_REDIS_URL must be a non-placeholder value of at least 32 bytes (generate with `openssl rand -hex 32`)"
-                .into(),
-        ));
+        return Err(ConfigError::Invalid(msg::REDIS_SESSION_SECRET_WEAK.into()));
     }
     Ok(())
 }
@@ -399,28 +401,17 @@ pub fn database_settings_from_env() -> Result<DatabaseSettings, ConfigError> {
     let backend = if let Some(raw) = backend_raw {
         let lower = raw.to_ascii_lowercase();
         if lower == "redis" || lower == "rediss" {
-            return Err(ConfigError::Invalid(
-                "Redis is the optional cache/coordinator (VOFFICE_REDIS_URL), not a primary relational backend; \
-                 choose sqlite, postgres, or mysql for VOFFICE_DB_BACKEND"
-                    .into(),
-            ));
+            return Err(ConfigError::Invalid(msg::REDIS_NOT_PRIMARY_BACKEND.into()));
         }
         DatabaseBackend::parse(&raw).map_err(ConfigError::Invalid)?
     } else if let Some(raw) = url.as_deref() {
         match DatabaseBackend::from_url_scheme(raw) {
             Some(inferred) => inferred,
             None if raw.to_ascii_lowercase().starts_with("redis") => {
-                return Err(ConfigError::Invalid(
-                    "Redis is the optional cache/coordinator (VOFFICE_REDIS_URL), not a primary relational backend; \
-                     choose sqlite, postgres, or mysql for VOFFICE_DB_BACKEND"
-                        .into(),
-                ));
+                return Err(ConfigError::Invalid(msg::REDIS_NOT_PRIMARY_BACKEND.into()));
             }
             None => {
-                return Err(ConfigError::Invalid(
-                    "cannot infer database backend from VOFFICE_DB_URL scheme; set VOFFICE_DB_BACKEND explicitly"
-                        .into(),
-                ));
+                return Err(ConfigError::Invalid(msg::DB_BACKEND_INFER_FAILED.into()));
             }
         }
     } else {
@@ -428,14 +419,10 @@ pub fn database_settings_from_env() -> Result<DatabaseSettings, ConfigError> {
     };
     if let Some(raw) = url.as_deref() {
         if DatabaseBackend::from_url_scheme(raw) != Some(backend) {
-            return Err(ConfigError::Invalid(format!(
-                "VOFFICE_DB_URL scheme does not match backend {backend}"
-            )));
+            return Err(ConfigError::Invalid(msg::db_url_scheme_mismatch(&backend)));
         }
     } else if backend != DatabaseBackend::Sqlite {
-        return Err(ConfigError::Invalid(format!(
-            "backend {backend} requires VOFFICE_DB_URL"
-        )));
+        return Err(ConfigError::Invalid(msg::db_backend_requires_url(&backend)));
     }
     Ok(DatabaseSettings::new(backend, url))
 }
@@ -448,14 +435,13 @@ pub fn redis_settings_from_env() -> Result<Option<RedisSettings>, ConfigError> {
     };
     let prefix = nonempty_env("VOFFICE_REDIS_KEY_PREFIX").unwrap_or_else(|| "voffice:".to_string());
     let settings = RedisSettings::parse(&url, &prefix)
-        .map_err(|e| ConfigError::Invalid(format!("Redis configuration: {e}")))?;
+        .map_err(|e| ConfigError::Invalid(msg::redis_config(&e)))?;
     Ok(Some(settings))
 }
 
 /// Persistence dir created 0700, loadable by the rest of the server.
 pub fn ensure_data_dir(cfg: &Config) -> Result<(), ConfigError> {
-    std::fs::create_dir_all(&cfg.data_dir)
-        .map_err(|e| ConfigError::Io(format!("DATA_DIR: {e}")))?;
+    std::fs::create_dir_all(&cfg.data_dir).map_err(|e| ConfigError::Io(msg::data_dir_io(&e)))?;
     set_mode_0700(&cfg.data_dir)?;
     Ok(())
 }
@@ -464,7 +450,7 @@ pub fn ensure_data_dir(cfg: &Config) -> Result<(), ConfigError> {
 fn set_mode_0700(p: &Path) -> Result<(), ConfigError> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700))
-        .map_err(|e| ConfigError::Io(format!("chmod DATA_DIR: {e}")))
+        .map_err(|e| ConfigError::Io(msg::chmod_data_dir(&e)))
 }
 
 #[cfg(not(unix))]

@@ -5,6 +5,7 @@
 // one bake; nothing is eager.
 
 import { PLY2D, type BuiltVolume, type SpanSprite, type TurntableCache } from "./vendor/ply2d";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 import {
   STACK_LIFT,
   STACK_LIGHT,
@@ -76,7 +77,7 @@ export function cacheFor(vol: BuiltVolume, opts: { size?: number } = {}): Turnta
   if (existing) return existing;
   const size = opts.size ?? turntableSizeFor(vol);
   if (!Number.isInteger(size) || size < 8) {
-    throw new RangeError(`turntable cache size must be an integer >= 8, got ${String(size)}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.turntableCacheSize(size));
   }
   const cast = PLY2D.createTurntableCache(
     (stage, angle, anchorX, anchorY) => {

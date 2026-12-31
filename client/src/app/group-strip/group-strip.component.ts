@@ -3,6 +3,7 @@ import { hslToHex } from "../../colors";
 import { PRESENTER_BRIDGE } from "../presenter-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { VOICE_BRIDGE, type VoiceMemberView } from "../voice-bridge";
+import { SHELL_LABELS } from "../shell-messages";
 
 const MAX_VISIBLE_CHIPS = 6;
 const PERCENT_SCALE = 100;
@@ -54,11 +55,11 @@ export class GroupStripComponent {
       const presenting = m.isMe ? selfSharing : presenterId !== null && presenterId === m.id;
       const locallyMuted = !m.isMe && mutedIds.has(m.id);
       const parts: string[] = [];
-      if (presenting) parts.push("presenting");
-      if (m.speaking) parts.push("speaking");
-      else if (m.micLive) parts.push("mic on");
-      else parts.push("muted");
-      if (locallyMuted) parts.push("muted for you");
+      if (presenting) parts.push(SHELL_LABELS.groupStrip.presenting);
+      if (m.speaking) parts.push(SHELL_LABELS.groupStrip.speaking);
+      else if (m.micLive) parts.push(SHELL_LABELS.groupStrip.micOn);
+      else parts.push(SHELL_LABELS.groupStrip.muted);
+      if (locallyMuted) parts.push(SHELL_LABELS.groupStrip.mutedForYou);
       return {
         id: m.id,
         name: m.name,
@@ -68,7 +69,7 @@ export class GroupStripComponent {
         speaking: m.speaking,
         presenting,
         locallyMuted,
-        statusLabel: `${m.name}${m.isMe ? " (you)" : ""}, ${parts.join(", ")}`,
+        statusLabel: SHELL_LABELS.groupStrip.statusLabel(m.name, m.isMe, parts),
       };
     });
     mapped.sort((a, b) => {
@@ -118,9 +119,13 @@ export class GroupStripComponent {
     const inQueue = st.queue.some((q) => q.isMe);
     const onStage = st.speakers.some((s) => s.isMe);
     return {
-      text: `${st.speakers.length} on stage, ${st.listeningCount} listening`,
+      text: SHELL_LABELS.groupStrip.stageSummary(st.speakers.length, st.listeningCount),
       action: onStage ? "yield" : inQueue ? "cancel" : "raise",
-      actionLabel: onStage ? "Step down" : inQueue ? "Lower hand" : "Raise hand",
+      actionLabel: onStage
+        ? SHELL_LABELS.groupStrip.stepDown
+        : inQueue
+          ? SHELL_LABELS.groupStrip.lowerHand
+          : SHELL_LABELS.groupStrip.raiseHand,
     } as const;
   });
 

@@ -10,6 +10,7 @@ import type { HoverPickScheduler } from "../world/hoverPick";
 import type { OverlayTransformPool } from "../world/overlayTransforms";
 import type { RemotePositionInterpolator } from "../world/remoteInterpolation";
 import type { CharacterView, OfficePick } from "./office-scene-types";
+import { OFFICE_STATUS } from "./officeMessages";
 
 export function readAuditMap(mapFrame: PixelBuffer | null): {
   width: number;
@@ -163,8 +164,8 @@ export function runDebugStep(
   if (!c) return false;
   const res = c.step(ms, input, { allowAutoSit: true });
   sync();
-  if (res.satDown) cue?.(`Sitting on ${res.satDown.label}`);
-  if (res.stoodUp) cue?.("Standing up");
+  if (res.satDown) cue?.(OFFICE_STATUS.sittingOn(res.satDown.label));
+  if (res.stoodUp) cue?.(OFFICE_STATUS.standingUp);
   return true;
 }
 

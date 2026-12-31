@@ -8,6 +8,7 @@
 // him plays a purely visual howl animation (no audio).
 
 import type { CanvasSprite, CanvasStageHost } from "./canvas-stage";
+import { OFFICE_ERRORS } from "./officeMessages";
 import type { LayoutFixtures } from "../map/stack/layoutFixtures";
 import {
   BENCH_HUSKY_PLACEMENT,
@@ -118,7 +119,7 @@ export class OfficeHuskyLayer {
     canvas.width = HUSKY_ANIM_FRAME.w;
     canvas.height = HUSKY_ANIM_FRAME.h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Husky overlay requires a 2D canvas context");
+    if (!ctx) throw new Error(OFFICE_ERRORS.huskyCanvasContext);
     const imageData = ctx.createImageData(HUSKY_ANIM_FRAME.w, HUSKY_ANIM_FRAME.h);
     const image = this.host.createSprite({
       canvas,

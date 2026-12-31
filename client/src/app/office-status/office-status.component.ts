@@ -32,6 +32,7 @@ import {
   STATUS_BRIDGE,
 } from "../status-bridge";
 import { hasOpenLayerAbove } from "../ui-layers";
+import { SHELL_ARIA, SHELL_LABELS } from "../shell-messages";
 
 /**
  * Angular office status chrome: top-centre region signboard with
@@ -85,10 +86,10 @@ export class OfficeStatusComponent {
   readonly connectionReplaced = computed(() => this.bridge.connectionPhase() === "replaced");
   readonly knockLabel = computed(() => {
     const target = this.bridge.knockTarget();
-    if (!target) return "Knock";
+    if (!target) return SHELL_LABELS.status.knock;
     return this.bridge.knockPending() === target.region
-      ? `Waiting for ${target.ownerName}…`
-      : `Knock on ${target.podName}`;
+      ? SHELL_LABELS.status.knockWaiting(target.ownerName)
+      : SHELL_LABELS.status.knockOn(target.podName);
   });
   readonly knockBusy = computed(() => {
     const target = this.bridge.knockTarget();
@@ -97,20 +98,19 @@ export class OfficeStatusComponent {
   readonly knockAria = computed(() => {
     const target = this.bridge.knockTarget();
     return target
-      ? `Knock on ${target.podName} — owned by ${target.ownerName}`
-      : "Knock on a nearby locked pod";
+      ? SHELL_ARIA.knockOnPod(target.podName, target.ownerName)
+      : SHELL_ARIA.knockFallback;
   });
   readonly keeperUnlockAria = computed(() => {
     const target = this.bridge.keeperTarget();
     return target
-      ? `Unlock ${target.podName} as keeper (currently locked by ${target.ownerName})`
-      : "Keeper unlock";
+      ? SHELL_ARIA.keeperUnlockPod(target.podName, target.ownerName)
+      : SHELL_ARIA.keeperUnlockFallback;
   });
   readonly knockPanelVisible = computed(() => this.bridge.knockRequests().length > 0);
-  readonly knockHeadCount = computed(() => {
-    const waiting = this.bridge.knockRequests().length;
-    return `${waiting} waiting`;
-  });
+  readonly knockHeadCount = computed(() =>
+    SHELL_LABELS.status.knockHeadCount(this.bridge.knockRequests().length)
+  );
   /** Claimed-pod guests/occupants live behind a compact drawer, never in
    * #knockPrompts, so pod moderation never stamps over #presenterStage. */
   readonly podDrawerCount = computed(
@@ -119,7 +119,7 @@ export class OfficeStatusComponent {
   readonly podDrawerVisible = computed(
     () => this.bridge.officeVisible() && this.podDrawerOpen() && this.podDrawerCount() > 0
   );
-  readonly podDrawerLabel = computed(() => `Pod · ${this.podDrawerCount()}`);
+  readonly podDrawerLabel = computed(() => SHELL_LABELS.status.podDrawer(this.podDrawerCount()));
 
   /** Live office presence merged with the durable colleague directory. */
   readonly people = computed(() =>
@@ -220,8 +220,8 @@ export class OfficeStatusComponent {
 
   whisperAria(user: OnlineUser): string {
     const handle = user.username ? ` (@${user.username})` : "";
-    const out = user.online === false ? ", out of office" : "";
-    return `Whisper to ${user.name}${handle}${out}`;
+    const out = user.online === false ? SHELL_ARIA.whisperOutOfOfficeSuffix : "";
+    return SHELL_ARIA.whisperTo(user.name, handle, out);
   }
 
   togglePodDrawer(): void {
@@ -308,8 +308,8 @@ export class OfficeStatusComponent {
 
   moderationText(user: OnlineUser): string {
     const parts: string[] = [];
-    if (user.muted) parts.push("Muted");
-    if (user.timedOut) parts.push("Timed out");
+    if (user.muted) parts.push(SHELL_LABELS.status.muted);
+    if (user.timedOut) parts.push(SHELL_LABELS.status.timedOut);
     return parts.join(" · ");
   }
 

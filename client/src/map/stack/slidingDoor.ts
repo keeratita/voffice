@@ -18,6 +18,7 @@ import { omittedSouthWallRooms } from "./backdrop";
 import type { DoorFixture, DoorSide, LayoutFixtures } from "./layoutFixtures";
 import { packToken, type StackToken } from "./palette";
 import { createPixelBuffer, setPixel, type PixelBuffer, type Rect } from "./raster";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 /** Quantized sliding-frame count and timing: 8 steps × 32ms = 256ms slide. */
 export const DOOR_SLIDE_STEPS = 8;
@@ -157,7 +158,7 @@ function doorAnchor(
   omitSouth: ReadonlySet<string>
 ): SlidingDoorAnchor {
   const room = doc.rooms.find((r) => r.id === door.roomId);
-  if (!room) throw new RangeError(`no room for door ${door.id}`);
+  if (!room) throw new RangeError(MAP_RUNTIME_ERRORS.noRoomForDoor(door.id));
   const ry = Math.round(room.y);
   const rh = Math.round(room.h);
   const gx0 = Math.round(door.gap.x0);

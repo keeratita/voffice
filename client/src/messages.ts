@@ -42,37 +42,69 @@ export function messageIsoTime(ts: number): string {
   return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
+/** Wire error message discriminators matched by `friendlyChatError`. */
+export const CHAT_ERROR_REASONS = {
+  cannotWhisperYourself: "cannot whisper yourself",
+  addresseeNotConnected: "addressee not connected",
+  authorToken: "author",
+  messageNotFound: "message not found",
+} as const;
+
+/** User-facing failure copy for correlated chat/whisper rejections. */
+export const CHAT_ERRORS = {
+  rateLimited: "Slow down — try again in a moment",
+  tooLong: "That note is too long",
+  notInRegion: "Not sent — step back into the region to retry",
+  notOnOpenFloor: "Nearby chat is only for the open floor — use this region's channel",
+  noOneNearby: "No one is nearby yet — walk closer or enter a room",
+  worldChatDisabled: "World chat is disabled — use Here or Messages",
+  cannotWhisperYourself: "That's you — pick someone else",
+  addresseeNotReachable: "That person isn't reachable",
+  whisperUndeliverable: "Whisper couldn't be delivered",
+  notInScope: "Not sent — you left the voice scope",
+  timedOut: "Not sent — you're timed out until your timeout ends",
+  muted: "Locked — a moderator server-muted your mic and share",
+  attachmentUnavailable: "Images are unavailable in this channel",
+  attachmentInvalid: "That image couldn't be attached — try another",
+  attachmentTooLarge: "That image is too large — pick a smaller one",
+  attachmentStorageFull: "Image storage is full — try again later",
+  reactionLimit: "That note has all its reactions used",
+  authorOnly: "Only the author can change that note",
+  noteNotFound: "That note is no longer here",
+  badFrame: "That message couldn't be sent",
+  notSent: (message: string): string => `Not sent — ${message}`,
+  notSentDefault: "Message wasn't sent",
+} as const;
+
 /** User-facing failure copy for correlated chat/whisper rejections. */
 export function friendlyChatError(code: string, message: string): string {
-  if (code === "rate_limited") return "Slow down — try again in a moment";
-  if (code === "too_long") return "That note is too long";
-  if (code === "not_in_region") return "Not sent — step back into the region to retry";
-  if (code === "not_on_open_floor")
-    return "Nearby chat is only for the open floor — use this region's channel";
-  if (code === "no_one_nearby")
-    return "No one is nearby yet — walk closer or enter a room";
-  if (code === "world_chat_disabled")
-    return "World chat is disabled — use Here or Messages";
+  if (code === "rate_limited") return CHAT_ERRORS.rateLimited;
+  if (code === "too_long") return CHAT_ERRORS.tooLong;
+  if (code === "not_in_region") return CHAT_ERRORS.notInRegion;
+  if (code === "not_on_open_floor") return CHAT_ERRORS.notOnOpenFloor;
+  if (code === "no_one_nearby") return CHAT_ERRORS.noOneNearby;
+  if (code === "world_chat_disabled") return CHAT_ERRORS.worldChatDisabled;
   if (code === "undeliverable") {
-    if (message === "cannot whisper yourself") return "That's you — pick someone else";
-    if (message === "addressee not connected") return "That person isn't reachable";
-    return "Whisper couldn't be delivered";
+    if (message === CHAT_ERROR_REASONS.cannotWhisperYourself)
+      return CHAT_ERRORS.cannotWhisperYourself;
+    if (message === CHAT_ERROR_REASONS.addresseeNotConnected)
+      return CHAT_ERRORS.addresseeNotReachable;
+    return CHAT_ERRORS.whisperUndeliverable;
   }
-  if (code === "not_in_scope") return "Not sent — you left the voice scope";
-  if (code === "timed_out") return "Not sent — you're timed out until your timeout ends";
-  if (code === "muted") return "Locked — a moderator server-muted your mic and share";
-  if (code === "attachment_unavailable")
-    return "Images are unavailable in this channel";
-  if (code === "attachment_invalid") return "That image couldn't be attached — try another";
-  if (code === "attachment_too_large") return "That image is too large — pick a smaller one";
-  if (code === "attachment_storage_full") return "Image storage is full — try again later";
-  if (code === "reaction_limit") return "That note has all its reactions used";
-  if (code === "forbidden" && message.includes("author"))
-    return "Only the author can change that note";
-  if (code === "unknown_target" && message === "message not found")
-    return "That note is no longer here";
-  if (code === "bad_frame") return "That message couldn't be sent";
-  return message ? `Not sent — ${message}` : "Message wasn't sent";
+  if (code === "not_in_scope") return CHAT_ERRORS.notInScope;
+  if (code === "timed_out") return CHAT_ERRORS.timedOut;
+  if (code === "muted") return CHAT_ERRORS.muted;
+  if (code === "attachment_unavailable") return CHAT_ERRORS.attachmentUnavailable;
+  if (code === "attachment_invalid") return CHAT_ERRORS.attachmentInvalid;
+  if (code === "attachment_too_large") return CHAT_ERRORS.attachmentTooLarge;
+  if (code === "attachment_storage_full") return CHAT_ERRORS.attachmentStorageFull;
+  if (code === "reaction_limit") return CHAT_ERRORS.reactionLimit;
+  if (code === "forbidden" && message.includes(CHAT_ERROR_REASONS.authorToken))
+    return CHAT_ERRORS.authorOnly;
+  if (code === "unknown_target" && message === CHAT_ERROR_REASONS.messageNotFound)
+    return CHAT_ERRORS.noteNotFound;
+  if (code === "bad_frame") return CHAT_ERRORS.badFrame;
+  return message ? CHAT_ERRORS.notSent(message) : CHAT_ERRORS.notSentDefault;
 }
 
 // --------------------------------------------------------------------------

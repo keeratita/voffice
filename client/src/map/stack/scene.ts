@@ -9,6 +9,7 @@
 
 import { PLY2D, type BuiltVolume, type PlyScene, type SceneEntity, type Stage } from "./vendor/ply2d";
 import { cacheFor, tabletopCacheFor } from "./cache";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 import {
   assertIntegerScale,
   clonePixelBuffer,
@@ -111,7 +112,7 @@ export function createStackScene(
   opts: StackSceneOptions = {}
 ): StackScene {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
-    throw new RangeError(`stack scene dimensions must be positive integers, got ${width}x${height}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.sceneDimsPositiveInt(width, height));
   }
   const ply: PlyScene = PLY2D.createScene(width, height, {
     squash: STACK_SQUASH,
@@ -237,7 +238,12 @@ export function composeStackFrame(stage: PixelBuffer, backdrop?: PixelBuffer | n
   if (!backdrop) return clonePixelBuffer(stage);
   if (backdrop.width !== stage.width || backdrop.height !== stage.height) {
     throw new RangeError(
-      `backdrop ${backdrop.width}x${backdrop.height} does not match stage ${stage.width}x${stage.height}`
+      MAP_RUNTIME_ERRORS.backdropStageMismatch(
+        backdrop.width,
+        backdrop.height,
+        stage.width,
+        stage.height
+      )
     );
   }
   const out = clonePixelBuffer(backdrop);
@@ -245,7 +251,7 @@ export function composeStackFrame(stage: PixelBuffer, backdrop?: PixelBuffer | n
     const px = stage.data[i] >>> 0;
     if (px >>> 24 === 255) out.data[i] = px;
     else if (px >>> 24 !== 0) {
-      throw new RangeError("partial-alpha pixel in stage output");
+      throw new RangeError(MAP_RUNTIME_ERRORS.partialAlphaStage);
     }
   }
   return out;
@@ -270,7 +276,7 @@ export function presentPixelBuffer(
 ): void {
   const k = assertIntegerScale(scale);
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("stack presentation requires a 2D canvas context");
+  if (!ctx) throw new Error(MAP_RUNTIME_ERRORS.presentNeeds2dContext);
   const targetW = buffer.width * k;
   const targetH = buffer.height * k;
   if (canvas.width !== targetW) canvas.width = targetW;
@@ -287,7 +293,7 @@ export function presentPixelBuffer(
   if (scratchCanvas.width !== buffer.width) scratchCanvas.width = buffer.width;
   if (scratchCanvas.height !== buffer.height) scratchCanvas.height = buffer.height;
   const sctx = scratchCanvas.getContext("2d");
-  if (!sctx) throw new Error("stack presentation scratch canvas unavailable");
+  if (!sctx) throw new Error(MAP_RUNTIME_ERRORS.presentScratchUnavailable);
   sctx.imageSmoothingEnabled = false;
   sctx.putImageData(imageData, 0, 0);
   ctx.drawImage(
@@ -310,13 +316,13 @@ export function presentPixelBuffer(
  */
 export function pixelBufferToCanvas(buffer: PixelBuffer): HTMLCanvasElement {
   if (typeof document === "undefined") {
-    throw new Error("pixelBufferToCanvas requires a DOM document");
+    throw new Error(MAP_RUNTIME_ERRORS.bufferToCanvasNeedsDom);
   }
   const canvas = document.createElement("canvas");
   canvas.width = buffer.width;
   canvas.height = buffer.height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("pixelBufferToCanvas requires a 2D canvas context");
+  if (!ctx) throw new Error(MAP_RUNTIME_ERRORS.bufferToCanvasNeeds2d);
   ctx.imageSmoothingEnabled = false;
   const rgba = toRgbaBytes(buffer);
   const imageData = ctx.createImageData

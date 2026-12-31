@@ -1,5 +1,6 @@
 import { InjectionToken, signal } from "@angular/core";
 import type { VoiceRole } from "../state";
+import { SHELL_LABELS } from "./shell-messages";
 
 export interface VoiceMemberView {
   id: string;
@@ -64,7 +65,7 @@ export interface VoiceBridgeHandlers {
 export class VoiceBridge {
   readonly officeVisible = signal(false);
   readonly active = signal(false);
-  readonly label = signal("Outside voice area");
+  readonly label = signal<string>(SHELL_LABELS.voice.outsideArea);
   readonly space = signal("");
   readonly otherCount = signal(0);
   readonly members = signal<VoiceMemberView[]>([]);
@@ -145,7 +146,7 @@ export class VoiceBridge {
   resetSession(): void {
     this.officeVisible.set(false);
     this.active.set(false);
-    this.label.set("Outside voice area");
+    this.label.set(SHELL_LABELS.voice.outsideArea);
     this.space.set("");
     this.otherCount.set(0);
     this.members.set([]);

@@ -5,6 +5,7 @@
 
 import { hslToHex } from "../colors";
 import { avatarInitials, circleColors } from "../overview";
+import { OFFICE_LABELS } from "./officeMessages";
 
 /** Distance in CSS pixels the 38px bubble centre stays inside viewport edges. */
 export const SELF_LOCATOR_INSET = 58;
@@ -232,7 +233,7 @@ export class SelfLocator {
       this.el.style.color = color;
       this.el.style.setProperty("--self-locator-bg", bg);
     }
-    const label = `${name} (you) — off-screen character locator`;
+    const label = OFFICE_LABELS.selfLocatorAria(name);
     if (label !== this.label) {
       this.label = label;
       this.el.setAttribute("aria-label", label);

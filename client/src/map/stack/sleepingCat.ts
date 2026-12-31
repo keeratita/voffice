@@ -13,6 +13,7 @@
 
 import { packToken, type StackToken } from "./palette";
 import { createPixelBuffer, type PixelBuffer } from "./raster";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export const CAT_ANIM_FRAME = { w: 36, h: 28, anchorX: 18, anchorY: 20 } as const;
 export const CAT_IDLE_FRAME_MS = 180;
@@ -64,7 +65,7 @@ function blitAscii(
       if (ch === "." || ch === " ") continue;
       const color = TOKEN[ch];
       if (color === undefined) {
-        throw new RangeError(`unknown cat sprite glyph "${ch}"`);
+        throw new RangeError(MAP_RUNTIME_ERRORS.unknownCatGlyph(ch));
       }
       const fx = CAT_ANIM_FRAME.anchorX + ox + c;
       const fy = CAT_ANIM_FRAME.anchorY + oy + r;

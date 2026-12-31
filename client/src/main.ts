@@ -21,6 +21,7 @@ import {
   startOfficeLazyAssets,
 } from "./art/officeAssets";
 import { Connection } from "./connection";
+import { BOOT_STATUS } from "./connectionMessages";
 import { installInteractionGuards } from "./dom";
 import { OfficeUiController } from "./runtime/office-ui-controller";
 import { bootFallbackBridge } from "./app/boot-fallback-bridge";
@@ -67,13 +68,11 @@ class Boot {
       this.statusHideTimer = null;
     }
     if (status === "pending") {
-      statusBridge.setWorldStatus("Preparing nearby room details…", true);
+      statusBridge.setWorldStatus(BOOT_STATUS.worldPending, true);
       return;
     }
     statusBridge.setWorldStatus(
-      status === "ready"
-        ? "Room details ready"
-        : "Some room details couldn't load — reload to try again",
+      status === "ready" ? BOOT_STATUS.worldReady : BOOT_STATUS.worldPartial,
       true
     );
     if (status === "ready") {
@@ -114,7 +113,7 @@ class Boot {
       })
       .catch((err) => {
         console.error(err);
-        this.hud.toast("Couldn't load the updated map — reload to try again", "#C9973E");
+        this.hud.toast(BOOT_STATUS.mapUpdateFailed, "#C9973E");
       });
     void this.mapUpdateChain;
   }
@@ -329,7 +328,7 @@ class Boot {
     if (!worldEl) {
       return {
         ok: false,
-        detail: "The #world mount element is missing.",
+        detail: BOOT_STATUS.worldMountMissing,
         stage: "unknown",
       };
     }
@@ -400,7 +399,7 @@ class Boot {
           } else if (state === "failed") {
             console.warn("[lazy-assets] stage failed", { stage, error: error ?? "unknown" });
             this.setWorldStatus("partial");
-            this.hud.toast("Some room details couldn't load — reload to try again", "#C9973E");
+            this.hud.toast(BOOT_STATUS.worldPartial, "#C9973E");
           }
         },
       },
@@ -411,7 +410,7 @@ class Boot {
         error: err instanceof Error ? err.name : typeof err,
       });
       this.setWorldStatus("partial");
-      this.hud.toast("Some room details couldn't load — reload to try again", "#C9973E");
+      this.hud.toast(BOOT_STATUS.worldPartial, "#C9973E");
     });
     return { ok: true };
   }

@@ -39,6 +39,7 @@ import {
 } from "./palette";
 import type { FloorZoneFixture, LayoutFixtures, PropFixture } from "./layoutFixtures";
 import type { WallOccluderFace } from "./wallOcclusion";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 import {
   CARPET_TILES,
   DECAL_CELLS,
@@ -298,7 +299,7 @@ export function paintRug(
   const r = roundRect(rect);
   if (r.w <= 0 || r.h <= 0) return;
   if (!(pattern in RUG_MOTIF_CELLS)) {
-    throw new RangeError(`unknown rug motif pattern "${String(pattern)}"`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.unknownRugPattern(pattern));
   }
   const atlas = recolorRugAtlas(images, theme);
   const cell = RUG_MOTIF_CELLS[pattern];
@@ -356,7 +357,7 @@ export function paintFloorFixture(
       paintPaverFloor(buffer, rect);
       return;
     default:
-      throw new RangeError(`unsupported floor fixture kind "${fixture.kind}"`);
+      throw new RangeError(MAP_RUNTIME_ERRORS.unsupportedFloorKind(fixture.kind));
   }
 }
 
@@ -392,7 +393,12 @@ export function paintTallFaceStrip(
   const panel = requireWorldImage(images, "wallPanel");
   if (panel.width !== WALL_PANEL_STRIP.w || panel.height !== WALL_PANEL_STRIP.h) {
     throw new RangeError(
-      `baked wall panel must be ${WALL_PANEL_STRIP.w}x${WALL_PANEL_STRIP.h}, got ${panel.width}x${panel.height}`
+      MAP_RUNTIME_ERRORS.bakedWallPanelSize(
+        WALL_PANEL_STRIP.w,
+        WALL_PANEL_STRIP.h,
+        panel.width,
+        panel.height
+      )
     );
   }
   const xi = Math.round(x);
@@ -440,7 +446,12 @@ export function paintSouthFaceStrip(
   const panel = requireWorldImage(images, "wallPanel");
   if (panel.width !== WALL_PANEL_STRIP.w || panel.height !== WALL_PANEL_STRIP.h) {
     throw new RangeError(
-      `baked wall panel must be ${WALL_PANEL_STRIP.w}x${WALL_PANEL_STRIP.h}, got ${panel.width}x${panel.height}`
+      MAP_RUNTIME_ERRORS.bakedWallPanelSize(
+        WALL_PANEL_STRIP.w,
+        WALL_PANEL_STRIP.h,
+        panel.width,
+        panel.height
+      )
     );
   }
   const xi = Math.round(x);
@@ -778,17 +789,34 @@ export function paintWallFixture(
   if (resolved.cell) {
     const c = resolved.cell;
     if (c.x + c.w > image.width || c.y + c.h > image.height) {
-      throw new RangeError(`wall-art cell ${prop.object}:${prop.variant ?? "?"} out of atlas bounds`);
+      throw new RangeError(
+        MAP_RUNTIME_ERRORS.wallArtOutOfBounds(prop.object, prop.variant ?? "?")
+      );
     }
     if (resolved.image === "wallLife" && (image.width !== WALL_LIFE_ATLAS.width || image.height !== WALL_LIFE_ATLAS.height)) {
-      throw new RangeError(`wall-life atlas must be ${WALL_LIFE_ATLAS.width}x${WALL_LIFE_ATLAS.height}`);
+      throw new RangeError(
+        MAP_RUNTIME_ERRORS.wallLifeAtlasSize(WALL_LIFE_ATLAS.width, WALL_LIFE_ATLAS.height)
+      );
     }
     if (resolved.image === "boardVariants" && (image.width !== BOARD_VARIANTS_ATLAS.width || image.height !== BOARD_VARIANTS_ATLAS.height)) {
-      throw new RangeError(`board-variants atlas must be ${BOARD_VARIANTS_ATLAS.width}x${BOARD_VARIANTS_ATLAS.height}`);
+      throw new RangeError(
+        MAP_RUNTIME_ERRORS.boardVariantsAtlasSize(
+          BOARD_VARIANTS_ATLAS.width,
+          BOARD_VARIANTS_ATLAS.height
+        )
+      );
     }
     if (c.w !== prop.rect.w || c.h !== prop.rect.h) {
       throw new RangeError(
-        `wall-art cell ${prop.object}:${prop.variant ?? "?"} is ${c.w}x${c.h} but fixture ${prop.id} is ${prop.rect.w}x${prop.rect.h}`
+        MAP_RUNTIME_ERRORS.wallArtSizeMismatch(
+          prop.object,
+          prop.variant ?? "?",
+          c.w,
+          c.h,
+          prop.id,
+          prop.rect.w,
+          prop.rect.h
+        )
       );
     }
     blitRegion(buffer, image, c.x, c.y, c.w, c.h, r.x, r.y, {
@@ -821,7 +849,7 @@ export function paintDecal(
 ): void {
   const sheet = requireWorldImage(images, "signage");
   const cell = DECAL_CELLS[id];
-  if (!cell) throw new RangeError(`unknown baked decal id "${String(id)}"`);
+  if (!cell) throw new RangeError(MAP_RUNTIME_ERRORS.unknownDecalId(id));
   const dx = opts.centre ? Math.round(x - cell.w / 2) : Math.round(x);
   const dy = opts.centre ? Math.round(y - cell.h / 2) : Math.round(y);
   blitRegion(buffer, sheet, cell.x, cell.y, cell.w, cell.h, dx, dy, { skipTransparent: true });
@@ -1017,7 +1045,7 @@ export function paintStackBackdrop(
 ): PixelBuffer {
   if (buffer.width !== doc.size.w || buffer.height !== doc.size.h) {
     throw new RangeError(
-      `backdrop buffer ${buffer.width}x${buffer.height} does not match map ${doc.size.w}x${doc.size.h}`
+      MAP_RUNTIME_ERRORS.backdropSizeMismatch(buffer.width, buffer.height, doc.size.w, doc.size.h)
     );
   }
   if (opts.background) {

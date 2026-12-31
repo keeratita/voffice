@@ -3,6 +3,7 @@ import { afterNextRender, Component, computed, effect, inject, signal } from "@a
 import { FormField, form, maxLength, minLength, required, submit } from "@angular/forms/signals";
 import { LOBBY_BRIDGE } from "../lobby-bridge";
 import { APP_VERSION } from "../version";
+import { LOBBY_ERRORS, LOBBY_STATUS, LOBBY_VALIDATION } from "./lobby-messages";
 import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   httpErrorBody,
@@ -63,64 +64,64 @@ interface Mote {
 }
 
 function loginValidationMessage(model: LoginModel): string {
-  if (!model.username.trim()) return "Enter your username.";
-  if (model.username.length > 15) return "Username must be 15 characters or fewer.";
-  if (!model.password) return "Enter your password.";
-  if (model.password.length > 128) return "Password must be 128 characters or fewer.";
-  return "Check your username and password — then try again.";
+  if (!model.username.trim()) return LOBBY_VALIDATION.enterUsernamePeriod;
+  if (model.username.length > 15) return LOBBY_VALIDATION.usernameMaxPeriod;
+  if (!model.password) return LOBBY_VALIDATION.enterPasswordPeriod;
+  if (model.password.length > 128) return LOBBY_VALIDATION.passwordMaxPeriod;
+  return LOBBY_VALIDATION.checkLogin;
 }
 
 function signupValidationMessage(model: SignupModel): string {
-  if (!model.invite.trim()) return "Enter your invitation code.";
-  if (!model.username.trim()) return "Choose a username.";
-  if (model.username.length > 15) return "Username must be 15 characters or fewer.";
-  if (!model.password) return "Choose a password.";
-  if (model.password.length > 128) return "Password must be 128 characters or fewer.";
-  if (!model.displayName.trim()) return "Choose a display name.";
-  if (model.displayName.length > 15) return "Display name must be 15 characters or fewer.";
-  return "Check these details — then try again.";
+  if (!model.invite.trim()) return LOBBY_VALIDATION.enterInvitePeriod;
+  if (!model.username.trim()) return LOBBY_VALIDATION.chooseUsernamePeriod;
+  if (model.username.length > 15) return LOBBY_VALIDATION.usernameMaxPeriod;
+  if (!model.password) return LOBBY_VALIDATION.choosePasswordPeriod;
+  if (model.password.length > 128) return LOBBY_VALIDATION.passwordMaxPeriod;
+  if (!model.displayName.trim()) return LOBBY_VALIDATION.chooseDisplayNamePeriod;
+  if (model.displayName.length > 15) return LOBBY_VALIDATION.displayNameMaxPeriod;
+  return LOBBY_VALIDATION.checkSignup;
 }
 
 function resetValidationMessage(model: ResetModel): string {
-  if (!model.password) return "Choose a new password.";
-  if (model.password.length < 8) return "Password must be at least 8 characters.";
-  if (model.password.length > 128) return "Password must be 128 characters or fewer.";
-  if (!model.confirm) return "Re-enter the new password.";
-  if (model.password !== model.confirm) return "Those passwords don't match — try again.";
-  return "Check the new password — then try again.";
+  if (!model.password) return LOBBY_VALIDATION.chooseNewPasswordPeriod;
+  if (model.password.length < 8) return LOBBY_VALIDATION.passwordMin;
+  if (model.password.length > 128) return LOBBY_VALIDATION.passwordMaxPeriod;
+  if (!model.confirm) return LOBBY_VALIDATION.reenterNewPasswordPeriod;
+  if (model.password !== model.confirm) return LOBBY_VALIDATION.passwordsMismatch;
+  return LOBBY_VALIDATION.checkReset;
 }
 
 function resetErrorMessage(error: unknown): string {
   if (!isHttpErrorLike(error) || isNetworkHttpError(error)) return NETWORK_ERROR_COPY;
   const body = httpErrorBody<AuthResponse>(error);
   if (body?.error === "reset_token_invalid") {
-    return "This reset link is invalid or has expired — ask a keeper for a new one.";
+    return LOBBY_ERRORS.resetTokenInvalid;
   }
   if (body?.error === "bad_password") {
-    return body.message ?? "Password must be 8–128 characters.";
+    return body.message ?? LOBBY_ERRORS.badPasswordRange;
   }
   if (body?.error === "too_many_attempts") {
-    return "Too many attempts — wait a moment and try again.";
+    return LOBBY_ERRORS.tooManyAttempts;
   }
-  return body?.message ?? "Couldn't reset the password — try again.";
+  return body?.message ?? LOBBY_ERRORS.resetFailed;
 }
 
 function forgotErrorMessage(error: unknown): string {
   if (!isHttpErrorLike(error) || isNetworkHttpError(error)) return NETWORK_ERROR_COPY;
   const body = httpErrorBody<AuthResponse>(error);
   if (body?.error === "forgot_password_disabled") {
-    return "Self-service reset isn't enabled — ask a keeper for a reset link.";
+    return LOBBY_ERRORS.forgotDisabled;
   }
   if (body?.error === "too_many_attempts") {
-    return "Too many attempts — wait a moment and try again.";
+    return LOBBY_ERRORS.tooManyAttempts;
   }
-  return body?.message ?? "Couldn't request a password reset — try again.";
+  return body?.message ?? LOBBY_ERRORS.forgotFailed;
 }
 
 function forgotValidationMessage(model: ForgotModel): string {
-  if (!model.username.trim()) return "Enter your username.";
-  if (model.username.length > 15) return "Username must be 15 characters or fewer.";
-  return "Check your username — then try again.";
+  if (!model.username.trim()) return LOBBY_VALIDATION.enterUsernamePeriod;
+  if (model.username.length > 15) return LOBBY_VALIDATION.usernameMaxPeriod;
+  return LOBBY_VALIDATION.checkForgot;
 }
 
 function authErrorMessage(kind: "login" | "signup", error: unknown): string {
@@ -128,19 +129,19 @@ function authErrorMessage(kind: "login" | "signup", error: unknown): string {
   const body = httpErrorBody<AuthResponse>(error);
   if (kind === "login") {
     if (body?.error === "bad_credentials") {
-      return "That username and password don't match — try again.";
+      return LOBBY_ERRORS.badCredentials;
     }
-    if (body?.error === "banned") return "This account is banned here — ask the keeper.";
+    if (body?.error === "banned") return LOBBY_ERRORS.banned;
     if (body?.error === "too_many_attempts") {
-      return "Too many sign-in attempts — wait a moment and try again.";
+      return LOBBY_ERRORS.tooManySignIns;
     }
-    return body?.message ?? "Sign-in failed — try again.";
+    return body?.message ?? LOBBY_ERRORS.loginFailed;
   }
   if (body?.error === "invite_invalid") {
-    return "That invitation code doesn't open this office — check it and try again.";
+    return LOBBY_ERRORS.inviteInvalid;
   }
-  if (body?.error === "username_taken") return "That username is taken — try another.";
-  return body?.message ?? "Couldn't create the account — try again.";
+  if (body?.error === "username_taken") return LOBBY_ERRORS.usernameTaken;
+  return body?.message ?? LOBBY_ERRORS.signupFailed;
 }
 
 /**
@@ -165,8 +166,8 @@ export class LobbyComponent {
 
   readonly forgotModel = signal<ForgotModel>({ username: "" });
   readonly forgotForm = form(this.forgotModel, (s) => {
-    required(s.username, { message: "Enter your username" });
-    maxLength(s.username, 15, { message: "Username must be 15 characters or fewer" });
+    required(s.username, { message: LOBBY_VALIDATION.enterUsername });
+    maxLength(s.username, 15, { message: LOBBY_VALIDATION.usernameMax });
   });
   readonly forgotRequest = signal<HttpResourceRequest | undefined>(undefined);
   readonly forgotResource = httpResource<AuthResponse>(() => this.forgotRequest());
@@ -175,10 +176,10 @@ export class LobbyComponent {
 
   readonly loginModel = signal<LoginModel>({ username: "", password: "" });
   readonly loginForm = form(this.loginModel, (s) => {
-    required(s.username, { message: "Enter your username" });
-    maxLength(s.username, 15, { message: "Username must be 15 characters or fewer" });
-    required(s.password, { message: "Enter your password" });
-    maxLength(s.password, 128, { message: "Password must be 128 characters or fewer" });
+    required(s.username, { message: LOBBY_VALIDATION.enterUsername });
+    maxLength(s.username, 15, { message: LOBBY_VALIDATION.usernameMax });
+    required(s.password, { message: LOBBY_VALIDATION.enterPassword });
+    maxLength(s.password, 128, { message: LOBBY_VALIDATION.passwordMax });
   });
   readonly signupModel = signal<SignupModel>({
     invite: "",
@@ -187,23 +188,23 @@ export class LobbyComponent {
     displayName: "",
   });
   readonly signupForm = form(this.signupModel, (s) => {
-    required(s.invite, { message: "Enter your invitation code" });
-    required(s.username, { message: "Choose a username" });
-    maxLength(s.username, 15, { message: "Username must be 15 characters or fewer" });
-    required(s.password, { message: "Choose a password" });
-    maxLength(s.password, 128, { message: "Password must be 128 characters or fewer" });
-    required(s.displayName, { message: "Choose a display name" });
-    maxLength(s.displayName, 15, { message: "Display name must be 15 characters or fewer" });
+    required(s.invite, { message: LOBBY_VALIDATION.enterInvite });
+    required(s.username, { message: LOBBY_VALIDATION.chooseUsername });
+    maxLength(s.username, 15, { message: LOBBY_VALIDATION.usernameMax });
+    required(s.password, { message: LOBBY_VALIDATION.choosePassword });
+    maxLength(s.password, 128, { message: LOBBY_VALIDATION.passwordMax });
+    required(s.displayName, { message: LOBBY_VALIDATION.chooseDisplayName });
+    maxLength(s.displayName, 15, { message: LOBBY_VALIDATION.displayNameMax });
   });
 
   readonly loginRequest = signal<HttpResourceRequest | undefined>(undefined);
   readonly resetModel = signal<ResetModel>({ password: "", confirm: "" });
   readonly resetForm = form(this.resetModel, (s) => {
-    required(s.password, { message: "Choose a new password" });
-    minLength(s.password, 8, { message: "Password must be at least 8 characters." });
-    maxLength(s.password, 128, { message: "Password must be 128 characters or fewer" });
-    required(s.confirm, { message: "Re-enter the new password" });
-    maxLength(s.confirm, 128, { message: "Password must be 128 characters or fewer" });
+    required(s.password, { message: LOBBY_VALIDATION.chooseNewPassword });
+    minLength(s.password, 8, { message: LOBBY_VALIDATION.passwordMin });
+    maxLength(s.password, 128, { message: LOBBY_VALIDATION.passwordMax });
+    required(s.confirm, { message: LOBBY_VALIDATION.reenterNewPassword });
+    maxLength(s.confirm, 128, { message: LOBBY_VALIDATION.passwordMax });
   });
 
   readonly signupRequest = signal<HttpResourceRequest | undefined>(undefined);
@@ -303,7 +304,7 @@ export class LobbyComponent {
           });
           return;
         }
-        this.showError("login", "Sign-in failed — try again.");
+        this.showError("login", LOBBY_ERRORS.loginFailed);
       },
       onError: (error) => {
         this.showError("login", authErrorMessage("login", error));
@@ -325,7 +326,7 @@ export class LobbyComponent {
           });
           return;
         }
-        this.showError("signup", "Couldn't create the account — try again.");
+        this.showError("signup", LOBBY_ERRORS.signupFailed);
       },
       onError: (error) => {
         this.showError("signup", authErrorMessage("signup", error));
@@ -342,7 +343,7 @@ export class LobbyComponent {
           this.resetFormError.set(false);
           this.resetModel.set({ password: "", confirm: "" });
           this.resetForm().reset();
-          this.resetNotice.set("Password updated — sign in with your new password.");
+          this.resetNotice.set(LOBBY_STATUS.passwordUpdated);
           if (hadToken) {
             clearResetLinkPath();
             this.bridge.setResetRequest(false);
@@ -351,7 +352,7 @@ export class LobbyComponent {
           this.focusById("loginUser");
           return;
         }
-        this.resetError.set("Couldn't reset the password — try again.");
+        this.resetError.set(LOBBY_ERRORS.resetFailed);
         this.resetFormError.set(true);
       },
       onError: (error) => {
@@ -368,11 +369,9 @@ export class LobbyComponent {
         if (body?.ok) {
           this.forgotError.set(null);
           this.forgotFormError.set(false);
-          this.forgotNotice.set(
-            body.message ?? "If that account exists, a reset link is on its way."
-          );
+          this.forgotNotice.set(body.message ?? LOBBY_STATUS.forgotSent);
         } else {
-          this.forgotError.set("Couldn't request a password reset — try again.");
+          this.forgotError.set(LOBBY_ERRORS.forgotFailed);
           this.forgotFormError.set(true);
         }
       },
@@ -520,14 +519,12 @@ export class LobbyComponent {
         this.resetError.set(null);
         this.resetFormError.set(false);
         if (!isPlausibleResetToken(token)) {
-          this.resetError.set(
-            "This reset link is invalid or has expired — ask a keeper for a new one."
-          );
+          this.resetError.set(LOBBY_ERRORS.resetTokenInvalid);
           this.resetFormError.set(true);
           return undefined;
         }
         if (model.password !== model.confirm) {
-          this.resetError.set("Those passwords don't match — try again.");
+          this.resetError.set(LOBBY_VALIDATION.passwordsMismatch);
           this.resetFormError.set(true);
           return undefined;
         }

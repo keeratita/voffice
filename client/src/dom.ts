@@ -1,6 +1,8 @@
 // No-XSS rule + small DOM helpers (DESIGN "No-XSS rule": every server-derived
 // string renders via textContent or esc; never raw innerHTML on it).
 
+import { DOM_ERRORS } from "./connectionMessages";
+
 export function esc(s: unknown): string {
   return String(s).replace(/[&<>"]/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string
@@ -21,7 +23,7 @@ export function clear(node: HTMLElement): void {
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const node = document.getElementById(id);
-  if (!node) throw new Error(`#${id} missing`);
+  if (!node) throw new Error(DOM_ERRORS.missingElement(id));
   return node as T;
 }
 

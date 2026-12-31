@@ -8,13 +8,14 @@ import sheetUrl from "../../assets/baked/character/character_sheet.png";
 import { pixelBufferFromRgba } from "../stack/raster";
 import { createCharacterAtlas, type CharacterAtlas } from "../stack/characterCompositor";
 import { CHARACTER_META } from "./catalog";
+import { MAP_ASSET_ERRORS } from "../mapMessages";
 
 export const CHARACTER_SHEET_URL = sheetUrl;
 
 function decodeCharacterSheet(url: string): Promise<PixelBufferLike> {
   return new Promise((resolve, reject) => {
     if (typeof Image === "undefined" || typeof document === "undefined") {
-      reject(new Error("browser Image/document unavailable for Character atlas loading"));
+      reject(new Error(MAP_ASSET_ERRORS.characterAtlasDomUnavailable));
       return;
     }
     const image = new Image();
@@ -24,7 +25,7 @@ function decodeCharacterSheet(url: string): Promise<PixelBufferLike> {
         canvas.width = image.naturalWidth || CHARACTER_META.width;
         canvas.height = image.naturalHeight || CHARACTER_META.height;
         const ctx = canvas.getContext("2d");
-        if (!ctx) throw new Error("2D canvas unavailable for Character atlas decode");
+        if (!ctx) throw new Error(MAP_ASSET_ERRORS.characterAtlasCanvasUnavailable);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(image, 0, 0);
         const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -34,7 +35,7 @@ function decodeCharacterSheet(url: string): Promise<PixelBufferLike> {
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     };
-    image.onerror = () => reject(new Error(`Character atlas image failed to load: ${url}`));
+    image.onerror = () => reject(new Error(MAP_ASSET_ERRORS.characterAtlasLoadFailed(url)));
     image.src = url;
   });
 }

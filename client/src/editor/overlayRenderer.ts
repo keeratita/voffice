@@ -4,6 +4,7 @@
 
 import type { LayoutSpecV3 } from "../map/compiler/types";
 import type { LayoutFixtures } from "../map/stack/layoutFixtures";
+import { EDITOR_LABELS } from "./editor-messages";
 
 type OverlayRect = { x: number; y: number; w: number; h: number };
 
@@ -167,7 +168,7 @@ export function drawEditorOverlay(
         ctx.stroke();
         ctx.fillStyle = "#F7EFDF";
         ctx.font = `${font}px "Bitcount Prop Single", "Chakra Petch", monospace`;
-        ctx.fillText("spawn", Math.round(spawn.x + 14), Math.round(spawn.y + 4));
+        ctx.fillText(EDITOR_LABELS.overlay.spawn, Math.round(spawn.x + 14), Math.round(spawn.y + 4));
       }
       for (const st of fixtures.starts ?? []) {
         if (fixtures.spawn && st.id === fixtures.spawn.id) continue;
@@ -178,7 +179,7 @@ export function drawEditorOverlay(
         ctx.stroke();
         ctx.fillStyle = "rgba(247, 239, 223, 0.9)";
         ctx.font = `${Math.max(9, font - 2)}px "Bitcount Prop Single", "Chakra Petch", monospace`;
-        ctx.fillText("start", Math.round(st.x + 12), Math.round(st.y + 4));
+        ctx.fillText(EDITOR_LABELS.overlay.start, Math.round(st.x + 12), Math.round(st.y + 4));
       }
     }
 
@@ -282,7 +283,7 @@ export function drawEditorOverlay(
       ctx.stroke();
       ctx.fillStyle = "#1B2735";
       ctx.font = `${Math.max(9, font - 2)}px "Bitcount Prop Single", "Chakra Petch", monospace`;
-      ctx.fillText("W", cx - Math.max(4, font * 0.3), cy - 2);
+      ctx.fillText(EDITOR_LABELS.overlay.walkMarker, cx - Math.max(4, font * 0.3), cy - 2);
     }
 
 }

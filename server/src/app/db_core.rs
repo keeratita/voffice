@@ -156,7 +156,9 @@ impl Db {
         granted_at: i64,
     ) -> Result<(), StoreError> {
         if username.is_empty() || username.len() > 64 || granted_by.len() > 64 {
-            return Err(StoreError::Load("invalid moderator grant".into()));
+            return Err(StoreError::Load(
+                crate::messages::db::INVALID_MODERATOR_GRANT.into(),
+            ));
         }
         let username = username.to_string();
         let granted_by = granted_by.to_string();

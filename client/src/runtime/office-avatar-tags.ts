@@ -9,6 +9,7 @@ import type { OverlayTransformPool } from "../world/overlayTransforms";
 import { CHAR_W, ICON_MIC, ICON_MIC_OFF, TAG_GAP, type CharacterView } from "./office-scene-types";
 import type { SelfLocator } from "./self-locator";
 import type { ClientState } from "../state";
+import { OFFICE_LABELS } from "./officeMessages";
 
 export interface OverlayViewport {
   width: number;
@@ -39,7 +40,10 @@ export function syncAvatarTag(
   dot.style.background = hueHex;
   (view.tag.querySelector(".nm") as HTMLElement).textContent = name;
   view.tag.classList.toggle("you", isLocal);
-  view.tag.setAttribute("aria-label", isLocal ? `${name} (you)` : `${name} — open avatar menu`);
+  view.tag.setAttribute(
+    "aria-label",
+    isLocal ? OFFICE_LABELS.avatarSelfAria(name) : OFFICE_LABELS.avatarPeerAria(name)
+  );
 }
 
 export function setAvatarHueView(view: CharacterView, hue: string): void {
@@ -56,10 +60,13 @@ export function setPeerMediaView(view: CharacterView, mic: boolean, share: boole
   view.micBadge.innerHTML = mic ? ICON_MIC : ICON_MIC_OFF;
   view.micBadge.classList.toggle("live", mic);
   view.micBadge.classList.toggle("off", !mic);
-  view.micBadge.setAttribute("aria-label", mic ? "microphone on" : "microphone off");
+  view.micBadge.setAttribute("aria-label", mic ? OFFICE_LABELS.micOn : OFFICE_LABELS.micOff);
   view.shareBadge.classList.toggle("live", share);
   view.shareBadge.classList.toggle("off", !share);
-  view.shareBadge.setAttribute("aria-label", share ? "sharing screen" : "not sharing screen");
+  view.shareBadge.setAttribute(
+    "aria-label",
+    share ? OFFICE_LABELS.sharingScreen : OFFICE_LABELS.notSharingScreen
+  );
   view.tag.classList.toggle("mic-on", mic);
   view.tag.classList.toggle("sharing", share);
 }
@@ -68,7 +75,7 @@ export function setPeerSpeakingView(view: CharacterView, speaking: boolean): voi
   view.tag.classList.toggle("speaking", speaking);
   view.tag.dataset.speaking = speaking ? "true" : "false";
   if (!view.isLocal) {
-    if (speaking) view.tag.setAttribute("title", `${view.name} is speaking`);
+    if (speaking) view.tag.setAttribute("title", OFFICE_LABELS.speakingTitle(view.name));
     else view.tag.removeAttribute("title");
   }
 }
@@ -77,7 +84,10 @@ export function setAvatarNameView(view: CharacterView, name: string): void {
   view.name = name;
   const nm = view.tag.querySelector(".nm") as HTMLElement | null;
   if (nm) nm.textContent = name;
-  view.tag.setAttribute("aria-label", view.isLocal ? `${name} (you)` : `${name} — open avatar menu`);
+  view.tag.setAttribute(
+    "aria-label",
+    view.isLocal ? OFFICE_LABELS.avatarSelfAria(name) : OFFICE_LABELS.avatarPeerAria(name)
+  );
 }
 
 export function setPeerInCallView(view: CharacterView, inCall: boolean, viaRegion: boolean): void {

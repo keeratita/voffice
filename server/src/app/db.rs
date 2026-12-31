@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::accounts::AccountError;
+use crate::messages::db as msg;
 use crate::persistence::StoreError;
 
 #[path = "db_sql.rs"]
@@ -379,7 +380,7 @@ impl Db {
         max_migration: Option<i64>,
     ) -> Result<Self, StoreError> {
         std::fs::create_dir_all(data_dir)
-            .map_err(|e| StoreError::Load(format!("DATA_DIR {}: {e}", data_dir.display())))?;
+            .map_err(|e| StoreError::Load(msg::data_dir_error(&data_dir.display(), &e)))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -487,7 +488,7 @@ impl Db {
                 Ordering::SeqCst,
                 Ordering::SeqCst,
             ) {
-                Ok(_) => return Some(StoreError::Write("injected write failure".into())),
+                Ok(_) => return Some(StoreError::Write(msg::INJECTED_WRITE_FAILURE.into())),
                 Err(next) => cur = next,
             }
         }
@@ -499,15 +500,12 @@ impl Db {
     /// supports `.backup`; managed SQL backends use their native backup tools.
     pub fn backup_to(&self, dest: &Path) -> Result<(), StoreError> {
         if self.backend() != DatabaseBackend::Sqlite {
-            return Err(StoreError::Write(format!(
-                "backup_to is only supported for the sqlite backend (selected: {})",
-                self.backend()
-            )));
+            return Err(StoreError::Write(msg::backup_unsupported(&self.backend())));
         }
         let dest = dest.to_path_buf();
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)
-                .map_err(|e| StoreError::Write(format!("backup dir: {e}")))?;
+                .map_err(|e| StoreError::Write(msg::backup_dir_error(&e)))?;
         }
         let dest_for_job = dest.clone();
         self.engine.submit_write_no_tx(move |session| {
@@ -521,7 +519,7 @@ impl Db {
                 }
                 let dest_text = dest_for_job
                     .to_str()
-                    .ok_or_else(|| StoreError::Write("backup destination is not UTF-8".into()))?
+                    .ok_or_else(|| StoreError::Write(msg::BACKUP_DEST_NOT_UTF8.into()))?
                     .to_string();
                 session
                     .execute("VACUUM INTO ?", &[dest_text.into()])
@@ -533,7 +531,7 @@ impl Db {
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o600))
-                .map_err(|e| StoreError::Write(format!("backup chmod: {e}")))?;
+                .map_err(|e| StoreError::Write(msg::backup_chmod_error(&e)))?;
         }
         Ok(())
     }

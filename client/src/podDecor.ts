@@ -10,6 +10,7 @@ import { deriveSeatAnchor } from "./map/seatAnchor";
 import type { Room, Wall } from "./map/types";
 import { northFaceHeight } from "./map/stack/backdrop";
 import type { Facing, LayoutFixtures, PropFixture, SeatFixture } from "./map/stack/layoutFixtures";
+import { POD_DECOR_ERRORS, POD_DECOR_LABELS } from "./podDecorMessages";
 import { LIMITS } from "./wire";
 import type {
   PodDecorDoc,
@@ -99,24 +100,24 @@ export function isPodDecorCustomized(doc: PodDecorDoc | null | undefined): boole
 export function describePodDecorClearSummary(doc: PodDecorDoc | null | undefined): string[] {
   if (!doc) return [];
   const items: string[] = [];
-  if (doc.floorTheme) items.push("Custom carpet theme");
-  if (doc.rug) items.push("Area rug");
-  if (doc.baseChairAccent) items.push("Pod chair color");
-  if (doc.basePlantVariant) items.push("Base plant style");
-  if (doc.baseDeskPos) items.push("Moved pod desk");
+  if (doc.floorTheme) items.push(POD_DECOR_LABELS.clearSummary.customCarpetTheme);
+  if (doc.rug) items.push(POD_DECOR_LABELS.clearSummary.areaRug);
+  if (doc.baseChairAccent) items.push(POD_DECOR_LABELS.clearSummary.podChairColor);
+  if (doc.basePlantVariant) items.push(POD_DECOR_LABELS.clearSummary.basePlantStyle);
+  if (doc.baseDeskPos) items.push(POD_DECOR_LABELS.clearSummary.movedPodDesk);
   const groundCount = doc.ground?.length ?? 0;
-  if (groundCount > 0) items.push(`${groundCount} floor item${groundCount === 1 ? "" : "s"}`);
+  if (groundCount > 0) items.push(POD_DECOR_LABELS.clearSummary.floorItems(groundCount));
   const wallCount = doc.wall?.length ?? 0;
-  if (wallCount > 0) items.push(`${wallCount} wall item${wallCount === 1 ? "" : "s"}`);
+  if (wallCount > 0) items.push(POD_DECOR_LABELS.clearSummary.wallItems(wallCount));
   const tabletopCount = doc.tabletop?.length ?? 0;
-  if (tabletopCount > 0) items.push(`${tabletopCount} desk item${tabletopCount === 1 ? "" : "s"}`);
+  if (tabletopCount > 0) items.push(POD_DECOR_LABELS.clearSummary.deskItems(tabletopCount));
   const hiddenCount =
     (doc.hideBaseWallArt ? 1 : 0) +
     (doc.hideBasePlant ? 1 : 0) +
     (doc.hideBaseChair ? 1 : 0) +
     (doc.hiddenBaseProps?.length ?? 0);
   if (hiddenCount > 0) {
-    items.push(`Reveal ${hiddenCount} hidden default${hiddenCount === 1 ? "" : "s"}`);
+    items.push(POD_DECOR_LABELS.clearSummary.revealHiddenDefaults(hiddenCount));
   }
   return items;
 }
@@ -162,18 +163,18 @@ export function podDecorCapacityBlockReason(
   actionVerb = "place another"
 ): string | null {
   if (kind === "wall" && cap.wall.full) {
-    return `Wall limit reached (${cap.wall.used}/${cap.wall.max}) — remove a wall item to ${actionVerb}`;
+    return POD_DECOR_ERRORS.wallLimitReached(cap.wall.used, cap.wall.max, actionVerb);
   }
   if (kind === "ground" && cap.floor.full) {
-    return `Floor limit reached (${cap.floor.used}/${cap.floor.max}) — remove a floor item to ${actionVerb}`;
+    return POD_DECOR_ERRORS.floorLimitReached(cap.floor.used, cap.floor.max, actionVerb);
   }
   if (kind === "tabletop") {
     if (cap.tabletop.full) {
-      return `Desk limit reached (${cap.tabletop.used}/${cap.tabletop.max}) — remove a desk item first`;
+      return POD_DECOR_ERRORS.deskLimitReached(cap.tabletop.used, cap.tabletop.max);
     }
     const supInfo = supportId ? cap.bySupport[supportId] : undefined;
     if (supInfo?.full) {
-      return `${supInfo.label} is full (${supInfo.used}/${supInfo.max}) — remove an item from it first`;
+      return POD_DECOR_ERRORS.supportFull(supInfo.label, supInfo.used, supInfo.max);
     }
   }
   return null;
@@ -186,17 +187,23 @@ export function podDecorCapacityBadge(
   supportId?: string | null
 ): string | null {
   if (kind === "wall") {
-    return cap.wall.nearLimit || cap.wall.full ? `Wall ${cap.wall.used}/${cap.wall.max}` : null;
+    return cap.wall.nearLimit || cap.wall.full
+      ? POD_DECOR_LABELS.capacity.wall(cap.wall.used, cap.wall.max)
+      : null;
   }
   if (kind === "ground") {
     return cap.floor.nearLimit || cap.floor.full
-      ? `Floor ${cap.floor.used}/${cap.floor.max}`
+      ? POD_DECOR_LABELS.capacity.floor(cap.floor.used, cap.floor.max)
       : null;
   }
   const supCap = supportId ? cap.bySupport[supportId] : undefined;
-  if (cap.tabletop.full) return `Desk ${cap.tabletop.used}/${cap.tabletop.max}`;
-  if (supCap?.full || supCap?.nearLimit) return `${supCap.label} ${supCap.used}/${supCap.max}`;
-  return cap.tabletop.nearLimit ? `Desk ${cap.tabletop.used}/${cap.tabletop.max}` : null;
+  if (cap.tabletop.full) return POD_DECOR_LABELS.capacity.desk(cap.tabletop.used, cap.tabletop.max);
+  if (supCap?.full || supCap?.nearLimit) {
+    return POD_DECOR_LABELS.capacity.support(supCap.label, supCap.used, supCap.max);
+  }
+  return cap.tabletop.nearLimit
+    ? POD_DECOR_LABELS.capacity.desk(cap.tabletop.used, cap.tabletop.max)
+    : null;
 }
 
 /** Return only local-room doorway keep-out rects within `margin` px of `localRect`. */
@@ -525,29 +532,33 @@ export function validatePodDecor(
   participantsGlobal: Array<{ x: number; y: number }> = []
 ): PodDecorValidation {
   if (doc.v !== 1)
-    return { ok: false, code: "pod_decor_invalid", reason: "Unsupported layout version" };
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unsupportedVersion };
   const bytes = new TextEncoder().encode(JSON.stringify(doc)).length;
   if (bytes > LIMITS.podDecorMaxBytes) {
-    return { ok: false, code: "pod_decor_invalid", reason: "Too much decor data" };
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.tooMuchData };
   }
   if (doc.floorTheme && !POD_DECOR_CATALOG.floorThemes.includes(doc.floorTheme)) {
-    return { ok: false, code: "pod_decor_invalid", reason: "Unknown carpet theme" };
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unknownCarpetTheme };
   }
   if (doc.baseChairAccent && !POD_DECOR_CATALOG.accentKeys.includes(doc.baseChairAccent)) {
-    return { ok: false, code: "pod_decor_invalid", reason: "Unknown chair accent" };
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unknownChairAccent };
   }
   if (doc.basePlantVariant && !POD_DECOR_CATALOG.plantVariants.includes(doc.basePlantVariant)) {
-    return { ok: false, code: "pod_decor_invalid", reason: "Unknown plant style" };
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unknownPlantStyle };
   }
   const hiddenList = doc.hiddenBaseProps ?? [];
   if (hiddenList.length > LIMITS.podDecorMaxTabletop) {
-    return { ok: false, code: "pod_decor_invalid", reason: "Too many hidden items" };
+    return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.tooManyHiddenItems };
   }
   const allowedBaseIds = new Set(base.tabletop.map((p) => p.id));
   const seenHidden = new Set<string>();
   for (const id of hiddenList) {
     if (!id || seenHidden.has(id) || !allowedBaseIds.has(id)) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Unknown default desk item" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.unknownDefaultDeskItem,
+      };
     }
     seenHidden.add(id);
   }
@@ -562,7 +573,7 @@ export function validatePodDecor(
       rug.h < POD_DECOR_CATALOG.rugMinSize.h ||
       !rectInside({ x: rug.x, y: rug.y, w: rug.w, h: rug.h }, bounds.floor)
     ) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Rug must stay inside the pod floor" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.rugOutsideFloor };
     }
   }
 
@@ -570,21 +581,21 @@ export function validatePodDecor(
     return {
       ok: false,
       code: "pod_decor_invalid",
-      reason: `Max ${LIMITS.podDecorMaxWall} wall items`,
+      reason: POD_DECOR_ERRORS.maxWallItems(LIMITS.podDecorMaxWall),
     };
   }
   if ((doc.ground?.length ?? 0) > LIMITS.podDecorMaxGround) {
     return {
       ok: false,
       code: "pod_decor_invalid",
-      reason: `Max ${LIMITS.podDecorMaxGround} floor items`,
+      reason: POD_DECOR_ERRORS.maxFloorItems(LIMITS.podDecorMaxGround),
     };
   }
   if ((doc.tabletop?.length ?? 0) > LIMITS.podDecorMaxTabletop) {
     return {
       ok: false,
       code: "pod_decor_invalid",
-      reason: `Max ${LIMITS.podDecorMaxTabletop} tabletop items`,
+      reason: POD_DECOR_ERRORS.maxTabletopItems(LIMITS.podDecorMaxTabletop),
     };
   }
 
@@ -593,28 +604,32 @@ export function validatePodDecor(
   if (!doc.hideBaseWallArt && base.wallArt) wallRects.push(localRectOf(room, base.wallArt));
   for (const item of (doc.wall ?? []) as PodWallItemWire[]) {
     if (!item.id || seenIds.has(item.id))
-      return { ok: false, code: "pod_decor_invalid", reason: "Duplicate wall item id" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.duplicateWallItemId,
+      };
     seenIds.add(item.id);
     const entry = POD_DECOR_CATALOG.objects[item.object];
     const prop = PROP_CATALOG[item.object];
     if (!entry || entry.surface !== "wall" || !prop?.footprint) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Unsupported wall item" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.unsupportedWallItem };
     }
     const r: Wall = { x: item.x, y: item.y, w: prop.footprint.w, h: prop.footprint.h };
     if (!rectInside(r, bounds.wall)) {
       return {
         ok: false,
         code: "pod_decor_invalid",
-        reason: "Wall item must fit on the north wall",
+        reason: POD_DECOR_ERRORS.wallItemNorthWall,
       };
     }
     for (const [g0, g1] of bounds.northDoorGaps) {
       if (r.x < g1 && r.x + r.w > g0) {
-        return { ok: false, code: "pod_decor_invalid", reason: "Can't cover the doorway" };
+        return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.cantCoverDoorway };
       }
     }
     if (wallRects.some((w) => rectsOverlap(r, w))) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Overlaps another wall item" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsWallItem };
     }
     wallRects.push(r);
   }
@@ -624,10 +639,10 @@ export function validatePodDecor(
   const chairRect = base.chair && !doc.hideBaseChair ? localRectOf(room, base.chair) : null;
   if (doc.baseDeskPos) {
     if (!base.desk) {
-      return { ok: false, code: "pod_decor_invalid", reason: "No default desk in this pod" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.noDefaultDesk };
     }
     if (!Number.isFinite(doc.baseDeskPos.x) || !Number.isFinite(doc.baseDeskPos.y)) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Invalid desk position" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.invalidDeskPosition };
     }
     const baseDeskLocal = localRectOf(room, base.desk);
     const movedLocal: Wall = {
@@ -637,16 +652,16 @@ export function validatePodDecor(
       h: baseDeskLocal.h,
     };
     if (!rectInside(movedLocal, bounds.floor)) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Keep the desk inside the pod floor" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.deskOutsideFloor };
     }
     if (bounds.doorKeepOuts.some((k) => rectsOverlap(movedLocal, k))) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Keep the doorway clear" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.keepDoorwayClear };
     }
     if (fixedSolids.some((s) => rectsOverlap(movedLocal, s))) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Overlaps existing furniture" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsFurniture };
     }
     if (chairRect && rectsOverlap(movedLocal, chairRect)) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Overlaps the desk chair" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsDeskChair };
     }
     const movedGlobal: Wall = {
       x: room.x + movedLocal.x,
@@ -663,7 +678,7 @@ export function validatePodDecor(
         return {
           ok: false,
           code: "pod_decor_occupied",
-          reason: "Move people out of that spot first",
+          reason: POD_DECOR_ERRORS.movePeopleOut,
         };
       }
     }
@@ -687,12 +702,20 @@ export function validatePodDecor(
 
   for (const item of (doc.ground ?? []) as PodGroundItemWire[]) {
     if (!item.id || seenIds.has(item.id))
-      return { ok: false, code: "pod_decor_invalid", reason: "Duplicate floor item id" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.duplicateFloorItemId,
+      };
     seenIds.add(item.id);
     const entry = POD_DECOR_CATALOG.objects[item.object];
     const prop = PROP_CATALOG[item.object];
     if (!entry || entry.surface !== "ground" || !prop?.footprint) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Unsupported floor item" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.unsupportedFloorItem,
+      };
     }
     const { w, h } = orientedFootprint(item.object, item.facing);
     const r: Wall = { x: item.x - w / 2, y: item.y - h / 2, w, h };
@@ -700,24 +723,24 @@ export function validatePodDecor(
       return {
         ok: false,
         code: "pod_decor_invalid",
-        reason: "Keep furniture inside the pod floor",
+        reason: POD_DECOR_ERRORS.furnitureOutsideFloor,
       };
     }
     if (
       fixedSolids.some((s) => rectsOverlap(r, s)) ||
       customSolids.some((s) => rectsOverlap(r, s))
     ) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Overlaps existing furniture" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsFurniture };
     }
     if (chairRect && rectsOverlap(r, chairRect)) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Overlaps the desk chair" };
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsDeskChair };
     }
     if (prop.solid) {
       if (bounds.doorKeepOuts.some((k) => rectsOverlap(r, k))) {
-        return { ok: false, code: "pod_decor_invalid", reason: "Keep the doorway clear" };
+        return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.keepDoorwayClear };
       }
       if (seatRects.some((s) => rectsOverlap(r, s))) {
-        return { ok: false, code: "pod_decor_invalid", reason: "Overlaps seating" };
+        return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsSeating };
       }
       const global: Wall = { x: room.x + r.x, y: room.y + r.y, w: r.w, h: r.h };
       const existed = priorSolidsGlobal.some(
@@ -734,14 +757,14 @@ export function validatePodDecor(
         return {
           ok: false,
           code: "pod_decor_occupied",
-          reason: "Move people out of that spot first",
+          reason: POD_DECOR_ERRORS.movePeopleOut,
         };
       }
       customSolids.push(r);
       if (entry.supportsTabletop) supports.set(item.id, { w, h, cap: LIMITS.podDecorMaxSideItems });
     } else {
       if (seatRects.some((s) => rectsOverlap(r, s))) {
-        return { ok: false, code: "pod_decor_invalid", reason: "Overlaps seating" };
+        return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.overlapsSeating };
       }
       seatRects.push(r);
     }
@@ -754,28 +777,41 @@ export function validatePodDecor(
   const supportCounts = new Map<string, number>();
   for (const item of (doc.tabletop ?? []) as PodTabletopItemWire[]) {
     if (!item.id || seenIds.has(item.id))
-      return { ok: false, code: "pod_decor_invalid", reason: "Duplicate tabletop item id" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.duplicateTabletopItemId,
+      };
     seenIds.add(item.id);
     const entry = POD_DECOR_CATALOG.objects[item.object];
     const prop = PROP_CATALOG[item.object];
     if (!entry || entry.surface !== "tabletop" || !prop?.footprint) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Unsupported tabletop item" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.unsupportedTabletopItem,
+      };
     }
     const sup = supports.get(item.support);
-    if (!sup) return { ok: false, code: "pod_decor_invalid", reason: "No table under that item" };
+    if (!sup)
+      return { ok: false, code: "pod_decor_invalid", reason: POD_DECOR_ERRORS.noTableUnderItem };
     const nextCount = (supportCounts.get(item.support) ?? 0) + 1;
     if (nextCount > sup.cap)
       return {
         ok: false,
         code: "pod_decor_invalid",
-        reason: `Max ${sup.cap} items on that surface`,
+        reason: POD_DECOR_ERRORS.maxItemsOnSurface(sup.cap),
       };
     supportCounts.set(item.support, nextCount);
     if (
       Math.abs(item.dx) + prop.footprint.w / 2 > sup.w / 2 + 0.01 ||
       Math.abs(item.dy) + prop.footprint.h / 2 > sup.h / 2 + 0.01
     ) {
-      return { ok: false, code: "pod_decor_invalid", reason: "Item must fit on the tabletop" };
+      return {
+        ok: false,
+        code: "pod_decor_invalid",
+        reason: POD_DECOR_ERRORS.itemOutsideTabletop,
+      };
     }
   }
 
@@ -784,7 +820,7 @@ export function validatePodDecor(
       return {
         ok: false,
         code: "pod_decor_blocked_path",
-        reason: "Keep a clear path from the door",
+        reason: POD_DECOR_ERRORS.clearPathFromDoor,
       };
     }
   }

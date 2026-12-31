@@ -33,6 +33,7 @@ import {
 } from "../chat-bridge";
 import { initialOf as initialOfName } from "../people-directory";
 import { hasOpenDialog, hasOpenLayerAbove } from "../ui-layers";
+import { CHAT_ARIA, CHAT_ERRORS, CHAT_LABELS } from "./chat-messages";
 
 const TAB_IDS: Record<ChatTab, string> = {
   everyone: "ltab-everyone",
@@ -105,7 +106,7 @@ export class ChatComponent {
   readonly bubbleVisible = computed(() => this.bridge.officeVisible() && !this.bridge.ledgerOpen());
   readonly regionLabel = computed(() => {
     const room = this.bridge.roomName();
-    return room ? `Region · ${room}` : "Region";
+    return room ? CHAT_LABELS.regionWithRoom(room) : CHAT_LABELS.region;
   });
   /** 2-tab rail — `Here` (Region/Nearby) | `Messages`. */
   readonly visibleTabs = computed<ChatTab[]>(() => {
@@ -125,26 +126,24 @@ export class ChatComponent {
   readonly sendDisabled = computed(() => this.bridge.sendBlocked() || this.nearbyEmpty());
   readonly quickChatScopeLabel = computed(() => {
     const room = this.bridge.roomName();
-    return room ? `To ${room}` : "To Nearby";
+    return room ? CHAT_LABELS.quickChatRoom(room) : CHAT_LABELS.quickChatNearby;
   });
   readonly reachStrip = computed(() => {
     const tab = this.bridge.activeTab();
     if (tab === "region") {
-      const room = this.bridge.roomName() ?? "Region";
-      const lock = this.bridge.podLocked() ? " · 🔒 Locked" : "";
-      return `To: ${room} (${this.bridge.regionCount()}) · clears when empty${lock}`;
+      const room = this.bridge.roomName() ?? CHAT_LABELS.region;
+      const lock = this.bridge.podLocked() ? CHAT_LABELS.lockedSuffix : "";
+      return CHAT_LABELS.reachRegion(room, this.bridge.regionCount(), lock);
     }
     if (tab === "nearby") {
       const count = this.bridge.nearbyCount();
-      return count > 0
-        ? `To: Nearby (${count}) · open floor`
-        : "Walk near someone or enter a room to chat";
+      return count > 0 ? CHAT_LABELS.reachNearby(count) : CHAT_LABELS.reachNearbyEmpty;
     }
     const name = this.bridge.whisperName();
-    if (name) return `To: ${name} · saved 30d`;
+    if (name) return CHAT_LABELS.reachWhisper(name);
     return this.bridge.whisperGroupMembers().length > 0
-      ? "To: Group · saved 30d"
-      : "Messages · saved 30d";
+      ? CHAT_LABELS.reachGroup
+      : CHAT_LABELS.reachMessages;
   });
   readonly reachStripWarn = computed(
     () => this.nearbyEmpty() || (this.bridge.activeTab() === "region" && this.bridge.podLocked())
@@ -154,24 +153,24 @@ export class ChatComponent {
   );
   readonly unreadLabel = computed(() => {
     const count = this.bridge.unread();
-    return count ? `Open chat — ${count} unread` : "Open chat";
+    return count ? CHAT_LABELS.openChatUnread(count) : CHAT_LABELS.openChat;
   });
   readonly sendBlocked = computed(() => this.bridge.sendBlocked());
   readonly sendPausedReason = computed(() => this.bridge.sendPausedReason() ?? "");
   readonly composerPlaceholder = computed(() => {
-    if (this.bridge.moderationBlocked()) return "Timed out — chat is locked";
+    if (this.bridge.moderationBlocked()) return CHAT_LABELS.placeholderTimedOut;
     const phase = this.bridge.connectionPhase();
-    if (phase === "connecting") return "Connecting — chat starts shortly";
-    if (phase === "offline") return "Offline — chat paused";
-    if (phase === "replaced") return "Open elsewhere — chat paused";
-    if (phase !== "live") return "Reconnecting — chat paused";
+    if (phase === "connecting") return CHAT_LABELS.placeholderConnecting;
+    if (phase === "offline") return CHAT_LABELS.placeholderOffline;
+    if (phase === "replaced") return CHAT_LABELS.placeholderReplaced;
+    if (phase !== "live") return CHAT_LABELS.placeholderReconnecting;
     const name = this.bridge.whisperName();
     if (this.bridge.activeTab() === "whisper" && this.bridge.whisperGroupMembers().length > 0) {
-      return `Message group (${this.bridge.whisperGroupMembers().length})… Enter to send`;
+      return CHAT_LABELS.placeholderGroup(this.bridge.whisperGroupMembers().length);
     }
     return this.bridge.activeTab() === "whisper" && name
-      ? `Whisper to ${name}… Enter to send`
-      : "Write a note… Enter to send";
+      ? CHAT_LABELS.placeholderWhisper(name)
+      : CHAT_LABELS.placeholderDefault;
   });
   readonly mentionSuggestions = computed<ChatDirectoryUser[]>(() => {
     if (this.bridge.activeTab() === "whisper") return [];
@@ -198,7 +197,7 @@ export class ChatComponent {
   });
   /** Preference controls (chat sound + opt-in browser notifications). */
   readonly soundLabel = computed(() =>
-    this.bridge.soundEnabled() ? "Mute chat notification sound" : "Unmute chat notification sound"
+    this.bridge.soundEnabled() ? CHAT_ARIA.soundMute : CHAT_ARIA.soundUnmute
   );
   readonly notificationsAvailable = computed(() => {
     const permission = this.bridge.notifyPermission();
@@ -206,20 +205,18 @@ export class ChatComponent {
   });
   readonly notifyLabel = computed(() => {
     const permission = this.bridge.notifyPermission();
-    if (permission === "unsupported") return "Browser notifications unavailable";
-    if (permission === "denied") return "Browser notifications blocked in browser settings";
-    return this.bridge.notifyEnabled()
-      ? "Turn off browser notifications"
-      : "Enable browser notifications";
+    if (permission === "unsupported") return CHAT_ARIA.notifyUnavailable;
+    if (permission === "denied") return CHAT_ARIA.notifyDenied;
+    return this.bridge.notifyEnabled() ? CHAT_ARIA.notifyTurnOff : CHAT_ARIA.notifyEnable;
   });
   readonly tabAriaLabels = computed<Record<ChatTab, string>>(() => {
     const counts = this.bridge.tabUnread();
     const region = this.regionLabel();
     return {
-      everyone: "World chat disabled",
-      nearby: counts.nearby ? `Nearby — ${counts.nearby} unread` : "Nearby",
-      region: counts.region ? `${region} — ${counts.region} unread` : region,
-      whisper: counts.whisper ? `Messages — ${counts.whisper} unread` : "Messages",
+      everyone: CHAT_ARIA.worldChatDisabled,
+      nearby: counts.nearby ? CHAT_ARIA.nearbyUnread(counts.nearby) : CHAT_LABELS.nearby,
+      region: counts.region ? CHAT_ARIA.regionUnread(region, counts.region) : region,
+      whisper: counts.whisper ? CHAT_ARIA.messagesUnread(counts.whisper) : CHAT_LABELS.messages,
     };
   });
   readonly tabViews = computed(() => {
@@ -228,7 +225,12 @@ export class ChatComponent {
     return this.visibleTabs().map((tab) => ({
       tab,
       id: TAB_IDS[tab],
-      label: tab === "region" ? this.regionLabel() : tab === "nearby" ? "Nearby" : "Messages",
+      label:
+        tab === "region"
+          ? this.regionLabel()
+          : tab === "nearby"
+            ? CHAT_LABELS.nearby
+            : CHAT_LABELS.messages,
       unread: unread[tab],
       ariaLabel: labels[tab],
     }));
@@ -238,13 +240,13 @@ export class ChatComponent {
     () => this.bridge.searchOpen() && this.bridge.searchQuery().trim().length > 0
   );
   readonly searchSummary = computed(() => {
-    if (this.bridge.searchLoading()) return "Searching…";
+    if (this.bridge.searchLoading()) return CHAT_LABELS.searching;
     const count = this.bridge.searchResults().length;
     const q = this.bridge.searchQuery().trim();
-    if (count === 0) return `No matches for “${q}”`;
+    if (count === 0) return CHAT_LABELS.noMatches(q);
     return this.bridge.searchTruncated()
-      ? `Newest ${count} matches`
-      : `${count} ${count === 1 ? "match" : "matches"}`;
+      ? CHAT_LABELS.newestMatches(count)
+      : CHAT_LABELS.matchCount(count);
   });
   /** Images work in `Here` (RAM/1 h ephemeral) AND open `Messages` threads (30d SQLite). */
   readonly attachmentsAvailable = computed(() => {
@@ -258,9 +260,9 @@ export class ChatComponent {
   readonly typingSummary = computed(() => {
     const names = this.bridge.typingUsers();
     if (names.length === 0) return "";
-    if (names.length === 1) return `${names[0]} is typing…`;
-    if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
-    return `${names[0]} and ${names.length - 1} others are typing…`;
+    if (names.length === 1) return CHAT_LABELS.typingOne(names[0]);
+    if (names.length === 2) return CHAT_LABELS.typingTwo(names[0], names[1]);
+    return CHAT_LABELS.typingMany(names[0], names.length - 1);
   });
   readonly filteredThreads = computed(() => {
     const q = this.inboxQuery().trim().toLowerCase();
@@ -279,31 +281,34 @@ export class ChatComponent {
     if (this.bridge.notes().length > 0) return null;
     const tab = this.bridge.activeTab();
     if (tab === "everyone") {
-      return { who: "Office-wide", text: "No notes yet. Start the conversation." };
+      return { who: CHAT_LABELS.empty.officeWideWho, text: CHAT_LABELS.empty.officeWideText };
     }
     if (tab === "nearby") {
-      return { who: "Nearby", text: "No one has spoken nearby yet. Say hello." };
+      return { who: CHAT_LABELS.empty.nearbyWho, text: CHAT_LABELS.empty.nearbyText };
     }
     if (tab === "region") {
       const room = this.bridge.roomName();
-      return room ? { who: room, text: "This region is quiet. Start the conversation." } : null;
+      return room ? { who: room, text: CHAT_LABELS.empty.regionText } : null;
     }
     if (this.bridge.whisperGroupMembers().length > 0) {
-      return { who: "Group", text: "No whispers in this group yet." };
+      return { who: CHAT_LABELS.empty.groupWho, text: CHAT_LABELS.empty.groupText };
     }
     const target = this.bridge.whisperName();
     return target
-      ? { who: "Private", text: `No whispers with ${target} yet.` }
+      ? { who: CHAT_LABELS.empty.privateWho, text: CHAT_LABELS.empty.privateWithTarget(target) }
       : {
-          who: "Private",
-          text: "Click an avatar or pick a colleague above to start a private whisper.",
+          who: CHAT_LABELS.empty.privateWho,
+          text: CHAT_LABELS.empty.privateEmpty,
         };
   });
   readonly replySnippets = computed<ReadonlyMap<string, string>>(() => {
     const snippets = new Map<string, string>();
     for (const note of this.bridge.notes()) {
       if (!snippets.has(note.id)) {
-        snippets.set(note.id, `${note.who}: ${note.text || "[Image]"}`);
+        snippets.set(
+          note.id,
+          CHAT_LABELS.replySnippet(note.who, note.text || CHAT_LABELS.imagePlaceholder)
+        );
       }
     }
     return snippets;
@@ -321,15 +326,15 @@ export class ChatComponent {
     const editedTs = note.editedTs && note.editedTs > 0 ? note.editedTs : 0;
     return {
       ...note,
-      label: note.me ? (note.to ? `You → ${note.to}` : "You") : note.who,
+      label: note.me ? (note.to ? CHAT_LABELS.youTo(note.to) : CHAT_LABELS.you) : note.who,
       color: note.me ? "var(--brass-deep)" : senderLabelColor(note.hue),
       time: formatMessageTime(note.ts),
       isoTime: messageIsoTime(note.ts),
-      errorLabel: note.error ?? "Not sent",
+      errorLabel: note.error ?? CHAT_ERRORS.notSent,
       richSegments: parseRichSegments(note.text),
       reactions: (note.reactions ?? []).map((r) => ({ ...r })),
-      editedLabel: editedTs ? "edited" : "",
-      editedTitle: editedTs ? `Edited ${formatMessageTime(editedTs)}` : "",
+      editedLabel: editedTs ? CHAT_LABELS.edited : "",
+      editedTitle: editedTs ? CHAT_LABELS.editedAt(formatMessageTime(editedTs)) : "",
     };
   }
 
@@ -816,7 +821,11 @@ export class ChatComponent {
   }
 
   mentionAria(member: ChatDirectoryUser): string {
-    return `Mention ${member.name} (@${member.username}), ${member.online ? "online" : "offline"}`;
+    return CHAT_ARIA.mention(
+      member.name,
+      member.username,
+      member.online ? CHAT_LABELS.presenceOnline : CHAT_LABELS.presenceOffline
+    );
   }
 
   onSend(): void {
@@ -1028,13 +1037,13 @@ export class ChatComponent {
   }
 
   reactionPillAria(reaction: ChatReactionWire): string {
-    return `${reaction.emoji} reaction, ${reaction.count}${reaction.mine ? ", including you" : ""}`;
+    return CHAT_ARIA.reactionPill(reaction.emoji, reaction.count, reaction.mine);
   }
 
   reactionChoiceAria(note: LabeledNote, emoji: string): string {
     return this.reactionIsMine(note, emoji)
-      ? `Remove your ${emoji} reaction`
-      : `React with ${emoji}`;
+      ? CHAT_ARIA.reactionRemove(emoji)
+      : CHAT_ARIA.reactionAdd(emoji);
   }
 
   onToggleReactionPicker(id: string): void {
@@ -1093,7 +1102,7 @@ export class ChatComponent {
     this.bridge.setReplyingTo({
       id: note.id,
       who: note.who,
-      text: note.text || (note.attachment ? "[Image]" : ""),
+      text: note.text || (note.attachment ? CHAT_LABELS.imagePlaceholder : ""),
     });
     this.chatInput()?.nativeElement.focus();
   }
@@ -1104,7 +1113,7 @@ export class ChatComponent {
 
   replySnippet(replyId: string | undefined): string {
     if (!replyId) return "";
-    return this.replySnippets().get(replyId) ?? "Earlier message";
+    return this.replySnippets().get(replyId) ?? CHAT_LABELS.earlierMessage;
   }
 
   onToggleNoteMenu(id: string): void {
@@ -1174,7 +1183,7 @@ export class ChatComponent {
       ) {
         return;
       }
-      this.pendingAttachment.set({ wire, name: file.name || "image" });
+      this.pendingAttachment.set({ wire, name: file.name || CHAT_LABELS.imageNameFallback });
     } catch (err) {
       if (
         gen !== this.uploadGen ||
@@ -1184,8 +1193,7 @@ export class ChatComponent {
       ) {
         return;
       }
-      const message =
-        err instanceof Error && err.message ? err.message : "Image upload failed — try again";
+      const message = err instanceof Error && err.message ? err.message : CHAT_ERRORS.uploadFailed;
       this.attachmentError.set(message);
     } finally {
       if (this.uploadAbort === controller) this.uploadAbort = null;
@@ -1337,15 +1345,15 @@ export class ChatComponent {
   }
 
   memberAria(member: ChatDirectoryUser): string {
-    return `Whisper to ${member.name} (@${member.username}), ${
-      member.online ? "online" : "offline"
-    }`;
+    return CHAT_ARIA.whisperToMember(
+      member.name,
+      member.username,
+      member.online ? CHAT_LABELS.presenceOnline : CHAT_LABELS.presenceOffline
+    );
   }
 
   groupMemberAria(member: ChatDirectoryUser): string {
     const selected = this.groupSelected().includes(member.username);
-    return `${selected ? "Remove" : "Add"} ${member.name} (@${member.username}) ${
-      selected ? "from" : "to"
-    } group whisper`;
+    return CHAT_ARIA.groupMemberToggle(selected, member.name, member.username);
   }
 }

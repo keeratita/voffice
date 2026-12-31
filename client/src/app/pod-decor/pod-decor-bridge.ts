@@ -1,4 +1,5 @@
 import { InjectionToken, signal } from "@angular/core";
+import { POD_DECOR_LABELS } from "../../podDecorMessages";
 import type { PodDecorDoc } from "../../wire";
 
 export type PodDecorTab = "room" | "floor" | "wall" | "desk";
@@ -141,7 +142,7 @@ export function formatVariantLabel(raw: string): string {
 export class PodDecorBridge {
   readonly open = signal(false);
   readonly region = signal<string | null>(null);
-  readonly podLabel = signal("Pod");
+  readonly podLabel = signal<string>(POD_DECOR_LABELS.surfaces.pod);
   readonly tab = signal<PodDecorTab>("room");
   readonly doc = signal<PodDecorDoc | null>(null);
   readonly baseDeskId = signal<string | null>(null);
@@ -327,7 +328,7 @@ export class PodDecorBridge {
   resetSession(): void {
     this.open.set(false);
     this.region.set(null);
-    this.podLabel.set("Pod");
+    this.podLabel.set(POD_DECOR_LABELS.surfaces.pod);
     this.tab.set("room");
     this.doc.set(null);
     this.baseDeskId.set(null);

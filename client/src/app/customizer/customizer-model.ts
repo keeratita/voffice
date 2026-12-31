@@ -12,6 +12,7 @@ import {
   styleAllowedForGender,
 } from "../../map/character/catalog";
 import type { CharacterDir } from "../../map/stack/characterCompositor";
+import { CUSTOMIZER_LABELS } from "./customizer-messages";
 
 /** Customizer categories in the exact vertical-tab order. */
 export type CustomizerTab =
@@ -27,16 +28,56 @@ export interface CustomizerTabDef {
 }
 
 export const CUSTOMIZER_TABS: readonly CustomizerTabDef[] = [
-  { id: "preset", label: "Preset", tabId: "charTabPreset", panelId: "charPanelPreset" },
-  { id: "gender", label: "Gender", tabId: "charTabGender", panelId: "charPanelGender" },
-  { id: "skin", label: "Skin", tabId: "charTabSkin", panelId: "charPanelSkin" },
-  { id: "hair", label: "Hair", tabId: "charTabHair", panelId: "charPanelHair" },
-  { id: "eyes", label: "Eyes", tabId: "charTabEyes", panelId: "charPanelEyes" },
-  { id: "top", label: "Top", tabId: "charTabTop", panelId: "charPanelTop" },
-  { id: "bottom", label: "Bottom", tabId: "charTabBottom", panelId: "charPanelBottom" },
-  { id: "shoes", label: "Shoes", tabId: "charTabShoes", panelId: "charPanelShoes" },
-  { id: "glasses", label: "Glasses", tabId: "charTabGlasses", panelId: "charPanelGlasses" },
-  { id: "hat", label: "Hat", tabId: "charTabHat", panelId: "charPanelHat" },
+  {
+    id: "preset",
+    label: CUSTOMIZER_LABELS.tabs.preset,
+    tabId: "charTabPreset",
+    panelId: "charPanelPreset",
+  },
+  {
+    id: "gender",
+    label: CUSTOMIZER_LABELS.tabs.gender,
+    tabId: "charTabGender",
+    panelId: "charPanelGender",
+  },
+  {
+    id: "skin",
+    label: CUSTOMIZER_LABELS.tabs.skin,
+    tabId: "charTabSkin",
+    panelId: "charPanelSkin",
+  },
+  {
+    id: "hair",
+    label: CUSTOMIZER_LABELS.tabs.hair,
+    tabId: "charTabHair",
+    panelId: "charPanelHair",
+  },
+  {
+    id: "eyes",
+    label: CUSTOMIZER_LABELS.tabs.eyes,
+    tabId: "charTabEyes",
+    panelId: "charPanelEyes",
+  },
+  { id: "top", label: CUSTOMIZER_LABELS.tabs.top, tabId: "charTabTop", panelId: "charPanelTop" },
+  {
+    id: "bottom",
+    label: CUSTOMIZER_LABELS.tabs.bottom,
+    tabId: "charTabBottom",
+    panelId: "charPanelBottom",
+  },
+  {
+    id: "shoes",
+    label: CUSTOMIZER_LABELS.tabs.shoes,
+    tabId: "charTabShoes",
+    panelId: "charPanelShoes",
+  },
+  {
+    id: "glasses",
+    label: CUSTOMIZER_LABELS.tabs.glasses,
+    tabId: "charTabGlasses",
+    panelId: "charPanelGlasses",
+  },
+  { id: "hat", label: CUSTOMIZER_LABELS.tabs.hat, tabId: "charTabHat", panelId: "charPanelHat" },
 ];
 
 export type CustomizerStyleField =
@@ -48,10 +89,10 @@ export const CUSTOMIZER_PREVIEW_DIRECTIONS: readonly {
   label: string;
   canvasId: string;
 }[] = [
-  { dir: "S", label: "Front", canvasId: "customizerPreview" },
-  { dir: "N", label: "Back", canvasId: "customizerPreviewBack" },
-  { dir: "E", label: "Right", canvasId: "customizerPreviewRight" },
-  { dir: "W", label: "Left", canvasId: "customizerPreviewLeft" },
+  { dir: "S", label: CUSTOMIZER_LABELS.directions.front, canvasId: "customizerPreview" },
+  { dir: "N", label: CUSTOMIZER_LABELS.directions.back, canvasId: "customizerPreviewBack" },
+  { dir: "E", label: CUSTOMIZER_LABELS.directions.right, canvasId: "customizerPreviewRight" },
+  { dir: "W", label: CUSTOMIZER_LABELS.directions.left, canvasId: "customizerPreviewLeft" },
 ];
 
 export const CUSTOMIZER_PREVIEW_W = 96;
@@ -135,7 +176,7 @@ function paletteSection(
       key: `${group}:palette:${pal.id}`,
       kind: "palette",
       label: pal.name,
-      title: `${titleLabel}: ${pal.name}`,
+      title: CUSTOMIZER_LABELS.optionTitle(titleLabel, pal.name),
       canvasKind: "swatch",
       paletteGroup: group,
       paletteId: pal.id,
@@ -150,12 +191,12 @@ function styleSection(
   filterHair = false
 ): CustomizerSectionDef {
   return {
-    label: "Style",
+    label: CUSTOMIZER_LABELS.sections.style,
     options: styles.map((style, index) => ({
       key: `${tab}:style:${field}:${index}`,
       kind: "style",
       label: style.name,
-      title: `Style: ${style.name}`,
+      title: CUSTOMIZER_LABELS.optionTitle(CUSTOMIZER_LABELS.sections.style, style.name),
       canvasKind: "thumb",
       styleField: field,
       styleIndex: index,
@@ -180,7 +221,7 @@ makePanel("preset", [
       key: `preset:${p.id}`,
       kind: "preset",
       label: p.name,
-      title: `Preset: ${p.name}`,
+      title: CUSTOMIZER_LABELS.optionTitle(CUSTOMIZER_LABELS.tabs.preset, p.name),
       canvasKind: "thumb",
       presetId: p.id,
     })),
@@ -194,41 +235,43 @@ makePanel("gender", [
       key: `gender:${g.id}`,
       kind: "gender",
       label: g.name,
-      title: `Gender: ${g.name}`,
+      title: CUSTOMIZER_LABELS.optionTitle(CUSTOMIZER_LABELS.tabs.gender, g.name),
       canvasKind: "thumb",
       genderId: g.id,
     })),
   },
 ]);
 
-makePanel("skin", [paletteSection("skin", "Skin", "Tone")]);
+makePanel("skin", [
+  paletteSection("skin", CUSTOMIZER_LABELS.tabs.skin, CUSTOMIZER_LABELS.sections.tone),
+]);
 makePanel("hair", [
   styleSection("hair", "hairStyle", CHARACTER_CATALOG.hairStyles, true),
-  paletteSection("hair", "Hair", "Colour"),
+  paletteSection("hair", CUSTOMIZER_LABELS.tabs.hair, CUSTOMIZER_LABELS.sections.colour),
 ]);
 makePanel("eyes", [
   styleSection("eyes", "eyeStyle", CHARACTER_CATALOG.eyeStyles),
-  paletteSection("eyes", "Eyes", "Colour"),
+  paletteSection("eyes", CUSTOMIZER_LABELS.tabs.eyes, CUSTOMIZER_LABELS.sections.colour),
 ]);
 makePanel("top", [
   styleSection("top", "topStyle", CHARACTER_CATALOG.topStyles),
-  paletteSection("top", "Top", "Colour"),
+  paletteSection("top", CUSTOMIZER_LABELS.tabs.top, CUSTOMIZER_LABELS.sections.colour),
 ]);
 makePanel("bottom", [
   styleSection("bottom", "bottomStyle", CHARACTER_CATALOG.bottomStyles),
-  paletteSection("bottom", "Bottom", "Colour"),
+  paletteSection("bottom", CUSTOMIZER_LABELS.tabs.bottom, CUSTOMIZER_LABELS.sections.colour),
 ]);
 makePanel("shoes", [
   styleSection("shoes", "shoeStyle", CHARACTER_CATALOG.shoeStyles),
-  paletteSection("shoes", "Shoes", "Colour"),
+  paletteSection("shoes", CUSTOMIZER_LABELS.tabs.shoes, CUSTOMIZER_LABELS.sections.colour),
 ]);
 makePanel("glasses", [
   styleSection("glasses", "glassesStyle", CHARACTER_CATALOG.glassesStyles),
-  paletteSection("glasses", "Glasses", "Colour"),
+  paletteSection("glasses", CUSTOMIZER_LABELS.tabs.glasses, CUSTOMIZER_LABELS.sections.colour),
 ]);
 makePanel("hat", [
   styleSection("hat", "hatStyle", CHARACTER_CATALOG.hatStyles),
-  paletteSection("hat", "Hat", "Colour"),
+  paletteSection("hat", CUSTOMIZER_LABELS.tabs.hat, CUSTOMIZER_LABELS.sections.colour),
 ]);
 
 export const CUSTOMIZER_PANELS: readonly CustomizerPanelDef[] = CUSTOMIZER_TABS.map((tab) =>

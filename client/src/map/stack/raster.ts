@@ -7,6 +7,7 @@
 // Canvas presentation (browser only) happens in `scene.ts` via integers.
 
 import { packColor } from "./palette";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export type PackedColor = number;
 export { packColor };
@@ -42,14 +43,14 @@ export interface PixelAudit {
 
 function requireNonNegativeInt(value: number, name: string): number {
   if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
-    throw new RangeError(`${name} must be a non-negative integer, got ${String(value)}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.nonNegativeInt(name, value));
   }
   return value;
 }
 
 export function assertIntegerScale(scale: number): number {
   if (!Number.isInteger(scale) || scale < 1) {
-    throw new RangeError(`stack scale must be a positive integer, got ${String(scale)}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.stackScalePositiveInt(scale));
   }
   return scale;
 }
@@ -83,13 +84,13 @@ export function pixelBufferFromRgba(width: number, height: number, rgba: Uint8Ar
   const w = requireNonNegativeInt(width, "width");
   const h = requireNonNegativeInt(height, "height");
   if (rgba.length !== w * h * 4) {
-    throw new RangeError(`RGBA size mismatch: got ${rgba.length}, expected ${w}x${h}x4`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.rgbaSizeMismatch(rgba.length, w, h));
   }
   const data = new Uint32Array(w * h);
   for (let i = 0, p = 0; p < w * h; p++, i += 4) {
     const a = rgba[i + 3];
     if (a !== 0 && a !== 255) {
-      throw new RangeError(`partial-alpha pixel (${a}) is not allowed in stack assets`);
+      throw new RangeError(MAP_RUNTIME_ERRORS.partialAlphaNotAllowed(a));
     }
     data[p] = (((a << 24) | (rgba[i + 2] << 16) | (rgba[i + 1] << 8) | rgba[i]) >>> 0) as PackedColor;
   }
@@ -237,7 +238,7 @@ export function blitRegion(
       } else if (a === 255) {
         dst.data[destRow + col] = px;
       } else {
-        throw new RangeError(`partial-alpha source pixel encountered while blitting (alpha ${a})`);
+        throw new RangeError(MAP_RUNTIME_ERRORS.partialAlphaBlit(a));
       }
     }
   }
@@ -278,9 +279,9 @@ export function fillTiled(
   opts: TileOptions = {}
 ): void {
   const cell = opts.cell ?? { x: 0, y: 0, w: tile.width, h: tile.height };
-  if (cell.w <= 0 || cell.h <= 0) throw new RangeError("tile cell must be positive");
+  if (cell.w <= 0 || cell.h <= 0) throw new RangeError(MAP_RUNTIME_ERRORS.tileCellPositive);
   if (cell.x < 0 || cell.y < 0 || cell.x + cell.w > tile.width || cell.y + cell.h > tile.height) {
-    throw new RangeError(`tile cell ${JSON.stringify(cell)} is outside ${tile.width}x${tile.height}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.tileCellOutside(cell, tile.width, tile.height));
   }
   const r = {
     x: Math.round(rect.x),

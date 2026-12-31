@@ -8,6 +8,7 @@ import {
 } from "../notifications";
 import type { ChatMessageStatus, ChatNote } from "../state";
 import type { AttachmentWire, ChatReactionWire } from "../wire";
+import { CHAT_ERRORS } from "./chat/chat-messages";
 
 export type ChatTab = "everyone" | "nearby" | "region" | "whisper";
 
@@ -221,7 +222,7 @@ export class ChatBridge {
   /** Detailed reason for the paused composer strip/accessibility copy. */
   readonly sendPausedReason = computed(() =>
     this.moderationBlocked()
-      ? this.moderationReason() || "Timed out — chat is locked until your timeout ends"
+      ? this.moderationReason() || CHAT_ERRORS.timedOutChatLocked
       : connectionPausedLabel({
           phase: this.connectionPhase(),
           attempt: this.connectionAttempt(),
@@ -542,7 +543,7 @@ export class ChatBridge {
     signal?: AbortSignal
   ): Promise<AttachmentWire> {
     if (!this.handlers.uploadAttachment) {
-      throw new Error("Image upload is unavailable");
+      throw new Error(CHAT_ERRORS.uploadUnavailable);
     }
     return this.handlers.uploadAttachment(file, scope, signal);
   }

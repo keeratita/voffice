@@ -6,6 +6,7 @@
 
 import { PLY2D, type BuiltVolume, type RawVolume } from "./vendor/ply2d";
 import { packColor, tokenRgb, type StackToken } from "./palette";
+import { MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export const STACK_SQUASH = 0.68;
 export const STACK_LIFT = 1;
@@ -32,7 +33,7 @@ export function model(
   pivot?: readonly [number, number, number]
 ): BuiltVolume {
   if (!Number.isInteger(w) || !Number.isInteger(l) || !Number.isInteger(h) || w <= 0 || l <= 0 || h <= 0) {
-    throw new RangeError(`model dimensions must be positive integers, got ${w}x${l}x${h}`);
+    throw new RangeError(MAP_RUNTIME_ERRORS.modelDimsPositiveInt(w, l, h));
   }
   const volume = PLY2D.createVolume(w, l, h);
   build(volume);

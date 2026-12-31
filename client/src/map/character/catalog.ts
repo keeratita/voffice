@@ -13,6 +13,7 @@
 // existing saved looks stay compatible; unknown tokens fall back to default.
 
 import characterSheetJson from "../../assets/baked/character/character_sheet.json";
+import { MAP_CHARACTER_ERRORS } from "../mapMessages";
 
 export interface CharacterPaletteDef {
   id: string;
@@ -201,7 +202,7 @@ export function findPreset(id: string): CharacterPresetDef | undefined {
 
 export function lookFromPreset(preset: CharacterPresetDef | string): CharacterLook {
   const p = typeof preset === "string" ? findPreset(preset) : preset;
-  if (!p) throw new Error(`unknown Character preset ${String(preset)}`);
+  if (!p) throw new Error(MAP_CHARACTER_ERRORS.unknownPreset(preset));
   return {
     gender: p.gender,
     hairStyle: p.hairStyle,
@@ -277,7 +278,7 @@ export function remapHairStyle(
     typeof targetGender === "string"
       ? catalog.genders.find((g) => g.id === targetGender)
       : targetGender;
-  if (!target) throw new Error(`unknown target gender ${JSON.stringify(targetGender)}`);
+  if (!target) throw new Error(MAP_CHARACTER_ERRORS.unknownTargetGender(targetGender));
   if (target.hairStyles.includes(oldHair)) return oldHair;
   const src = catalog.genders.find((g) => g.id === fromGenderId);
   const order = src ? src.hairStyles.indexOf(oldHair) : -1;
@@ -312,37 +313,39 @@ export function validateCharacterLook(
   const problems: string[] = [];
   const gender = catalog.genders.find((x) => x.id === look.gender);
   if (!gender) {
-    problems.push(`unknown gender ${look.gender}`);
+    problems.push(MAP_CHARACTER_ERRORS.unknownGender(look.gender));
   } else if (!gender.hairStyles.includes(look.hairStyle)) {
-    problems.push(`hairStyle ${look.hairStyle} is not offered for gender ${gender.id}`);
+    problems.push(MAP_CHARACTER_ERRORS.hairNotOffered(look.hairStyle, gender.id));
   }
-  if (!catalog.eyeStyles[look.eyeStyle]) problems.push(`unknown eye style ${look.eyeStyle}`);
+  if (!catalog.eyeStyles[look.eyeStyle]) {
+    problems.push(MAP_CHARACTER_ERRORS.unknownEyeStyle(look.eyeStyle));
+  }
   const top = catalog.topStyles[look.topStyle];
-  if (!top) problems.push(`unknown top style ${look.topStyle}`);
+  if (!top) problems.push(MAP_CHARACTER_ERRORS.unknownTopStyle(look.topStyle));
   else if (!styleAllowedForGender(top, look.gender)) {
-    problems.push(`top style ${top.name} is gender-restricted to ${top.genders?.join("/")}`);
+    problems.push(MAP_CHARACTER_ERRORS.topGenderRestricted(top.name, top.genders?.join("/") ?? ""));
   }
   if (!catalog.bottomStyles[look.bottomStyle]) {
-    problems.push(`unknown bottom style ${look.bottomStyle}`);
+    problems.push(MAP_CHARACTER_ERRORS.unknownBottomStyle(look.bottomStyle));
   }
   if (!catalog.shoeStyles[look.shoeStyle]) {
-    problems.push(`unknown shoe style ${look.shoeStyle}`);
+    problems.push(MAP_CHARACTER_ERRORS.unknownShoeStyle(look.shoeStyle));
   }
   if (!catalog.glassesStyles[look.glassesStyle]) {
-    problems.push(`unknown glasses style ${look.glassesStyle}`);
+    problems.push(MAP_CHARACTER_ERRORS.unknownGlassesStyle(look.glassesStyle));
   }
   if (!catalog.hatStyles[look.hatStyle]) {
-    problems.push(`unknown hat style ${look.hatStyle}`);
+    problems.push(MAP_CHARACTER_ERRORS.unknownHatStyle(look.hatStyle));
   }
   for (const groupName of Object.keys(catalog.groups) as CharacterPaletteGroup[]) {
     const group = catalog.groups[groupName];
     if (!group) {
-      problems.push(`unknown palette group ${groupName}`);
+      problems.push(MAP_CHARACTER_ERRORS.unknownPaletteGroup(groupName));
       continue;
     }
     const paletteId = look[groupName];
     if (!group.palettes.some((p) => p.id === paletteId)) {
-      problems.push(`unknown ${groupName} palette ${paletteId}`);
+      problems.push(MAP_CHARACTER_ERRORS.unknownPalette(groupName, paletteId));
     }
   }
   return problems;
@@ -502,13 +505,13 @@ export function encodeCharacterStyle(
   for (const spec of LOOK_FIELDS) {
     const value = fieldValue(look, spec, catalog);
     if (value == null || value >= 1 << spec.bits) {
-      throw new Error(`Character look field ${spec.field} cannot be encoded (${String(value)})`);
+      throw new Error(MAP_CHARACTER_ERRORS.fieldNotEncodable(spec.field, value));
     }
     packed += BigInt(value) << shift;
     shift += BigInt(spec.bits);
   }
   if (shift > 54n) {
-    throw new RangeError("Character look packed value exceeds supported width");
+    throw new RangeError(MAP_CHARACTER_ERRORS.packedValueOverflow);
   }
   return `${CHARACTER_STYLE_PREFIX}${packed.toString(36)}`;
 }
@@ -578,7 +581,7 @@ export function headLayerBase(
   if (exact) return exact.base;
   const fallback = meta.heads.find((h) => h.hair === look.hairStyle && h.eyes === look.eyeStyle);
   if (!fallback) {
-    throw new Error(`No head layer set for hair=${look.hairStyle} eyes=${look.eyeStyle}`);
+    throw new Error(MAP_CHARACTER_ERRORS.missingHeadLayer(look.hairStyle, look.eyeStyle));
   }
   return fallback.base;
 }
@@ -593,7 +596,7 @@ export function topLayerBase(
     if (exact) return exact.base;
   }
   const item = meta.tops.find((x) => x.style === style);
-  if (!item) throw new Error(`Missing top layer set style=${style}`);
+  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingTopLayer(style));
   return item.base;
 }
 
@@ -607,7 +610,7 @@ export function bottomLayerBase(
     if (exact) return exact.base;
   }
   const item = meta.bottoms.find((x) => x.style === style);
-  if (!item) throw new Error(`Missing bottom layer set style=${style}`);
+  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingBottomLayer(style));
   return item.base;
 }
 
@@ -621,7 +624,7 @@ export function shoeLayerBase(
     if (exact) return exact.base;
   }
   const item = meta.shoes.find((x) => x.style === style);
-  if (!item) throw new Error(`Missing shoe layer set style=${style}`);
+  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingShoeLayer(style));
   return item.base;
 }
 
@@ -632,7 +635,7 @@ export function accessoryLayerBase(
 ): number | null {
   if (!style) return null;
   const item = meta.accessories.find((a) => a.kind === kind && a.style === style);
-  if (!item) throw new Error(`Missing ${kind} layer set style=${style}`);
+  if (!item) throw new Error(MAP_CHARACTER_ERRORS.missingAccessoryLayer(kind, style));
   return item.base;
 }
 

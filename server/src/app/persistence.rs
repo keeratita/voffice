@@ -5,17 +5,27 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
-#[derive(Debug, Error)]
+use crate::messages::db as msg;
+
+#[derive(Debug)]
 pub enum StoreError {
-    #[error("store load {0}")]
     Load(String),
-    #[error("store write {0}")]
     Write(String),
-    #[error("database {0}")]
     Db(String),
 }
+
+impl std::fmt::Display for StoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Load(detail) => f.write_str(&msg::store_load(detail)),
+            Self::Write(detail) => f.write_str(&msg::store_write(detail)),
+            Self::Db(detail) => f.write_str(&msg::store_db(detail)),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BanRow {

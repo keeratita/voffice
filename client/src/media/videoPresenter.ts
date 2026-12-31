@@ -2,6 +2,8 @@
 // `<video>` panel and the local sharer gets a muted preview of their own
 // stream instead of the old static "your screen" label.
 
+import { MEDIA_LABELS } from "../mediaMessages";
+
 export interface VideoElementLike {
   srcObject: unknown;
   muted: boolean;
@@ -137,7 +139,7 @@ export class VideoPresenter {
       video.srcObject = entry.stream;
       this.tryPlay(video);
     }
-    this.host.presenterLabel?.()?.setText(`${entry.name} is sharing their screen`);
+    this.host.presenterLabel?.()?.setText(MEDIA_LABELS.sharingScreen(entry.name));
     this.host.presenterInfo?.({ peerId, name: entry.name });
     container?.show();
     this.currentRemote = peerId;

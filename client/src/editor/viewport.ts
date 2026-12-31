@@ -3,6 +3,7 @@
 // and DOM-measured through a host adapter so the Angular shell stays slim.
 
 import { computed, signal } from "@angular/core";
+import { EDITOR_LABELS } from "./editor-messages";
 
 export interface ViewportPoint {
   x: number;
@@ -49,7 +50,7 @@ export class EditorViewport {
   readonly panning = signal(false);
   readonly zoomLabel = computed(() => {
     const percent = Math.max(1, Math.round(this.zoom() * 100));
-    return this.fitMode() ? `Fit · ${percent}%` : `${percent}%`;
+    return this.fitMode() ? EDITOR_LABELS.zoomFit(percent) : `${percent}%`;
   });
 
   private pan: { lastX: number; lastY: number } | null = null;

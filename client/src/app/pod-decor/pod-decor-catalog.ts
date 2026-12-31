@@ -5,6 +5,7 @@ import {
   podDecorCapacityBlockReason,
   type PodDecorCapacitySummary,
 } from "../../podDecor";
+import { POD_DECOR_LABELS } from "../../podDecorMessages";
 import type { PodDecorDoc } from "../../wire";
 import {
   formatVariantLabel,
@@ -21,12 +22,12 @@ export type DecorTheme = "everyday" | "christmas" | "halloween" | "cny" | "cozy"
 export type DecorThemeFilter = "all" | DecorTheme;
 
 export const DECOR_THEME_FILTERS: readonly { id: DecorThemeFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "everyday", label: "Everyday" },
-  { id: "christmas", label: "Christmas" },
-  { id: "halloween", label: "Halloween" },
-  { id: "cny", label: "CNY" },
-  { id: "cozy", label: "Cozy" },
+  { id: "all", label: POD_DECOR_LABELS.themes.all },
+  { id: "everyday", label: POD_DECOR_LABELS.themes.everyday },
+  { id: "christmas", label: POD_DECOR_LABELS.themes.christmas },
+  { id: "halloween", label: POD_DECOR_LABELS.themes.halloween },
+  { id: "cny", label: POD_DECOR_LABELS.themes.cny },
+  { id: "cozy", label: POD_DECOR_LABELS.themes.cozy },
 ];
 
 export interface CatalogCard {
@@ -360,19 +361,19 @@ function plantInspectorOptions(
   const [species = "fig", glaze = "clay"] = effectiveVariant.split(":");
   return {
     isPlant: true,
-    styleLabel: "Plant species",
+    styleLabel: POD_DECOR_LABELS.fields.plantSpecies,
     styleOptions: PLANT_SPECIES.map((sp) => ({
       id: `${sp}:${glaze}`,
       label: formatVariantLabel(sp),
-      ariaLabel: `Plant species — ${formatVariantLabel(sp)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.plantSpecies(formatVariantLabel(sp)),
       active: species === sp,
       thumb: thumbs?.voxel("ground", object, `${sp}:${glaze}`, undefined, facing) ?? null,
     })),
-    colorLabel: "Pot color",
+    colorLabel: POD_DECOR_LABELS.fields.potColor,
     colorOptions: PLANT_GLAZES.map((gl) => ({
       id: `${species}:${gl}`,
       label: formatVariantLabel(gl),
-      ariaLabel: `Pot color — ${formatVariantLabel(gl)}`,
+      ariaLabel: POD_DECOR_LABELS.aria.potColor(formatVariantLabel(gl)),
       active: glaze === gl,
       thumb: thumbs?.voxel("ground", object, `${species}:${gl}`, undefined, facing) ?? null,
     })),
@@ -388,7 +389,7 @@ function variantOptions(
   return variants.map((variant) => ({
     id: variant,
     label: formatVariantLabel(variant),
-    ariaLabel: `${label} — ${formatVariantLabel(variant)}`,
+    ariaLabel: POD_DECOR_LABELS.aria.styleOption(label, formatVariantLabel(variant)),
     active: currentVariant === variant,
     thumb: thumbOf(variant),
   }));
@@ -434,11 +435,11 @@ export function buildToolControlSpec(
       isPlant: false,
       styleLabel: "",
       styleOptions: [],
-      colorLabel: "Color",
+      colorLabel: POD_DECOR_LABELS.fields.color,
       colorOptions: entry.accents.map((accent) => ({
         id: accent,
         label: formatVariantLabel(accent),
-        ariaLabel: `${title} color — ${formatVariantLabel(accent)}`,
+        ariaLabel: POD_DECOR_LABELS.aria.colorOption(title, formatVariantLabel(accent)),
         active: curAccent === accent,
         thumb: thumbs?.voxel("ground", tool.object, undefined, accent, facing) ?? null,
       })),
@@ -454,7 +455,7 @@ export function buildToolControlSpec(
     canRotate,
     facingLabel,
     isPlant: false,
-    styleLabel: variants.length > 1 ? "Style" : "",
+    styleLabel: variants.length > 1 ? POD_DECOR_LABELS.fields.style : "",
     styleOptions:
       variants.length > 1
         ? variantOptions(variants, curVar, title, (v) =>
@@ -488,7 +489,7 @@ function makeInspector(
     placeAnotherDisabledReason: null,
     capacityBadge: null,
     secondaryAction: "remove",
-    secondaryLabel: "Remove",
+    secondaryLabel: POD_DECOR_LABELS.actions.remove,
     ...partial,
   };
 }
@@ -505,23 +506,23 @@ export function buildSelectedInspector(
       if (!doc.rug) return null;
       const { pattern, theme } = doc.rug;
       return makeInspector({
-        title: "Area rug",
+        title: POD_DECOR_LABELS.surfaces.areaRug,
         status: "Custom",
-        surfaceLabel: "Floor rug",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.floorRug,
         thumb: thumbs?.rug(pattern, theme) ?? null,
         isRug: true,
         patternOptions: POD_DECOR_CATALOG.rugPatterns.map((p) => ({
           id: p,
           label: formatVariantLabel(p),
-          ariaLabel: `Rug pattern — ${formatVariantLabel(p)}`,
+          ariaLabel: POD_DECOR_LABELS.aria.rugPattern(formatVariantLabel(p)),
           active: pattern === p,
           thumb: thumbs?.rug(p, theme) ?? null,
         })),
-        colorLabel: "Color",
+        colorLabel: POD_DECOR_LABELS.fields.color,
         colorOptions: POD_DECOR_CATALOG.floorThemes.map((t) => ({
           id: t,
           label: formatVariantLabel(t),
-          ariaLabel: `Rug color — ${formatVariantLabel(t)}`,
+          ariaLabel: POD_DECOR_LABELS.aria.rugColor(formatVariantLabel(t)),
           active: theme === t,
           thumb: thumbs?.rug(pattern, t) ?? null,
         })),
@@ -534,7 +535,7 @@ export function buildSelectedInspector(
       return makeInspector({
         title: base.desk.label,
         status: moved ? "Custom" : "Default",
-        surfaceLabel: "Pod desk",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.podDesk,
         thumb:
           thumbs?.voxel(
             "ground",
@@ -544,7 +545,7 @@ export function buildSelectedInspector(
             base.desk.facing ?? "south"
           ) ?? null,
         secondaryAction: moved ? "restore" : null,
-        secondaryLabel: "Reset position",
+        secondaryLabel: POD_DECOR_LABELS.actions.resetPosition,
       });
     }
 
@@ -557,7 +558,7 @@ export function buildSelectedInspector(
         return makeInspector({
           title: base.chair.label,
           status: "Hidden",
-          surfaceLabel: "Desk chair · hidden",
+          surfaceLabel: POD_DECOR_LABELS.surfaces.deskChairHidden,
           thumb:
             thumbs?.voxel(
               "ground",
@@ -569,7 +570,7 @@ export function buildSelectedInspector(
           isHidden: true,
           canMove: false,
           secondaryAction: "restore",
-          secondaryLabel: "Restore",
+          secondaryLabel: POD_DECOR_LABELS.actions.restore,
         });
       }
       const entry = POD_DECOR_CATALOG.objects[base.chair.object];
@@ -577,28 +578,28 @@ export function buildSelectedInspector(
       return makeInspector({
         title: base.chair.label,
         status: currentAccent ? "Custom" : "Default",
-        surfaceLabel: "Desk chair",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.deskChair,
         thumb:
           thumbs?.voxel("ground", "chair", undefined, currentAccent ?? base.chair.accent, facing) ??
           null,
         canRotate,
         facingLabel: canRotate ? formatVariantLabel(facing) : null,
         secondaryAction: "hide",
-        secondaryLabel: "Hide",
+        secondaryLabel: POD_DECOR_LABELS.actions.hide,
         isAccent: true,
-        colorLabel: "Color",
+        colorLabel: POD_DECOR_LABELS.fields.color,
         colorOptions: [
           {
             id: null,
-            label: "Default",
-            ariaLabel: "Chair color — Default",
+            label: POD_DECOR_LABELS.fields.defaultOption,
+            ariaLabel: POD_DECOR_LABELS.aria.chairColorDefault,
             active: !currentAccent,
             thumb: thumbs?.voxel("ground", "chair", undefined, base.chair.accent, facing) ?? null,
           },
           ...POD_DECOR_CATALOG.accentKeys.map((accent) => ({
             id: accent,
             label: formatVariantLabel(accent),
-            ariaLabel: `Chair color — ${formatVariantLabel(accent)}`,
+            ariaLabel: POD_DECOR_LABELS.aria.chairColor(formatVariantLabel(accent)),
             active: currentAccent === accent,
             thumb: thumbs?.voxel("ground", "chair", undefined, accent, facing) ?? null,
           })),
@@ -619,21 +620,21 @@ export function buildSelectedInspector(
         return makeInspector({
           title: base.plant.label,
           status: "Hidden",
-          surfaceLabel: "Floor default · hidden",
+          surfaceLabel: POD_DECOR_LABELS.surfaces.floorDefaultHidden,
           thumb: thumbs?.voxel("ground", "plant_small", currentVariant, undefined, "south") ?? null,
           isHidden: true,
           canMove: false,
           secondaryAction: "restore",
-          secondaryLabel: "Restore",
+          secondaryLabel: POD_DECOR_LABELS.actions.restore,
         });
       }
       return makeInspector({
         title: base.plant.label,
         status: isCustomized ? "Custom" : "Default",
-        surfaceLabel: "Floor plant",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.floorPlant,
         thumb: thumbs?.voxel("ground", "plant_small", currentVariant, undefined, "south") ?? null,
         secondaryAction: "hide",
-        secondaryLabel: "Hide",
+        secondaryLabel: POD_DECOR_LABELS.actions.hide,
         ...plantInspectorOptions("plant_small", currentVariant, "south", thumbs),
       });
     }
@@ -648,29 +649,29 @@ export function buildSelectedInspector(
         return makeInspector({
           title: art.label,
           status: "Hidden",
-          surfaceLabel: "Wall default · hidden",
+          surfaceLabel: POD_DECOR_LABELS.surfaces.wallDefaultHidden,
           thumb: thumbs?.wall(art.object, currentVariant) ?? null,
           isWall: true,
           isHidden: true,
           canMove: false,
           secondaryAction: "restore",
-          secondaryLabel: "Restore",
+          secondaryLabel: POD_DECOR_LABELS.actions.restore,
         });
       }
       const wallFull = capacity.wall.full;
       return makeInspector({
         title: art.label,
         status: "Default",
-        surfaceLabel: "Wall item",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.wallItem,
         thumb: thumbs?.wall(art.object, currentVariant) ?? null,
         isWall: true,
         capacityBadge:
           capacity.wall.nearLimit || wallFull
-            ? `Wall ${capacity.wall.used}/${capacity.wall.max}`
+            ? POD_DECOR_LABELS.capacity.wall(capacity.wall.used, capacity.wall.max)
             : null,
         secondaryAction: "hide",
-        secondaryLabel: "Hide",
-        styleLabel: "Style",
+        secondaryLabel: POD_DECOR_LABELS.actions.hide,
+        styleLabel: POD_DECOR_LABELS.fields.style,
         styleOptions: variantOptions(
           entry?.variants ?? [],
           currentVariant,
@@ -691,22 +692,22 @@ export function buildSelectedInspector(
         return makeInspector({
           title: tp.label,
           status: "Hidden",
-          surfaceLabel: "Desk default · hidden",
+          surfaceLabel: POD_DECOR_LABELS.surfaces.deskDefaultHidden,
           thumb: thumbs?.voxel("tabletop", tp.object, currentVariant, undefined, facing) ?? null,
           isHidden: true,
           canMove: false,
           secondaryAction: "restore",
-          secondaryLabel: "Restore",
+          secondaryLabel: POD_DECOR_LABELS.actions.restore,
         });
       }
       return makeInspector({
         title: tp.label,
         status: "Default",
-        surfaceLabel: "Desk item",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.deskItem,
         thumb: thumbs?.voxel("tabletop", tp.object, currentVariant, undefined, facing) ?? null,
         secondaryAction: "hide",
-        secondaryLabel: "Hide",
-        styleLabel: "Style",
+        secondaryLabel: POD_DECOR_LABELS.actions.hide,
+        styleLabel: POD_DECOR_LABELS.fields.style,
         styleOptions: variantOptions(
           entry?.variants ?? [],
           currentVariant,
@@ -725,7 +726,7 @@ export function buildSelectedInspector(
       return makeInspector({
         title: label,
         status: "Custom",
-        surfaceLabel: "Wall item",
+        surfaceLabel: POD_DECOR_LABELS.surfaces.wallItem,
         thumb: thumbs?.wall(item.object, currentVariant) ?? null,
         isWall: true,
         canPlaceAnother: true,
@@ -736,7 +737,7 @@ export function buildSelectedInspector(
           "add another"
         ),
         capacityBadge: podDecorCapacityBadge(capacity, "wall"),
-        styleLabel: "Style",
+        styleLabel: POD_DECOR_LABELS.fields.style,
         styleOptions: variantOptions(
           entry?.variants ?? [],
           currentVariant,
@@ -756,12 +757,14 @@ export function buildSelectedInspector(
       return makeInspector({
         title: label,
         status: "Custom",
-        surfaceLabel: supCap ? `On ${supCap.label}` : "Desk item",
+        surfaceLabel: supCap
+          ? POD_DECOR_LABELS.surfaces.onSupport(supCap.label)
+          : POD_DECOR_LABELS.surfaces.deskItem,
         thumb: thumbs?.voxel("tabletop", item.object, currentVariant, undefined, "south") ?? null,
         canPlaceAnother: true,
         placeAnotherDisabledReason: podDecorCapacityBlockReason(capacity, "tabletop", item.support),
         capacityBadge: podDecorCapacityBadge(capacity, "tabletop", item.support),
-        styleLabel: "Style",
+        styleLabel: POD_DECOR_LABELS.fields.style,
         styleOptions: variantOptions(
           entry?.variants ?? [],
           currentVariant,
@@ -794,7 +797,7 @@ export function buildSelectedInspector(
         return makeInspector({
           title: label,
           status: "Custom",
-          surfaceLabel: "Floor item",
+          surfaceLabel: POD_DECOR_LABELS.surfaces.floorItem,
           thumb: thumbs?.voxel("ground", item.object, effective, undefined, facing) ?? null,
           canRotate,
           facingLabel,
@@ -809,7 +812,9 @@ export function buildSelectedInspector(
         return makeInspector({
           title: label,
           status: "Custom",
-          surfaceLabel: canRotate ? `Floor item · Facing ${facing}` : "Floor item",
+          surfaceLabel: canRotate
+            ? POD_DECOR_LABELS.surfaces.floorItemFacing(facing)
+            : POD_DECOR_LABELS.surfaces.floorItem,
           thumb: thumbs?.voxel("ground", item.object, undefined, currentAccent, facing) ?? null,
           canRotate,
           facingLabel,
@@ -817,11 +822,11 @@ export function buildSelectedInspector(
           placeAnotherDisabledReason,
           capacityBadge,
           isAccent: true,
-          colorLabel: "Color",
+          colorLabel: POD_DECOR_LABELS.fields.color,
           colorOptions: entry.accents.map((accent) => ({
             id: accent,
             label: formatVariantLabel(accent),
-            ariaLabel: `${label} color — ${formatVariantLabel(accent)}`,
+            ariaLabel: POD_DECOR_LABELS.aria.colorOption(label, formatVariantLabel(accent)),
             active: currentAccent === accent,
             thumb: thumbs?.voxel("ground", item.object, undefined, accent, facing) ?? null,
           })),
@@ -831,14 +836,16 @@ export function buildSelectedInspector(
       return makeInspector({
         title: label,
         status: "Custom",
-        surfaceLabel: canRotate ? `Floor item · Facing ${facing}` : "Floor item",
+        surfaceLabel: canRotate
+          ? POD_DECOR_LABELS.surfaces.floorItemFacing(facing)
+          : POD_DECOR_LABELS.surfaces.floorItem,
         thumb: thumbs?.voxel("ground", item.object, currentVariant, currentAccent, facing) ?? null,
         canRotate,
         facingLabel,
         canPlaceAnother: true,
         placeAnotherDisabledReason,
         capacityBadge,
-        styleLabel: "Style",
+        styleLabel: POD_DECOR_LABELS.fields.style,
         styleOptions: variantOptions(
           entry?.variants ?? [],
           currentVariant,
@@ -872,7 +879,7 @@ export function buildPodInventory(
       key: `ground:${g.id}`,
       selection: { kind: "ground", id: g.id },
       label,
-      detail: detailRaw ? formatVariantLabel(detailRaw) : "Floor",
+      detail: detailRaw ? formatVariantLabel(detailRaw) : POD_DECOR_LABELS.surfaces.floor,
       status: "Custom",
       surface: "floor",
       thumb:
@@ -886,7 +893,7 @@ export function buildPodInventory(
     floorRows.push({
       key: "rug",
       selection: { kind: "rug", id: "rug" },
-      label: "Area rug",
+      label: POD_DECOR_LABELS.surfaces.areaRug,
       detail: `${formatVariantLabel(doc.rug.pattern)} · ${formatVariantLabel(doc.rug.theme)}`,
       status: "Custom",
       surface: "floor",
@@ -901,7 +908,7 @@ export function buildPodInventory(
       key: `baseDesk:${base.desk.id}`,
       selection: { kind: "baseDesk", id: base.desk.id },
       label: base.desk.label,
-      detail: moved ? "Moved" : "Room default",
+      detail: moved ? POD_DECOR_LABELS.surfaces.moved : POD_DECOR_LABELS.surfaces.roomDefault,
       status: moved ? "Custom" : "Default",
       surface: "floor",
       thumb:
@@ -922,10 +929,10 @@ export function buildPodInventory(
       selection: { kind: "baseChair", id: base.chair.id },
       label: base.chair.label,
       detail: hidden
-        ? "Hidden default"
+        ? POD_DECOR_LABELS.surfaces.hiddenDefault
         : doc?.baseChairAccent
           ? formatVariantLabel(doc.baseChairAccent)
-          : "Room default",
+          : POD_DECOR_LABELS.surfaces.roomDefault,
       status: hidden ? "Hidden" : doc?.baseChairAccent ? "Custom" : "Default",
       surface: "floor",
       thumb: thumbs?.voxel("ground", "chair", undefined, acc, base.chair.facing ?? "south") ?? null,
@@ -938,7 +945,11 @@ export function buildPodInventory(
       key: `basePlant:${base.plant.id}`,
       selection: { kind: "basePlant", id: base.plant.id },
       label: base.plant.label,
-      detail: hidden ? "Hidden default" : variant ? formatVariantLabel(variant) : "Room default",
+      detail: hidden
+        ? POD_DECOR_LABELS.surfaces.hiddenDefault
+        : variant
+          ? formatVariantLabel(variant)
+          : POD_DECOR_LABELS.surfaces.roomDefault,
       status: hidden ? "Hidden" : doc?.basePlantVariant ? "Custom" : "Default",
       surface: "floor",
       thumb: thumbs?.voxel("ground", "plant_small", variant, undefined, "south") ?? null,
@@ -954,7 +965,7 @@ export function buildPodInventory(
       key: `wall:${w.id}`,
       selection: { kind: "wall", id: w.id },
       label,
-      detail: v ? formatVariantLabel(v) : "Wall",
+      detail: v ? formatVariantLabel(v) : POD_DECOR_LABELS.surfaces.wall,
       status: "Custom",
       surface: "wall",
       thumb: thumbs?.wall(w.object, v) ?? null,
@@ -968,7 +979,11 @@ export function buildPodInventory(
       key: `baseWallArt:${base.wallArt.id}`,
       selection: { kind: "baseWallArt", id: base.wallArt.id },
       label: base.wallArt.label,
-      detail: hidden ? "Hidden default" : v ? formatVariantLabel(v) : "Room default",
+      detail: hidden
+        ? POD_DECOR_LABELS.surfaces.hiddenDefault
+        : v
+          ? formatVariantLabel(v)
+          : POD_DECOR_LABELS.surfaces.roomDefault,
       status: hidden ? "Hidden" : "Default",
       surface: "wall",
       thumb: thumbs?.wall(base.wallArt.object, v) ?? null,
@@ -980,7 +995,7 @@ export function buildPodInventory(
     const entry = POD_DECOR_CATALOG.objects[t.object];
     const label = entry?.label ?? formatVariantLabel(t.object);
     const v = t.variant ?? entry?.defaultVariant;
-    const supName = supportNames.get(t.support) ?? "Desk";
+    const supName = supportNames.get(t.support) ?? POD_DECOR_LABELS.surfaces.desk;
     deskRows.push({
       key: `tabletop:${t.id}`,
       selection: { kind: "tabletop", id: t.id },
@@ -998,7 +1013,11 @@ export function buildPodInventory(
       key: `baseTabletop:${tp.id}`,
       selection: { kind: "baseTabletop", id: tp.id },
       label: tp.label,
-      detail: hidden ? "Hidden default" : v ? formatVariantLabel(v) : "Room default",
+      detail: hidden
+        ? POD_DECOR_LABELS.surfaces.hiddenDefault
+        : v
+          ? formatVariantLabel(v)
+          : POD_DECOR_LABELS.surfaces.roomDefault,
       status: hidden ? "Hidden" : "Default",
       surface: "desk",
       thumb: thumbs?.voxel("tabletop", tp.object, v, undefined, tp.facing ?? "south") ?? null,
@@ -1006,8 +1025,14 @@ export function buildPodInventory(
   }
 
   const groups: PodInventoryGroup[] = [];
-  if (floorRows.length) groups.push({ surface: "floor", title: "Floor", rows: floorRows });
-  if (wallRows.length) groups.push({ surface: "wall", title: "Wall", rows: wallRows });
-  if (deskRows.length) groups.push({ surface: "desk", title: "Desk", rows: deskRows });
+  if (floorRows.length) {
+    groups.push({ surface: "floor", title: POD_DECOR_LABELS.tabs.floor, rows: floorRows });
+  }
+  if (wallRows.length) {
+    groups.push({ surface: "wall", title: POD_DECOR_LABELS.tabs.wall, rows: wallRows });
+  }
+  if (deskRows.length) {
+    groups.push({ surface: "desk", title: POD_DECOR_LABELS.tabs.desk, rows: deskRows });
+  }
   return groups;
 }

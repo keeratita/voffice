@@ -11,6 +11,7 @@
 
 import { packToken, type StackToken } from "./palette";
 import { createPixelBuffer, type PixelBuffer } from "./raster";
+import { MAP_LABELS, MAP_RUNTIME_ERRORS } from "../mapMessages";
 
 export const CORGI_ANIM_FRAME = { w: 32, h: 32, anchorX: 16, anchorY: 26 } as const;
 export const CORGI_IDLE_FRAME_MS = 220;
@@ -21,7 +22,7 @@ export const CORGI_REDUCED_SHAKE_MS = 1200;
  * office_spawn (440, 1605), south of west_lounge_armchair_e (bottom 1569)). */
 export const SPAWN_CORGI_PLACEMENT = {
   id: "spawn_corgi",
-  name: "a happy corgi",
+  name: MAP_LABELS.companions.corgi,
   x: 492,
   y: 1602,
 } as const;
@@ -84,7 +85,7 @@ function blitAscii(
       if (ch === "." || ch === " ") continue;
       const color = TOKEN[ch];
       if (color === undefined) {
-        throw new RangeError(`unknown corgi sprite glyph "${ch}"`);
+        throw new RangeError(MAP_RUNTIME_ERRORS.unknownCorgiGlyph(ch));
       }
       const fx = CORGI_ANIM_FRAME.anchorX + ox + c;
       const fy = CORGI_ANIM_FRAME.anchorY + oy + r;

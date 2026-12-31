@@ -9,6 +9,7 @@ import { LIMITS } from "./wire";
 import {
   buildPodDecorSeats,
   buildPodDecorSolids,
+  clonePodDecorDoc,
   computePodDecorCapacity,
   describePodDecorClearSummary,
   emptyPodDecorDoc,
@@ -222,6 +223,21 @@ describe("podDecor contract & geometry parity", () => {
       tabletop: [{ id: "t1", object: "monitor_wide", support: base.desk!.id, dx: 8, dy: 0 }],
     };
     expect(validatePodDecor(withMonitor, pod6, base).ok).toBe(true);
+  });
+
+  it("accepts whitelisted desk finish styles and clears them on default", () => {
+    const pod6 = MAP_DOC.rooms.find((r) => r.id === "pod6")!;
+    const base = extractPodBaseProps(pod6, FIXTURES);
+    const styled = { ...emptyPodDecorDoc(), baseDeskStyle: "walnut" };
+    expect(validatePodDecor(styled, pod6, base).ok).toBe(true);
+    expect(isPodDecorCustomized(styled)).toBe(true);
+    expect(describePodDecorClearSummary(styled)).toContain("Pod desk style");
+    expect(clonePodDecorDoc(styled).baseDeskStyle).toBe("walnut");
+    expect(
+      validatePodDecor({ ...emptyPodDecorDoc(), baseDeskStyle: "unobtanium" }, pod6, base).ok
+    ).toBe(false);
+    expect(isPodDecorCustomized({ ...styled, baseDeskStyle: null })).toBe(false);
+    expect(describePodDecorClearSummary({ ...styled, baseDeskStyle: null })).toEqual([]);
   });
 
   it("validates baseDeskPos inside pod floor and away from plant and chair", () => {

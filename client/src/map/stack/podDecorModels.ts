@@ -22,6 +22,7 @@ import {
   ACCENT_RAMPS,
   buildArmchair,
   buildChair,
+  buildDeskVolume,
   buildSofaVolume,
   type AccentKey,
   type Ramp,
@@ -766,6 +767,10 @@ export function resolvePodExtraGroundVolume(
   variant: string | undefined,
   accent: string | undefined
 ): BuiltVolume | null {
+  if (object === "desk" && accent && (accent in ACCENT_RAMPS || accent in POD_EXTRA_ACCENT_RAMPS)) {
+    const ramp = resolvePodAccentRamp(accent);
+    return cached(groundCache, `desk:${accent}`, () => buildDeskVolume(72, 28, 22, false, ramp));
+  }
   if (accent && accent in POD_EXTRA_ACCENT_RAMPS) {
     const ramp = POD_EXTRA_ACCENT_RAMPS[accent]!;
     if (object === "chair") return cached(groundCache, `chair:${accent}`, () => buildChair(ramp));

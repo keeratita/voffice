@@ -732,6 +732,14 @@ pub struct PodDecorDoc {
         skip_serializing_if = "Option::is_none"
     )]
     pub base_desk_facing: Option<String>,
+    /// Additive accent style override for the pod's default desk. Omitted
+    /// when unset so legacy persisted docs stay byte-compatible.
+    #[serde(
+        default,
+        rename = "baseDeskStyle",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base_desk_style: Option<String>,
     #[serde(
         default,
         rename = "hiddenBaseProps",
@@ -759,6 +767,7 @@ impl Default for PodDecorDoc {
             hide_base_chair: false,
             base_desk_pos: None,
             base_desk_facing: None,
+            base_desk_style: None,
             hidden_base_props: Vec::new(),
             wall: Vec::new(),
             tabletop: Vec::new(),
@@ -3307,6 +3316,7 @@ pub fn golden_fixtures() -> WireFixture {
                     hide_base_chair: false,
                     base_desk_pos: None,
                     base_desk_facing: None,
+                    base_desk_style: None,
                     hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),
@@ -3432,6 +3442,7 @@ pub fn golden_fixtures() -> WireFixture {
                     hide_base_chair: false,
                     base_desk_pos: None,
                     base_desk_facing: None,
+                    base_desk_style: None,
                     hidden_base_props: Vec::new(),
                     wall: vec![PodWallItemWire {
                         id: "w1".into(),

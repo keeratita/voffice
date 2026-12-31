@@ -13,6 +13,7 @@ export const POD_DECOR_ERRORS = {
   tooMuchData: "Too much decor data",
   unknownCarpetTheme: "Unknown carpet theme",
   unknownChairAccent: "Unknown chair accent",
+  unknownDeskStyle: "Unknown desk style",
   unknownPlantStyle: "Unknown plant style",
   tooManyHiddenItems: "Too many hidden items",
   unknownDefaultDeskItem: "Unknown default desk item",
@@ -66,10 +67,8 @@ export const POD_DECOR_HINTS = {
   placeWall: "Click on the north wall · Esc cancels",
   placeTabletop: "Click on a desk or table surface · Esc cancels",
   placeGround: "Click inside your pod · Esc cancels",
-  browseSelected:
-    "Edit the selected object in its label. Drag it in the room or use the label controls.",
   browseRoom:
-    "Style the whole room, restore hidden defaults, or pick an object from the placement tabs.",
+    "Style the room, restore hidden defaults, or open Floor, Wall, or Desk to place objects.",
   browseFloor: "Drag a floor card into the pod, or click to arm placement.",
   browseWall: "Drag a wall card onto the north wall, or click to arm placement.",
   browseDesk: "Drag a desk card onto the desk surface, or click to arm placement.",
@@ -88,6 +87,7 @@ export const POD_DECOR_LABELS = {
     customCarpetTheme: "Custom carpet theme",
     areaRug: "Area rug",
     podChairColor: "Pod chair color",
+    podDeskStyle: "Pod desk style",
     basePlantStyle: "Base plant style",
     movedPodDesk: "Moved pod desk",
     rotatedPodDesk: "Rotated pod desk",

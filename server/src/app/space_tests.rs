@@ -1326,9 +1326,25 @@ fn pod_decor_base_desk_move_validates_and_updates_solids() {
     .unwrap();
     assert!(legacy.base_desk_pos.is_none());
     assert!(legacy.base_desk_facing.is_none());
+    assert!(legacy.base_desk_style.is_none());
     let legacy_json = serde_json::to_string(&legacy).unwrap();
     assert!(!legacy_json.contains("baseDeskPos"));
     assert!(!legacy_json.contains("baseDeskFacing"));
+    assert!(!legacy_json.contains("baseDeskStyle"));
+
+    // A whitelisted desk finish validates; an unknown finish is rejected.
+    let bad_style: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskStyle": "unobtanium"
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod6", &bad_style).is_err());
+    let styled: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "baseDeskStyle": "walnut"
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod6", &styled).is_ok());
 
     // A desk may cover the doorway approach (auto-travel warp covers trapped
     // access), while chair overlap is still rejected.

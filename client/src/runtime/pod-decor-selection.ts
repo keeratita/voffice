@@ -399,7 +399,7 @@ export function resolvePodDecorSelection(
           return ctx.visualRectGround(
             base.desk.object,
             base.desk.variant,
-            base.desk.accent,
+            doc.baseDeskStyle ?? base.desk.accent,
             base.desk.id,
             baseDeskFacing(base, doc),
             pos.x,
@@ -414,6 +414,11 @@ export function resolvePodDecorSelection(
           const local = baseDeskFootprintLocal(room, base, targetDoc);
           if (!local) return null;
           return { x: room.x + local.x, y: room.y + local.y, w: local.w, h: local.h };
+        },
+        update: (next, patch) => {
+          if (!base.desk) return { changed: false };
+          if (patch.variant !== undefined) next.baseDeskStyle = patch.variant ?? null;
+          return { changed: true };
         },
         rotate: (next) => {
           if (!base.desk) return { changed: false };

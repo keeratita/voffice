@@ -456,6 +456,18 @@ describe("PodDecorController movable base desk", () => {
     controller.close();
   });
 
+  it("applies and clears a pod desk finish through selection updates", () => {
+    const { controller } = makeHarness("pod6");
+    const desk = FIXTURES.props.find((p) => p.id === "pod6_desk")!;
+    podDecorBridge.selectItem({ kind: "baseDesk", id: desk.id });
+    podDecorBridge.updateSelected({ variant: "walnut" });
+    expect(podDecorBridge.doc()?.baseDeskStyle).toBe("walnut");
+
+    podDecorBridge.updateSelected({ variant: null });
+    expect(podDecorBridge.doc()?.baseDeskStyle).toBeNull();
+    controller.close();
+  });
+
   it("isolates catalog drags from canvas hover/click and clears draggingItem if server removes the dragged item", () => {
     const { controller, getGhost } = makeHarness("pod6");
     const room = MAP_DOC.rooms.find((r) => r.id === "pod6")!;

@@ -291,6 +291,11 @@ pub(super) fn validate_pod_decor(
             return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
         }
     }
+    if let Some(style) = decor.base_desk_style.as_deref() {
+        if !cat.accent_keys.contains(style) {
+            return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));
+        }
+    }
     if let Some(variant) = decor.base_plant_variant.as_deref() {
         if !cat.plant_variants.contains(variant) {
             return Err(err(ERR_POD_DECOR_INVALID, MSG_POD_DECOR_INVALID));

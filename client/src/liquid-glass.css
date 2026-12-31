@@ -883,6 +883,9 @@ html[data-theme="glass"] #selfCard .tool.locked {
   opacity: 0.5;
   color: var(--g-text-2);
 }
+html[data-theme="glass"] .self-actions-sep {
+  background-color: var(--g-line-strong);
+}
 
 /* tooltips rendered on tool/gear/zoom buttons */
 html[data-theme="glass"] .tool[data-tooltip]::before,

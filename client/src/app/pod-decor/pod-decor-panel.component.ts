@@ -31,12 +31,14 @@ import {
   buildSelectedInspector,
   buildToolControlSpec,
   cardMatchesQuery,
+  DECOR_THEME_FILTERS,
   isStartingLookActive,
   loadPodDecorPrefs,
   makeToolFromCard,
   savePodDecorPrefs,
   STARTING_LOOKS,
   type CatalogCard,
+  type DecorThemeFilter,
   type InspectorOption,
   type PlacementTabId,
   type PodDecorPrefs,
@@ -166,6 +168,8 @@ export class PodDecorPanelComponent {
   readonly resetPromptOpen = signal(false);
   readonly selectedSupport = signal("");
   readonly catalogQuery = signal("");
+  readonly themeFilter = signal<DecorThemeFilter>("all");
+  readonly themeFilters = DECOR_THEME_FILTERS;
   readonly roomSearch = signal("");
   readonly viewport = signal<ViewportSize>(
     typeof window !== "undefined"
@@ -484,7 +488,11 @@ export class PodDecorPanelComponent {
     const tab = this.bridge.tab();
     if (tab === "room") return [];
     const cards = this.cardsByTab()[tab];
-    return cards.filter((card) => cardMatchesQuery(card, this.catalogQuery()));
+    const theme = this.themeFilter();
+    const query = this.catalogQuery();
+    return cards.filter(
+      (card) => (theme === "all" || card.theme === theme) && cardMatchesQuery(card, query)
+    );
   });
 
   readonly roomSearchResults = computed<readonly CatalogCard[]>(() => {
@@ -835,6 +843,10 @@ export class PodDecorPanelComponent {
 
   clearCatalogQuery(): void {
     this.catalogQuery.set("");
+  }
+
+  setThemeFilter(theme: DecorThemeFilter): void {
+    this.themeFilter.set(theme);
   }
 
   onRoomSearchInput(event: Event): void {

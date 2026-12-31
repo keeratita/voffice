@@ -397,7 +397,7 @@ export function generateCharacterMasters() {
             bootsOverCuffs: true,
             unionInkOutline: "runtime",
             overlays: ["glasses", "hat"],
-            genderRestrictedTops: { kimono: ["fem"] },
+            genderRestrictedTops: { kimono: ["fem"], qipao: ["fem"] },
             genderAwareLayers: ["heads", "tops", "bottoms", "shoes"],
             hairAvailabilityFromCatalog: true,
           },

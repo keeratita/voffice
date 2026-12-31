@@ -6,6 +6,7 @@ surface: "ground" | "tabletop" | "wall";
 category: "wall" | "desk" | "furniture";
 phase: 1 | 2;
 label: string;
+theme?: "everyday" | "christmas" | "halloween" | "cny" | "cozy";
 variants?: readonly string[];
 defaultVariant?: string;
 accents?: readonly string[];
@@ -94,6 +95,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "bat_garland": {
+      "category": "wall",
+      "label": "Bat banner",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "halloween"
+    },
     "beanbag": {
       "accents": [
         "coral",
@@ -156,6 +164,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "compost"
       ]
     },
+    "blossom_tree": {
+      "category": "furniture",
+      "label": "Blossom tree",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cny"
+    },
     "book_stack": {
       "category": "desk",
       "label": "Book stack",
@@ -202,11 +217,37 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "candle_trio": {
+      "category": "desk",
+      "label": "Candle trio",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "cozy"
+    },
+    "candy_bowl": {
+      "category": "desk",
+      "label": "Candy bowl",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "halloween"
+    },
     "cat_tree": {
       "category": "furniture",
       "label": "Cat tree",
       "phase": 2,
       "surface": "ground"
+    },
+    "cauldron": {
+      "category": "furniture",
+      "defaultVariant": "sage",
+      "label": "Witch cauldron",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "halloween",
+      "variants": [
+        "sage",
+        "amber"
+      ]
     },
     "chair": {
       "accents": [
@@ -233,6 +274,31 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "christmas_tree": {
+      "category": "furniture",
+      "defaultVariant": "classic",
+      "label": "Christmas tree",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "christmas",
+      "variants": [
+        "classic",
+        "snowy",
+        "gold"
+      ]
+    },
+    "christmas_wreath": {
+      "category": "wall",
+      "defaultVariant": "classic",
+      "label": "Pine wreath",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "christmas",
+      "variants": [
+        "classic",
+        "gold"
+      ]
+    },
     "club_chair": {
       "accents": [
         "coral",
@@ -258,11 +324,39 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "cny_floor_lantern": {
+      "category": "furniture",
+      "label": "Lantern stand",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cny"
+    },
+    "cny_lantern_row": {
+      "category": "wall",
+      "label": "Lantern pair",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cny"
+    },
     "coat_rack": {
       "category": "furniture",
       "label": "Coat rack",
       "phase": 2,
       "surface": "ground"
+    },
+    "cobweb_corner": {
+      "category": "wall",
+      "label": "Corner cobweb",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "halloween"
+    },
+    "cozy_neon_sign": {
+      "category": "wall",
+      "label": "Cozy neon sign",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cozy"
     },
     "desk_bell": {
       "category": "desk",
@@ -307,6 +401,40 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "supportsTabletop": true,
       "surface": "ground"
+    },
+    "fai_chun_couplet": {
+      "category": "wall",
+      "defaultVariant": "fu",
+      "label": "Fai chun couplet",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cny",
+      "variants": [
+        "fu",
+        "prosperity"
+      ]
+    },
+    "fairy_garland_xmas": {
+      "category": "wall",
+      "label": "Holiday garland",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "christmas"
+    },
+    "fan_wall_art": {
+      "category": "wall",
+      "label": "Folding fan",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cny"
+    },
+    "fireplace_faux": {
+      "category": "furniture",
+      "label": "Faux fireplace",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground",
+      "theme": "christmas"
     },
     "floor_cushion": {
       "accents": [
@@ -363,6 +491,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "branch"
       ]
     },
+    "fortune_scroll_stand": {
+      "category": "furniture",
+      "label": "Lucky folding screen",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cny"
+    },
     "framed_print": {
       "category": "wall",
       "defaultVariant": "botanical",
@@ -382,6 +517,33 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "ghost_lamp": {
+      "category": "furniture",
+      "label": "Ghost floor lamp",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "halloween"
+    },
+    "gift_stack": {
+      "category": "furniture",
+      "defaultVariant": "red_gold",
+      "label": "Gift stack",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "christmas",
+      "variants": [
+        "red_gold",
+        "mint_cream",
+        "mixed"
+      ]
+    },
+    "gingerbread_house": {
+      "category": "desk",
+      "label": "Gingerbread house",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "christmas"
+    },
     "globe": {
       "category": "desk",
       "label": "Desk globe",
@@ -394,11 +556,45 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "hanging_vine_planter": {
+      "category": "wall",
+      "label": "Hanging vine planter",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cozy"
+    },
     "headphones": {
       "category": "desk",
       "label": "Headphones",
       "phase": 1,
       "surface": "tabletop"
+    },
+    "hot_cocoa_mug": {
+      "category": "desk",
+      "label": "Hot cocoa mug",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "christmas"
+    },
+    "incense_burner": {
+      "category": "desk",
+      "label": "Incense burner",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "cny"
+    },
+    "jack_o_lantern_floor": {
+      "category": "furniture",
+      "defaultVariant": "classic",
+      "label": "Pumpkin stack",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "halloween",
+      "variants": [
+        "classic",
+        "spooky",
+        "stack"
+      ]
     },
     "jar_set": {
       "category": "desk",
@@ -430,6 +626,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "lion_head_stand": {
+      "category": "furniture",
+      "label": "Lion dance head",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cny"
+    },
     "lounge_chair": {
       "accents": [
         "coral",
@@ -455,17 +658,45 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "surface": "ground"
     },
+    "lucky_cat": {
+      "category": "desk",
+      "label": "Fortune cat",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "cny"
+    },
+    "mandarin_tree": {
+      "category": "furniture",
+      "label": "Mandarin tree",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cny"
+    },
     "mic_arm": {
       "category": "desk",
       "label": "Studio mic",
       "phase": 1,
       "surface": "tabletop"
     },
+    "mini_christmas_tree": {
+      "category": "desk",
+      "label": "Mini pine tree",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "christmas"
+    },
     "mini_fridge": {
       "category": "furniture",
       "label": "Mini fridge",
       "phase": 2,
       "surface": "ground"
+    },
+    "mini_pumpkin": {
+      "category": "desk",
+      "label": "Mini pumpkin",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "halloween"
     },
     "monitor": {
       "category": "desk",
@@ -517,6 +748,20 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "nutcracker": {
+      "category": "furniture",
+      "label": "Nutcracker stand",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "christmas"
+    },
+    "orange_bowl": {
+      "category": "desk",
+      "label": "Tangerine bowl",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "cny"
+    },
     "paper": {
       "category": "desk",
       "defaultVariant": "sticky",
@@ -530,6 +775,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "sticky"
       ]
     },
+    "paper_lantern_lamp": {
+      "category": "furniture",
+      "label": "Paper lantern lamp",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy"
+    },
     "parcel_stack": {
       "category": "furniture",
       "label": "Parcel stack",
@@ -541,6 +793,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "label": "Pen cup",
       "phase": 1,
       "surface": "tabletop"
+    },
+    "pennant_banner": {
+      "category": "wall",
+      "label": "Pennant banner",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cozy"
     },
     "pinboard": {
       "category": "wall",
@@ -715,6 +974,31 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
         "topiary:celadon"
       ]
     },
+    "plushie_mascot": {
+      "category": "furniture",
+      "defaultVariant": "bear",
+      "label": "Plushie",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "cozy",
+      "variants": [
+        "bear",
+        "cat"
+      ]
+    },
+    "potion_bottle": {
+      "category": "desk",
+      "defaultVariant": "mint",
+      "label": "Potion bottle",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "halloween",
+      "variants": [
+        "mint",
+        "crimson",
+        "amber"
+      ]
+    },
     "pouf": {
       "accents": [
         "coral",
@@ -745,6 +1029,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "label": "Record player",
       "phase": 2,
       "surface": "ground"
+    },
+    "red_envelope_stack": {
+      "category": "desk",
+      "label": "Red envelope stack",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "cny"
     },
     "rocking_chair": {
       "accents": [
@@ -778,6 +1069,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "supportsTabletop": true,
       "surface": "ground"
     },
+    "scarecrow_stand": {
+      "category": "furniture",
+      "label": "Scarecrow stand",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "halloween"
+    },
     "serving_tray": {
       "category": "desk",
       "label": "Serving tray",
@@ -790,6 +1088,27 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "supportsTabletop": true,
       "surface": "ground"
+    },
+    "skull_candle": {
+      "category": "desk",
+      "label": "Candle cluster",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "halloween"
+    },
+    "snow_globe": {
+      "category": "desk",
+      "label": "Snow globe",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "christmas"
+    },
+    "snowman_plush": {
+      "category": "furniture",
+      "label": "Snowman figure",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "christmas"
     },
     "sofa": {
       "accents": [
@@ -821,6 +1140,20 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "spooky_frame": {
+      "category": "wall",
+      "label": "Spooky frame",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "halloween"
+    },
+    "stocking_row": {
+      "category": "wall",
+      "label": "Stocking row",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "christmas"
+    },
     "stool": {
       "allowsFacing": true,
       "category": "furniture",
@@ -834,6 +1167,13 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 2,
       "supportsTabletop": true,
       "surface": "ground"
+    },
+    "string_lights": {
+      "category": "wall",
+      "label": "String lights",
+      "phase": 2,
+      "surface": "wall",
+      "theme": "cozy"
     },
     "succulent_mini": {
       "category": "desk",
@@ -872,11 +1212,33 @@ export const POD_DECOR_CATALOG: PodDecorCatalog = {
       "phase": 1,
       "surface": "tabletop"
     },
+    "tea_floor_table": {
+      "category": "furniture",
+      "label": "Tea floor table",
+      "phase": 2,
+      "supportsTabletop": true,
+      "surface": "ground",
+      "theme": "cozy"
+    },
     "tea_pot": {
       "category": "desk",
       "label": "Teapot",
       "phase": 1,
       "surface": "tabletop"
+    },
+    "terrarium_jar": {
+      "category": "desk",
+      "label": "Terrarium jar",
+      "phase": 2,
+      "surface": "tabletop",
+      "theme": "cozy"
+    },
+    "tombstone_prop": {
+      "category": "furniture",
+      "label": "Mossy tombstone",
+      "phase": 2,
+      "surface": "ground",
+      "theme": "halloween"
     },
     "wall_clock": {
       "category": "wall",

@@ -12,6 +12,17 @@ import {
 
 export type PlacementTabId = "floor" | "wall" | "desk";
 export type ItemStatus = "Default" | "Custom" | "Hidden";
+export type DecorTheme = "everyday" | "christmas" | "halloween" | "cny" | "cozy";
+export type DecorThemeFilter = "all" | DecorTheme;
+
+export const DECOR_THEME_FILTERS: readonly { id: DecorThemeFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "everyday", label: "Everyday" },
+  { id: "christmas", label: "Christmas" },
+  { id: "halloween", label: "Halloween" },
+  { id: "cny", label: "CNY" },
+  { id: "cozy", label: "Cozy" },
+];
 
 export interface CatalogCard {
   readonly object: string;
@@ -19,6 +30,7 @@ export interface CatalogCard {
   readonly ariaLabel: string;
   readonly tab: PlacementTabId;
   readonly kind: "ground" | "wall" | "tabletop";
+  readonly theme: DecorTheme;
   readonly variant?: string;
   readonly accent?: string;
   readonly allowsFacing: boolean;
@@ -281,6 +293,7 @@ export function buildAllCatalogCards(
       ariaLabel: entry.label,
       tab,
       kind,
+      theme: entry.theme ?? "everyday",
       variant,
       accent,
       allowsFacing: !!entry.allowsFacing,

@@ -870,7 +870,6 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
     frameMap,
     palette: paletteObj,
     basePalette: paletteObj,
-    layerRoles: sourcesMeta,
     gate: {
       hardAlpha: true,
       partialAlpha: stats.partial,
@@ -880,7 +879,12 @@ export function bakeCellAtlas({ assembly, manifest, family, bakedById, manifestH
     ...groupLists,
     ...(assembly.metadata ?? {}),
   };
-  const metaText = `${JSON.stringify(metadata)}\n`;
+  // Omit build-only layerRoles from the shipped runtime JSON to keep baked
+  // metadata compact; expose it on the in-memory object for `--measure`.
+  const { layerRoles: buildLayerRoles, ...runtimeMetadata } = metadata;
+  const metaText = `${JSON.stringify(runtimeMetadata)}\n`;
+  if (buildLayerRoles !== undefined) metadata.layerRoles = buildLayerRoles;
+  else metadata.layerRoles = sourcesMeta;
   return {
     art: {
       id: assembly.id,
@@ -1297,7 +1301,7 @@ function buildCharacterAtlasPreviews(baked) {
   const sentences = ["S", "N", "E", "W"];
   void sentences;
 
-  // --- cast sheet: all six presets front stand + sitS + sitN + sitE ----
+  // --- cast sheet: all presets front stand + sitS + sitN + sitE ----
   const castItems = [];
   for (const p of custom.presets) {
     const look = lookFromPreset(p);
@@ -1336,7 +1340,7 @@ function buildCharacterAtlasPreviews(baked) {
 
   for (const scale of [1, 2, 3]) {
     const castSheet = buildCharacterFigureSheet(accessor, castItems, {
-      title: "CHARACTER CAST - 6 CANONICAL PRESETS (FRONT STAND + SIT)",
+      title: `CHARACTER CAST - ${custom.presets.length} CANONICAL PRESETS (FRONT STAND + SIT)`,
       scale,
       cols: 6,
     });

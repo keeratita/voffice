@@ -314,6 +314,31 @@ describe("PodDecorPanelComponent", () => {
     expect(el.querySelectorAll('button[data-object="mug"]').length).toBe(1);
     expect(el.querySelectorAll('button[data-object="flower_vase"]').length).toBe(1);
     expect(el.querySelectorAll('button[data-object="book_stack"]').length).toBe(1);
+
+    // Theme filter chips scope cards across placement tabs and keep wall cap at 8.
+    const xmasChip = Array.from(el.querySelectorAll(".pd-theme-chip")).find(
+      (b) => b.textContent?.trim() === "Christmas"
+    ) as HTMLButtonElement;
+    xmasChip.click();
+    await settle();
+    expect(el.querySelector('button[data-object="snow_globe"]')).not.toBeNull();
+    expect(el.querySelector('button[data-object="mug"]')).toBeNull();
+
+    bridge.setTab("wall");
+    await settle();
+    expect(el.querySelector(".pd-catalog-head .pd-capacity")?.textContent).toContain("0/8");
+    expect(el.querySelector('button[data-object="christmas_wreath"]')).not.toBeNull();
+    expect(el.querySelector('button[data-object="framed_print"]')).toBeNull();
+
+    bridge.setTab("floor");
+    await settle();
+    expect(el.querySelector('button[data-object="christmas_tree"]')).not.toBeNull();
+    const allChip = Array.from(el.querySelectorAll(".pd-theme-chip")).find(
+      (b) => b.textContent?.trim() === "All"
+    ) as HTMLButtonElement;
+    allChip.click();
+    await settle();
+    expect(el.querySelector('button[data-object="armchair"]')).not.toBeNull();
   });
 
   it("mirrors capacity beside the heading and disables placement at the limit", async () => {

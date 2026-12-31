@@ -15,16 +15,17 @@ import {
   podEditableBounds,
   validatePodDecor,
 } from "./podDecor";
-import {
-  POT_GLAZES,
-  VARIANT_FAMILY_OBJECTS,
-  variantPoolForObject,
-} from "./map/stack/decorCatalog";
+import { POT_GLAZES, VARIANT_FAMILY_OBJECTS, variantPoolForObject } from "./map/stack/decorCatalog";
 import {
   POD_EXTRA_PLANT_SPECIES,
   resolvePodExtraGroundVolume,
   resolvePodExtraTabletopVolume,
 } from "./map/stack/podDecorModels";
+import {
+  resolveSeasonalGroundVolume,
+  resolveSeasonalTabletopVolume,
+} from "./map/stack/podDecorSeasonalModels";
+import { hasSeasonalWallArt } from "./map/stack/podDecorSeasonalWall";
 import { WALL_ART_CELLS } from "./map/stack/worldAssets";
 import { kitByObject } from "./map/stack/kit";
 
@@ -41,7 +42,7 @@ describe("podDecor contract & geometry parity", () => {
       expect(prop, `prop_catalog entry for ${id}`).toBeDefined();
       expect(prop.surface).toBe(entry.surface);
       if (entry.surface === "wall") {
-        if (id === "whiteboard") continue; // classic image + boardVariants
+        if (id === "whiteboard" || hasSeasonalWallArt(id)) continue;
         const found = WALL_ART_CELLS.some((c) => c.object === id);
         expect(found, `wall art cell for ${id}`).toBe(true);
       } else {
@@ -49,11 +50,11 @@ describe("podDecor contract & geometry parity", () => {
         const hasFamily = VARIANT_FAMILY_OBJECTS.includes(id);
         const extraVol =
           entry.surface === "tabletop"
-            ? resolvePodExtraTabletopVolume(id)
-            : resolvePodExtraGroundVolume(id, entry.defaultVariant, entry.defaultAccent);
-        expect(hasKit || hasFamily || !!extraVol, `kit/family/podDecor model for ${id}`).toBe(
-          true
-        );
+            ? (resolveSeasonalTabletopVolume(id, entry.defaultVariant) ??
+              resolvePodExtraTabletopVolume(id))
+            : (resolveSeasonalGroundVolume(id, entry.defaultVariant) ??
+              resolvePodExtraGroundVolume(id, entry.defaultVariant, entry.defaultAccent));
+        expect(hasKit || hasFamily || !!extraVol, `kit/family/podDecor model for ${id}`).toBe(true);
         if (entry.variants && hasFamily) {
           const basePool = variantPoolForObject(id);
           expect(basePool, `variant pool for ${id}`).not.toBeNull();
@@ -80,7 +81,9 @@ describe("podDecor contract & geometry parity", () => {
       ...emptyPodDecorDoc(),
       rug: { pattern: "border", theme: "coral", x: 16, y: 120, w: 64, h: 40 },
     };
-    expect(validatePodDecor(rugInCutaway, pod10, extractPodBaseProps(pod10, FIXTURES)).ok).toBe(false);
+    expect(validatePodDecor(rugInCutaway, pod10, extractPodBaseProps(pod10, FIXTURES)).ok).toBe(
+      false
+    );
   });
 
   it("rejects wide whiteboard across pod8 north door while allowing flanking clock", () => {
@@ -142,18 +145,10 @@ describe("podDecor contract & geometry parity", () => {
     const base = extractPodBaseProps(pod1, FIXTURES);
     expect(base.tabletop.some((p) => p.id === "pod1_desk_mug")).toBe(true);
     expect(
-      validatePodDecor(
-        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod1_desk_mug"] },
-        pod1,
-        base
-      ).ok
+      validatePodDecor({ ...emptyPodDecorDoc(), hiddenBaseProps: ["pod1_desk_mug"] }, pod1, base).ok
     ).toBe(true);
     expect(
-      validatePodDecor(
-        { ...emptyPodDecorDoc(), hiddenBaseProps: ["pod2_desk_mug"] },
-        pod1,
-        base
-      ).ok
+      validatePodDecor({ ...emptyPodDecorDoc(), hiddenBaseProps: ["pod2_desk_mug"] }, pod1, base).ok
     ).toBe(false);
     expect(
       validatePodDecor(
@@ -174,7 +169,14 @@ describe("podDecor contract & geometry parity", () => {
     const overlapping = {
       ...emptyPodDecorDoc(),
       ground: [
-        { id: "chair1", object: "chair", accent: "coral", facing: "north", x: chairLocal.x, y: chairLocal.y },
+        {
+          id: "chair1",
+          object: "chair",
+          accent: "coral",
+          facing: "north",
+          x: chairLocal.x,
+          y: chairLocal.y,
+        },
       ],
     };
     expect(validatePodDecor(overlapping, pod1, base).ok).toBe(false);

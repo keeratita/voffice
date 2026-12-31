@@ -1,35 +1,35 @@
 {
   "schema": "voffice-bake-baseline/1",
-  "measuredAt": "2026-12-30T02:04:25.225Z",
-  "node": "v26.12.1",
+  "measuredAt": "2026-12-31T07:23:40.547Z",
+  "node": "v26.15.1",
   "platform": "darwin",
   "bakeVersion": 1,
   "runs": 5,
   "totalMsRuns": [
-    11034.52,
-    12245.63,
-    9402.93,
-    9205.05,
-    9328.22
+    14872.35,
+    16225.35,
+    17140.3,
+    16870.04,
+    17061.62
   ],
-  "medianMs": 9402.93,
+  "medianMs": 16870.04,
   "artifacts": [
     {
       "id": "character.atlas",
       "family": "character",
       "deliveryClass": "boot-critical",
-      "imageBytes": 92279,
-      "metaBytes": 92559,
-      "totalRuntimeBytes": 184838,
-      "masterBytes": 5642828,
-      "layerCount": 249,
+      "imageBytes": 107821,
+      "metaBytes": 82692,
+      "totalRuntimeBytes": 190513,
+      "masterBytes": 6128545,
+      "layerCount": 279,
       "supersample": 4,
       "metrics": {
         "previewSheets": 6,
         "walkGifs": 2,
-        "frameCount": 9960,
+        "frameCount": 11160,
         "distinctColors": 47,
-        "bytes": 92279
+        "bytes": 107821
       }
     },
     {
@@ -336,7 +336,7 @@
   "byFamily": {
     "character": {
       "artifacts": 1,
-      "bytes": 184838
+      "bytes": 190513
     },
     "hud": {
       "artifacts": 7,
@@ -350,7 +350,7 @@
   "byDeliveryClass": {
     "boot-critical": {
       "artifacts": 4,
-      "bytes": 197561
+      "bytes": 203236
     },
     "deferred-decorative": {
       "artifacts": 7,
@@ -363,10 +363,10 @@
   },
   "totals": {
     "artifacts": 21,
-    "componentLayerSets": 269,
-    "runtimeBytes": 277345,
-    "imageBytes": 106455,
-    "metaBytes": 170890,
-    "masterBytes": 5703985
+    "componentLayerSets": 299,
+    "runtimeBytes": 283020,
+    "imageBytes": 121997,
+    "metaBytes": 161023,
+    "masterBytes": 6189702
   }
 }

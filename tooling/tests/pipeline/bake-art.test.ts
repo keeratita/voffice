@@ -203,7 +203,7 @@ test("bakeAll is deterministic: repeated in-memory runs are byte-identical", () 
   for (const k of a.previews.keys()) assert.ok(a.previews.get(k).equals(b.previews.get(k)), k);
 });
 
-test("character atlas contract matches canonical catalog, 9960 frames, 249 gendered layer sets", () => {
+test("character atlas contract matches canonical catalog, 11160 frames, 279 gendered layer sets", () => {
   const meta = JSON.parse(
     fs.readFileSync(path.join(BAKED_DIR, "character/character_sheet.json"), "utf8")
   );
@@ -215,13 +215,13 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
   assert.equal(meta.kind, "cell-atlas");
   assert.equal(meta.width, 512);
   assert.ok(meta.packedFrameCount > 0 && meta.packedFrameCount < meta.frameCount);
-  assert.equal(meta.frameMap.length, 9960);
+  assert.equal(meta.frameMap.length, 11160);
   assert.equal(meta.rows, Math.ceil(meta.packedFrameCount / 16));
   assert.equal(meta.height, meta.rows * 46);
   assert.equal(meta.frameW, 32);
   assert.equal(meta.frameH, 46);
   assert.equal(meta.cols, 16);
-  assert.equal(meta.frameCount, 9960);
+  assert.equal(meta.frameCount, 11160);
   assert.deepEqual(meta.customization, custom);
   assert.equal(meta.catalogSource, "art/hero/customization.json");
   assert.equal(
@@ -231,18 +231,18 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
       .update(fs.readFileSync(path.join(ROOT, "art/hero/customization.json")))
       .digest("hex")
   );
-  assert.equal(meta.componentCounts.layerSets, 249);
+  assert.equal(meta.componentCounts.layerSets, 279);
   assert.equal(meta.componentCounts.heads, 153);
-  assert.equal(meta.componentCounts.tops, 33);
-  assert.equal(meta.componentCounts.bottoms, 28);
-  assert.equal(meta.componentCounts.shoes, 18);
-  assert.equal(meta.componentCounts.accessories, 17);
+  assert.equal(meta.componentCounts.tops, 44);
+  assert.equal(meta.componentCounts.bottoms, 32);
+  assert.equal(meta.componentCounts.shoes, 24);
+  assert.equal(meta.componentCounts.accessories, 26);
   const hero = JSON.parse(fs.readFileSync(path.join(ROOT, "art/hero/out/hero_sheet.json"), "utf8"));
   assert.equal(meta.heads.length, 153);
-  assert.equal(meta.tops.length, 33);
-  assert.equal(meta.bottoms.length, 28);
-  assert.equal(meta.shoes.length, 18);
-  assert.equal(meta.accessories.length, 17);
+  assert.equal(meta.tops.length, 44);
+  assert.equal(meta.bottoms.length, 32);
+  assert.equal(meta.shoes.length, 24);
+  assert.equal(meta.accessories.length, 26);
   assert.deepEqual(
     meta.heads.map((h) => ({ gender: h.gender, hair: h.hair, eyes: h.eyes })),
     hero.heads.map((h) => ({ gender: h.gender, hair: h.hair, eyes: h.eyes }))
@@ -328,6 +328,12 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
       "Flannel",
       "Jersey",
       "Poncho",
+      "Santa coat",
+      "Holiday sweater",
+      "Witch cloak",
+      "Skeleton tee",
+      "Tang jacket",
+      "Qipao",
     ]
   );
   assert.deepEqual(
@@ -347,6 +353,8 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
       "Bermuda",
       "Overalls",
       "Leggings",
+      "Festive trousers",
+      "Costume skirt",
     ]
   );
   assert.deepEqual(
@@ -361,6 +369,9 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
       "Heels",
       "Slippers",
       "Chelsea boots",
+      "Fur boots",
+      "Buckle boots",
+      "Embroidered flats",
     ]
   );
   assert.deepEqual(
@@ -369,7 +380,20 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
   );
   assert.deepEqual(
     custom.glassesStyles.map((h) => h.name),
-    ["None", "Round", "Square", "Shades", "Aviator", "Cat-eye", "Half-rim", "Visor", "Monocle"]
+    [
+      "None",
+      "Round",
+      "Square",
+      "Shades",
+      "Aviator",
+      "Cat-eye",
+      "Half-rim",
+      "Visor",
+      "Monocle",
+      "Snow goggles",
+      "Spooky mask",
+      "Festival shades",
+    ]
   );
   assert.deepEqual(
     custom.hatStyles.map((h) => h.name),
@@ -384,20 +408,26 @@ test("character atlas contract matches canonical catalog, 9960 frames, 249 gende
       "Cowboy hat",
       "Headphones",
       "Headband",
+      "Santa hat",
+      "Antler headband",
+      "Witch hat",
+      "Pumpkin hood",
+      "Mandarin cap",
+      "Lion hood",
     ]
   );
   assert.deepEqual(
     custom.presets.map((p) => p.name),
-    ["Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura"]
+    ["Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura", "Winter", "Spooky", "Lunar"]
   );
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, "art/masters/character/manifest.json"), "utf8")
   );
-  assert.equal(manifest.artifacts.length, 249);
+  assert.equal(manifest.artifacts.length, 279);
   assert.ok(manifest.artifacts.every((a) => a.buildOnly === true && a.output.frameCount === 40));
   assert.equal(manifest.assemblies.length, 1);
-  assert.equal(manifest.assemblies[0].sources.length, 249);
-  assert.equal(new Set(manifest.assemblies[0].sources.map((s) => s.artifact)).size, 249);
+  assert.equal(manifest.assemblies[0].sources.length, 279);
+  assert.equal(new Set(manifest.assemblies[0].sources.map((s) => s.artifact)).size, 279);
   assert.ok(meta.palette.ink);
   assert.ok(Object.keys(meta.basePalette).length === 49);
   assert.ok(meta.gate.distinctColors <= 256);
@@ -469,6 +499,11 @@ test("character composition honours presets, extreme combos, gender remap, Kimon
   assert.equal(fallback.look.topStyle, 0);
   assert.ok(styleAllowedForGender(custom.topStyles[5], "fem"));
   assert.ok(!styleAllowedForGender(custom.topStyles[5], "masc"));
+  assert.ok(styleAllowedForGender(custom.topStyles[22], "fem"));
+  assert.ok(!styleAllowedForGender(custom.topStyles[22], "masc"));
+  const qipaoFallback = changeGender({ ...femLook, topStyle: 22 }, "masc", custom);
+  assert.equal(qipaoFallback.remappedTop, true);
+  assert.equal(qipaoFallback.look.topStyle, 0);
 
   // Gender hair remap: fem long waves (1) on masc → first masculine hair (0);
   // shared Curly (7) is preserved for both genders.
@@ -482,6 +517,12 @@ test("character composition honours presets, extreme combos, gender remap, Kimon
   // Centralised layering exceptions: skirt bottom is above shoes (also boots cuffs);
   // other bottoms go bottom -> shoes. Skirt and jeans must render differently.
   assert.deepEqual(structuralLayerKeys({ ...sunny, bottomStyle: 3 }), [
+    "shoes",
+    "bottom",
+    "top",
+    "head",
+  ]);
+  assert.deepEqual(structuralLayerKeys({ ...sunny, bottomStyle: 15 }), [
     "shoes",
     "bottom",
     "top",

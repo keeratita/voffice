@@ -1,7 +1,7 @@
 {
  "schema": "voffice-art-manifest/1",
  "family": "character",
- "description": "Full HD Character master family: every canonical gender-aware head/top/bottom/shoe and accessory layer set authored as 4x layered RGBA masters (base + tonal detail), deterministically assembled into the canonical 9,960-frame atlas (40 local frames per layer set).",
+ "description": "Full HD Character master family: every canonical gender-aware head/top/bottom/shoe and accessory layer set authored as 4x layered RGBA masters (base + tonal detail), deterministically assembled into the canonical 11,160-frame atlas (40 local frames per layer set).",
  "supersample": 4,
  "bake": {
   "sampler": "palette-vote",
@@ -7376,6 +7376,221 @@
    }
   },
   {
+   "id": "character.top.masc.santa_coat",
+   "name": "Character top layer set — Santa coat (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_17_santa_coat_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_17_santa_coat_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 17,
+    "id": "santa_coat",
+    "name": "Santa coat"
+   }
+  },
+  {
+   "id": "character.top.masc.holiday_sweater",
+   "name": "Character top layer set — Holiday sweater (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_18_holiday_sweater_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_18_holiday_sweater_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 18,
+    "id": "holiday_sweater",
+    "name": "Holiday sweater"
+   }
+  },
+  {
+   "id": "character.top.masc.witch_cloak",
+   "name": "Character top layer set — Witch cloak (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_19_witch_cloak_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_19_witch_cloak_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 19,
+    "id": "witch_cloak",
+    "name": "Witch cloak"
+   }
+  },
+  {
+   "id": "character.top.masc.skeleton_tee",
+   "name": "Character top layer set — Skeleton tee (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_20_skeleton_tee_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_20_skeleton_tee_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 20,
+    "id": "skeleton_tee",
+    "name": "Skeleton tee"
+   }
+  },
+  {
+   "id": "character.top.masc.tang_jacket",
+   "name": "Character top layer set — Tang jacket (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_masc_21_tang_jacket_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_masc_21_tang_jacket_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "masc",
+    "style": 21,
+    "id": "tang_jacket",
+    "name": "Tang jacket"
+   }
+  },
+  {
    "id": "character.top.fem.hoodie",
    "name": "Character top layer set — Hoodie (Feminine)",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -8107,6 +8322,264 @@
    }
   },
   {
+   "id": "character.top.fem.santa_coat",
+   "name": "Character top layer set — Santa coat (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_17_santa_coat_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_17_santa_coat_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 17,
+    "id": "santa_coat",
+    "name": "Santa coat"
+   }
+  },
+  {
+   "id": "character.top.fem.holiday_sweater",
+   "name": "Character top layer set — Holiday sweater (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_18_holiday_sweater_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_18_holiday_sweater_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 18,
+    "id": "holiday_sweater",
+    "name": "Holiday sweater"
+   }
+  },
+  {
+   "id": "character.top.fem.witch_cloak",
+   "name": "Character top layer set — Witch cloak (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_19_witch_cloak_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_19_witch_cloak_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 19,
+    "id": "witch_cloak",
+    "name": "Witch cloak"
+   }
+  },
+  {
+   "id": "character.top.fem.skeleton_tee",
+   "name": "Character top layer set — Skeleton tee (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_20_skeleton_tee_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_20_skeleton_tee_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 20,
+    "id": "skeleton_tee",
+    "name": "Skeleton tee"
+   }
+  },
+  {
+   "id": "character.top.fem.tang_jacket",
+   "name": "Character top layer set — Tang jacket (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_21_tang_jacket_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_21_tang_jacket_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 21,
+    "id": "tang_jacket",
+    "name": "Tang jacket"
+   }
+  },
+  {
+   "id": "character.top.fem.qipao",
+   "name": "Character top layer set — Qipao (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/tops/top_fem_22_qipao_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/tops/top_fem_22_qipao_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "tops",
+    "gender": "fem",
+    "style": 22,
+    "id": "qipao",
+    "name": "Qipao"
+   }
+  },
+  {
    "id": "character.bottom.masc.jeans",
    "name": "Character bottom layer set — Jeans (Masculine)",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -8706,6 +9179,92 @@
     "style": 13,
     "id": "leggings",
     "name": "Leggings"
+   }
+  },
+  {
+   "id": "character.bottom.masc.festive_trousers",
+   "name": "Character bottom layer set — Festive trousers (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_masc_14_festive_trousers_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_masc_14_festive_trousers_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "masc",
+    "style": 14,
+    "id": "festive_trousers",
+    "name": "Festive trousers"
+   }
+  },
+  {
+   "id": "character.bottom.masc.costume_skirt",
+   "name": "Character bottom layer set — Costume skirt (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_masc_15_costume_skirt_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_masc_15_costume_skirt_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "masc",
+    "style": 15,
+    "id": "costume_skirt",
+    "name": "Costume skirt"
    }
   },
   {
@@ -9311,6 +9870,92 @@
    }
   },
   {
+   "id": "character.bottom.fem.festive_trousers",
+   "name": "Character bottom layer set — Festive trousers (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_fem_14_festive_trousers_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_fem_14_festive_trousers_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "fem",
+    "style": 14,
+    "id": "festive_trousers",
+    "name": "Festive trousers"
+   }
+  },
+  {
+   "id": "character.bottom.fem.costume_skirt",
+   "name": "Character bottom layer set — Costume skirt (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/bottoms/bottom_fem_15_costume_skirt_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/bottoms/bottom_fem_15_costume_skirt_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": true
+   },
+   "metadata": {
+    "group": "bottoms",
+    "gender": "fem",
+    "style": 15,
+    "id": "costume_skirt",
+    "name": "Costume skirt"
+   }
+  },
+  {
    "id": "character.shoe.masc.sneakers",
    "name": "Character shoe layer set — Sneakers (Masculine)",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -9695,6 +10340,135 @@
     "style": 8,
     "id": "chelsea",
     "name": "Chelsea boots"
+   }
+  },
+  {
+   "id": "character.shoe.masc.fur_boots",
+   "name": "Character shoe layer set — Fur boots (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_9_fur_boots_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_9_fur_boots_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 9,
+    "id": "fur_boots",
+    "name": "Fur boots"
+   }
+  },
+  {
+   "id": "character.shoe.masc.buckle_boots",
+   "name": "Character shoe layer set — Buckle boots (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_10_buckle_boots_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_10_buckle_boots_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 10,
+    "id": "buckle_boots",
+    "name": "Buckle boots"
+   }
+  },
+  {
+   "id": "character.shoe.masc.embroidered_flats",
+   "name": "Character shoe layer set — Embroidered flats (Masculine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_masc_11_embroidered_flats_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_masc_11_embroidered_flats_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "masc",
+    "style": 11,
+    "id": "embroidered_flats",
+    "name": "Embroidered flats"
    }
   },
   {
@@ -10085,6 +10859,135 @@
    }
   },
   {
+   "id": "character.shoe.fem.fur_boots",
+   "name": "Character shoe layer set — Fur boots (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_9_fur_boots_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_9_fur_boots_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 9,
+    "id": "fur_boots",
+    "name": "Fur boots"
+   }
+  },
+  {
+   "id": "character.shoe.fem.buckle_boots",
+   "name": "Character shoe layer set — Buckle boots (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_10_buckle_boots_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_10_buckle_boots_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 10,
+    "id": "buckle_boots",
+    "name": "Buckle boots"
+   }
+  },
+  {
+   "id": "character.shoe.fem.embroidered_flats",
+   "name": "Character shoe layer set — Embroidered flats (Feminine)",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/shoes/shoe_fem_11_embroidered_flats_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/shoes/shoe_fem_11_embroidered_flats_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "shoes",
+    "gender": "fem",
+    "style": 11,
+    "id": "embroidered_flats",
+    "name": "Embroidered flats"
+   }
+  },
+  {
    "id": "character.glasses.round",
    "name": "Character glasses overlay layer set — Round",
    "owner": "Character atlas assembly — build-only component layer set",
@@ -10418,6 +11321,132 @@
     "kind": "glasses",
     "style": 8,
     "name": "Monocle"
+   }
+  },
+  {
+   "id": "character.glasses.snow_goggles",
+   "name": "Character glasses overlay layer set — Snow goggles",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_9_snow_goggles_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_9_snow_goggles_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 9,
+    "name": "Snow goggles"
+   }
+  },
+  {
+   "id": "character.glasses.spooky_mask",
+   "name": "Character glasses overlay layer set — Spooky mask",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_10_spooky_mask_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_10_spooky_mask_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 10,
+    "name": "Spooky mask"
+   }
+  },
+  {
+   "id": "character.glasses.festival_shades",
+   "name": "Character glasses overlay layer set — Festival shades",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/glasses_11_festival_shades_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/glasses_11_festival_shades_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "glasses",
+    "style": 11,
+    "name": "Festival shades"
    }
   },
   {
@@ -10797,12 +11826,264 @@
     "style": 9,
     "name": "Headband"
    }
+  },
+  {
+   "id": "character.hat.santa_hat",
+   "name": "Character hat overlay layer set — Santa hat",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_10_santa_hat_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_10_santa_hat_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 10,
+    "name": "Santa hat"
+   }
+  },
+  {
+   "id": "character.hat.antler_headband",
+   "name": "Character hat overlay layer set — Antler headband",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_11_antler_headband_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_11_antler_headband_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 11,
+    "name": "Antler headband"
+   }
+  },
+  {
+   "id": "character.hat.witch_hat",
+   "name": "Character hat overlay layer set — Witch hat",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_12_witch_hat_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_12_witch_hat_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 12,
+    "name": "Witch hat"
+   }
+  },
+  {
+   "id": "character.hat.pumpkin_hood",
+   "name": "Character hat overlay layer set — Pumpkin hood",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_13_pumpkin_hood_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_13_pumpkin_hood_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 13,
+    "name": "Pumpkin hood"
+   }
+  },
+  {
+   "id": "character.hat.mandarin_cap",
+   "name": "Character hat overlay layer set — Mandarin cap",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_14_mandarin_cap_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_14_mandarin_cap_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 14,
+    "name": "Mandarin cap"
+   }
+  },
+  {
+   "id": "character.hat.lion_hood",
+   "name": "Character hat overlay layer set — Lion hood",
+   "owner": "Character atlas assembly — build-only component layer set",
+   "buildOnly": true,
+   "dependencies": [],
+   "output": {
+    "kind": "sheet",
+    "frameW": 32,
+    "frameH": 46,
+    "cols": 16,
+    "frameCount": 40
+   },
+   "layers": [
+    {
+     "id": "base",
+     "file": "components/accessories/hat_15_lion_hood_base@4x.png",
+     "paletteGroup": "character-base",
+     "role": "structural-base"
+    },
+    {
+     "id": "detail",
+     "file": "components/accessories/hat_15_lion_hood_detail@4x.png",
+     "paletteGroup": "character-base",
+     "role": "tonal-detail"
+    }
+   ],
+   "outline": {
+    "mode": "none"
+   },
+   "gate": {
+    "maxColors": 256,
+    "hardAlpha": true,
+    "requireNonEmptyFrames": false
+   },
+   "metadata": {
+    "group": "accessories",
+    "kind": "hat",
+    "style": 15,
+    "name": "Lion hood"
+   }
   }
  ],
  "assemblies": [
   {
    "id": "character.atlas",
-   "name": "Character canonical layered atlas (9,960 cells, 40 local frames per layer set)",
+   "name": "Character canonical layered atlas (11,160 cells, 40 local frames per layer set)",
    "owner": "Client layered Character compositor + customizer; runtime compositor owns layer ordering, union ink outline, accessory overlays and palette recolouring.",
    "deliveryClass": "boot-critical",
    "dependencies": [],
@@ -10814,7 +12095,7 @@
    "frameW": 32,
    "frameH": 46,
    "cols": 16,
-   "frameCount": 9960,
+   "frameCount": 11160,
    "groups": [
     "heads",
     "tops",
@@ -12366,6 +13647,56 @@
      }
     },
     {
+     "artifact": "character.top.masc.santa_coat",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 17,
+      "id": "santa_coat",
+      "name": "Santa coat"
+     }
+    },
+    {
+     "artifact": "character.top.masc.holiday_sweater",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 18,
+      "id": "holiday_sweater",
+      "name": "Holiday sweater"
+     }
+    },
+    {
+     "artifact": "character.top.masc.witch_cloak",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 19,
+      "id": "witch_cloak",
+      "name": "Witch cloak"
+     }
+    },
+    {
+     "artifact": "character.top.masc.skeleton_tee",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 20,
+      "id": "skeleton_tee",
+      "name": "Skeleton tee"
+     }
+    },
+    {
+     "artifact": "character.top.masc.tang_jacket",
+     "group": "tops",
+     "data": {
+      "gender": "masc",
+      "style": 21,
+      "id": "tang_jacket",
+      "name": "Tang jacket"
+     }
+    },
+    {
      "artifact": "character.top.fem.hoodie",
      "group": "tops",
      "data": {
@@ -12536,6 +13867,66 @@
      }
     },
     {
+     "artifact": "character.top.fem.santa_coat",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 17,
+      "id": "santa_coat",
+      "name": "Santa coat"
+     }
+    },
+    {
+     "artifact": "character.top.fem.holiday_sweater",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 18,
+      "id": "holiday_sweater",
+      "name": "Holiday sweater"
+     }
+    },
+    {
+     "artifact": "character.top.fem.witch_cloak",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 19,
+      "id": "witch_cloak",
+      "name": "Witch cloak"
+     }
+    },
+    {
+     "artifact": "character.top.fem.skeleton_tee",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 20,
+      "id": "skeleton_tee",
+      "name": "Skeleton tee"
+     }
+    },
+    {
+     "artifact": "character.top.fem.tang_jacket",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 21,
+      "id": "tang_jacket",
+      "name": "Tang jacket"
+     }
+    },
+    {
+     "artifact": "character.top.fem.qipao",
+     "group": "tops",
+     "data": {
+      "gender": "fem",
+      "style": 22,
+      "id": "qipao",
+      "name": "Qipao"
+     }
+    },
+    {
      "artifact": "character.bottom.masc.jeans",
      "group": "bottoms",
      "data": {
@@ -12673,6 +14064,26 @@
       "style": 13,
       "id": "leggings",
       "name": "Leggings"
+     }
+    },
+    {
+     "artifact": "character.bottom.masc.festive_trousers",
+     "group": "bottoms",
+     "data": {
+      "gender": "masc",
+      "style": 14,
+      "id": "festive_trousers",
+      "name": "Festive trousers"
+     }
+    },
+    {
+     "artifact": "character.bottom.masc.costume_skirt",
+     "group": "bottoms",
+     "data": {
+      "gender": "masc",
+      "style": 15,
+      "id": "costume_skirt",
+      "name": "Costume skirt"
      }
     },
     {
@@ -12816,6 +14227,26 @@
      }
     },
     {
+     "artifact": "character.bottom.fem.festive_trousers",
+     "group": "bottoms",
+     "data": {
+      "gender": "fem",
+      "style": 14,
+      "id": "festive_trousers",
+      "name": "Festive trousers"
+     }
+    },
+    {
+     "artifact": "character.bottom.fem.costume_skirt",
+     "group": "bottoms",
+     "data": {
+      "gender": "fem",
+      "style": 15,
+      "id": "costume_skirt",
+      "name": "Costume skirt"
+     }
+    },
+    {
      "artifact": "character.shoe.masc.sneakers",
      "group": "shoes",
      "data": {
@@ -12903,6 +14334,36 @@
       "style": 8,
       "id": "chelsea",
       "name": "Chelsea boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.fur_boots",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 9,
+      "id": "fur_boots",
+      "name": "Fur boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.buckle_boots",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 10,
+      "id": "buckle_boots",
+      "name": "Buckle boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.masc.embroidered_flats",
+     "group": "shoes",
+     "data": {
+      "gender": "masc",
+      "style": 11,
+      "id": "embroidered_flats",
+      "name": "Embroidered flats"
      }
     },
     {
@@ -12996,6 +14457,36 @@
      }
     },
     {
+     "artifact": "character.shoe.fem.fur_boots",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 9,
+      "id": "fur_boots",
+      "name": "Fur boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.fem.buckle_boots",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 10,
+      "id": "buckle_boots",
+      "name": "Buckle boots"
+     }
+    },
+    {
+     "artifact": "character.shoe.fem.embroidered_flats",
+     "group": "shoes",
+     "data": {
+      "gender": "fem",
+      "style": 11,
+      "id": "embroidered_flats",
+      "name": "Embroidered flats"
+     }
+    },
+    {
      "artifact": "character.glasses.round",
      "group": "accessories",
      "data": {
@@ -13065,6 +14556,33 @@
       "kind": "glasses",
       "style": 8,
       "name": "Monocle"
+     }
+    },
+    {
+     "artifact": "character.glasses.snow_goggles",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 9,
+      "name": "Snow goggles"
+     }
+    },
+    {
+     "artifact": "character.glasses.spooky_mask",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 10,
+      "name": "Spooky mask"
+     }
+    },
+    {
+     "artifact": "character.glasses.festival_shades",
+     "group": "accessories",
+     "data": {
+      "kind": "glasses",
+      "style": 11,
+      "name": "Festival shades"
      }
     },
     {
@@ -13147,6 +14665,60 @@
       "style": 9,
       "name": "Headband"
      }
+    },
+    {
+     "artifact": "character.hat.santa_hat",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 10,
+      "name": "Santa hat"
+     }
+    },
+    {
+     "artifact": "character.hat.antler_headband",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 11,
+      "name": "Antler headband"
+     }
+    },
+    {
+     "artifact": "character.hat.witch_hat",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 12,
+      "name": "Witch hat"
+     }
+    },
+    {
+     "artifact": "character.hat.pumpkin_hood",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 13,
+      "name": "Pumpkin hood"
+     }
+    },
+    {
+     "artifact": "character.hat.mandarin_cap",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 14,
+      "name": "Mandarin cap"
+     }
+    },
+    {
+     "artifact": "character.hat.lion_hood",
+     "group": "accessories",
+     "data": {
+      "kind": "hat",
+      "style": 15,
+      "name": "Lion hood"
+     }
     }
    ],
    "metadata": {
@@ -13212,7 +14784,7 @@
     "standAnchorRow": 41,
     "sitContactRow": 34,
     "catalogSource": "art/hero/customization.json",
-    "catalogSha256": "d6b343d5f6ff27abe934863e5f01d084a1ebc5f4451234afa8adf46a5be3dbf9",
+    "catalogSha256": "7ed2178d3c7afadd3433403c76af37630f738cff784be7b0bca3651207b5dbc2",
     "customization": {
      "genders": [
       {
@@ -13381,6 +14953,18 @@
       {
        "id": "chelsea",
        "name": "Chelsea boots"
+      },
+      {
+       "id": "fur_boots",
+       "name": "Fur boots"
+      },
+      {
+       "id": "buckle_boots",
+       "name": "Buckle boots"
+      },
+      {
+       "id": "embroidered_flats",
+       "name": "Embroidered flats"
       }
      ],
      "glassesStyles": [
@@ -13419,6 +15003,18 @@
       {
        "id": "monocle",
        "name": "Monocle"
+      },
+      {
+       "id": "snow_goggles",
+       "name": "Snow goggles"
+      },
+      {
+       "id": "spooky_mask",
+       "name": "Spooky mask"
+      },
+      {
+       "id": "festival_shades",
+       "name": "Festival shades"
       }
      ],
      "hatStyles": [
@@ -13461,6 +15057,30 @@
       {
        "id": "headband",
        "name": "Headband"
+      },
+      {
+       "id": "santa_hat",
+       "name": "Santa hat"
+      },
+      {
+       "id": "antler_headband",
+       "name": "Antler headband"
+      },
+      {
+       "id": "witch_hat",
+       "name": "Witch hat"
+      },
+      {
+       "id": "pumpkin_hood",
+       "name": "Pumpkin hood"
+      },
+      {
+       "id": "mandarin_cap",
+       "name": "Mandarin cap"
+      },
+      {
+       "id": "lion_hood",
+       "name": "Lion hood"
       }
      ],
      "groups": {
@@ -13852,6 +15472,68 @@
            62
           ]
          ]
+        },
+        {
+         "id": "crimson",
+         "name": "Crimson",
+         "ramp": [
+          [
+           124,
+           32,
+           38
+          ],
+          [
+           186,
+           48,
+           52
+          ],
+          [
+           224,
+           86,
+           80
+          ],
+          [
+           248,
+           152,
+           140
+          ],
+          [
+           92,
+           24,
+           30
+          ]
+         ]
+        },
+        {
+         "id": "pine",
+         "name": "Pine",
+         "ramp": [
+          [
+           34,
+           72,
+           54
+          ],
+          [
+           52,
+           112,
+           82
+          ],
+          [
+           88,
+           152,
+           114
+          ],
+          [
+           142,
+           198,
+           160
+          ],
+          [
+           26,
+           54,
+           40
+          ]
+         ]
         }
        ]
       },
@@ -14019,6 +15701,58 @@
            196
           ]
          ]
+        },
+        {
+         "id": "crimson",
+         "name": "Crimson",
+         "ramp": [
+          [
+           96,
+           28,
+           36
+          ],
+          [
+           150,
+           44,
+           50
+          ],
+          [
+           194,
+           76,
+           74
+          ],
+          [
+           230,
+           128,
+           120
+          ]
+         ]
+        },
+        {
+         "id": "midnight",
+         "name": "Midnight",
+         "ramp": [
+          [
+           26,
+           22,
+           40
+          ],
+          [
+           44,
+           38,
+           66
+          ],
+          [
+           70,
+           62,
+           102
+          ],
+          [
+           112,
+           100,
+           148
+          ]
+         ]
         }
        ]
       },
@@ -14153,6 +15887,68 @@
            80,
            78,
            96
+          ]
+         ]
+        },
+        {
+         "id": "crimson",
+         "name": "Crimson",
+         "ramp": [
+          [
+           96,
+           30,
+           36
+          ],
+          [
+           156,
+           48,
+           52
+          ],
+          [
+           204,
+           86,
+           82
+          ],
+          [
+           244,
+           228,
+           200
+          ],
+          [
+           196,
+           174,
+           142
+          ]
+         ]
+        },
+        {
+         "id": "chestnut",
+         "name": "Chestnut",
+         "ramp": [
+          [
+           66,
+           42,
+           30
+          ],
+          [
+           112,
+           72,
+           48
+          ],
+          [
+           156,
+           106,
+           72
+          ],
+          [
+           238,
+           230,
+           214
+          ],
+          [
+           190,
+           176,
+           156
           ]
          ]
         }
@@ -14537,6 +16333,58 @@
            238
           ]
          ]
+        },
+        {
+         "id": "crimson",
+         "name": "Crimson",
+         "ramp": [
+          [
+           108,
+           30,
+           34
+          ],
+          [
+           172,
+           48,
+           50
+          ],
+          [
+           218,
+           88,
+           82
+          ],
+          [
+           250,
+           226,
+           216
+          ]
+         ]
+        },
+        {
+         "id": "frost",
+         "name": "Frost",
+         "ramp": [
+          [
+           52,
+           92,
+           130
+          ],
+          [
+           102,
+           158,
+           204
+          ],
+          [
+           164,
+           210,
+           240
+          ],
+          [
+           242,
+           248,
+           254
+          ]
+         ]
         }
        ]
       },
@@ -14704,6 +16552,99 @@
            78
           ]
          ]
+        },
+        {
+         "id": "crimson",
+         "name": "Crimson",
+         "ramp": [
+          [
+           118,
+           30,
+           36
+          ],
+          [
+           184,
+           46,
+           50
+          ],
+          [
+           224,
+           84,
+           78
+          ],
+          [
+           250,
+           154,
+           138
+          ],
+          [
+           90,
+           24,
+           30
+          ]
+         ]
+        },
+        {
+         "id": "pumpkin",
+         "name": "Pumpkin",
+         "ramp": [
+          [
+           134,
+           62,
+           24
+          ],
+          [
+           216,
+           108,
+           36
+          ],
+          [
+           244,
+           150,
+           66
+          ],
+          [
+           254,
+           204,
+           128
+          ],
+          [
+           96,
+           46,
+           20
+          ]
+         ]
+        },
+        {
+         "id": "midnight",
+         "name": "Midnight",
+         "ramp": [
+          [
+           32,
+           24,
+           52
+          ],
+          [
+           58,
+           44,
+           92
+          ],
+          [
+           94,
+           74,
+           136
+          ],
+          [
+           146,
+           124,
+           184
+          ],
+          [
+           44,
+           34,
+           70
+          ]
+         ]
         }
        ]
       }
@@ -14858,6 +16799,81 @@
        "glasses": "gold",
        "hatStyle": 0,
        "hat": "cream"
+      },
+      {
+       "id": "winter",
+       "name": "Winter",
+       "swatch": [
+        186,
+        48,
+        52
+       ],
+       "gender": "masc",
+       "hairStyle": 11,
+       "hair": "brown",
+       "eyeStyle": 3,
+       "eyes": "blue",
+       "topStyle": 17,
+       "top": "crimson",
+       "bottomStyle": 14,
+       "bottom": "charcoal",
+       "shoeStyle": 9,
+       "shoes": "chestnut",
+       "skin": "warm",
+       "glassesStyle": 9,
+       "glasses": "frost",
+       "hatStyle": 10,
+       "hat": "crimson"
+      },
+      {
+       "id": "spooky",
+       "name": "Spooky",
+       "swatch": [
+        216,
+        108,
+        36
+       ],
+       "gender": "fem",
+       "hairStyle": 1,
+       "hair": "black",
+       "eyeStyle": 7,
+       "eyes": "violet",
+       "topStyle": 19,
+       "top": "indigo",
+       "bottomStyle": 15,
+       "bottom": "midnight",
+       "shoeStyle": 10,
+       "shoes": "charcoal",
+       "skin": "ivory",
+       "glassesStyle": 10,
+       "glasses": "noir",
+       "hatStyle": 12,
+       "hat": "midnight"
+      },
+      {
+       "id": "lunar",
+       "name": "Lunar",
+       "swatch": [
+        218,
+        88,
+        82
+       ],
+       "gender": "fem",
+       "hairStyle": 6,
+       "hair": "black",
+       "eyeStyle": 0,
+       "eyes": "amber",
+       "topStyle": 22,
+       "top": "crimson",
+       "bottomStyle": 14,
+       "bottom": "crimson",
+       "shoeStyle": 11,
+       "shoes": "crimson",
+       "skin": "warm",
+       "glassesStyle": 11,
+       "glasses": "gold",
+       "hatStyle": 14,
+       "hat": "crimson"
       }
      ],
      "topStyles": [
@@ -14931,6 +16947,33 @@
       {
        "id": "poncho",
        "name": "Poncho"
+      },
+      {
+       "id": "santa_coat",
+       "name": "Santa coat"
+      },
+      {
+       "id": "holiday_sweater",
+       "name": "Holiday sweater"
+      },
+      {
+       "id": "witch_cloak",
+       "name": "Witch cloak"
+      },
+      {
+       "id": "skeleton_tee",
+       "name": "Skeleton tee"
+      },
+      {
+       "id": "tang_jacket",
+       "name": "Tang jacket"
+      },
+      {
+       "id": "qipao",
+       "name": "Qipao",
+       "genders": [
+        "fem"
+       ]
       }
      ],
      "bottomStyles": [
@@ -14989,17 +17032,25 @@
       {
        "id": "leggings",
        "name": "Leggings"
+      },
+      {
+       "id": "festive_trousers",
+       "name": "Festive trousers"
+      },
+      {
+       "id": "costume_skirt",
+       "name": "Costume skirt"
       }
      ]
     },
     "componentCounts": {
      "heads": 153,
-     "tops": 33,
-     "bottoms": 28,
-     "shoes": 18,
-     "accessories": 17,
-     "layerSets": 249,
-     "frameCount": 9960
+     "tops": 44,
+     "bottoms": 32,
+     "shoes": 24,
+     "accessories": 26,
+     "layerSets": 279,
+     "frameCount": 11160
     },
     "compositionRules": {
      "structuralOrder": [
@@ -15017,6 +17068,9 @@
      ],
      "genderRestrictedTops": {
       "kimono": [
+       "fem"
+      ],
+      "qipao": [
        "fem"
       ]
      },
@@ -16382,6 +18436,46 @@
       ]
      },
      {
+      "artifact": "character.top.masc.santa_coat",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.holiday_sweater",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.witch_cloak",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.skeleton_tee",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.masc.tang_jacket",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.top.fem.hoodie",
       "group": "tops",
       "layers": [
@@ -16518,6 +18612,54 @@
       ]
      },
      {
+      "artifact": "character.top.fem.santa_coat",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.holiday_sweater",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.witch_cloak",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.skeleton_tee",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.tang_jacket",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.top.fem.qipao",
+      "group": "tops",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.bottom.masc.jeans",
       "group": "bottoms",
       "layers": [
@@ -16623,6 +18765,22 @@
      },
      {
       "artifact": "character.bottom.masc.leggings",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.masc.festive_trousers",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.masc.costume_skirt",
       "group": "bottoms",
       "layers": [
        "base",
@@ -16742,6 +18900,22 @@
       ]
      },
      {
+      "artifact": "character.bottom.fem.festive_trousers",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.bottom.fem.costume_skirt",
+      "group": "bottoms",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.shoe.masc.sneakers",
       "group": "shoes",
       "layers": [
@@ -16807,6 +18981,30 @@
      },
      {
       "artifact": "character.shoe.masc.chelsea",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.fur_boots",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.buckle_boots",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.masc.embroidered_flats",
       "group": "shoes",
       "layers": [
        "base",
@@ -16886,6 +19084,30 @@
       ]
      },
      {
+      "artifact": "character.shoe.fem.fur_boots",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.fem.buckle_boots",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.shoe.fem.embroidered_flats",
+      "group": "shoes",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
       "artifact": "character.glasses.round",
       "group": "accessories",
       "layers": [
@@ -16943,6 +19165,30 @@
      },
      {
       "artifact": "character.glasses.monocle",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.snow_goggles",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.spooky_mask",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.glasses.festival_shades",
       "group": "accessories",
       "layers": [
        "base",
@@ -17015,6 +19261,54 @@
      },
      {
       "artifact": "character.hat.headband",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.santa_hat",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.antler_headband",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.witch_hat",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.pumpkin_hood",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.mandarin_cap",
+      "group": "accessories",
+      "layers": [
+       "base",
+       "detail"
+      ]
+     },
+     {
+      "artifact": "character.hat.lion_hood",
       "group": "accessories",
       "layers": [
        "base",

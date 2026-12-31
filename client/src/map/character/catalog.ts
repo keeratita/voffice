@@ -61,14 +61,7 @@ export interface CharacterPresetDef {
 }
 
 export type CharacterPaletteGroup =
-  | "hair"
-  | "top"
-  | "bottom"
-  | "shoes"
-  | "eyes"
-  | "skin"
-  | "glasses"
-  | "hat";
+  "hair" | "top" | "bottom" | "shoes" | "eyes" | "skin" | "glasses" | "hat";
 
 export interface CharacterCatalog {
   genders: CharacterGenderDef[];
@@ -230,9 +223,7 @@ export function lookFromPreset(preset: CharacterPresetDef | string): CharacterLo
 }
 
 /** The canonical default look: the first catalog preset (Sunny). */
-export const DEFAULT_CHARACTER_LOOK: CharacterLook = lookFromPreset(
-  CHARACTER_CATALOG.presets[0]
-);
+export const DEFAULT_CHARACTER_LOOK: CharacterLook = lookFromPreset(CHARACTER_CATALOG.presets[0]);
 
 export function cloneCharacterLook(look: CharacterLook): CharacterLook {
   return { ...look };
@@ -562,7 +553,9 @@ export function lookForStyle(
   catalog: CharacterCatalog = CHARACTER_CATALOG
 ): CharacterLook {
   const decoded = tryDecodeCharacterStyle(style, catalog);
-  return decoded ? cloneCharacterLook(decoded) : cloneCharacterLook(lookFromPreset(catalog.presets[0]));
+  return decoded
+    ? cloneCharacterLook(decoded)
+    : cloneCharacterLook(lookFromPreset(catalog.presets[0]));
 }
 
 /** Canonical identity key for compositor caches (equal looks share entries). */
@@ -643,12 +636,14 @@ export function accessoryLayerBase(
   return item.base;
 }
 
-/** Bottom styles rendered above shoes (covering boot cuffs): skirt, long skirt, plaid skirt. */
-export const SKIRT_BOTTOM_STYLES: ReadonlySet<number> = new Set([3, 9, 10]);
+/** Bottom styles rendered above shoes (covering boot cuffs): skirt, long skirt, plaid skirt, costume skirt. */
+export const SKIRT_BOTTOM_STYLES: ReadonlySet<number> = new Set([3, 9, 10, 15]);
 
 /** Canonical structural draw order for a look. Skirt bottoms sit above shoes
  * (covering boot cuffs); other bottoms go legs -> shoes. */
-export function structuralLayerOrder(look: CharacterLook): Array<"bottom" | "shoes" | "top" | "head"> {
+export function structuralLayerOrder(
+  look: CharacterLook
+): Array<"bottom" | "shoes" | "top" | "head"> {
   return SKIRT_BOTTOM_STYLES.has(look.bottomStyle)
     ? ["shoes", "bottom", "top", "head"]
     : ["bottom", "shoes", "top", "head"];

@@ -35,7 +35,7 @@ export const LIMITS = {
   statusTextMax: 64,
   podKnockRadius: 64,
   podDecorMaxGround: 12,
-  podDecorMaxWall: 6,
+  podDecorMaxWall: 8,
   podDecorMaxTabletop: 10,
   podDecorMaxDeskItems: 6,
   podDecorMaxSideItems: 2,

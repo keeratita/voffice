@@ -166,6 +166,18 @@
     {
       "id": "chelsea",
       "name": "Chelsea boots"
+    },
+    {
+      "id": "fur_boots",
+      "name": "Fur boots"
+    },
+    {
+      "id": "buckle_boots",
+      "name": "Buckle boots"
+    },
+    {
+      "id": "embroidered_flats",
+      "name": "Embroidered flats"
     }
   ],
   "glassesStyles": [
@@ -204,6 +216,18 @@
     {
       "id": "monocle",
       "name": "Monocle"
+    },
+    {
+      "id": "snow_goggles",
+      "name": "Snow goggles"
+    },
+    {
+      "id": "spooky_mask",
+      "name": "Spooky mask"
+    },
+    {
+      "id": "festival_shades",
+      "name": "Festival shades"
     }
   ],
   "hatStyles": [
@@ -246,6 +270,30 @@
     {
       "id": "headband",
       "name": "Headband"
+    },
+    {
+      "id": "santa_hat",
+      "name": "Santa hat"
+    },
+    {
+      "id": "antler_headband",
+      "name": "Antler headband"
+    },
+    {
+      "id": "witch_hat",
+      "name": "Witch hat"
+    },
+    {
+      "id": "pumpkin_hood",
+      "name": "Pumpkin hood"
+    },
+    {
+      "id": "mandarin_cap",
+      "name": "Mandarin cap"
+    },
+    {
+      "id": "lion_hood",
+      "name": "Lion hood"
     }
   ],
   "groups": {
@@ -637,6 +685,68 @@
               62
             ]
           ]
+        },
+        {
+          "id": "crimson",
+          "name": "Crimson",
+          "ramp": [
+            [
+              124,
+              32,
+              38
+            ],
+            [
+              186,
+              48,
+              52
+            ],
+            [
+              224,
+              86,
+              80
+            ],
+            [
+              248,
+              152,
+              140
+            ],
+            [
+              92,
+              24,
+              30
+            ]
+          ]
+        },
+        {
+          "id": "pine",
+          "name": "Pine",
+          "ramp": [
+            [
+              34,
+              72,
+              54
+            ],
+            [
+              52,
+              112,
+              82
+            ],
+            [
+              88,
+              152,
+              114
+            ],
+            [
+              142,
+              198,
+              160
+            ],
+            [
+              26,
+              54,
+              40
+            ]
+          ]
         }
       ]
     },
@@ -804,6 +914,58 @@
               196
             ]
           ]
+        },
+        {
+          "id": "crimson",
+          "name": "Crimson",
+          "ramp": [
+            [
+              96,
+              28,
+              36
+            ],
+            [
+              150,
+              44,
+              50
+            ],
+            [
+              194,
+              76,
+              74
+            ],
+            [
+              230,
+              128,
+              120
+            ]
+          ]
+        },
+        {
+          "id": "midnight",
+          "name": "Midnight",
+          "ramp": [
+            [
+              26,
+              22,
+              40
+            ],
+            [
+              44,
+              38,
+              66
+            ],
+            [
+              70,
+              62,
+              102
+            ],
+            [
+              112,
+              100,
+              148
+            ]
+          ]
         }
       ]
     },
@@ -938,6 +1100,68 @@
               80,
               78,
               96
+            ]
+          ]
+        },
+        {
+          "id": "crimson",
+          "name": "Crimson",
+          "ramp": [
+            [
+              96,
+              30,
+              36
+            ],
+            [
+              156,
+              48,
+              52
+            ],
+            [
+              204,
+              86,
+              82
+            ],
+            [
+              244,
+              228,
+              200
+            ],
+            [
+              196,
+              174,
+              142
+            ]
+          ]
+        },
+        {
+          "id": "chestnut",
+          "name": "Chestnut",
+          "ramp": [
+            [
+              66,
+              42,
+              30
+            ],
+            [
+              112,
+              72,
+              48
+            ],
+            [
+              156,
+              106,
+              72
+            ],
+            [
+              238,
+              230,
+              214
+            ],
+            [
+              190,
+              176,
+              156
             ]
           ]
         }
@@ -1322,6 +1546,58 @@
               238
             ]
           ]
+        },
+        {
+          "id": "crimson",
+          "name": "Crimson",
+          "ramp": [
+            [
+              108,
+              30,
+              34
+            ],
+            [
+              172,
+              48,
+              50
+            ],
+            [
+              218,
+              88,
+              82
+            ],
+            [
+              250,
+              226,
+              216
+            ]
+          ]
+        },
+        {
+          "id": "frost",
+          "name": "Frost",
+          "ramp": [
+            [
+              52,
+              92,
+              130
+            ],
+            [
+              102,
+              158,
+              204
+            ],
+            [
+              164,
+              210,
+              240
+            ],
+            [
+              242,
+              248,
+              254
+            ]
+          ]
         }
       ]
     },
@@ -1489,6 +1765,99 @@
               78
             ]
           ]
+        },
+        {
+          "id": "crimson",
+          "name": "Crimson",
+          "ramp": [
+            [
+              118,
+              30,
+              36
+            ],
+            [
+              184,
+              46,
+              50
+            ],
+            [
+              224,
+              84,
+              78
+            ],
+            [
+              250,
+              154,
+              138
+            ],
+            [
+              90,
+              24,
+              30
+            ]
+          ]
+        },
+        {
+          "id": "pumpkin",
+          "name": "Pumpkin",
+          "ramp": [
+            [
+              134,
+              62,
+              24
+            ],
+            [
+              216,
+              108,
+              36
+            ],
+            [
+              244,
+              150,
+              66
+            ],
+            [
+              254,
+              204,
+              128
+            ],
+            [
+              96,
+              46,
+              20
+            ]
+          ]
+        },
+        {
+          "id": "midnight",
+          "name": "Midnight",
+          "ramp": [
+            [
+              32,
+              24,
+              52
+            ],
+            [
+              58,
+              44,
+              92
+            ],
+            [
+              94,
+              74,
+              136
+            ],
+            [
+              146,
+              124,
+              184
+            ],
+            [
+              44,
+              34,
+              70
+            ]
+          ]
         }
       ]
     }
@@ -1643,6 +2012,81 @@
       "glasses": "gold",
       "hatStyle": 0,
       "hat": "cream"
+    },
+    {
+      "id": "winter",
+      "name": "Winter",
+      "swatch": [
+        186,
+        48,
+        52
+      ],
+      "gender": "masc",
+      "hairStyle": 11,
+      "hair": "brown",
+      "eyeStyle": 3,
+      "eyes": "blue",
+      "topStyle": 17,
+      "top": "crimson",
+      "bottomStyle": 14,
+      "bottom": "charcoal",
+      "shoeStyle": 9,
+      "shoes": "chestnut",
+      "skin": "warm",
+      "glassesStyle": 9,
+      "glasses": "frost",
+      "hatStyle": 10,
+      "hat": "crimson"
+    },
+    {
+      "id": "spooky",
+      "name": "Spooky",
+      "swatch": [
+        216,
+        108,
+        36
+      ],
+      "gender": "fem",
+      "hairStyle": 1,
+      "hair": "black",
+      "eyeStyle": 7,
+      "eyes": "violet",
+      "topStyle": 19,
+      "top": "indigo",
+      "bottomStyle": 15,
+      "bottom": "midnight",
+      "shoeStyle": 10,
+      "shoes": "charcoal",
+      "skin": "ivory",
+      "glassesStyle": 10,
+      "glasses": "noir",
+      "hatStyle": 12,
+      "hat": "midnight"
+    },
+    {
+      "id": "lunar",
+      "name": "Lunar",
+      "swatch": [
+        218,
+        88,
+        82
+      ],
+      "gender": "fem",
+      "hairStyle": 6,
+      "hair": "black",
+      "eyeStyle": 0,
+      "eyes": "amber",
+      "topStyle": 22,
+      "top": "crimson",
+      "bottomStyle": 14,
+      "bottom": "crimson",
+      "shoeStyle": 11,
+      "shoes": "crimson",
+      "skin": "warm",
+      "glassesStyle": 11,
+      "glasses": "gold",
+      "hatStyle": 14,
+      "hat": "crimson"
     }
   ],
   "topStyles": [
@@ -1716,6 +2160,33 @@
     {
       "id": "poncho",
       "name": "Poncho"
+    },
+    {
+      "id": "santa_coat",
+      "name": "Santa coat"
+    },
+    {
+      "id": "holiday_sweater",
+      "name": "Holiday sweater"
+    },
+    {
+      "id": "witch_cloak",
+      "name": "Witch cloak"
+    },
+    {
+      "id": "skeleton_tee",
+      "name": "Skeleton tee"
+    },
+    {
+      "id": "tang_jacket",
+      "name": "Tang jacket"
+    },
+    {
+      "id": "qipao",
+      "name": "Qipao",
+      "genders": [
+        "fem"
+      ]
     }
   ],
   "bottomStyles": [
@@ -1774,6 +2245,14 @@
     {
       "id": "leggings",
       "name": "Leggings"
+    },
+    {
+      "id": "festive_trousers",
+      "name": "Festive trousers"
+    },
+    {
+      "id": "costume_skirt",
+      "name": "Costume skirt"
     }
   ]
 }

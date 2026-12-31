@@ -713,10 +713,15 @@
 
 /* ============ swatches and chips ============ */
 .pd-chip-row,
-.pd-support-row {
+.pd-support-row,
+.pd-theme-row {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+.pd-theme-chip {
+  padding: 3px 8px;
 }
 
 .pd-chip,

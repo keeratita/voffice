@@ -174,15 +174,18 @@ describe("Character catalog, look rules & wire encoding", () => {
       "Hoodie", "T-shirt", "Tank top", "Sweater", "Button shirt", "Kimono", "Blouse",
       "Cardigan", "Polo", "Blazer", "Vest", "Turtleneck",
       "Varsity jacket", "Trench coat", "Flannel", "Jersey", "Poncho",
+      "Santa coat", "Holiday sweater", "Witch cloak", "Skeleton tee", "Tang jacket", "Qipao",
     ]);
     expect(cat.bottomStyles.map((s) => s.name)).toEqual([
       "Jeans", "Trousers", "Shorts", "Skirt",
       "Chinos", "Cargo pants", "Joggers", "Culottes", "Capris",
       "Long skirt", "Plaid skirt", "Bermuda", "Overalls", "Leggings",
+      "Festive trousers", "Costume skirt",
     ]);
     expect(cat.shoeStyles.map((s) => s.name)).toEqual([
       "Sneakers", "Boots", "Loafers", "Sandals",
       "High-tops", "Mary Janes", "Heels", "Slippers", "Chelsea boots",
+      "Fur boots", "Buckle boots", "Embroidered flats",
     ]);
     expect(cat.eyeStyles.map((s) => s.name)).toEqual([
       "Bright", "Sleepy", "Wink", "Happy",
@@ -191,26 +194,29 @@ describe("Character catalog, look rules & wire encoding", () => {
     expect(cat.glassesStyles.map((s) => s.name)).toEqual([
       "None", "Round", "Square", "Shades",
       "Aviator", "Cat-eye", "Half-rim", "Visor", "Monocle",
+      "Snow goggles", "Spooky mask", "Festival shades",
     ]);
     expect(cat.hatStyles.map((s) => s.name)).toEqual([
       "None", "Cap", "Beanie", "Bucket hat", "Beret",
       "Fedora", "Sun hat", "Cowboy hat", "Headphones", "Headband",
+      "Santa hat", "Antler headband", "Witch hat", "Pumpkin hood", "Mandarin cap", "Lion hood",
     ]);
     expect(cat.presets.map((p) => p.name)).toEqual([
-      "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura",
+      "Sunny", "Mint", "Sky", "Rose", "Indigo", "Sakura", "Winter", "Spooky", "Lunar",
     ]);
     expect(cat.genders.map((g) => g.id)).toEqual(["masc", "fem"]);
     expect(cat.genders[0].hairStyles).toEqual([0, 2, 4, 7, 8, 9, 10, 11, 14]);
     expect(cat.genders[1].hairStyles).toEqual([1, 3, 5, 6, 7, 12, 13, 14]);
     expect(cat.topStyles[5]).toMatchObject({ id: "kimono", genders: ["fem"] });
+    expect(cat.topStyles[22]).toMatchObject({ id: "qipao", genders: ["fem"] });
     expect(cat.groups.hair.palettes.length).toBe(5);
-    expect(cat.groups.top.palettes.length).toBe(6);
-    expect(cat.groups.bottom.palettes.length).toBe(6);
-    expect(cat.groups.shoes.palettes.length).toBe(4);
+    expect(cat.groups.top.palettes.length).toBe(8);
+    expect(cat.groups.bottom.palettes.length).toBe(8);
+    expect(cat.groups.shoes.palettes.length).toBe(6);
     expect(cat.groups.eyes.palettes.length).toBe(5);
     expect(cat.groups.skin.palettes.length).toBe(4);
-    expect(cat.groups.glasses.palettes.length).toBe(3);
-    expect(cat.groups.hat.palettes.length).toBe(5);
+    expect(cat.groups.glasses.palettes.length).toBe(5);
+    expect(cat.groups.hat.palettes.length).toBe(8);
     expect(DEFAULT_CHARACTER_LOOK).toEqual(lookFromPreset("sunny"));
   });
 
@@ -346,10 +352,10 @@ describe("Character catalog, look rules & wire encoding", () => {
 
 describe("Character compositor", () => {
   test("baked atlas satisfies the 40-frame/gendered-layer-set contract and anchors", () => {
-    expect(CHARACTER_META.frameCount).toBe(9960);
+    expect(CHARACTER_META.frameCount).toBe(11160);
     expect(CHARACTER_META.packedFrameCount).toBeGreaterThan(0);
     expect(CHARACTER_META.packedFrameCount!).toBeLessThan(CHARACTER_META.frameCount);
-    expect(CHARACTER_META.frameMap?.length).toBe(9960);
+    expect(CHARACTER_META.frameMap?.length).toBe(11160);
     expect(CHARACTER_META.frames).toEqual({
       S: { stand: 0, walk: [1, 2, 3, 4, 5, 6, 7, 8] },
       N: { stand: 9, walk: [10, 11, 12, 13, 14, 15, 16, 17] },
@@ -363,10 +369,10 @@ describe("Character compositor", () => {
     expect(CHARACTER_META.standAnchorRow).toBe(41);
     expect(CHARACTER_META.sitContactRow).toBe(34);
     expect(CHARACTER_META.heads.length).toBe(153);
-    expect(CHARACTER_META.tops.length).toBe(33);
-    expect(CHARACTER_META.bottoms.length).toBe(28);
-    expect(CHARACTER_META.shoes.length).toBe(18);
-    expect(CHARACTER_META.accessories.length).toBe(17);
+    expect(CHARACTER_META.tops.length).toBe(44);
+    expect(CHARACTER_META.bottoms.length).toBe(32);
+    expect(CHARACTER_META.shoes.length).toBe(24);
+    expect(CHARACTER_META.accessories.length).toBe(26);
     expect(accessoryLayerBase("glasses", 1)).toBeGreaterThan(0);
     expect(accessoryLayerBase("hat", 0)).toBeNull();
     const cell = ATLAS.getCell(0);
@@ -374,7 +380,7 @@ describe("Character compositor", () => {
     expect(cell.height).toBe(46);
     expect(ATLAS.getCell(0)).toBe(cell); // lazy cache reuse
     expect(() => ATLAS.getCell(-1)).toThrow(RangeError);
-    expect(() => ATLAS.getCell(9960)).toThrow(RangeError);
+    expect(() => ATLAS.getCell(11160)).toThrow(RangeError);
     // Every catalog-derived layer base resolves to a full 40-frame set.
     for (const look of listPresets().map(lookFromPreset)) {
       const bases = [

@@ -22,6 +22,11 @@ import {
   resolvePodExtraTabletopVolume,
 } from "../map/stack/podDecorModels";
 import {
+  resolveSeasonalGroundVolume,
+  resolveSeasonalTabletopVolume,
+} from "../map/stack/podDecorSeasonalModels";
+import { paintSeasonalWallArt } from "../map/stack/podDecorSeasonalWall";
+import {
   accentArmchairVolume,
   accentChairVolume,
   accentSofaVolume,
@@ -31,7 +36,12 @@ import {
   type AccentKey,
 } from "../map/stack/kit";
 import type { Facing, LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
-import { CARPET_TILES, resolveCarpetTheme, type RugPattern, type WorldBakedImages } from "../map/stack/worldAssets";
+import {
+  CARPET_TILES,
+  resolveCarpetTheme,
+  type RugPattern,
+  type WorldBakedImages,
+} from "../map/stack/worldAssets";
 import { createPixelBuffer, fillTiled, toRgbaBytes, type PixelBuffer } from "../map/stack/raster";
 import { createStackScene, type StackScene } from "../map/stack/scene";
 import { facingYaw } from "../map/stack/seats";
@@ -60,7 +70,9 @@ function buildFloorBase(
   images: WorldBakedImages,
   themeOverride: string | null | undefined
 ): void {
-  const baseFloor = fixtures.floors.find((f) => f.kind === "carpet" && (f.roomId === room.id || f.zone === room.id));
+  const baseFloor = fixtures.floors.find(
+    (f) => f.kind === "carpet" && (f.roomId === room.id || f.zone === room.id)
+  );
   const theme = themeOverride || baseFloor?.theme || "mint";
   const localRect = { x: 0, y: 0, w: Math.round(room.w), h: Math.round(room.h) };
   if (images.carpets) {
@@ -83,6 +95,8 @@ export function resolveGroundVolume(
   propId: string,
   zone: string
 ): BuiltVolume | null {
+  const seasonal = resolveSeasonalGroundVolume(object, variant);
+  if (seasonal) return seasonal;
   const extra = resolvePodExtraGroundVolume(object, variant, accent);
   if (extra) return extra;
   if (accent) {
@@ -119,6 +133,8 @@ export function resolveTabletopVolume(
   propId: string,
   zone: string
 ): BuiltVolume | null {
+  const seasonal = resolveSeasonalTabletopVolume(object, variant);
+  if (seasonal) return seasonal;
   const extra = resolvePodExtraTabletopVolume(object);
   if (extra) return extra;
   const fakeProp: PropFixture = {
@@ -343,7 +359,9 @@ export function patchPodDecorRect(
       solid: false,
       variant: item.variant ?? undefined,
     };
-    paintWallFixture(localBuf, target.images, wallProp, localRoom);
+    if (!paintSeasonalWallArt(localBuf, wallProp, localRoom)) {
+      paintWallFixture(localBuf, target.images, wallProp, localRoom);
+    }
   }
 
   // 4) Place pre-existing desk tabletop props (unless hidden/promoted) and custom tabletop props.
@@ -367,7 +385,13 @@ export function patchPodDecorRect(
     const sup =
       supportHeights.get(item.support) ?? supportHeights.get(`pd_${regionId}_${item.support}`);
     if (!sup) continue;
-    const vol = resolveTabletopVolume(item.object, item.variant ?? undefined, target.fixtures, item.id, regionId);
+    const vol = resolveTabletopVolume(
+      item.object,
+      item.variant ?? undefined,
+      target.fixtures,
+      item.id,
+      regionId
+    );
     if (!vol) continue;
     localScene.place(`pd_${regionId}_${item.id}`, vol, sup.x + item.dx, sup.y + item.dy, {
       z: tabletopZ(sup.h),
@@ -405,7 +429,11 @@ export function patchPodDecorRect(
     const ctx = target.mapCanvas.getContext("2d");
     if (ctx) {
       ctx.imageSmoothingEnabled = false;
-      const rgba = toRgbaBytes({ width: rw, height: rh, data: cropRowData(target.mapFrame, rx, ry, rw, rh) });
+      const rgba = toRgbaBytes({
+        width: rw,
+        height: rh,
+        data: cropRowData(target.mapFrame, rx, ry, rw, rh),
+      });
       const imageData = ctx.createImageData ? ctx.createImageData(rw, rh) : new ImageData(rw, rh);
       imageData.data.set(rgba);
       ctx.putImageData(imageData, rx, ry);
@@ -414,7 +442,13 @@ export function patchPodDecorRect(
   return true;
 }
 
-function cropRowData(frame: PixelBuffer, rx: number, ry: number, rw: number, rh: number): Uint32Array {
+function cropRowData(
+  frame: PixelBuffer,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): Uint32Array {
   const out = new Uint32Array(rw * rh);
   for (let ly = 0; ly < rh; ly++) {
     const srcOff = (ry + ly) * frame.width + rx;

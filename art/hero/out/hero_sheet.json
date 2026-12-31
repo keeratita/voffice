@@ -1096,123 +1096,200 @@
       "base": 6720
     },
     {
+      "gender": "masc",
+      "style": 17,
+      "id": "santa_coat",
+      "name": "Santa coat",
+      "base": 6760
+    },
+    {
+      "gender": "masc",
+      "style": 18,
+      "id": "holiday_sweater",
+      "name": "Holiday sweater",
+      "base": 6800
+    },
+    {
+      "gender": "masc",
+      "style": 19,
+      "id": "witch_cloak",
+      "name": "Witch cloak",
+      "base": 6840
+    },
+    {
+      "gender": "masc",
+      "style": 20,
+      "id": "skeleton_tee",
+      "name": "Skeleton tee",
+      "base": 6880
+    },
+    {
+      "gender": "masc",
+      "style": 21,
+      "id": "tang_jacket",
+      "name": "Tang jacket",
+      "base": 6920
+    },
+    {
       "gender": "fem",
       "style": 0,
       "id": "hoodie",
       "name": "Hoodie",
-      "base": 6760
+      "base": 6960
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "tee",
       "name": "T-shirt",
-      "base": 6800
+      "base": 7000
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "tank",
       "name": "Tank top",
-      "base": 6840
+      "base": 7040
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "sweater",
       "name": "Sweater",
-      "base": 6880
+      "base": 7080
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "shirt",
       "name": "Button shirt",
-      "base": 6920
+      "base": 7120
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "kimono",
       "name": "Kimono",
-      "base": 6960
+      "base": 7160
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "blouse",
       "name": "Blouse",
-      "base": 7000
+      "base": 7200
     },
     {
       "gender": "fem",
       "style": 7,
       "id": "cardigan",
       "name": "Cardigan",
-      "base": 7040
+      "base": 7240
     },
     {
       "gender": "fem",
       "style": 8,
       "id": "polo",
       "name": "Polo",
-      "base": 7080
+      "base": 7280
     },
     {
       "gender": "fem",
       "style": 9,
       "id": "blazer",
       "name": "Blazer",
-      "base": 7120
+      "base": 7320
     },
     {
       "gender": "fem",
       "style": 10,
       "id": "vest",
       "name": "Vest",
-      "base": 7160
+      "base": 7360
     },
     {
       "gender": "fem",
       "style": 11,
       "id": "turtleneck",
       "name": "Turtleneck",
-      "base": 7200
+      "base": 7400
     },
     {
       "gender": "fem",
       "style": 12,
       "id": "varsity",
       "name": "Varsity jacket",
-      "base": 7240
+      "base": 7440
     },
     {
       "gender": "fem",
       "style": 13,
       "id": "trench",
       "name": "Trench coat",
-      "base": 7280
+      "base": 7480
     },
     {
       "gender": "fem",
       "style": 14,
       "id": "flannel",
       "name": "Flannel",
-      "base": 7320
+      "base": 7520
     },
     {
       "gender": "fem",
       "style": 15,
       "id": "jersey",
       "name": "Jersey",
-      "base": 7360
+      "base": 7560
     },
     {
       "gender": "fem",
       "style": 16,
       "id": "poncho",
       "name": "Poncho",
-      "base": 7400
+      "base": 7600
+    },
+    {
+      "gender": "fem",
+      "style": 17,
+      "id": "santa_coat",
+      "name": "Santa coat",
+      "base": 7640
+    },
+    {
+      "gender": "fem",
+      "style": 18,
+      "id": "holiday_sweater",
+      "name": "Holiday sweater",
+      "base": 7680
+    },
+    {
+      "gender": "fem",
+      "style": 19,
+      "id": "witch_cloak",
+      "name": "Witch cloak",
+      "base": 7720
+    },
+    {
+      "gender": "fem",
+      "style": 20,
+      "id": "skeleton_tee",
+      "name": "Skeleton tee",
+      "base": 7760
+    },
+    {
+      "gender": "fem",
+      "style": 21,
+      "id": "tang_jacket",
+      "name": "Tang jacket",
+      "base": 7800
+    },
+    {
+      "gender": "fem",
+      "style": 22,
+      "id": "qipao",
+      "name": "Qipao",
+      "base": 7840
     }
   ],
   "bottoms": [
@@ -1221,196 +1298,224 @@
       "style": 0,
       "id": "jeans",
       "name": "Jeans",
-      "base": 7440
+      "base": 7880
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "trousers",
       "name": "Trousers",
-      "base": 7480
+      "base": 7920
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "shorts",
       "name": "Shorts",
-      "base": 7520
+      "base": 7960
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "skirt",
       "name": "Skirt",
-      "base": 7560
+      "base": 8000
     },
     {
       "gender": "masc",
       "style": 4,
       "id": "chinos",
       "name": "Chinos",
-      "base": 7600
+      "base": 8040
     },
     {
       "gender": "masc",
       "style": 5,
       "id": "cargo",
       "name": "Cargo pants",
-      "base": 7640
+      "base": 8080
     },
     {
       "gender": "masc",
       "style": 6,
       "id": "joggers",
       "name": "Joggers",
-      "base": 7680
+      "base": 8120
     },
     {
       "gender": "masc",
       "style": 7,
       "id": "culottes",
       "name": "Culottes",
-      "base": 7720
+      "base": 8160
     },
     {
       "gender": "masc",
       "style": 8,
       "id": "capris",
       "name": "Capris",
-      "base": 7760
+      "base": 8200
     },
     {
       "gender": "masc",
       "style": 9,
       "id": "long_skirt",
       "name": "Long skirt",
-      "base": 7800
+      "base": 8240
     },
     {
       "gender": "masc",
       "style": 10,
       "id": "plaid_skirt",
       "name": "Plaid skirt",
-      "base": 7840
+      "base": 8280
     },
     {
       "gender": "masc",
       "style": 11,
       "id": "bermuda",
       "name": "Bermuda",
-      "base": 7880
+      "base": 8320
     },
     {
       "gender": "masc",
       "style": 12,
       "id": "overalls",
       "name": "Overalls",
-      "base": 7920
+      "base": 8360
     },
     {
       "gender": "masc",
       "style": 13,
       "id": "leggings",
       "name": "Leggings",
-      "base": 7960
+      "base": 8400
+    },
+    {
+      "gender": "masc",
+      "style": 14,
+      "id": "festive_trousers",
+      "name": "Festive trousers",
+      "base": 8440
+    },
+    {
+      "gender": "masc",
+      "style": 15,
+      "id": "costume_skirt",
+      "name": "Costume skirt",
+      "base": 8480
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "jeans",
       "name": "Jeans",
-      "base": 8000
+      "base": 8520
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "trousers",
       "name": "Trousers",
-      "base": 8040
+      "base": 8560
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "shorts",
       "name": "Shorts",
-      "base": 8080
+      "base": 8600
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "skirt",
       "name": "Skirt",
-      "base": 8120
+      "base": 8640
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "chinos",
       "name": "Chinos",
-      "base": 8160
+      "base": 8680
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "cargo",
       "name": "Cargo pants",
-      "base": 8200
+      "base": 8720
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "joggers",
       "name": "Joggers",
-      "base": 8240
+      "base": 8760
     },
     {
       "gender": "fem",
       "style": 7,
       "id": "culottes",
       "name": "Culottes",
-      "base": 8280
+      "base": 8800
     },
     {
       "gender": "fem",
       "style": 8,
       "id": "capris",
       "name": "Capris",
-      "base": 8320
+      "base": 8840
     },
     {
       "gender": "fem",
       "style": 9,
       "id": "long_skirt",
       "name": "Long skirt",
-      "base": 8360
+      "base": 8880
     },
     {
       "gender": "fem",
       "style": 10,
       "id": "plaid_skirt",
       "name": "Plaid skirt",
-      "base": 8400
+      "base": 8920
     },
     {
       "gender": "fem",
       "style": 11,
       "id": "bermuda",
       "name": "Bermuda",
-      "base": 8440
+      "base": 8960
     },
     {
       "gender": "fem",
       "style": 12,
       "id": "overalls",
       "name": "Overalls",
-      "base": 8480
+      "base": 9000
     },
     {
       "gender": "fem",
       "style": 13,
       "id": "leggings",
       "name": "Leggings",
-      "base": 8520
+      "base": 9040
+    },
+    {
+      "gender": "fem",
+      "style": 14,
+      "id": "festive_trousers",
+      "name": "Festive trousers",
+      "base": 9080
+    },
+    {
+      "gender": "fem",
+      "style": 15,
+      "id": "costume_skirt",
+      "name": "Costume skirt",
+      "base": 9120
     }
   ],
   "shoes": [
@@ -1419,126 +1524,168 @@
       "style": 0,
       "id": "sneakers",
       "name": "Sneakers",
-      "base": 8560
+      "base": 9160
     },
     {
       "gender": "masc",
       "style": 1,
       "id": "boots",
       "name": "Boots",
-      "base": 8600
+      "base": 9200
     },
     {
       "gender": "masc",
       "style": 2,
       "id": "loafers",
       "name": "Loafers",
-      "base": 8640
+      "base": 9240
     },
     {
       "gender": "masc",
       "style": 3,
       "id": "sandals",
       "name": "Sandals",
-      "base": 8680
+      "base": 9280
     },
     {
       "gender": "masc",
       "style": 4,
       "id": "high_tops",
       "name": "High-tops",
-      "base": 8720
+      "base": 9320
     },
     {
       "gender": "masc",
       "style": 5,
       "id": "mary_janes",
       "name": "Mary Janes",
-      "base": 8760
+      "base": 9360
     },
     {
       "gender": "masc",
       "style": 6,
       "id": "heels",
       "name": "Heels",
-      "base": 8800
+      "base": 9400
     },
     {
       "gender": "masc",
       "style": 7,
       "id": "slippers",
       "name": "Slippers",
-      "base": 8840
+      "base": 9440
     },
     {
       "gender": "masc",
       "style": 8,
       "id": "chelsea",
       "name": "Chelsea boots",
-      "base": 8880
+      "base": 9480
+    },
+    {
+      "gender": "masc",
+      "style": 9,
+      "id": "fur_boots",
+      "name": "Fur boots",
+      "base": 9520
+    },
+    {
+      "gender": "masc",
+      "style": 10,
+      "id": "buckle_boots",
+      "name": "Buckle boots",
+      "base": 9560
+    },
+    {
+      "gender": "masc",
+      "style": 11,
+      "id": "embroidered_flats",
+      "name": "Embroidered flats",
+      "base": 9600
     },
     {
       "gender": "fem",
       "style": 0,
       "id": "sneakers",
       "name": "Sneakers",
-      "base": 8920
+      "base": 9640
     },
     {
       "gender": "fem",
       "style": 1,
       "id": "boots",
       "name": "Boots",
-      "base": 8960
+      "base": 9680
     },
     {
       "gender": "fem",
       "style": 2,
       "id": "loafers",
       "name": "Loafers",
-      "base": 9000
+      "base": 9720
     },
     {
       "gender": "fem",
       "style": 3,
       "id": "sandals",
       "name": "Sandals",
-      "base": 9040
+      "base": 9760
     },
     {
       "gender": "fem",
       "style": 4,
       "id": "high_tops",
       "name": "High-tops",
-      "base": 9080
+      "base": 9800
     },
     {
       "gender": "fem",
       "style": 5,
       "id": "mary_janes",
       "name": "Mary Janes",
-      "base": 9120
+      "base": 9840
     },
     {
       "gender": "fem",
       "style": 6,
       "id": "heels",
       "name": "Heels",
-      "base": 9160
+      "base": 9880
     },
     {
       "gender": "fem",
       "style": 7,
       "id": "slippers",
       "name": "Slippers",
-      "base": 9200
+      "base": 9920
     },
     {
       "gender": "fem",
       "style": 8,
       "id": "chelsea",
       "name": "Chelsea boots",
-      "base": 9240
+      "base": 9960
+    },
+    {
+      "gender": "fem",
+      "style": 9,
+      "id": "fur_boots",
+      "name": "Fur boots",
+      "base": 10000
+    },
+    {
+      "gender": "fem",
+      "style": 10,
+      "id": "buckle_boots",
+      "name": "Buckle boots",
+      "base": 10040
+    },
+    {
+      "gender": "fem",
+      "style": 11,
+      "id": "embroidered_flats",
+      "name": "Embroidered flats",
+      "base": 10080
     }
   ],
   "accessories": [
@@ -1546,103 +1693,157 @@
       "kind": "glasses",
       "style": 1,
       "name": "Round",
-      "base": 9280
+      "base": 10120
     },
     {
       "kind": "glasses",
       "style": 2,
       "name": "Square",
-      "base": 9320
+      "base": 10160
     },
     {
       "kind": "glasses",
       "style": 3,
       "name": "Shades",
-      "base": 9360
+      "base": 10200
     },
     {
       "kind": "glasses",
       "style": 4,
       "name": "Aviator",
-      "base": 9400
+      "base": 10240
     },
     {
       "kind": "glasses",
       "style": 5,
       "name": "Cat-eye",
-      "base": 9440
+      "base": 10280
     },
     {
       "kind": "glasses",
       "style": 6,
       "name": "Half-rim",
-      "base": 9480
+      "base": 10320
     },
     {
       "kind": "glasses",
       "style": 7,
       "name": "Visor",
-      "base": 9520
+      "base": 10360
     },
     {
       "kind": "glasses",
       "style": 8,
       "name": "Monocle",
-      "base": 9560
+      "base": 10400
+    },
+    {
+      "kind": "glasses",
+      "style": 9,
+      "name": "Snow goggles",
+      "base": 10440
+    },
+    {
+      "kind": "glasses",
+      "style": 10,
+      "name": "Spooky mask",
+      "base": 10480
+    },
+    {
+      "kind": "glasses",
+      "style": 11,
+      "name": "Festival shades",
+      "base": 10520
     },
     {
       "kind": "hat",
       "style": 1,
       "name": "Cap",
-      "base": 9600
+      "base": 10560
     },
     {
       "kind": "hat",
       "style": 2,
       "name": "Beanie",
-      "base": 9640
+      "base": 10600
     },
     {
       "kind": "hat",
       "style": 3,
       "name": "Bucket hat",
-      "base": 9680
+      "base": 10640
     },
     {
       "kind": "hat",
       "style": 4,
       "name": "Beret",
-      "base": 9720
+      "base": 10680
     },
     {
       "kind": "hat",
       "style": 5,
       "name": "Fedora",
-      "base": 9760
+      "base": 10720
     },
     {
       "kind": "hat",
       "style": 6,
       "name": "Sun hat",
-      "base": 9800
+      "base": 10760
     },
     {
       "kind": "hat",
       "style": 7,
       "name": "Cowboy hat",
-      "base": 9840
+      "base": 10800
     },
     {
       "kind": "hat",
       "style": 8,
       "name": "Headphones",
-      "base": 9880
+      "base": 10840
     },
     {
       "kind": "hat",
       "style": 9,
       "name": "Headband",
-      "base": 9920
+      "base": 10880
+    },
+    {
+      "kind": "hat",
+      "style": 10,
+      "name": "Santa hat",
+      "base": 10920
+    },
+    {
+      "kind": "hat",
+      "style": 11,
+      "name": "Antler headband",
+      "base": 10960
+    },
+    {
+      "kind": "hat",
+      "style": 12,
+      "name": "Witch hat",
+      "base": 11000
+    },
+    {
+      "kind": "hat",
+      "style": 13,
+      "name": "Pumpkin hood",
+      "base": 11040
+    },
+    {
+      "kind": "hat",
+      "style": 14,
+      "name": "Mandarin cap",
+      "base": 11080
+    },
+    {
+      "kind": "hat",
+      "style": 15,
+      "name": "Lion hood",
+      "base": 11120
     }
   ],
   "basePalette": {
@@ -2060,6 +2261,18 @@
       {
         "id": "chelsea",
         "name": "Chelsea boots"
+      },
+      {
+        "id": "fur_boots",
+        "name": "Fur boots"
+      },
+      {
+        "id": "buckle_boots",
+        "name": "Buckle boots"
+      },
+      {
+        "id": "embroidered_flats",
+        "name": "Embroidered flats"
       }
     ],
     "glassesStyles": [
@@ -2098,6 +2311,18 @@
       {
         "id": "monocle",
         "name": "Monocle"
+      },
+      {
+        "id": "snow_goggles",
+        "name": "Snow goggles"
+      },
+      {
+        "id": "spooky_mask",
+        "name": "Spooky mask"
+      },
+      {
+        "id": "festival_shades",
+        "name": "Festival shades"
       }
     ],
     "hatStyles": [
@@ -2140,6 +2365,30 @@
       {
         "id": "headband",
         "name": "Headband"
+      },
+      {
+        "id": "santa_hat",
+        "name": "Santa hat"
+      },
+      {
+        "id": "antler_headband",
+        "name": "Antler headband"
+      },
+      {
+        "id": "witch_hat",
+        "name": "Witch hat"
+      },
+      {
+        "id": "pumpkin_hood",
+        "name": "Pumpkin hood"
+      },
+      {
+        "id": "mandarin_cap",
+        "name": "Mandarin cap"
+      },
+      {
+        "id": "lion_hood",
+        "name": "Lion hood"
       }
     ],
     "groups": {
@@ -2531,6 +2780,68 @@
                 62
               ]
             ]
+          },
+          {
+            "id": "crimson",
+            "name": "Crimson",
+            "ramp": [
+              [
+                124,
+                32,
+                38
+              ],
+              [
+                186,
+                48,
+                52
+              ],
+              [
+                224,
+                86,
+                80
+              ],
+              [
+                248,
+                152,
+                140
+              ],
+              [
+                92,
+                24,
+                30
+              ]
+            ]
+          },
+          {
+            "id": "pine",
+            "name": "Pine",
+            "ramp": [
+              [
+                34,
+                72,
+                54
+              ],
+              [
+                52,
+                112,
+                82
+              ],
+              [
+                88,
+                152,
+                114
+              ],
+              [
+                142,
+                198,
+                160
+              ],
+              [
+                26,
+                54,
+                40
+              ]
+            ]
           }
         ]
       },
@@ -2698,6 +3009,58 @@
                 196
               ]
             ]
+          },
+          {
+            "id": "crimson",
+            "name": "Crimson",
+            "ramp": [
+              [
+                96,
+                28,
+                36
+              ],
+              [
+                150,
+                44,
+                50
+              ],
+              [
+                194,
+                76,
+                74
+              ],
+              [
+                230,
+                128,
+                120
+              ]
+            ]
+          },
+          {
+            "id": "midnight",
+            "name": "Midnight",
+            "ramp": [
+              [
+                26,
+                22,
+                40
+              ],
+              [
+                44,
+                38,
+                66
+              ],
+              [
+                70,
+                62,
+                102
+              ],
+              [
+                112,
+                100,
+                148
+              ]
+            ]
           }
         ]
       },
@@ -2832,6 +3195,68 @@
                 80,
                 78,
                 96
+              ]
+            ]
+          },
+          {
+            "id": "crimson",
+            "name": "Crimson",
+            "ramp": [
+              [
+                96,
+                30,
+                36
+              ],
+              [
+                156,
+                48,
+                52
+              ],
+              [
+                204,
+                86,
+                82
+              ],
+              [
+                244,
+                228,
+                200
+              ],
+              [
+                196,
+                174,
+                142
+              ]
+            ]
+          },
+          {
+            "id": "chestnut",
+            "name": "Chestnut",
+            "ramp": [
+              [
+                66,
+                42,
+                30
+              ],
+              [
+                112,
+                72,
+                48
+              ],
+              [
+                156,
+                106,
+                72
+              ],
+              [
+                238,
+                230,
+                214
+              ],
+              [
+                190,
+                176,
+                156
               ]
             ]
           }
@@ -3216,6 +3641,58 @@
                 238
               ]
             ]
+          },
+          {
+            "id": "crimson",
+            "name": "Crimson",
+            "ramp": [
+              [
+                108,
+                30,
+                34
+              ],
+              [
+                172,
+                48,
+                50
+              ],
+              [
+                218,
+                88,
+                82
+              ],
+              [
+                250,
+                226,
+                216
+              ]
+            ]
+          },
+          {
+            "id": "frost",
+            "name": "Frost",
+            "ramp": [
+              [
+                52,
+                92,
+                130
+              ],
+              [
+                102,
+                158,
+                204
+              ],
+              [
+                164,
+                210,
+                240
+              ],
+              [
+                242,
+                248,
+                254
+              ]
+            ]
           }
         ]
       },
@@ -3383,6 +3860,99 @@
                 78
               ]
             ]
+          },
+          {
+            "id": "crimson",
+            "name": "Crimson",
+            "ramp": [
+              [
+                118,
+                30,
+                36
+              ],
+              [
+                184,
+                46,
+                50
+              ],
+              [
+                224,
+                84,
+                78
+              ],
+              [
+                250,
+                154,
+                138
+              ],
+              [
+                90,
+                24,
+                30
+              ]
+            ]
+          },
+          {
+            "id": "pumpkin",
+            "name": "Pumpkin",
+            "ramp": [
+              [
+                134,
+                62,
+                24
+              ],
+              [
+                216,
+                108,
+                36
+              ],
+              [
+                244,
+                150,
+                66
+              ],
+              [
+                254,
+                204,
+                128
+              ],
+              [
+                96,
+                46,
+                20
+              ]
+            ]
+          },
+          {
+            "id": "midnight",
+            "name": "Midnight",
+            "ramp": [
+              [
+                32,
+                24,
+                52
+              ],
+              [
+                58,
+                44,
+                92
+              ],
+              [
+                94,
+                74,
+                136
+              ],
+              [
+                146,
+                124,
+                184
+              ],
+              [
+                44,
+                34,
+                70
+              ]
+            ]
           }
         ]
       }
@@ -3537,6 +4107,81 @@
         "glasses": "gold",
         "hatStyle": 0,
         "hat": "cream"
+      },
+      {
+        "id": "winter",
+        "name": "Winter",
+        "swatch": [
+          186,
+          48,
+          52
+        ],
+        "gender": "masc",
+        "hairStyle": 11,
+        "hair": "brown",
+        "eyeStyle": 3,
+        "eyes": "blue",
+        "topStyle": 17,
+        "top": "crimson",
+        "bottomStyle": 14,
+        "bottom": "charcoal",
+        "shoeStyle": 9,
+        "shoes": "chestnut",
+        "skin": "warm",
+        "glassesStyle": 9,
+        "glasses": "frost",
+        "hatStyle": 10,
+        "hat": "crimson"
+      },
+      {
+        "id": "spooky",
+        "name": "Spooky",
+        "swatch": [
+          216,
+          108,
+          36
+        ],
+        "gender": "fem",
+        "hairStyle": 1,
+        "hair": "black",
+        "eyeStyle": 7,
+        "eyes": "violet",
+        "topStyle": 19,
+        "top": "indigo",
+        "bottomStyle": 15,
+        "bottom": "midnight",
+        "shoeStyle": 10,
+        "shoes": "charcoal",
+        "skin": "ivory",
+        "glassesStyle": 10,
+        "glasses": "noir",
+        "hatStyle": 12,
+        "hat": "midnight"
+      },
+      {
+        "id": "lunar",
+        "name": "Lunar",
+        "swatch": [
+          218,
+          88,
+          82
+        ],
+        "gender": "fem",
+        "hairStyle": 6,
+        "hair": "black",
+        "eyeStyle": 0,
+        "eyes": "amber",
+        "topStyle": 22,
+        "top": "crimson",
+        "bottomStyle": 14,
+        "bottom": "crimson",
+        "shoeStyle": 11,
+        "shoes": "crimson",
+        "skin": "warm",
+        "glassesStyle": 11,
+        "glasses": "gold",
+        "hatStyle": 14,
+        "hat": "crimson"
       }
     ],
     "topStyles": [
@@ -3610,6 +4255,33 @@
       {
         "id": "poncho",
         "name": "Poncho"
+      },
+      {
+        "id": "santa_coat",
+        "name": "Santa coat"
+      },
+      {
+        "id": "holiday_sweater",
+        "name": "Holiday sweater"
+      },
+      {
+        "id": "witch_cloak",
+        "name": "Witch cloak"
+      },
+      {
+        "id": "skeleton_tee",
+        "name": "Skeleton tee"
+      },
+      {
+        "id": "tang_jacket",
+        "name": "Tang jacket"
+      },
+      {
+        "id": "qipao",
+        "name": "Qipao",
+        "genders": [
+          "fem"
+        ]
       }
     ],
     "bottomStyles": [
@@ -3668,8 +4340,16 @@
       {
         "id": "leggings",
         "name": "Leggings"
+      },
+      {
+        "id": "festive_trousers",
+        "name": "Festive trousers"
+      },
+      {
+        "id": "costume_skirt",
+        "name": "Costume skirt"
       }
     ]
   },
-  "frameCount": 9960
+  "frameCount": 11160
 }

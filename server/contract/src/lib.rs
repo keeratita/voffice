@@ -1655,7 +1655,7 @@ pub mod limits {
     pub const POD_KNOCK_RADIUS: u64 = 64;
     /// Per-pod decoration bounds shared by Rust Space validation and client UI.
     pub const POD_DECOR_MAX_GROUND: usize = 12;
-    pub const POD_DECOR_MAX_WALL: usize = 6;
+    pub const POD_DECOR_MAX_WALL: usize = 8;
     pub const POD_DECOR_MAX_TABLETOP: usize = 10;
     pub const POD_DECOR_MAX_DESK_ITEMS: usize = 6;
     pub const POD_DECOR_MAX_SIDE_ITEMS: usize = 2;

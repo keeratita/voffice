@@ -1,11 +1,11 @@
 @if (visible()) {
   <div id="dockStack" class="dock-stack">
     @if (self.shareRequests().length > 0) {
-      <div id="dockShareRequests" class="dock-banner" role="alert">
+      <div id="dockShareRequests" class="dock-banner dock-banner-request" role="alert">
         @for (req of self.shareRequests(); track req.id) {
-          <span class="dock-banner-row">
+          <span class="dock-banner-row" [attr.data-requester]="req.id">
             <span class="dock-banner-dot" [style.background]="req.hue" aria-hidden="true"></span>
-            <span>{{ req.name }} wants to present</span>
+            <span class="dock-banner-copy">{{ req.name }} wants to present</span>
             <button
               type="button"
               class="dock-pill-btn primary"
@@ -23,47 +23,213 @@
       </div>
     } @else if (self.shareRequestApproved()) {
       <div id="dockShareApproved" class="dock-banner approved" role="status" aria-live="polite">
-        <span>You're approved to present</span>
+        <span class="dock-banner-copy">
+          Your turn to share
+          @if (shareGrantClock()) {
+            <span class="dock-banner-clock">{{ shareGrantClock() }}</span>
+          }
+        </span>
         <button type="button" class="dock-pill-btn primary" (click)="self.requestShare()">
-          Start sharing now
+          Start sharing
         </button>
         <button type="button" class="dock-pill-btn" (click)="self.requestCancelShareRequest()">
           Cancel
         </button>
       </div>
+    } @else if (self.shareRequestPending()) {
+      <div id="dockSharePending" class="dock-banner pending" role="status" aria-live="polite">
+        <span class="dock-banner-copy">Waiting for {{ shareHolderName() }} to hand over…</span>
+        <button
+          id="dockCancelShareRequest"
+          type="button"
+          class="dock-pill-btn"
+          aria-label="Cancel your request to present"
+          (click)="self.requestCancelShareRequest()"
+        >Cancel</button>
+      </div>
     }
 
     @if (self.shareLive()) {
       <div id="presenterPill" class="presenter-pill" role="region" aria-label="Active screen share">
-        <span class="presenter-pill-state">
-          <span class="live-dot" aria-hidden="true"></span>
-          Sharing · {{ watchingCount() }} watching
-        </span>
+        <div class="dock-split">
+          <button
+            id="dockShareAudienceBtn"
+            type="button"
+            class="presenter-pill-state-btn"
+            [disabled]="!hasShareAudienceDetail()"
+            [attr.aria-expanded]="openPopover() === 'presenterAudience' ? 'true' : 'false'"
+            aria-controls="dockShareAudiencePopover"
+            [attr.title]="shareAudienceSummary() || 'Sharing your screen'"
+            (click)="togglePopover('presenterAudience')"
+          >
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>Sharing · {{ watchingCount() }}<span class="dock-pill-sub"> watching</span></span>
+          </button>
+          @if (openPopover() === "presenterAudience") {
+            <div
+              id="dockShareAudiencePopover"
+              class="dock-popover dock-audience-pop"
+              role="dialog"
+              aria-label="People watching your screen"
+            >
+              @if (shareAudienceSummary()) {
+                <div class="dock-pop-row">{{ shareAudienceSummary() }}</div>
+              }
+              @if (self.shareAudienceNames().length > 0) {
+                <div class="dock-viewer-list" role="list" aria-label="People watching your screen">
+                  @for (name of self.shareAudienceNames(); track $index) {
+                    <span class="dock-viewer-chip" role="listitem">{{ name }}</span>
+                  }
+                </div>
+              } @else {
+                <div class="dock-pop-muted">No one else in this voice scope yet</div>
+              }
+            </div>
+          }
+        </div>
+
+        <span class="presenter-pill-sep" aria-hidden="true"></span>
+
         <button
+          id="dockShareAudioBtn"
           type="button"
           class="dock-pill-btn"
+          [class.is-muted]="self.shareHasAudio() && self.shareAudioMuted()"
           [disabled]="!self.shareHasAudio()"
+          [attr.aria-label]="shareAudioAria()"
+          [attr.title]="shareAudioAria()"
           [attr.aria-pressed]="self.shareAudioMuted() ? 'true' : 'false'"
+          [attr.aria-disabled]="!self.shareHasAudio() ? 'true' : 'false'"
           (click)="self.requestToggleShareAudio()"
-        >{{ self.shareHasAudio() ? (self.shareAudioMuted() ? "Unmute" : "Audio") : "No audio" }}</button>
+        >
+          <span class="dock-pill-ico" aria-hidden="true">
+            @if (!self.shareHasAudio() || self.shareAudioMuted()) {
+              <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.5 6v4h2.5l3.5 3V3L5 6z" />
+                <path d="M11 6l3 4M14 6l-3 4" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.5 6v4h2.5l3.5 3V3L5 6z" />
+                <path d="M11 5.5a3.5 3.5 0 0 1 0 5" />
+                <path d="M12.8 3.8a6 6 0 0 1 0 8.4" />
+              </svg>
+            }
+          </span>
+          <span class="dock-pill-label">{{ shareAudioLabel() }}</span>
+        </button>
+
         <button
+          id="dockShareReplaceBtn"
           type="button"
           class="dock-pill-btn"
-          [attr.aria-pressed]="!self.sharePreviewCollapsed() ? 'true' : 'false'"
-          (click)="onTogglePreview()"
-        >Preview ▾</button>
+          aria-label="Replace the shared screen"
+          title="Share a different window or tab"
+          (click)="self.requestReplaceShare()"
+        >
+          <span class="dock-pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.5" />
+              <path d="M5.5 13.5h5M6 7h4m0 0-1.5-1.5M10 7 8.5 8.5" />
+            </svg>
+          </span>
+          <span class="dock-pill-label">Switch</span>
+        </button>
+
+        <div class="dock-split">
+          <button
+            id="dockShareQualityBtn"
+            type="button"
+            class="dock-pill-btn"
+            [class.active]="openPopover() === 'presenterQuality'"
+            aria-label="Screen-share quality"
+            aria-controls="dockPresenterQualityPopover"
+            [attr.aria-expanded]="openPopover() === 'presenterQuality' ? 'true' : 'false'"
+            [attr.title]="`Quality: ${currentQualityPreset().label} (${currentQualityPreset().description})`"
+            (click)="togglePopover('presenterQuality')"
+          >
+            <span>{{ currentQualityShort() }}</span>
+            <svg class="dock-mini-chev" viewBox="0 0 12 12" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.75 4.5 6 7.75 9.25 4.5" />
+            </svg>
+          </button>
+          @if (openPopover() === "presenterQuality") {
+            <div
+              id="dockPresenterQualityPopover"
+              class="dock-popover dock-quality-pop"
+              role="dialog"
+              aria-label="Screen-share quality"
+            >
+              @for (preset of qualityPresets; track preset.id) {
+                <button
+                  type="button"
+                  class="dock-pop-action"
+                  [id]="`dockLiveQuality-${preset.id}`"
+                  [class.active]="self.shareQuality() === preset.id"
+                  [attr.aria-pressed]="self.shareQuality() === preset.id ? 'true' : 'false'"
+                  [attr.title]="preset.description"
+                  (click)="onSelectQuality(preset.id)"
+                >
+                  <span class="dock-pop-title">{{ preset.label }}</span>
+                  <span class="dock-pop-meta">{{ preset.height }}p · {{ preset.frameRate }}fps</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+
         <button
+          id="dockSharePinBtn"
           type="button"
           class="dock-pill-btn"
           [class.active]="self.sharePinMovement()"
           [attr.aria-pressed]="self.sharePinMovement() ? 'true' : 'false'"
+          aria-label="Pin movement while sharing"
+          title="Lock your Character in place while sharing"
           (click)="onTogglePin()"
-        >Pin</button>
-        <button type="button" class="dock-pill-btn" (click)="self.requestReplaceShare()">
-          Replace
+        >
+          <span class="dock-pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 2.5h5l-.8 4 2.3 2v1.2H4V8.5l2.3-2zM8 9.7v4" />
+            </svg>
+          </span>
+          <span class="dock-pill-label">Pin</span>
         </button>
-        <button type="button" class="dock-pill-btn danger" (click)="self.requestShare()">
-          Stop
+
+        <button
+          id="dockSharePreviewBtn"
+          type="button"
+          class="dock-pill-btn"
+          [class.active]="!self.sharePreviewCollapsed()"
+          [attr.aria-pressed]="!self.sharePreviewCollapsed() ? 'true' : 'false'"
+          aria-label="Toggle screen preview"
+          title="Show or hide your floating screen preview"
+          (click)="onTogglePreview()"
+        >
+          <span class="dock-pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
+              <rect x="8.25" y="7.5" width="4.25" height="3.75" rx="0.75" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span class="dock-pill-label">Preview</span>
+        </button>
+
+        <span class="presenter-pill-sep" aria-hidden="true"></span>
+
+        <button
+          id="dockShareStopBtn"
+          type="button"
+          class="dock-pill-btn danger"
+          aria-label="Stop sharing your screen"
+          (click)="self.requestShare()"
+        >
+          <span class="dock-pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="currentColor">
+              <rect x="3.5" y="3.5" width="9" height="9" rx="2" />
+            </svg>
+          </span>
+          <span>Stop<span class="dock-pill-sub"> sharing</span></span>
         </button>
       </div>
     }
@@ -164,15 +330,19 @@
           </svg>
         </button>
         @if (openPopover() === "share") {
-          <div id="dockSharePopover" class="dock-popover" role="dialog" aria-label="Share quality">
+          <div id="dockSharePopover" class="dock-popover dock-quality-pop" role="dialog" aria-label="Share quality">
             @for (preset of qualityPresets; track preset.id) {
               <button
                 type="button"
                 class="dock-pop-action"
                 [class.active]="self.shareQuality() === preset.id"
                 [attr.aria-pressed]="self.shareQuality() === preset.id ? 'true' : 'false'"
+                [attr.title]="preset.description"
                 (click)="onSelectQuality(preset.id)"
-              >{{ preset.label }}</button>
+              >
+                <span class="dock-pop-title">{{ preset.label }}</span>
+                <span class="dock-pop-meta">{{ preset.height }}p</span>
+              </button>
             }
           </div>
         }

@@ -1367,7 +1367,7 @@ test("world scene teardown removes Phaser canvas, avatar overlays, overview and 
           overview: !!document.querySelector(".ov-layer"),
         }))
       )
-      .toMatchObject({ canvas: 1, tags: 1, rings: 1, overview: true });
+      .toMatchObject({ canvas: 1, tags: 1, rings: 0, overview: true });
     await page.evaluate(() => {
       const handle = (window as unknown as Record<string, unknown>)["__voffice"] as {
         scene: { game: { destroy(removeCanvas?: boolean): void } };

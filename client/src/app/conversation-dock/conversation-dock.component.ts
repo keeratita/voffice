@@ -8,7 +8,7 @@ import {
 } from "../../presence";
 import { isTyping } from "../../dom";
 import { mediaLockReason, mediaLockTooltip, type MediaLockReason } from "../media-lock";
-import { SHARE_QUALITY_PRESETS, type ShareQualityId } from "../../sharePrefs";
+import { SHARE_QUALITY_PRESETS, sharePreset, type ShareQualityId } from "../../sharePrefs";
 import { BOOKING_BRIDGE } from "../booking-bridge";
 import { CHAT_BRIDGE } from "../chat-bridge";
 import { MINI_MODE_BRIDGE } from "../mini-mode/mini-mode-bridge";
@@ -17,11 +17,14 @@ import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { hasOpenDialog } from "../ui-layers";
 
+type DockPopoverKind = "mic" | "share" | "status" | "presenterQuality" | "presenterAudience";
+
 /**
- * centered Bottom Conversation Dock: separates live call and
- * presence actions (`Mic ▾` with `M` shortcut, 1-click `Share ▾` with quality
- * caret, 1-click `Status ▾`, `Group`, `Chat`) from personal utilities, plus a
- * slim Presenter Pill and non-hidden hand-over/approval banners above the dock.
+ * Centered Bottom Conversation Dock: separates live call and presence actions
+ * (`Mic ▾` with `M` shortcut, 1-click `Share ▾` with quality caret, 1-click
+ * `Status ▾`, `Group`, `Chat`) from personal utilities, plus a unified
+ * Gather-style floating Presenter Bar and non-hidden hand-over/approval banners
+ * above the dock.
  */
 @Component({
   selector: "app-conversation-dock",
@@ -42,7 +45,7 @@ export class ConversationDockComponent {
   readonly qualityPresets = SHARE_QUALITY_PRESETS;
   readonly statusLabel = presenceStatusLabel;
 
-  readonly openPopover = signal<"mic" | "share" | "status" | null>(null);
+  readonly openPopover = signal<DockPopoverKind | null>(null);
   readonly draftStatusText = signal("");
 
   readonly visible = computed(() => this.self.officeVisible());
@@ -70,12 +73,26 @@ export class ConversationDockComponent {
     if (reason) return mediaLockTooltip(reason);
     return this.self.micLive() ? "Mute microphone (M)" : "Muted — press to unmute microphone (M)";
   });
+  readonly shareHolderName = computed(() => this.self.activePresenterName() || "the presenter");
+  readonly shareGrantClock = computed(() => {
+    const seconds = this.self.shareGrantSecondsLeft();
+    if (seconds === null) return "";
+    const safe = Math.max(0, seconds);
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  });
   readonly shareAria = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason, "share");
     if (this.self.shareLive()) return "Sharing — stop sharing your screen";
-    if (this.self.shareRequestPending()) return "Waiting… — cancel screen-share request";
-    if (this.self.shareRequestApproved()) return "Start sharing now";
+    if (this.self.shareRequestPending()) {
+      return `Waiting for ${this.shareHolderName()} — cancel screen-share request`;
+    }
+    if (this.self.shareRequestApproved()) {
+      const clock = this.shareGrantClock();
+      return clock ? `Start sharing now (${clock})` : "Start sharing now";
+    }
     if (this.self.activePresenterName()) {
       return `Take over — ask ${this.self.activePresenterName()} to hand over`;
     }
@@ -88,6 +105,27 @@ export class ConversationDockComponent {
     if (this.self.activePresenterName()) return "Take over";
     return "Share";
   });
+  readonly currentQualityPreset = computed(() => sharePreset(this.self.shareQuality()));
+  readonly currentQualityShort = computed(() => `${this.currentQualityPreset().height}p`);
+  readonly shareAudioLabel = computed(() => {
+    if (!this.self.shareHasAudio()) return "No audio";
+    return this.self.shareAudioMuted() ? "Muted" : "Audio";
+  });
+  readonly shareAudioAria = computed(() => {
+    if (!this.self.shareHasAudio()) return "No shared audio";
+    return this.self.shareAudioMuted() ? "Unmute screen audio" : "Mute screen audio";
+  });
+  readonly shareAudienceSummary = computed(() => {
+    const detail = this.self.shareAudienceDetail();
+    if (detail) return detail;
+    const count = this.self.shareAudienceCount();
+    if (count === null) return "";
+    const scope = this.self.shareAudienceScope() || "this area";
+    return `Visible to ${count} in ${scope}`;
+  });
+  readonly hasShareAudienceDetail = computed(
+    () => this.self.shareAudienceNames().length > 0 || this.shareAudienceSummary().length > 0
+  );
   readonly currentStatusLabel = computed(() => presenceStatusLabel(this.status.selfStatus()));
   readonly groupCount = computed(() => (this.voice.active() ? this.voice.otherCount() + 1 : 0));
   readonly watchingCount = computed(() => this.self.shareAudienceCount() ?? 0);
@@ -122,7 +160,7 @@ export class ConversationDockComponent {
   private readonly onDocPointerDown = (event: Event): void => {
     if (this.openPopover() === null) return;
     const target = event.target;
-    if (target instanceof Element && target.closest("#conversationDock")) return;
+    if (target instanceof Element && target.closest("#dockStack")) return;
     this.openPopover.set(null);
   };
 
@@ -144,10 +182,27 @@ export class ConversationDockComponent {
     effect(() => {
       if (!this.visible()) this.openPopover.set(null);
     });
+    effect(() => {
+      const pop = this.openPopover();
+      if (!this.self.shareLive() && (pop === "presenterQuality" || pop === "presenterAudience")) {
+        this.openPopover.set(null);
+      }
+    });
   }
 
-  private popoverTriggerId(kind: "mic" | "share" | "status"): string {
-    return kind === "mic" ? "dockMicCaret" : kind === "share" ? "dockShareCaret" : "dockStatusBtn";
+  private popoverTriggerId(kind: DockPopoverKind): string {
+    switch (kind) {
+      case "mic":
+        return "dockMicCaret";
+      case "share":
+        return "dockShareCaret";
+      case "status":
+        return "dockStatusBtn";
+      case "presenterQuality":
+        return "dockShareQualityBtn";
+      case "presenterAudience":
+        return "dockShareAudienceBtn";
+    }
   }
 
   private closePopover(restoreFocus: boolean): void {
@@ -161,7 +216,7 @@ export class ConversationDockComponent {
     }
   }
 
-  togglePopover(kind: "mic" | "share" | "status"): void {
+  togglePopover(kind: DockPopoverKind): void {
     if (this.openPopover() === kind) {
       this.closePopover(false);
       return;

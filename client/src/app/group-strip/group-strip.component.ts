@@ -92,6 +92,19 @@ export class GroupStripComponent {
     return this.sortedMembers().find((c) => c.id === id && !c.isMe) ?? null;
   });
 
+  readonly canExpandSelectedScreen = computed(() => {
+    const chip = this.selectedChip();
+    return !!chip && chip.presenting && this.presenter.visible() && this.presenter.minimized();
+  });
+
+  viewSelectedScreen(): void {
+    const chip = this.selectedChip();
+    if (!chip || !chip.presenting) return;
+    this.presenter.setFocusMode(true);
+    this.presenter.setMinimized(false);
+    this.closePopover(false);
+  }
+
   readonly selectedVolumePercent = computed(() => {
     const id = this.selectedPeerId();
     if (!id) return PERCENT_SCALE;

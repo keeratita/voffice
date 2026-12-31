@@ -89,8 +89,6 @@ async function waitScope(page: Page): Promise<void> {
 async function startShare(page: Page): Promise<void> {
   await expect(page.locator("#shareBtn")).toHaveAttribute("aria-disabled", "false");
   await page.click("#shareBtn");
-  await expect(page.locator("#shareStartPopover")).toBeVisible();
-  await page.click("#shareStartPrimary");
   await expect(page.locator("#sharePreview")).not.toHaveClass(/is-hidden/);
 }
 
@@ -236,7 +234,7 @@ for (const [label, ctxOpts] of [
         await expect(pageB.locator("#avMenu")).toBeHidden();
       }
 
-      // -- Scenario 1: remote share + open chat ledger (Map view) ---------
+      // -- Scenario 1 & 2: Auto-Spotlight + open chat ledger + live mini tile
       await startShare(pageA);
       const stageB = pageB.locator("#presenterStage");
       await expect(stageB).toBeVisible({ timeout: 25_000 });
@@ -248,22 +246,30 @@ for (const [label, ctxOpts] of [
       await expectNoOverlap(pageB, "#presenterStage", "#chatLedger");
       await viewportIntegrity(pageB, `${label} viewer remote-share`);
 
-      // -- Scenario 2: Focus view on desktop widths ----------------------
       const isDesktop = label === "1280x720" || label === "1024x768";
       if (isDesktop) {
-        await pageB.click("#presenterFocusToggle");
         await expect(pageB.locator("#presenterStage")).toHaveClass(/is-focused/);
         await expect(pageB.locator("body")).toHaveClass(/is-stage-focus/);
         await expectNoOverlap(pageB, "#presenterStage", "#chatLedger");
         await expectNoOverlap(pageB, "#presenterStage", "#selfCard");
+        await expectNoOverlap(pageB, "#presenterStage", ".region-sign");
+        await expectNoOverlap(pageB, "#presenterStage", "#groupStrip");
         const widths = await pageB.evaluate(() => ({
           stage: document.getElementById("presenterStage")!.getBoundingClientRect().width,
           vw: window.innerWidth,
         }));
         expect(widths.stage).toBeGreaterThanOrEqual(widths.vw * 0.5);
+
+        // One Escape collapses Spotlight straight into the live mini video tile.
         await pageB.keyboard.press("Escape");
         await expect(pageB.locator("body")).not.toHaveClass(/is-stage-focus/);
+        await expect(pageB.locator("#presenterStage")).toHaveClass(/is-mini-tile/);
         await expectNoOverlap(pageB, "#presenterStage", "#chatLedger");
+        await expectNoOverlap(pageB, "#presenterStage", "#selfCard");
+        await expectNoOverlap(pageB, "#presenterStage", ".region-sign");
+        await expectNoOverlap(pageB, "#presenterStage", "#groupStrip");
+        await expectNoOverlap(pageB, "#presenterStage", ".zoom-dial");
+        await viewportIntegrity(pageB, `${label} viewer live-mini-tile`);
       }
 
       // -- Scenario 4: local share + voice roster ------------------------
@@ -402,7 +408,7 @@ test("Escape unwinds delete confirm → search → popover → fullscreen → Fo
       await expect(pageB.locator("#presenterStage")).toBeVisible();
       await expect(pageB.locator("#presenterStage")).not.toHaveClass(/is-minimized/);
 
-      // Fullscreen → exits without minimizing.
+      // Fullscreen → exits without minimizing (stays in Spotlight).
       await pageB.click("#presenterFullscreen");
       await expect
         .poll(() => pageB.evaluate(() => document.fullscreenElement?.id ?? null))
@@ -412,18 +418,13 @@ test("Escape unwinds delete confirm → search → popover → fullscreen → Fo
         .poll(() => pageB.evaluate(() => document.fullscreenElement?.id ?? null))
         .toBeNull();
       await expect(pageB.locator("#presenterStage")).not.toHaveClass(/is-minimized/);
-
-      // Focus view → exits without minimizing.
-      await pageB.click("#presenterFocusToggle");
       await expect(pageB.locator("body")).toHaveClass(/is-stage-focus/);
-      await pageB.keyboard.press("Escape");
-      await expect(pageB.locator("body")).not.toHaveClass(/is-stage-focus/);
-      await expect(pageB.locator("#presenterStage")).not.toHaveClass(/is-minimized/);
-      await expect(pageB.locator("#chatLedger")).toBeVisible();
 
-      // Minimize stage next (ledger stays open).
+      // Next Escape collapses Spotlight straight to the live mini tile (ledger stays open).
       await pageB.keyboard.press("Escape");
       await expect(pageB.locator("#presenterStage")).toHaveClass(/is-minimized/);
+      await expect(pageB.locator("#presenterStage")).toHaveClass(/is-mini-tile/);
+      await expect(pageB.locator("body")).not.toHaveClass(/is-stage-focus/);
       await expect(pageB.locator("#chatLedger")).toBeVisible();
 
       // Voice roster closes before ledger.

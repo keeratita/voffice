@@ -133,13 +133,14 @@ test("share tab/system audio is audible remotely, muteable locally, and cleaned 
       }) as typeof md.getDisplayMedia;
     });
 
-    await a.page.click("#shareBtn");
-    await expect(a.page.locator("#shareStartPopover")).toBeVisible();
-    await a.page.click("#shareStartPrimary");
+    await a.page.click("#dockShareBtn");
     await expect(a.page.locator("#sharePreview")).toBeVisible();
-    await expect(a.page.locator("#shareAudioToggle")).toBeEnabled();
-    await expect(a.page.locator("#shareAudioToggle")).toHaveAttribute("aria-pressed", "false");
-    await expect(a.page.locator("#shareAudioToggle")).toHaveText("Mute screen audio");
+    await expect(a.page.locator("#dockShareAudioBtn")).toBeEnabled();
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute("aria-pressed", "false");
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute(
+      "aria-label",
+      "Mute screen audio"
+    );
 
     // No local echo: the sharer's preview is muted, the captured share stream
     // is never assigned to a playback element, and the sharer's own output
@@ -168,17 +169,20 @@ test("share tab/system audio is audible remotely, muteable locally, and cleaned 
     expect(localLeak.rms).toBeLessThan(0.02);
 
     // Mute locally: remote tone drops to near-silence, UI reflects mute state.
-    await a.page.click("#shareAudioToggle");
-    await expect(a.page.locator("#shareAudioToggle")).toHaveAttribute("aria-pressed", "true");
-    await expect(a.page.locator("#shareAudioToggle")).toHaveText("Unmute screen audio");
+    await a.page.click("#dockShareAudioBtn");
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute("aria-pressed", "true");
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute(
+      "aria-label",
+      "Unmute screen audio"
+    );
     await a.page.waitForTimeout(500);
     await expect
       .poll(async () => (await remoteRms(b.page)).rms, { timeout: 15_000 })
       .toBeLessThan(0.015);
 
     // Unmute: remote hears the tone again without renegotiating or toggling share.
-    await a.page.click("#shareAudioToggle");
-    await expect(a.page.locator("#shareAudioToggle")).toHaveAttribute("aria-pressed", "false");
+    await a.page.click("#dockShareAudioBtn");
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute("aria-pressed", "false");
     await a.page.waitForTimeout(400);
     await expect
       .poll(async () => (await remoteRms(b.page)).rms, { timeout: 15_000 })
@@ -186,7 +190,7 @@ test("share tab/system audio is audible remotely, muteable locally, and cleaned 
     await expect(b.page.locator("#presenterStage")).toBeVisible();
 
     // Native end of the share-audio track: sender detaches it, video keeps
-    // sharing, UI drops to "No shared audio" with an explanatory notice, and
+    // sharing, UI drops to "No audio" with an explanatory notice, and
     // the remote hears silence while the screen video continues.
     await a.page.evaluate(() => {
       const v = document.getElementById("sharePreviewVideo") as HTMLVideoElement;
@@ -194,9 +198,12 @@ test("share tab/system audio is audible remotely, muteable locally, and cleaned 
       const track = stream?.getAudioTracks()[0];
       track?.dispatchEvent(new Event("ended"));
     });
-    await expect(a.page.locator("#shareAudioToggle")).toBeDisabled();
-    await expect(a.page.locator("#shareAudioToggle")).toHaveText("No shared audio");
-    await expect(a.page.locator("#shareAudioToggle")).toHaveAttribute("aria-pressed", "false");
+    await expect(a.page.locator("#dockShareAudioBtn")).toBeDisabled();
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute(
+      "aria-label",
+      "No shared audio"
+    );
+    await expect(a.page.locator("#dockShareAudioBtn")).toHaveAttribute("aria-pressed", "false");
     await expect(a.page.locator("#toasts")).toContainText(
       "Screen audio ended — video is still sharing"
     );

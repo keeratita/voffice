@@ -53,6 +53,9 @@ export class PresenterBridge {
 
   show(): void {
     this.visible.set(true);
+    if (!this.minimized()) {
+      this.focusMode.set(true);
+    }
   }
 
   hide(): void {
@@ -74,10 +77,11 @@ export class PresenterBridge {
     this.presenterId.set(info?.peerId ?? null);
     this.presenterName.set(info?.name ?? "");
     // Hand-over keeps an active PiP window/stage collapsed; otherwise a new
-    // presenter starts the stage in its default expanded fit view.
+    // presenter opens directly in Spotlight fit view.
     if ((info?.peerId ?? null) !== previous && !this.pipActive()) {
       this.minimized.set(false);
       this.zoomLevel.set("fit");
+      if (info) this.focusMode.set(true);
     }
   }
 

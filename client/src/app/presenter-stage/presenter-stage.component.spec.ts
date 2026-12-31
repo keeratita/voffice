@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRESENTER_BRIDGE, PresenterBridge } from "../presenter-bridge";
 import { PresenterStageComponent } from "./presenter-stage.component";
 
-describe("PresenterStageComponent (Angular screen-share presenter stage)", () => {
+describe("PresenterStageComponent (Gather-style Spotlight & Live Mini Tile)", () => {
   let fixture: ComponentFixture<PresenterStageComponent>;
   let bridge: PresenterBridge;
 
@@ -60,7 +60,6 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     for (const id of [
       "presenterControls",
       "presenterMinimize",
-      "presenterFocusToggle",
       "presenterFit",
       "presenterZoomOut",
       "presenterZoomReadout",
@@ -76,7 +75,7 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     expect(root().querySelector("#presenterRestore")).toBeNull();
   });
 
-  it("shows presenter name, audience hint and hides with the presenter label driven by the bridge", async () => {
+  it("auto-opens in Spotlight with presenter name, truthful audience hint and hides cleanly", async () => {
     const stage = root().querySelector("#presenterStage") as HTMLElement;
     bridge.setLabel("Maya is sharing their screen");
     bridge.setPresenter({ peerId: "p1", name: "Maya" });
@@ -84,6 +83,8 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     bridge.show();
     await settle();
     expect(stage.classList.contains("is-hidden")).toBe(false);
+    expect(stage.classList.contains("is-focused")).toBe(true);
+    expect(stage.dataset.focus).toBe("true");
     expect(stage.getAttribute("aria-hidden")).toBe("false");
     expect(root().querySelector("#presenterLabel")?.textContent).toBe(
       "Maya is sharing their screen"
@@ -93,6 +94,7 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
       "Visible to 2 in West Lounge"
     );
     expect(document.body.classList.contains("is-presenter-open")).toBe(true);
+    expect(document.body.classList.contains("is-stage-focus")).toBe(true);
 
     // Truthful large-room stage audience detail (speakers vs chat-only listeners).
     bridge.setAudience(
@@ -114,6 +116,7 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
       "Maya is sharing their screen"
     );
     expect(document.body.classList.contains("is-presenter-open")).toBe(false);
+    expect(document.body.classList.contains("is-stage-focus")).toBe(false);
 
     bridge.resetSession();
     await settle();
@@ -124,7 +127,7 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     expect(root().querySelector("#presenterName")?.textContent).toBe("Someone");
   });
 
-  it("minimizes and restores without recreating or detaching the stream video", async () => {
+  it("collapses to a live clickable mini tile and expands back without detaching the stream", async () => {
     bridge.setPresenter({ peerId: "p1", name: "Maya" });
     bridge.show();
     await settle();
@@ -134,33 +137,57 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     const stream = { id: "live-stream" };
     (video as unknown as { srcObject: unknown }).srcObject = stream;
 
+    // Zooming before minimizing clears inline zoom sizing while in the mini tile.
+    bridge.setZoomLevel(150);
+    Object.defineProperty(video, "videoWidth", { value: 1280, configurable: true });
+    Object.defineProperty(video, "videoHeight", { value: 720, configurable: true });
+    video.dispatchEvent(new Event("loadedmetadata"));
+    await settle();
+    expect(video.style.width).toBe("1920px");
+
     btn("presenterMinimize").click();
     await settle();
     expect(stage.classList.contains("is-minimized")).toBe(true);
+    expect(stage.classList.contains("is-mini-tile")).toBe(true);
     expect(stage.dataset.minimized).toBe("true");
+    expect(stage.dataset.focus).toBe("false");
     expect(root().querySelector("#presenterRestore")).toBeTruthy();
+    expect(btn("presenterRestore").textContent?.trim()).toBe("Expand");
     expect(root().querySelector("#presenterMinimize")).toBeNull();
-    expect(root().querySelector("#presenterFocusToggle")).toBeNull();
     expect(root().querySelector("#presenterZoomIn")).toBeNull();
-    expect(viewport.getAttribute("aria-hidden")).toBe("true");
-    // The same <video> node (and its media-owned srcObject) survives minimize.
+    // Live mini tile keeps the video visible & clickable without detaching srcObject.
+    expect(viewport.getAttribute("aria-hidden")).toBe("false");
+    expect(viewport.classList.contains("is-mini-clickable")).toBe(true);
     expect(root().querySelector("#presenterVideo")).toBe(video);
     expect((video as unknown as { srcObject: unknown }).srcObject).toBe(stream);
+    expect(video.style.width).toBe("");
     expect(document.body.classList.contains("is-presenter-open")).toBe(false);
+    expect(document.body.classList.contains("is-stage-focus")).toBe(false);
 
-    btn("presenterRestore").click();
+    // Clicking directly on the mini video tile expands straight back to Spotlight.
+    viewport.click();
     await settle();
     expect(stage.classList.contains("is-minimized")).toBe(false);
+    expect(stage.classList.contains("is-mini-tile")).toBe(false);
     expect(stage.dataset.minimized).toBe("false");
+    expect(stage.dataset.focus).toBe("true");
     expect(root().querySelector("#presenterRestore")).toBeNull();
     expect(root().querySelector("#presenterVideo")).toBe(video);
     expect((video as unknown as { srcObject: unknown }).srcObject).toBe(stream);
-    expect(viewport.getAttribute("aria-hidden")).toBe("false");
     expect(document.body.classList.contains("is-presenter-open")).toBe(true);
+    expect(document.body.classList.contains("is-stage-focus")).toBe(true);
+
+    // Restore button also expands back cleanly.
+    btn("presenterMinimize").click();
+    await settle();
+    btn("presenterRestore").click();
+    await settle();
+    expect(stage.classList.contains("is-minimized")).toBe(false);
   });
 
   it("pops the remote presenter into PiP, survives hand-over, returns, and auto-exits on hide", async () => {
     const video = root().querySelector("#presenterVideo") as HTMLVideoElement;
+    const viewport = root().querySelector("#presenterViewport") as HTMLElement;
     const doc = document as Document & {
       pictureInPictureEnabled?: boolean;
       pictureInPictureElement?: Element | null;
@@ -198,6 +225,9 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
       await settle();
       expect(bridge.pipActive()).toBe(true);
       expect(stage.classList.contains("is-minimized")).toBe(true);
+      expect(stage.classList.contains("is-pip")).toBe(true);
+      expect(stage.classList.contains("is-mini-tile")).toBe(false);
+      expect(viewport.getAttribute("aria-hidden")).toBe("true");
       expect(root().querySelector("#presenterPipState")?.textContent).toContain(
         "Popped out · Maya"
       );
@@ -236,10 +266,11 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     }
   });
 
-  it("steps the Fit/−/100/125/150/200/+ zoom ladder with intrinsic dimensions", async () => {
+  it("steps the Fit/−/100/125/150/200/+ zoom ladder and supports Ctrl+wheel zoom", async () => {
     bridge.show();
     await settle();
     const stage = root().querySelector("#presenterStage") as HTMLElement;
+    const viewport = root().querySelector("#presenterViewport") as HTMLElement;
     const video = root().querySelector("#presenterVideo") as HTMLVideoElement;
     expect(stage.dataset.zoom).toBe("fit");
     expect(stage.classList.contains("is-zoomed")).toBe(false);
@@ -260,10 +291,15 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     expect(video.style.height).toBe("720px");
     expect(btn("presenterZoomOut").disabled).toBe(false);
 
-    btn("presenterZoomIn").click(); // 125%
+    // Ctrl+wheel zooms smoothly in without hijacking plain wheel events.
+    viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, ctrlKey: false }));
+    await settle();
+    expect(stage.dataset.zoom).toBe("100");
+    viewport.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, cancelable: true })
+    );
     await settle();
     expect(stage.dataset.zoom).toBe("125");
-    expect(root().querySelector("#presenterZoomReadout")?.textContent?.trim()).toBe("125%");
     expect(video.style.width).toBe("1600px");
     expect(video.style.height).toBe("900px");
 
@@ -287,7 +323,7 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     expect(video.style.height).toBe("");
   });
 
-  it("allows pointer drag-to-pan only when zoomed and updates scroll offsets", async () => {
+  it("allows pointer drag-to-pan only when zoomed beyond 100% and updates scroll offsets", async () => {
     bridge.show();
     bridge.setZoomLevel(200);
     await settle();
@@ -326,45 +362,25 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     expect(viewport.scrollLeft).toBe(100);
   });
 
-  it("toggles Focus / Map view, sets body.is-stage-focus, and unwinds Escape in order", async () => {
+  it("unwinds Escape cleanly: viewers popover → fullscreen → Spotlight to live mini tile", async () => {
     bridge.setPresenter({ peerId: "p1", name: "Maya" });
+    bridge.setAudience(2, "West Lounge", ["Alex", "Lee"]);
     bridge.show();
     await settle();
     const stage = root().querySelector("#presenterStage") as HTMLElement;
-    expect(btn("presenterFocusToggle").textContent?.trim()).toBe("Focus");
-    btn("presenterFocusToggle").click();
-    await settle();
-    expect(bridge.focusMode()).toBe(true);
     expect(stage.classList.contains("is-focused")).toBe(true);
-    expect(stage.dataset.focus).toBe("true");
-    expect(btn("presenterFocusToggle").textContent?.trim()).toBe("Map view");
-    expect(btn("presenterFocusToggle").getAttribute("aria-pressed")).toBe("true");
     expect(document.body.classList.contains("is-stage-focus")).toBe(true);
 
-    // Escape unwinds Focus view before minimizing.
+    // Opening viewers popover: Escape closes popover first without minimizing.
+    btn("presenterAudience").click();
+    await settle();
+    expect(root().querySelector("#presenterViewers")).toBeTruthy();
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await settle();
-    expect(bridge.focusMode()).toBe(false);
-    expect(document.body.classList.contains("is-stage-focus")).toBe(false);
+    expect(root().querySelector("#presenterViewers")).toBeNull();
     expect(stage.classList.contains("is-minimized")).toBe(false);
 
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await settle();
-    expect(stage.classList.contains("is-minimized")).toBe(true);
-    expect(bridge.minimized()).toBe(true);
-
-    // hide resets focus + zoom.
-    bridge.hide();
-    await settle();
-    expect(bridge.focusMode()).toBe(false);
-    expect(bridge.zoomLevel()).toBe("fit");
-  });
-
-  it("minimizes on Escape and exits fullscreen on Escape without minimizing", async () => {
-    bridge.setPresenter({ peerId: "p1", name: "Maya" });
-    bridge.show();
-    await settle();
-    const stage = root().querySelector("#presenterStage") as HTMLElement;
+    // Fullscreen entry → Escape exits fullscreen and stays in Spotlight.
     const doc = document;
     const originalFullscreen = Object.getOwnPropertyDescriptor(doc, "fullscreenElement");
     const originalRequest = stage.requestFullscreen;
@@ -392,17 +408,18 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
       expect(stage.dataset.fullscreen).toBe("true");
       expect(stage.classList.contains("is-fullscreen")).toBe(true);
 
-      // Escape exits fullscreen and leaves the stage expanded (not minimized).
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       await vi.waitFor(() => expect(bridge.fullscreen()).toBe(false));
       await settle();
       expect(fullscreenElement).toBeNull();
       expect(stage.classList.contains("is-minimized")).toBe(false);
 
-      // Without fullscreen/focus, Escape minimizes the stage.
+      // Next Escape collapses Spotlight straight to the live mini tile.
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       await settle();
       expect(stage.classList.contains("is-minimized")).toBe(true);
+      expect(stage.classList.contains("is-mini-tile")).toBe(true);
+      expect(document.body.classList.contains("is-stage-focus")).toBe(false);
     } finally {
       if (originalFullscreen) {
         Object.defineProperty(doc, "fullscreenElement", originalFullscreen);
@@ -423,7 +440,7 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     }
   });
 
-  it("renders viewer names but never a multi-presenter switcher under the single-presenter rule", async () => {
+  it("opens viewer names in a clean popover and never renders a multi-presenter switcher", async () => {
     bridge.setLabel("Maya is sharing their screen");
     bridge.setPresenter({ peerId: "p1", name: "Maya" });
     bridge.setPresenters([
@@ -435,15 +452,26 @@ describe("PresenterStageComponent (Angular screen-share presenter stage)", () =>
     await settle();
     const stage = root().querySelector("#presenterStage") as HTMLElement;
     expect(stage.classList.contains("is-hidden")).toBe(false);
-    const viewers = root().querySelector("#presenterViewers") as HTMLElement;
-    expect(viewers).toBeTruthy();
-    expect(viewers.getAttribute("role")).toBe("list");
-    expect(viewers.getAttribute("aria-label")).toBe("People watching");
+    expect(root().querySelector("#presenterViewers")).toBeNull();
+    expect(root().querySelector("#presenterAudience")?.textContent?.trim()).toBe(
+      "3 watching · West Lounge"
+    );
+
+    btn("presenterAudience").click();
+    await settle();
+    const viewersDialog = root().querySelector("#presenterViewers") as HTMLElement;
+    expect(viewersDialog).toBeTruthy();
+    expect(viewersDialog.getAttribute("aria-label")).toBe("People watching");
     expect(
       [...root().querySelectorAll(".presenter-viewer")].map((el) => el.textContent?.trim())
     ).toEqual(["Alex", "Lee", "Sam"]);
     expect(root().querySelector("#presenterSwitcher")).toBeNull();
     expect(root().querySelectorAll(".presenter-tab")).toHaveLength(0);
+
+    // Outside click dismisses the watchers popover.
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await settle();
+    expect(root().querySelector("#presenterViewers")).toBeNull();
 
     bridge.setAudience(1, "West Lounge", []);
     await settle();

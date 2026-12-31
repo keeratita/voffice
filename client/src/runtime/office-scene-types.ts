@@ -90,7 +90,6 @@ export interface CharacterView {
   ctx: CanvasRenderingContext2D;
   imageData: ImageData;
   tag: HTMLDivElement;
-  ring: HTMLDivElement;
   micBadge: HTMLElement;
   shareBadge: HTMLElement;
   wireDir: WireFacing;
@@ -101,7 +100,6 @@ export interface CharacterView {
   share: boolean;
   culled: boolean;
   dirtyWhileCulled: boolean;
-  ringSize: number;
 }
 
 export const ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/></svg>';

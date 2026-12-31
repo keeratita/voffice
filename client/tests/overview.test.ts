@@ -6,7 +6,9 @@
 import { describe, expect, test } from "vitest";
 import { avatarInitials, circleColors, OverviewLayer } from "../src/overview";
 import {
+  drawConversationHaloOverlay,
   drawLinkTreeOverlay,
+  makeConversationHaloCache,
   makeLinkTreeCache,
   minimumSpanningEdges,
 } from "../src/runtime/office-scene-overlays";
@@ -101,6 +103,73 @@ describe("overview link-tree edges", () => {
     const edgeArr = cache.edges;
     drawLinkTreeOverlay(graphics, state, [], 1, cache, true);
     expect(cache.edges).toBe(edgeArr);
+  });
+
+  test("Gather-style conversation floor halo wraps nearby peers in one pill and links distant clusters", () => {
+    const state = new ClientState();
+    state.meId = "me";
+    state.meX = 200;
+    state.meY = 300;
+    state.addParticipant({
+      id: "me", name: "Alex", hue: "h", style: "s", x: 200, y: 300,
+      dir: "right", run: false, mic: false, share: false,
+      scope: new Set(), scopeRegion: null, scopeVersion: 0,
+    });
+    state.addParticipant({
+      id: "near", name: "Maya", hue: "h", style: "s", x: 240, y: 300,
+      dir: "left", run: false, mic: true, share: false,
+      scope: new Set(), scopeRegion: null, scopeVersion: 0,
+    });
+    const pills: number[][] = [];
+    const lines: number[][] = [];
+    const graphics = {
+      clear: () => {
+        pills.length = 0;
+        lines.length = 0;
+      },
+      lineStyle: () => {},
+      lineBetween: (...args: number[]) => lines.push(args),
+      haloPill: (...args: number[]) => pills.push(args),
+    } as unknown as Parameters<typeof drawConversationHaloOverlay>[0];
+    const cache = makeConversationHaloCache();
+    const avatars = new Map() as Parameters<typeof drawConversationHaloOverlay>[2];
+
+    // Alone (empty scope) draws no floor halo.
+    drawConversationHaloOverlay(graphics, state, avatars, false, 0, cache, true);
+    expect(pills).toHaveLength(0);
+    expect(lines).toHaveLength(0);
+
+    // Side-by-side peers merge into one rounded-pill halo with zero connector lines.
+    state.scopeOf.get("me")!.add("near");
+    drawConversationHaloOverlay(graphics, state, avatars, false, 0, cache, true);
+    expect(pills).toHaveLength(1);
+    expect(lines).toHaveLength(0);
+    expect(pills[0]![0]).toBe(175); // 200 - 25
+    expect(pills[0]![1]).toBe(280); // 300 - 20
+    expect(pills[0]![2]).toBe(90); // (240 - 200) + 50
+    expect(pills[0]![3]).toBe(31); // 0 + 31
+
+    // Overview hides the world-space halo cleanly.
+    drawConversationHaloOverlay(graphics, state, avatars, true, 0, cache, true);
+    expect(pills).toHaveLength(0);
+
+    // Adding a far-away peer forms a second pill linked by a dashed connector.
+    state.addParticipant({
+      id: "far", name: "Sam", hue: "h", style: "s", x: 520, y: 300,
+      dir: "left", run: false, mic: false, share: false,
+      scope: new Set(), scopeRegion: null, scopeVersion: 0,
+    });
+    state.scopeOf.get("me")!.add("far");
+    drawConversationHaloOverlay(graphics, state, avatars, false, 0, cache, true);
+    expect(pills).toHaveLength(2);
+    expect(lines).toHaveLength(1);
+
+    // Steady frame reuses pooled cluster & edge arrays.
+    const clustersRef = cache.clusters;
+    const edgesRef = cache.edges;
+    drawConversationHaloOverlay(graphics, state, avatars, false, 16, cache, true);
+    expect(cache.clusters).toBe(clustersRef);
+    expect(cache.edges).toBe(edgesRef);
   });
 });
 

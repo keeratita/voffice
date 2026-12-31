@@ -253,4 +253,51 @@ describe("GroupStripComponent (live voice strip & peer popover)", () => {
       .dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(handlers.openProfile).toHaveBeenCalledWith("p1");
   });
+
+  it("offers a quick View shared screen action in the presenter popover when minimized", async () => {
+    await TestBed.configureTestingModule({ imports: [GroupStripComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(GroupStripComponent);
+    presenterBridge.setPresenter({ peerId: "p1", name: "Mia" });
+    presenterBridge.show();
+    presenterBridge.setMinimized(true);
+    voiceBridge.setOfficeVisible(true);
+    voiceBridge.setSnapshot({
+      active: true,
+      label: "Pod 1",
+      space: "pod1",
+      otherCount: 1,
+      members: [
+        {
+          id: "me",
+          name: "Me",
+          hue: "hsl(200,50%,45%)",
+          isMe: true,
+          micLive: false,
+          speaking: false,
+        },
+        {
+          id: "p1",
+          name: "Mia",
+          hue: "hsl(10,60%,45%)",
+          isMe: false,
+          micLive: true,
+          speaking: false,
+        },
+      ],
+      speakingIds: [],
+    });
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector("button.group-chip:not(:disabled)") as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const viewBtn = [...root.querySelectorAll<HTMLButtonElement>("#groupPeerPopover button")].find(
+      (b) => b.textContent?.includes("View shared screen")
+    );
+    expect(viewBtn).toBeTruthy();
+    viewBtn!.click();
+    await fixture.whenStable();
+    expect(presenterBridge.minimized()).toBe(false);
+    expect(presenterBridge.focusMode()).toBe(true);
+    expect(root.querySelector("#groupPeerPopover")).toBeNull();
+  });
 });

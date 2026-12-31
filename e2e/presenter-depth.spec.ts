@@ -1,5 +1,6 @@
-// Browser coverage: quality presets, 1-to-1 hand-over
-// (single presenter, no switcher), audience names and capture constraints.
+// Browser coverage: live quality presets from unified presenter bar,
+// 1-to-1 Option B hand-over (single presenter, no switcher), audience
+// popovers and capture constraints.
 
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { loginViaUi, signupViaApi, startTestServer, type TestServer } from "./server.ts";
@@ -66,7 +67,7 @@ async function waitForScope(page: Page): Promise<void> {
     .toBeGreaterThanOrEqual(2);
 }
 
-test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer stage", async ({
+test("quality presets, 1-to-1 Option B hand-over and single-presenter Spotlight stage", async ({
   browser,
 }) => {
   const suffix = Math.floor(Math.random() * 900000);
@@ -94,18 +95,12 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer sta
     await waitForScope(b.page);
     await waitForScope(c.page);
 
-    // -- quality presets (pre-share popover → live preview) ---------------
-    await a.page.click("#shareBtn");
-    await expect(a.page.locator("#shareStartPopover")).toBeVisible({ timeout: 10_000 });
-    await expect(a.page.locator("#shareStartAudience")).toContainText("West Lounge");
-    await expect(a.page.locator("#shareStartPrimary")).toHaveText("Start sharing");
-    await a.page.click("#shareStartPrimary");
+    // -- 1-click start → live quality switcher in unified presenter bar ----
+    await a.page.click("#dockShareBtn");
     const previewA = a.page.locator("#sharePreview");
     await expect(previewA).toBeVisible({ timeout: 20_000 });
-    await expect(a.page.locator("#shareQuality")).toBeVisible();
-    const qualityButtons = a.page.locator("#shareQuality .share-quality-btn");
-    await expect(qualityButtons).toHaveCount(3);
-    await expect(a.page.locator("#shareQuality-balanced")).toHaveAttribute("aria-pressed", "true");
+    await expect(a.page.locator("#presenterPill")).toBeVisible();
+    await expect(a.page.locator("#dockShareQualityBtn")).toContainText("720p");
     await expect
       .poll(() =>
         a.page.evaluate(() => {
@@ -116,15 +111,23 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer sta
         })
       )
       .toMatchObject({ frameRate: { max: 15 }, height: { max: 720 }, width: { max: 1280 } });
-    // Local preview names the two scope peers who can see the share.
-    await expect(a.page.locator("#shareAudienceNames")).toBeVisible();
-    await expect(a.page.locator("#shareAudienceNames")).toContainText(bName);
-    await expect(a.page.locator("#shareAudienceNames")).toContainText(cName);
 
-    // Switch to Sharp while live: persisted + applied via track constraints.
-    await a.page.click("#shareQuality-sharp");
-    await expect(a.page.locator("#shareQuality-sharp")).toHaveAttribute("aria-pressed", "true");
-    await expect(a.page.locator("#shareQuality-balanced")).toHaveAttribute("aria-pressed", "false");
+    // Local presenter bar audience popover names the two scope peers watching.
+    await a.page.click("#dockShareAudienceBtn");
+    await expect(a.page.locator("#dockShareAudiencePopover")).toBeVisible();
+    await expect(a.page.locator("#dockShareAudiencePopover")).toContainText(bName);
+    await expect(a.page.locator("#dockShareAudiencePopover")).toContainText(cName);
+    await a.page.click("#dockShareAudienceBtn");
+
+    // Switch to Sharp while live via presenter bar popover: persisted + applied.
+    await a.page.click("#dockShareQualityBtn");
+    await expect(a.page.locator("#dockPresenterQualityPopover")).toBeVisible();
+    await expect(a.page.locator("#dockLiveQuality-balanced")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await a.page.click("#dockLiveQuality-sharp");
+    await expect(a.page.locator("#dockShareQualityBtn")).toContainText("1080p");
     await expect(a.page.locator("#toasts")).toContainText("Screen-share quality: Sharp");
     await expect
       .poll(() =>
@@ -150,40 +153,36 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer sta
         frameRate: { max: 24 },
       });
 
-    // -- viewer lists + first remote stage (no multi-presenter chrome) -----
+    // -- viewer popover + first remote Spotlight stage (no multi-presenter chrome)
     const stageOnB = b.page.locator("#presenterStage");
     const stageOnC = c.page.locator("#presenterStage");
     await expect(stageOnB).toBeVisible({ timeout: 20_000 });
     await expect(stageOnC).toBeVisible({ timeout: 20_000 });
     await expect(b.page.locator("#presenterName")).toHaveText(aName);
+    await b.page.click("#presenterAudience");
     await expect(b.page.locator("#presenterViewers")).toBeVisible();
     await expect(b.page.locator("#presenterViewers")).toContainText(cName);
     await expect(b.page.locator("#presenterViewers")).toContainText(bName);
-    await expect(c.page.locator("#presenterViewers")).toContainText(cName);
+    await b.page.keyboard.press("Escape");
+    await expect(b.page.locator("#presenterViewers")).toHaveCount(0);
     await expect(c.page.locator("#presenterSwitcher")).toHaveCount(0);
     await expect(c.page.locator(".presenter-tab")).toHaveCount(0);
 
-    // -- B asks to take over: pre-share popover CTA -> pending ------------
-    await b.page.click("#shareBtn");
+    // -- B asks to take over: confirmation popover CTA -> pending banner --
+    await b.page.click("#dockShareBtn");
     await expect(b.page.locator("#shareStartPopover")).toBeVisible();
     await expect(b.page.locator("#shareStartPrimary")).toHaveText("Ask to take over");
     await b.page.click("#shareStartPrimary");
     await expect(b.page.locator("#sharePreview")).toHaveClass(/is-hidden/);
-    await expect(b.page.locator("#shareRequestPending")).toBeVisible();
-    await expect(b.page.locator("#shareRequestPending")).toContainText("Waiting for");
+    await expect(b.page.locator("#dockSharePending")).toBeVisible();
+    await expect(b.page.locator("#dockSharePending")).toContainText("Waiting for");
     await expect(b.page.locator("#toasts")).toContainText("Asked the presenter to let you share");
 
-    // -- A sees "wants to present" + Hand over/Decline; approval keeps A live
-    const promptRow = a.page.locator("#shareRequests .share-request-row");
+    // -- A sees "wants to present" + Hand over/Decline above the dock; approval keeps A live
+    const promptRow = a.page.locator("#dockShareRequests .dock-banner-row");
     await expect(promptRow).toBeVisible({ timeout: 10_000 });
     await expect(promptRow).toContainText(`${bName} wants to present`);
-    await expect(a.page.locator("#shareRequests")).toHaveAttribute(
-      "aria-label",
-      "People asking to present"
-    );
-    await expect(promptRow.locator(".share-approve")).toHaveText("Hand over");
-    await expect(promptRow.locator(".share-deny")).toHaveText("Decline");
-    await promptRow.locator(".share-approve").click();
+    await promptRow.locator(".primary").click();
     await expect(promptRow).toHaveCount(0);
     await expect(a.page.locator("#toasts")).toContainText(`Allowed ${bName} to present`);
     // Option B: the approving presenter stays live while B's grant is pending.
@@ -191,10 +190,10 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer sta
     await expect(a.page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "true");
     await expect(stageOnC).toBeVisible();
 
-    // Approval prompts B (no auto capture); B's Share button shows countdown
-    // and clicking it starts capture immediately with browser user gesture.
-    await expect(b.page.locator("#shareRequestApproved")).toBeVisible({ timeout: 10_000 });
-    await expect(b.page.locator("#shareRequestApproved")).toContainText("Approved to present");
+    // Approval banner prompts B (no auto capture); clicking Start sharing
+    // starts capture immediately with browser user gesture.
+    await expect(b.page.locator("#dockShareApproved")).toBeVisible({ timeout: 10_000 });
+    await expect(b.page.locator("#dockShareApproved")).toContainText("Your turn to share");
     await expect(b.page.locator("#toasts")).toContainText(
       "Approved to present — click Share to start"
     );
@@ -202,9 +201,9 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer sta
       "aria-label",
       /Your turn — click to start sharing/
     );
-    await b.page.click("#shareBtn");
+    await b.page.locator("#dockShareApproved .primary").click();
     await expect(b.page.locator("#sharePreview")).toBeVisible({ timeout: 20_000 });
-    await expect(b.page.locator("#shareRequestApproved")).toHaveCount(0);
+    await expect(b.page.locator("#dockShareApproved")).toHaveCount(0);
     await expect(b.page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "true");
 
     // Option B atomic swap-on-start: A is stopped by HandedOver, B is now the
@@ -219,16 +218,20 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter viewer sta
     await expect(c.page.locator("#presenterName")).toHaveText(bName, { timeout: 20_000 });
     await expect(stageOnC).toBeVisible();
     await expect(c.page.locator("#presenterSwitcher")).toHaveCount(0);
+    await c.page.click("#presenterAudience");
     await expect(c.page.locator("#presenterViewers")).toContainText(aName);
     await expect(c.page.locator("#presenterViewers")).toContainText(cName);
+    await c.page.keyboard.press("Escape");
+
     // B is now the sole presenter: its remote stage of A tears down and its
-    // local preview names the scope peers (A and C) who can watch.
+    // local audience popover names A and C.
     await expect(stageOnB).toHaveClass(/is-hidden/, { timeout: 20_000 });
-    await expect(b.page.locator("#shareAudienceNames")).toContainText(aName);
-    await expect(b.page.locator("#shareAudienceNames")).toContainText(cName);
+    await b.page.click("#dockShareAudienceBtn");
+    await expect(b.page.locator("#dockShareAudiencePopover")).toContainText(aName);
+    await expect(b.page.locator("#dockShareAudiencePopover")).toContainText(cName);
 
     // B stops: every viewer stage tears down cleanly and no one is presenting.
-    await b.page.click("#shareStop");
+    await b.page.click("#dockShareStopBtn");
     await expect(b.page.locator("#sharePreview")).toHaveClass(/is-hidden/);
     await expect(stageOnC).toHaveClass(/is-hidden/, { timeout: 20_000 });
     await expect(stageOnB).toHaveClass(/is-hidden/);

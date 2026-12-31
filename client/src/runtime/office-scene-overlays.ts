@@ -17,9 +17,276 @@ import type { CharacterController } from "../map/stack/characterController";
 import type { SeatFixture } from "../map/stack";
 import type { ClientState } from "../state";
 import { prefersReducedMotion } from "../interaction";
-import { hexFromToken } from "./office-scene-types";
+import { type CharacterView, hexFromToken } from "./office-scene-types";
 
 const EMPTY_SCOPE: ReadonlySet<string> = new Set<string>();
+const HALO_CLUSTER_DIST = 148;
+const HALO_PAD_X = 25;
+const HALO_PAD_TOP = 20;
+const HALO_PAD_BOTTOM = 11;
+
+export interface ConversationHaloPoint {
+  x: number;
+  y: number;
+  id: string;
+}
+
+export interface ConversationHaloCluster {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  cx: number;
+  cy: number;
+}
+
+export interface ConversationHaloCache {
+  points: ConversationHaloPoint[];
+  visited: boolean[];
+  queue: number[];
+  clusters: ConversationHaloCluster[];
+  centroids: Array<{ x: number; y: number }>;
+  edges: Array<[number, number, number, number]>;
+  clusterCount: number;
+  edgeCount: number;
+  dirty: boolean;
+}
+
+export function makeConversationHaloCache(): ConversationHaloCache {
+  return {
+    points: [],
+    visited: [],
+    queue: [],
+    clusters: [],
+    centroids: [],
+    edges: [],
+    clusterCount: 0,
+    edgeCount: 0,
+    dirty: false,
+  };
+}
+
+function sameEdgeCoords(
+  existing: [number, number, number, number] | undefined,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): boolean {
+  return !!existing && existing[0] === x1 && existing[1] === y1 && existing[2] === x2 && existing[3] === y2;
+}
+
+/**
+ * Gather-style shared glowing dashed green floor aura wrapping connected
+ * voice-scope participants beneath their feet. Proximity clusters keep nearby
+ * peers inside one smooth stadium pill and link separated clusters with a
+ * soft dashed emerald connector. Allocation-free after warm-up.
+ */
+export function drawConversationHaloOverlay(
+  g: CanvasGraphics,
+  state: ClientState,
+  avatars: ReadonlyMap<string, CharacterView>,
+  overviewMode: boolean,
+  timeMs: number,
+  cache: ConversationHaloCache,
+  reducedMotion: boolean = prefersReducedMotion()
+): void {
+  g.clear();
+  if (overviewMode) {
+    cache.points.length = 0;
+    cache.clusterCount = 0;
+    cache.edgeCount = 0;
+    return;
+  }
+  const meId = state.meId ?? "";
+  if (!meId) {
+    cache.points.length = 0;
+    cache.clusterCount = 0;
+    cache.edgeCount = 0;
+    return;
+  }
+  const myScope = state.scopeOf.get(meId) ?? EMPTY_SCOPE;
+  if (myScope.size === 0) {
+    cache.points.length = 0;
+    cache.clusterCount = 0;
+    cache.edgeCount = 0;
+    return;
+  }
+
+  const pts = cache.points;
+  const oldLen = pts.length;
+  let count = 0;
+  let changed = false;
+  const pushPoint = (id: string, rawX: number, rawY: number): void => {
+    const x = Math.round(rawX);
+    const y = Math.round(rawY);
+    if (count === oldLen) changed = true;
+    const existing = pts[count];
+    if (existing) {
+      if (existing.id !== id || existing.x !== x || existing.y !== y) changed = true;
+      existing.id = id;
+      existing.x = x;
+      existing.y = y;
+    } else {
+      pts.push({ id, x, y });
+      changed = true;
+    }
+    count++;
+  };
+
+  // Use interpolated display feet from CharacterView whenever available so the
+  // floor pill glides at 60 fps alongside walking/seated Characters.
+  const myView = avatars.get(meId);
+  if (myView) {
+    const fx = myView.pose.seated ? myView.pose.seated.sx : myView.pose.x;
+    const fy = myView.pose.seated ? myView.pose.seated.sy : myView.pose.y;
+    pushPoint(meId, fx, fy);
+  } else {
+    pushPoint(meId, state.meX, state.meY);
+  }
+  for (const id of myScope) {
+    if (id === meId) continue;
+    const view = avatars.get(id);
+    if (view) {
+      const fx = view.pose.seated ? view.pose.seated.sx : view.pose.x;
+      const fy = view.pose.seated ? view.pose.seated.sy : view.pose.y;
+      pushPoint(id, fx, fy);
+      continue;
+    }
+    const p = state.participants.get(id);
+    if (p) pushPoint(id, p.x, p.y);
+  }
+
+  if (count !== oldLen) changed = true;
+  if (count < 2) {
+    pts.length = count;
+    cache.clusterCount = 0;
+    cache.edgeCount = 0;
+    return;
+  }
+  pts.length = count;
+
+  if (changed || cache.clusterCount === 0) {
+    const visited = cache.visited;
+    const queue = cache.queue;
+    for (let i = 0; i < count; i++) visited[i] = false;
+    let clusterCount = 0;
+    for (let start = 0; start < count; start++) {
+      if (visited[start]) continue;
+      let qHead = 0;
+      let qTail = 0;
+      visited[start] = true;
+      queue[qTail++] = start;
+      const first = pts[start]!;
+      let minX = first.x;
+      let maxX = first.x;
+      let minY = first.y;
+      let maxY = first.y;
+      while (qHead < qTail) {
+        const cur = pts[queue[qHead++]!]!;
+        if (cur.x < minX) minX = cur.x;
+        if (cur.x > maxX) maxX = cur.x;
+        if (cur.y < minY) minY = cur.y;
+        if (cur.y > maxY) maxY = cur.y;
+        for (let j = 0; j < count; j++) {
+          if (visited[j]) continue;
+          const other = pts[j]!;
+          if (Math.hypot(cur.x - other.x, cur.y - other.y) <= HALO_CLUSTER_DIST) {
+            visited[j] = true;
+            queue[qTail++] = j;
+          }
+        }
+      }
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const existing = cache.clusters[clusterCount];
+      if (existing) {
+        existing.minX = minX;
+        existing.maxX = maxX;
+        existing.minY = minY;
+        existing.maxY = maxY;
+        existing.cx = cx;
+        existing.cy = cy;
+      } else {
+        cache.clusters.push({ minX, maxX, minY, maxY, cx, cy });
+      }
+      clusterCount++;
+    }
+    cache.clusterCount = clusterCount;
+
+    let edgeCount = 0;
+    if (clusterCount >= 2) {
+      const centroids = cache.centroids;
+      centroids.length = clusterCount;
+      for (let i = 0; i < clusterCount; i++) {
+        const c = cache.clusters[i]!;
+        const existing = centroids[i];
+        if (existing) {
+          existing.x = c.cx;
+          existing.y = c.cy;
+        } else {
+          centroids[i] = { x: c.cx, y: c.cy };
+        }
+      }
+      const mst = minimumSpanningEdges(centroids);
+      edgeCount = mst.length;
+      for (let i = 0; i < edgeCount; i++) {
+        const [x1, y1, x2, y2] = mst[i]!;
+        if (!sameEdgeCoords(cache.edges[i], x1, y1, x2, y2)) {
+          if (cache.edges[i]) {
+            cache.edges[i]![0] = x1;
+            cache.edges[i]![1] = y1;
+            cache.edges[i]![2] = x2;
+            cache.edges[i]![3] = y2;
+          } else {
+            cache.edges.push([x1, y1, x2, y2]);
+          }
+        }
+      }
+    }
+    cache.edgeCount = edgeCount;
+  }
+
+  const t = timeMs / 1000;
+  const pulse = reducedMotion ? 0.92 : 0.78 + 0.22 * ((Math.sin(t * 2.2) + 1) / 2);
+  const dashOffset = reducedMotion ? 0 : (t * 14) % 13;
+
+  // Faint emerald dashed connector only when peers in the same voice scope are
+  // spread far enough apart to form separate floor pills.
+  if (cache.edgeCount > 0) {
+    g.lineStyle(2, 0x22d35a, reducedMotion ? 0.5 : 0.44 + 0.14 * pulse);
+    for (let i = 0; i < cache.edgeCount; i++) {
+      const [x1, y1, x2, y2] = cache.edges[i]!;
+      if (reducedMotion) {
+        g.lineBetween(x1, y1, x2, y2);
+        continue;
+      }
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const dash = 8;
+      const gap = 7;
+      const off = (t * 24) % (dash + gap);
+      for (let s = -off; s < len; s += dash + gap) {
+        const a = Math.max(0, Math.min(1, s / len));
+        const b = Math.max(0, Math.min(1, (s + dash) / len));
+        g.lineBetween(
+          x1 + (x2 - x1) * a,
+          y1 + (y2 - y1) * a,
+          x1 + (x2 - x1) * b,
+          y1 + (y2 - y1) * b
+        );
+      }
+    }
+  }
+
+  for (let i = 0; i < cache.clusterCount; i++) {
+    const c = cache.clusters[i]!;
+    const x = c.minX - HALO_PAD_X;
+    const y = c.minY - HALO_PAD_TOP;
+    const w = c.maxX - c.minX + HALO_PAD_X * 2;
+    const h = c.maxY - c.minY + HALO_PAD_TOP + HALO_PAD_BOTTOM;
+    g.haloPill(x, y, w, h, pulse, dashOffset);
+  }
+}
 
 /** Reusable scratch buffers for the per-frame overlay hot path. */
 export interface OverlayScratch {

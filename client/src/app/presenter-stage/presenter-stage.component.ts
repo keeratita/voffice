@@ -23,6 +23,8 @@ type PipVideo = HTMLVideoElement & {
   webkitPresentationMode?: string;
 };
 
+const WHEEL_ZOOM_COOLDOWN_MS = 120;
+
 async function exitPip(video: PipVideo | undefined): Promise<void> {
   try {
     if (
@@ -41,16 +43,17 @@ async function exitPip(video: PipVideo | undefined): Promise<void> {
 }
 
 /**
- * Angular remote screen-share presenter panel. Owners:
- * - Angular owns the stage chrome, presenter name, truthful audience hint,
- *   minimize/restore, Fit + zoom ladder (100/125/150/200%), drag-pan, Focus /
- *   Map view toggle, fullscreen and accessibility state;
- * - VideoPresenter keeps `#presenterVideo.srcObject` media-owned and calls
- *   the bridge to show/hide/label/identify the remote presenter;
- * - the HUD publishes live audience + scope signals.
- *
- * Minimizing collapses to a compact restore bar WITHOUT detaching/recreating
- * the `<video>` node or its srcObject, so the stream keeps flowing.
+ * Angular remote screen-share presenter stage modeled on Gather.town's
+ * Spotlight ↔ Live Mini Tile flow:
+ * - Arriving shares open directly in a spacious Spotlight theater view that
+ *   fills the main canvas between the top strip and bottom dock, smoothly
+ *   reflowing beside Chat only when the chat rail is open;
+ * - Clicking "Map view" or pressing Escape collapses into a docked live mini
+ *   video tile (without detaching `#presenterVideo.srcObject`), and clicking
+ *   anywhere on the mini tile or its Expand button restores Spotlight;
+ * - Floating bottom-right zoom controls support Fit + 100/125/150/200%,
+ *   Ctrl/Cmd+wheel zoom, and pointer drag-to-pan;
+ * - Fullscreen (button or double-click) and viewer-only OS PiP remain intact.
  */
 @Component({
   selector: "app-presenter-stage",
@@ -67,7 +70,7 @@ export class PresenterStageComponent {
   private readonly viewport = viewChild<ElementRef<HTMLElement>>("viewport");
   private readonly restoreButton = viewChild<ElementRef<HTMLButtonElement>>("restoreButton");
   private readonly minimizeButton = viewChild<ElementRef<HTMLButtonElement>>("minimizeButton");
-  private readonly focusToggle = viewChild<ElementRef<HTMLButtonElement>>("focusToggle");
+  private readonly audienceButton = viewChild<ElementRef<HTMLButtonElement>>("audienceButton");
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>("presenterVideo");
 
   readonly minimized = this.bridge.minimized;
@@ -75,6 +78,7 @@ export class PresenterStageComponent {
   readonly focusMode = this.bridge.focusMode;
   readonly fullscreen = this.bridge.fullscreen;
   readonly dragging = signal(false);
+  readonly viewersOpen = signal(false);
   readonly fullscreenSupported = signal(
     typeof document !== "undefined" &&
       typeof document.documentElement?.requestFullscreen === "function"
@@ -85,6 +89,7 @@ export class PresenterStageComponent {
 
   readonly presenterName = computed(() => this.bridge.presenterName() || "Someone");
   readonly viewers = this.bridge.viewers;
+  readonly hasViewerList = computed(() => this.viewers().length > 0);
   readonly audienceHint = computed(() => {
     const detail = this.bridge.audienceDetail();
     if (detail) return detail;
@@ -93,10 +98,17 @@ export class PresenterStageComponent {
     const scope = this.bridge.audienceScope() || "this area";
     return `Visible to ${count} in ${scope}`;
   });
+  readonly audienceBadge = computed(() => {
+    const detail = this.bridge.audienceDetail();
+    if (detail) return detail;
+    const count = this.bridge.audienceCount();
+    if (count === null) return "";
+    const scope = this.bridge.audienceScope() || "this area";
+    return `${count} watching · ${scope}`;
+  });
   readonly fullscreenLabel = computed(() =>
     this.fullscreen() ? "Exit full screen" : "Enter full screen"
   );
-  readonly focusLabel = computed(() => (this.focusMode() ? "Map view" : "Focus"));
   readonly zoomReadout = computed(() => {
     const z = this.zoomLevel();
     return z === "fit" ? "Fit" : `${z}%`;
@@ -108,31 +120,38 @@ export class PresenterStageComponent {
     const z = this.zoomLevel();
     return typeof z === "number" ? z : null;
   });
-  readonly isZoomed = computed(() => this.zoomPercent() !== null);
-  readonly canDragPan = computed(() => (this.zoomPercent() ?? 0) > 100);
+  readonly isZoomed = computed(() => !this.minimized() && this.zoomPercent() !== null);
+  readonly canDragPan = computed(() => !this.minimized() && (this.zoomPercent() ?? 0) > 100);
+  /** Live mini tile stays visible on the map unless video is popped into OS PiP. */
+  readonly liveMiniTile = computed(() => this.minimized() && !this.pipActive());
+  readonly viewportHidden = computed(() => this.minimized() && this.pipActive());
 
   /** Intrinsic pixels read from the stream for the zoom ladder. */
   readonly videoWidth = signal(0);
   readonly videoHeight = signal(0);
   readonly scaledWidth = computed(() => {
+    if (this.minimized()) return null;
     const pct = this.zoomPercent();
     return pct !== null && this.videoWidth() > 0
       ? Math.round((this.videoWidth() * pct) / 100)
       : null;
   });
   readonly scaledHeight = computed(() => {
+    if (this.minimized()) return null;
     const pct = this.zoomPercent();
     return pct !== null && this.videoHeight() > 0
       ? Math.round((this.videoHeight() * pct) / 100)
       : null;
   });
   readonly videoWidthStyle = computed(() => {
+    if (this.minimized()) return null;
     const w = this.scaledWidth();
     if (w !== null) return `${w}px`;
     const pct = this.zoomPercent();
     return pct !== null && this.videoWidth() === 0 ? `${pct}%` : null;
   });
 
+  private lastWheelZoomAt = 0;
   private drag: {
     pointerId: number;
     startX: number;
@@ -147,6 +166,15 @@ export class PresenterStageComponent {
     this.bridge.setFullscreen(!!doc && !!stage && doc.fullscreenElement === stage);
   };
 
+  private readonly onDocumentPointerDown = (event: Event): void => {
+    if (!this.viewersOpen()) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("#presenterAudience, #presenterViewers")) {
+      return;
+    }
+    this.viewersOpen.set(false);
+  };
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -155,18 +183,17 @@ export class PresenterStageComponent {
     const stage = this.stage()?.nativeElement ?? null;
     if (!doc || !stage) return;
     // Higher-priority surfaces: dialogs, ledger inline overlays + share
-    // popover. Everything else (including roster/pod) unwinds after
-    // fullscreen → Focus view → minimize.
+    // popover. Everything else unwinds after viewers popover → fullscreen →
+    // collapse Spotlight to live mini tile.
     if (hasOpenLayerAbove("presenterStage", doc)) return;
+    if (this.viewersOpen()) {
+      event.preventDefault();
+      this.closeViewers(true);
+      return;
+    }
     if (this.bridge.fullscreen() || doc.fullscreenElement === stage) {
       event.preventDefault();
       void this.toggleFullscreen();
-      return;
-    }
-    if (this.bridge.focusMode()) {
-      event.preventDefault();
-      this.bridge.setFocusMode(false);
-      this.focusToggle()?.nativeElement.focus();
       return;
     }
     if (this.bridge.minimized()) return;
@@ -177,12 +204,14 @@ export class PresenterStageComponent {
   constructor() {
     if (typeof document !== "undefined") {
       document.addEventListener("fullscreenchange", this.onFullscreenChange);
+      document.addEventListener("pointerdown", this.onDocumentPointerDown, true);
       const doc = document;
-      // Explicit root class (no :has) lets CSS lay out non-overlapping lanes.
+      // Explicit root classes (no :has) lay out Spotlight and Chat lanes cleanly.
       effect(() => {
-        const active = this.bridge.visible() && this.bridge.focusMode() && !this.minimized();
-        doc.body.classList.toggle("is-stage-focus", active);
-        doc.body.classList.toggle("is-presenter-open", this.bridge.visible() && !this.minimized());
+        const open = this.bridge.visible() && !this.minimized();
+        const focused = open && this.bridge.focusMode();
+        doc.body.classList.toggle("is-stage-focus", focused);
+        doc.body.classList.toggle("is-presenter-open", open);
       });
       // Presenter stop/scope-leave hides the stage; close any active video PiP.
       effect(() => {
@@ -194,6 +223,11 @@ export class PresenterStageComponent {
         if (this.self.shareLive() && this.bridge.pipActive()) void this.ensurePipStopped();
       });
     }
+    effect(() => {
+      if (!this.bridge.visible() || this.minimized() || this.viewers().length === 0) {
+        this.viewersOpen.set(false);
+      }
+    });
     afterNextRender(() => this.pipSupported.set(this.detectPipSupport()), {
       injector: this.injector,
     });
@@ -203,6 +237,7 @@ export class PresenterStageComponent {
     this.destroyRef.onDestroy(() => {
       if (typeof document !== "undefined") {
         document.removeEventListener("fullscreenchange", this.onFullscreenChange);
+        document.removeEventListener("pointerdown", this.onDocumentPointerDown, true);
         document.body.classList.remove("is-stage-focus", "is-presenter-open");
         const stage = this.stage()?.nativeElement ?? null;
         if (stage && document.fullscreenElement === stage) void document.exitFullscreen?.();
@@ -213,9 +248,38 @@ export class PresenterStageComponent {
     });
   }
 
+  toggleViewers(): void {
+    if (!this.hasViewerList() || this.minimized()) return;
+    this.viewersOpen.update((open) => !open);
+  }
+
+  closeViewers(restoreFocus = false): void {
+    if (!this.viewersOpen()) return;
+    this.viewersOpen.set(false);
+    if (restoreFocus) {
+      this.audienceButton()?.nativeElement.focus();
+    }
+  }
+
+  onViewportClick(): void {
+    if (this.liveMiniTile()) {
+      this.restore();
+    }
+  }
+
   onVideoDoubleClick(): void {
     if (this.minimized() || !this.fullscreenSupported()) return;
     void this.toggleFullscreen();
+  }
+
+  onViewportWheel(event: WheelEvent): void {
+    if (this.minimized() || (!event.ctrlKey && !event.metaKey) || event.deltaY === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const now = Date.now();
+    if (now - this.lastWheelZoomAt < WHEEL_ZOOM_COOLDOWN_MS) return;
+    this.lastWheelZoomAt = now;
+    this.zoomBy(event.deltaY < 0 ? 1 : -1);
   }
 
   onVideoMetadata(event: Event): void {
@@ -227,6 +291,7 @@ export class PresenterStageComponent {
 
   minimize(): void {
     if (!this.bridge.visible()) return;
+    this.viewersOpen.set(false);
     if (this.bridge.fullscreen()) void this.toggleFullscreen();
     this.bridge.setMinimized(true);
     afterNextRender(
@@ -241,6 +306,7 @@ export class PresenterStageComponent {
 
   restore(): void {
     if (!this.bridge.visible() || !this.bridge.minimized()) return;
+    this.bridge.setFocusMode(true);
     this.bridge.setMinimized(false);
     afterNextRender(
       () => {
@@ -266,6 +332,7 @@ export class PresenterStageComponent {
   async popOut(): Promise<void> {
     const video = this.video()?.nativeElement as PipVideo | undefined;
     if (!video || !this.bridge.visible() || this.minimized()) return;
+    this.viewersOpen.set(false);
     try {
       if (
         typeof document !== "undefined" &&
@@ -321,6 +388,7 @@ export class PresenterStageComponent {
       return;
     }
     if (this.bridge.visible()) {
+      this.bridge.setFocusMode(true);
       this.bridge.setMinimized(false);
       afterNextRender(
         () => {
@@ -359,11 +427,6 @@ export class PresenterStageComponent {
     const index = this.zoomStepIndex();
     const next = this.zoomLevels[index + direction];
     if (next !== undefined) this.setZoomLevel(next);
-  }
-
-  toggleFocusMode(): void {
-    if (!this.bridge.visible() || this.bridge.minimized()) return;
-    this.bridge.setFocusMode(!this.bridge.focusMode());
   }
 
   onViewportPointerDown(event: PointerEvent): void {

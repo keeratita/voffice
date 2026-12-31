@@ -240,15 +240,12 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     );
     btn("micBtn").click();
     expect(calls.mic).toBe(ONE);
-    // Idle share opens the pre-share popover; the primary CTA starts sharing.
+    // Idle share starts immediately in 1 click (Gather-style); popover only
+    // opens for takeover confirmation or when Mini mode is open.
     btn("shareBtn").click();
     await settle();
-    expect(root().querySelector("#shareStartPopover")).toBeTruthy();
-    expect(calls.share).toBe(ZERO);
-    btn("shareStartPrimary").click();
-    await settle();
-    expect(calls.share).toBe(ONE);
     expect(root().querySelector("#shareStartPopover")).toBeNull();
+    expect(calls.share).toBe(ONE);
 
     bridge.setMediaState(true, false, false);
     await settle();
@@ -679,7 +676,7 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     expect(stop.getAttribute("aria-label")).toBe("Stop sharing your screen");
     expect(replace.getAttribute("aria-label")).toBe("Replace the shared screen");
     expect(stop.textContent?.trim()).toBe("Stop sharing");
-    expect(replace.textContent?.trim()).toBe("Replace");
+    expect(replace.textContent?.trim()).toBe("Switch");
     stop.click();
     replace.click();
     await settle();
@@ -953,10 +950,15 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     expect(sharePins).toEqual([true, false]);
   });
 
-  it("pre-share quality/audience/popover cancellation and Ask to take over", async () => {
+  it("takeover confirmation popover, quality selection, cancellation and Escape focus return", async () => {
     await show();
     bridge.setMediaState(true, false, false);
     bridge.setShareAudiencePreview(2, "Pod 1");
+    bridge.setActivePresenterName("Maya");
+    await settle();
+    expect(btn("shareBtn").getAttribute("aria-label")).toBe("Ask Maya to take over");
+    expect(btn("shareBtn").dataset.tooltip).toBe("Ask Maya to take over");
+
     btn("shareBtn").click();
     await settle();
     const popover = root().querySelector("#shareStartPopover") as HTMLElement;
@@ -968,7 +970,9 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     expect(root().querySelector("#shareStartAudience")?.textContent?.trim()).toBe(
       "Will be visible to 2 in Pod 1"
     );
-    expect(root().querySelector("#shareStartPrimary")?.textContent?.trim()).toBe("Start sharing");
+    expect(root().querySelector("#shareStartPrimary")?.textContent?.trim()).toBe(
+      "Ask to take over"
+    );
     expect(root().querySelector("#shareStartQuality-sharp")).toBeTruthy();
     (root().querySelector("#shareStartQuality-sharp") as HTMLButtonElement).click();
     await settle();
@@ -982,17 +986,9 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     expect(root().querySelector("#shareStartPopover")).toBeNull();
     expect(document.activeElement).toBe(btn("shareBtn"));
 
-    // With another scope presenter, the button + CTA become Ask to take over.
-    bridge.setShareAudiencePreview(2, "Pod 1");
-    bridge.setActivePresenterName("Maya");
-    await settle();
-    expect(btn("shareBtn").getAttribute("aria-label")).toBe("Ask Maya to take over");
-    expect(btn("shareBtn").dataset.tooltip).toBe("Ask Maya to take over");
+    // Cancel closes the popover without starting a share.
     btn("shareBtn").click();
     await settle();
-    expect(root().querySelector("#shareStartPrimary")?.textContent?.trim()).toBe(
-      "Ask to take over"
-    );
     (root().querySelector("#shareStartCancel") as HTMLButtonElement).click();
     await settle();
     expect(root().querySelector("#shareStartPopover")).toBeNull();

@@ -1,6 +1,6 @@
 [package]
 name = "voffice-tools"
-version = "0.4.0"
+version = "0.5.0"
 license = "PolyForm-Noncommercial-1.0.0"
 publish = false
 edition = "2021"
@@ -10,4 +10,4 @@ description = "Deterministic Rust CLI tools replacing Python and Node zlib build
 anyhow = "1"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 serde_json = "1"
-voffice-server = { path = "..", version = "0.4.0" }
+voffice-server = { path = "..", version = "0.5.0" }

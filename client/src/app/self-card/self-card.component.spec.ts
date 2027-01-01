@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hslToHex } from "../../colors";
+import { mediaShortcutAriaLabels, mediaShortcutLabels } from "../media-shortcuts";
 import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { VOICE_BRIDGE, VoiceBridge, type VoiceMemberView } from "../voice-bridge";
@@ -10,6 +11,8 @@ const ZERO = "".length;
 const ONE = "x".length;
 const TWO = "xx".length;
 const FIVE = "xxxxx".length;
+const SHORTCUTS = mediaShortcutLabels();
+const SHORTCUT_ARIA = mediaShortcutAriaLabels();
 
 describe("SelfCardComponent (Angular signal self-card)", () => {
   let fixture: ComponentFixture<SelfCardComponent>;
@@ -258,21 +261,21 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     await settle();
     expect(btn("micBtn").classList.contains("locked")).toBe(false);
     expect(btn("micBtn").getAttribute("aria-disabled")).toBe("false");
-    expect(btn("micBtn").dataset.tooltip).toBe(
-      "Toggle microphone — unlocks inside a region or a floor group"
-    );
-    expect(btn("shareBtn").dataset.tooltip).toBe("Share your screen");
+    expect(btn("micBtn").dataset.tooltip).toBe(`Unmute microphone — ${SHORTCUTS.mic}`);
+    expect(btn("micBtn").getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.mic);
+    expect(btn("shareBtn").dataset.tooltip).toBe(`Share your screen — ${SHORTCUTS.share}`);
+    expect(btn("shareBtn").getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.share);
 
     bridge.setMediaState(true, true, true);
     await settle();
     expect(btn("micBtn").classList.contains("live")).toBe(true);
     expect(btn("micBtn").getAttribute("aria-pressed")).toBe("true");
     expect(btn("micBtn").getAttribute("aria-label")).toBe("Mute microphone");
-    expect(btn("micBtn").dataset.tooltip).toBe("Mute microphone — stop broadcasting");
+    expect(btn("micBtn").dataset.tooltip).toBe(`Mute microphone — ${SHORTCUTS.mic}`);
     expect(btn("shareBtn").classList.contains("live")).toBe(true);
     expect(btn("shareBtn").getAttribute("aria-pressed")).toBe("true");
     expect(btn("shareBtn").getAttribute("aria-label")).toBe("Stop sharing your screen");
-    expect(btn("shareBtn").dataset.tooltip).toBe("Stop sharing your screen");
+    expect(btn("shareBtn").dataset.tooltip).toBe(`Stop sharing your screen — ${SHORTCUTS.share}`);
     const preview = root().querySelector("#sharePreview") as HTMLElement;
     expect(preview.classList.contains("is-hidden")).toBe(false);
     expect(preview.getAttribute("aria-hidden")).toBe("false");
@@ -1017,7 +1020,7 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     bridge.setActivePresenterName("Maya");
     await settle();
     expect(btn("shareBtn").getAttribute("aria-label")).toBe("Ask Maya to take over");
-    expect(btn("shareBtn").dataset.tooltip).toBe("Ask Maya to take over");
+    expect(btn("shareBtn").dataset.tooltip).toBe(`Ask Maya to take over — ${SHORTCUTS.share}`);
 
     btn("shareBtn").click();
     await settle();

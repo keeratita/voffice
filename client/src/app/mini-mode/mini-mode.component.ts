@@ -26,6 +26,7 @@ import { MINI_MODE_BRIDGE } from "./mini-mode-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE, type VoiceMemberView } from "../voice-bridge";
+import { matchMediaShortcut, mediaShortcutAriaLabels } from "../media-shortcuts";
 import { MINI_MODE_HINTS, MINI_MODE_LABELS, MINI_MODE_STATUS } from "./mini-mode-messages";
 
 interface MiniRosterMember extends VoiceMemberView {
@@ -60,10 +61,14 @@ export class MiniModeComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly micButton = viewChild<ElementRef<HTMLButtonElement>>("micButton");
+  private readonly shareButton = viewChild<ElementRef<HTMLButtonElement>>("shareButton");
+  private readonly shareConfirmPrimary =
+    viewChild<ElementRef<HTMLButtonElement>>("shareConfirmPrimary");
   private readonly memberActionFirst =
     viewChild<ElementRef<HTMLButtonElement>>("memberActionFirst");
   readonly presenceStatuses = PRESENCE_STATUSES;
   readonly pttKeyLabel = PUSH_TO_TALK_KEY_LABEL;
+  readonly shortcutAria = mediaShortcutAriaLabels();
   readonly outsideHint = MINI_MODE_STATUS.outsideVoiceHint;
   readonly sharingPrivacy = MINI_MODE_STATUS.sharingPrivacy;
 
@@ -112,6 +117,55 @@ export class MiniModeComponent {
     const reason = this.micLockReason();
     if (reason) return mediaLockTooltip(reason);
     return this.self.micLive() ? MINI_MODE_HINTS.muteMic : MINI_MODE_HINTS.toggleMic;
+  });
+  readonly shareConfirmOpen = signal(false);
+  readonly shareConfirmTitle = computed(() => {
+    const presenter = this.self.activePresenterName();
+    return presenter
+      ? MINI_MODE_LABELS.share.confirmTakeOverTitle(presenter)
+      : MINI_MODE_LABELS.share.confirmStartTitle;
+  });
+  readonly shareConfirmAction = computed(() =>
+    this.self.activePresenterName()
+      ? MINI_MODE_LABELS.share.confirmTakeOver
+      : MINI_MODE_LABELS.share.confirmStart
+  );
+  readonly shareConfirmCancelLabel = MINI_MODE_LABELS.share.cancel;
+  readonly shareConfirmWarning = MINI_MODE_HINTS.shareConfirm;
+  readonly confirmStartTooltip = MINI_MODE_HINTS.confirmStart;
+  readonly confirmCancelTooltip = MINI_MODE_HINTS.confirmCancel;
+  readonly stopShareTooltip = MINI_MODE_HINTS.shareStop;
+  readonly raiseHandTooltip = MINI_MODE_HINTS.raiseHand;
+  readonly cancelHandTooltip = MINI_MODE_HINTS.cancelHand;
+  readonly yieldStageTooltip = MINI_MODE_HINTS.yieldStage;
+  readonly availabilityTooltip = computed(() => {
+    if (!this.live()) return MINI_MODE_HINTS.availabilityPaused;
+    return MINI_MODE_HINTS.availability(presenceStatusLabel(this.statusValue()));
+  });
+  readonly chatTooltip = computed(() => {
+    const total = this.chatUnread();
+    if (total === 0) return MINI_MODE_HINTS.chatEmpty;
+    const parts: string[] = [];
+    if (this.hereUnread() > 0) parts.push(`Here ${this.hereUnread()}`);
+    if (this.messagesUnread() > 0) parts.push(`Messages ${this.messagesUnread()}`);
+    if (this.mentionFlag()) parts.push("@mention");
+    return MINI_MODE_HINTS.chatSummary(total, parts.join(", "));
+  });
+  readonly shareButtonLabel = computed(() => {
+    if (this.self.shareRequestPending()) return MINI_MODE_LABELS.share.pending;
+    const reason = this.micLockReason();
+    if (reason) return mediaLockTooltip(reason, "share");
+    if (this.self.shareRequestApproved()) return MINI_MODE_LABELS.share.start;
+    const presenter = this.self.activePresenterName();
+    return presenter ? MINI_MODE_LABELS.share.takeOver(presenter) : MINI_MODE_LABELS.share.start;
+  });
+  readonly shareButtonTooltip = computed(() => {
+    if (this.self.shareRequestPending()) return MINI_MODE_HINTS.sharePending;
+    const reason = this.micLockReason();
+    if (reason) return mediaLockTooltip(reason, "share");
+    if (this.self.shareRequestApproved()) return MINI_MODE_HINTS.shareReady;
+    const presenter = this.self.activePresenterName();
+    return presenter ? MINI_MODE_HINTS.shareTakeOver(presenter) : MINI_MODE_HINTS.shareStart;
   });
   readonly pttEnabled = computed(() => this.audio.pttEnabled());
   readonly regionLabel = computed(() => this.status.regionName() || MINI_MODE_LABELS.openFloor);
@@ -198,7 +252,23 @@ export class MiniModeComponent {
   private prevMic = false;
   private prevMention = false;
 
+  private readonly onShortcutKeyDown = (event: KeyboardEvent): void => {
+    const shortcut = matchMediaShortcut(event);
+    if (!shortcut) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (shortcut === "mic") this.toggleMicShortcut();
+    else this.toggleShareShortcut();
+  };
+
   constructor() {
+    const view = (this.host.nativeElement.ownerDocument?.defaultView ?? null) as Window | null;
+    if (view) {
+      view.addEventListener("keydown", this.onShortcutKeyDown);
+      this.destroyRef.onDestroy(() => {
+        view.removeEventListener("keydown", this.onShortcutKeyDown);
+      });
+    }
     afterNextRender(
       () => {
         this.micButton()?.nativeElement.focus();
@@ -212,6 +282,14 @@ export class MiniModeComponent {
         (this.sharing() || !this.roster().some((member) => member.id === selectedId))
       ) {
         this.selectedMemberId.set(null);
+      }
+    });
+    effect(() => {
+      if (
+        this.shareConfirmOpen() &&
+        (this.sharing() || !this.live() || this.self.shareRequestPending())
+      ) {
+        this.shareConfirmOpen.set(false);
       }
     });
     effect(() => {
@@ -237,6 +315,74 @@ export class MiniModeComponent {
   onMicClick(): void {
     if (this.micLocked()) return;
     this.self.requestMic();
+  }
+
+  toggleMicShortcut(): void {
+    if (this.micLocked()) return;
+    this.self.requestMic();
+  }
+
+  onShareClick(): void {
+    if (!this.live()) return;
+    if (this.self.shareRequestPending()) {
+      this.self.requestCancelShareRequest();
+      return;
+    }
+    if (this.micLocked()) return;
+    this.openShareConfirm();
+  }
+
+  toggleShareShortcut(): void {
+    if (!this.live()) return;
+    if (this.sharing()) {
+      this.stopSharing();
+      return;
+    }
+    if (this.self.shareRequestPending()) {
+      this.self.requestCancelShareRequest();
+      return;
+    }
+    if (this.shareConfirmOpen()) {
+      this.cancelShareConfirm(true);
+      return;
+    }
+    if (this.micLocked()) return;
+    this.openShareConfirm();
+  }
+
+  openShareConfirm(): void {
+    if (!this.live() || this.micLocked() || this.self.shareRequestPending()) return;
+    this.closeMemberActions(false);
+    this.shareConfirmOpen.set(true);
+    afterNextRender(
+      () => {
+        if (this.shareConfirmOpen()) this.shareConfirmPrimary()?.nativeElement.focus();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  cancelShareConfirm(restoreFocus = true): void {
+    if (!this.shareConfirmOpen()) return;
+    this.shareConfirmOpen.set(false);
+    if (!restoreFocus) return;
+    afterNextRender(
+      () => {
+        if (this.shareConfirmOpen()) return;
+        const button = this.shareButton()?.nativeElement;
+        if (button && !button.disabled) button.focus();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  confirmShare(): void {
+    if (!this.live() || this.micLocked()) {
+      this.cancelShareConfirm(false);
+      return;
+    }
+    this.shareConfirmOpen.set(false);
+    this.self.requestShare();
   }
 
   onStatusChange(event: Event): void {
@@ -293,6 +439,12 @@ export class MiniModeComponent {
   }
 
   onEscape(event: Event): void {
+    if (this.shareConfirmOpen()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelShareConfirm(true);
+      return;
+    }
     if (!this.selectedMemberId()) return;
     event.preventDefault();
     event.stopPropagation();

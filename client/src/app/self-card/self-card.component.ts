@@ -17,6 +17,7 @@ import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { SHARE_QUALITY_PRESETS, type ShareQualityId } from "../../sharePrefs";
 import { isTyping } from "../../dom";
+import { mediaShortcutAriaLabels } from "../media-shortcuts";
 import { mediaLockReason, mediaLockTooltip } from "../media-lock";
 import { hasOpenDialog, hasOpenLayerAbove } from "../ui-layers";
 import { SELF_CARD_ARIA, SELF_CARD_LABELS, SELF_CARD_TOOLTIPS } from "./self-card-messages";
@@ -42,6 +43,7 @@ export class SelfCardComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   readonly shareQualityPresets = SHARE_QUALITY_PRESETS;
+  readonly shortcutAria = mediaShortcutAriaLabels();
 
   private readonly shareButton = viewChild<ElementRef<HTMLButtonElement>>("shareButton");
   private readonly previewEnlargeButton =

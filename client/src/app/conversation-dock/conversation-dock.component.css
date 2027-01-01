@@ -196,6 +196,7 @@
 .dock-btn,
 .dock-caret,
 .dock-pill-btn {
+  position: relative;
   min-height: 30px;
   padding: 4px 8px;
   border: 1px solid var(--brass-deep);
@@ -226,6 +227,50 @@
 .dock-pill-btn:hover {
   background: var(--paper);
   border-color: var(--ink);
+}
+
+/* Dock tooltips mirror the self-card hover/focus bubble. */
+.dock-btn[data-tooltip]::after,
+.dock-caret[data-tooltip]::after,
+.dock-pill-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: min(240px, calc(100vw - 24px));
+  padding: 7px 10px;
+  border: 2px solid var(--brass-deep);
+  border-radius: 7px 7px 7px 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--hud-shadow);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+  z-index: 40;
+}
+.dock-btn[data-tooltip]:hover::after,
+.dock-btn[data-tooltip]:focus-visible::after,
+.dock-caret[data-tooltip]:hover::after,
+.dock-caret[data-tooltip]:focus-visible::after,
+.dock-pill-btn[data-tooltip]:hover::after,
+.dock-pill-btn[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
 }
 
 .dock-btn.live {
@@ -789,4 +834,17 @@
 :host-context(html[data-theme="glass"]) .status-dot,
 :host-context(html[data-theme="glass"]) .live-dot {
   border: 1px solid rgba(255, 255, 255, 0.4);
+}
+:host-context(html[data-theme="glass"])
+  :is(.dock-btn, .dock-caret, .dock-pill-btn)[data-tooltip]::after {
+  background-color: rgba(18, 20, 27, 0.9);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%);
+  border: 1px solid var(--g-line-strong);
+  border-radius: 12px;
+  color: var(--g-text);
+  font-family: var(--g-font);
+  font-size: 11.5px;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }

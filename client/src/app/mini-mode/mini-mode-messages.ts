@@ -1,6 +1,10 @@
 // Centralized user-facing error, status, label, and log copy for Mini mode.
 // Pure and framework-free so the lazy PiP chunk keeps all strings in one place.
 
+import { mediaShortcutLabels } from "../media-shortcuts";
+
+const SHORTCUTS = mediaShortcutLabels();
+
 export const MINI_MODE_ERRORS = {
   openRequestFailed: "Couldn't open Mini mode — check browser permissions and try again.",
   openToastFailed: "Couldn't open Mini mode — try again",
@@ -32,8 +36,26 @@ export const MINI_MODE_STATUS = {
 } as const;
 
 export const MINI_MODE_HINTS = {
-  muteMic: "Mute microphone — stop broadcasting",
-  toggleMic: "Toggle microphone — unlocks inside a region or a floor group",
+  muteMic: `Mute microphone — ${SHORTCUTS.mic}`,
+  toggleMic: `Unmute microphone — ${SHORTCUTS.mic}`,
+  shareStart: `Share your screen — ${SHORTCUTS.share}`,
+  sharePending: `Cancel screen-share request — ${SHORTCUTS.share}`,
+  shareReady: `Your turn — start sharing — ${SHORTCUTS.share}`,
+  shareTakeOver: (holder: string): string => `Ask ${holder} to take over — ${SHORTCUTS.share}`,
+  shareStop: `Stop sharing your screen — ${SHORTCUTS.share}`,
+  shareConfirm: "Mini mode is open and may be visible on your shared screen.",
+  confirmStart: "Start sharing — then choose a screen or window",
+  confirmCancel: "Cancel — stay in Mini mode without sharing",
+  raiseHand: "Raise your hand to speak on stage",
+  cancelHand: "Cancel your request to speak",
+  yieldStage: "Yield the stage and leave the speaker list",
+  availability: (label: string): string => `Availability: ${label} — change availability status`,
+  availabilityPaused: "Reconnecting — availability controls resume when live",
+  chatEmpty: "Chat is all caught up — Mini mode shows counts only",
+  chatSummary: (total: number, detail: string): string =>
+    detail
+      ? `Chat: ${total} unread (${detail}). Counts only; open Chat in vOffice to read.`
+      : `Chat: ${total} unread. Counts only; open Chat in vOffice to read.`,
 } as const;
 
 export const MINI_MODE_LABELS = {
@@ -54,6 +76,16 @@ export const MINI_MODE_LABELS = {
     serverMuted: "Server-muted",
     mute: "Mute",
     unmute: "Unmute",
+  },
+  share: {
+    start: "Share your screen",
+    pending: "Cancel screen-share request",
+    takeOver: (holder: string): string => `Ask ${holder} to take over`,
+    confirmStartTitle: "Share your screen?",
+    confirmTakeOverTitle: (holder: string): string => `${holder} is sharing their screen`,
+    confirmStart: "Start sharing",
+    confirmTakeOver: "Ask to take over",
+    cancel: "Cancel",
   },
   memberActions: (name: string): string => `Actions for ${name}`,
   pokeMember: (name: string): string => `Poke ${name}`,

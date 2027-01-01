@@ -90,6 +90,71 @@ async function pipSnapshot(page: import("@playwright/test").Page): Promise<PipSn
   });
 }
 
+interface ShortcutKeys {
+  mac: boolean;
+  mic: string;
+  share: string;
+  zoomIn: string;
+  zoomOut: string;
+  zoomFit: string;
+  ariaMic: string;
+  ariaShare: string;
+  ariaZoomIn: string;
+  ariaZoomOut: string;
+  ariaZoomFit: string;
+}
+
+async function shortcutKeys(page: import("@playwright/test").Page): Promise<ShortcutKeys> {
+  return page.evaluate(() => {
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent || "";
+    const mac = /mac|iphone|ipad|ipod/i.test(platform);
+    const modifier = mac ? "Cmd" : "Alt";
+    const ariaModifier = mac ? "Meta" : "Alt";
+    return {
+      mac,
+      mic: `${modifier}+M`,
+      share: `${modifier}+S`,
+      zoomIn: `${modifier}+Plus`,
+      zoomOut: `${modifier}+Minus`,
+      zoomFit: `${modifier}+0`,
+      ariaMic: `${ariaModifier}+M`,
+      ariaShare: `${ariaModifier}+S`,
+      ariaZoomIn: `${ariaModifier}+=`,
+      ariaZoomOut: `${ariaModifier}+-`,
+      ariaZoomFit: `${ariaModifier}+0`,
+    };
+  });
+}
+
+async function dispatchPipShortcut(
+  page: import("@playwright/test").Page,
+  code: "KeyM" | "KeyS",
+  key: string
+): Promise<void> {
+  await page.evaluate(
+    ({ code, key }) => {
+      const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
+        .documentPictureInPicture.window.document;
+      const root = doc.querySelector(".mini-mode-root") as HTMLElement | null;
+      const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+      const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent || "";
+      const mac = /mac|iphone|ipad|ipod/i.test(platform);
+      root?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          code,
+          key,
+          altKey: !mac,
+          metaKey: mac,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    },
+    { code, key }
+  );
+}
+
 test("Mini mode opens a real Document PiP window, drives controls and returns", async ({
   page,
 }) => {
@@ -162,6 +227,25 @@ test("Mini mode opens a real Document PiP window, drives controls and returns", 
   expect(first!.selfPresence).toBe("online");
   expect(first!.memberActions).toBe(false);
   expect(await page.locator("#miniModeBtn").getAttribute("aria-pressed")).toBe("true");
+  const keys = await shortcutKeys(page);
+  const tooltipState = await page.evaluate(() => {
+    const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
+      .documentPictureInPicture.window.document;
+    const mic = doc.querySelector("#miniMicBtn");
+    const share = doc.querySelector("#miniShareBtn");
+    return {
+      micTitle: mic?.getAttribute("title") ?? "",
+      micShortcut: mic?.getAttribute("aria-keyshortcuts") ?? "",
+      shareTitle: share?.getAttribute("title") ?? "",
+      shareShortcut: share?.getAttribute("aria-keyshortcuts") ?? "",
+    };
+  });
+  expect(tooltipState).toEqual({
+    micTitle: `Unmute microphone — ${keys.mic}`,
+    micShortcut: keys.ariaMic,
+    shareTitle: `Share your screen — ${keys.share}`,
+    shareShortcut: keys.ariaShare,
+  });
 
   // Mic toggles through the existing MediaController (join-muted default ->
   // unmute in West Lounge with the fake device).
@@ -188,6 +272,81 @@ test("Mini mode opens a real Document PiP window, drives controls and returns", 
   });
   await expect.poll(async () => (await pipSnapshot(page))?.micPressed).toBe("false");
 
+  // The platform media shortcut (Cmd+M on macOS, Alt+M elsewhere) toggles the
+  // mic from anywhere in the PiP window.
+  await dispatchPipShortcut(page, "KeyM", "m");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { micLive?: boolean };
+        };
+        return h?.state?.micLive ?? false;
+      })
+    )
+    .toBe(true);
+  await expect.poll(async () => (await pipSnapshot(page))?.micPressed).toBe("true");
+  await dispatchPipShortcut(page, "KeyM", "m");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { micLive?: boolean };
+        };
+        return h?.state?.micLive ?? true;
+      })
+    )
+    .toBe(false);
+
+  // The platform share chord opens the in-window privacy confirmation; Escape
+  // returns focus to the share button without starting capture.
+  await dispatchPipShortcut(page, "KeyS", "s");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const doc = (window as unknown as { documentPictureInPicture?: { window?: Window } })
+          .documentPictureInPicture?.window?.document;
+        return !!doc?.querySelector("#miniShareConfirm");
+      })
+    )
+    .toBe(true);
+  const shareConfirm = await page.evaluate(() => {
+    const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
+      .documentPictureInPicture.window.document;
+    const dialog = doc.querySelector("#miniShareConfirm");
+    return {
+      title: doc.querySelector("#miniShareConfirmTitle")?.textContent?.trim() ?? "",
+      text: dialog?.textContent ?? "",
+      active: doc.activeElement?.id ?? "",
+    };
+  });
+  expect(shareConfirm.title).toBe("Share your screen?");
+  expect(shareConfirm.text).toContain(
+    "Mini mode is open and may be visible on your shared screen."
+  );
+  expect(shareConfirm.active).toBe("miniShareConfirmStart");
+  await page.evaluate(() => {
+    const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
+      .documentPictureInPicture.window.document;
+    doc
+      .querySelector("#miniShareConfirmStart")
+      ?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+      );
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const doc = (window as unknown as { documentPictureInPicture?: { window?: Window } })
+          .documentPictureInPicture?.window?.document;
+        return {
+          confirm: !!doc?.querySelector("#miniShareConfirm"),
+          active: doc?.activeElement?.id ?? "",
+        };
+      })
+    )
+    .toEqual({ confirm: false, active: "miniShareBtn" });
+
   // DND toggle persists as presence state.
   await page.evaluate(() => {
     const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
@@ -212,14 +371,67 @@ test("Mini mode opens a real Document PiP window, drives controls and returns", 
   });
   await expect.poll(async () => (await pipSnapshot(page))?.dndPressed).toBe("false");
 
-  // 1-click Share switches to the confirmation popover with the Mini mode
-  // screen-capture privacy warning while the PiP window is open.
+  // 1-click Share from the dock still shows the Mini mode privacy warning,
+  // starts capture through the existing flow, and lets Alt+S stop it from the
+  // PiP window.
   await page.click("#dockShareBtn");
   await expect(page.locator("#shareStartPopover")).toBeVisible();
   await expect(page.locator("#shareMiniWarning")).toContainText(
     "Mini mode is open and may be visible on your shared screen."
   );
-  await page.click("#shareStartCancel");
+  await page.click("#shareStartPrimary");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { shareLive?: boolean };
+        };
+        return h?.state?.shareLive ?? false;
+      })
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const doc = (window as unknown as { documentPictureInPicture?: { window?: Window } })
+          .documentPictureInPicture?.window?.document;
+        return !!doc?.querySelector("#miniSharing");
+      })
+    )
+    .toBe(true);
+  const stopShare = await page.evaluate(() => {
+    const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
+      .documentPictureInPicture.window.document;
+    const stop = doc.querySelector("#miniStopShare");
+    return {
+      title: stop?.getAttribute("title") ?? "",
+      shortcut: stop?.getAttribute("aria-keyshortcuts") ?? "",
+    };
+  });
+  expect(stopShare).toEqual({
+    title: `Stop sharing your screen — ${keys.share}`,
+    shortcut: keys.ariaShare,
+  });
+  await dispatchPipShortcut(page, "KeyS", "s");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { shareLive?: boolean };
+        };
+        return h?.state?.shareLive ?? true;
+      })
+    )
+    .toBe(false);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const doc = (window as unknown as { documentPictureInPicture?: { window?: Window } })
+          .documentPictureInPicture?.window?.document;
+        return !!doc?.querySelector("#miniMicBtn");
+      })
+    )
+    .toBe(true);
 
   // Return closes the PiP window and focuses back into the main office.
   await page.evaluate(() => {
@@ -237,6 +449,137 @@ test("Mini mode opens a real Document PiP window, drives controls and returns", 
     )
     .toBe(true);
   await expect(page.locator("#miniModeBtn")).toHaveAttribute("aria-pressed", "false");
+  expect(errors).toEqual([]);
+});
+
+test("Main office tooltips and shortcuts use the platform media chord", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(String(err)));
+  await page.goto(server.baseUrl);
+  await waitForVoffice(page);
+  await loginViaUi(page, server.baseUrl, ADMIN_USER, ADMIN_PASS);
+  const keys = await shortcutKeys(page);
+
+  await expect
+    .poll(() => page.locator("#micBtn").getAttribute("data-tooltip"))
+    .toBe(`Unmute microphone — ${keys.mic}`);
+  await expect(page.locator("#micBtn")).toHaveAttribute("aria-keyshortcuts", keys.ariaMic);
+  await expect(page.locator("#shareBtn")).toHaveAttribute(
+    "data-tooltip",
+    `Share your screen — ${keys.share}`
+  );
+  await expect(page.locator("#shareBtn")).toHaveAttribute("aria-keyshortcuts", keys.ariaShare);
+  await expect(page.locator("#dockMicBtn")).toHaveAttribute("aria-keyshortcuts", keys.ariaMic);
+  await expect(page.locator("#dockShareBtn")).toHaveAttribute("aria-keyshortcuts", keys.ariaShare);
+  await expect(page.locator("#dockMicBtn")).toHaveAttribute(
+    "title",
+    `Muted — press to unmute microphone (${keys.mic})`
+  );
+  await expect(page.locator("#dockMicCaret")).toHaveAttribute(
+    "data-tooltip",
+    "Microphone and audio options"
+  );
+  await expect(page.locator("#dockShareCaret")).toHaveAttribute(
+    "data-tooltip",
+    "Screen share quality"
+  );
+  await expect(page.locator("#dockStatusBtn")).toHaveAttribute(
+    "data-tooltip",
+    "Status: Online — set availability and note"
+  );
+  await expect(page.locator("#dockChatBtn")).toHaveAttribute("data-tooltip", "Open chat");
+  await expect(page.locator("#zoomIn")).toHaveAttribute("data-tooltip", `Zoom in — ${keys.zoomIn}`);
+  await expect(page.locator("#zoomOut")).toHaveAttribute(
+    "data-tooltip",
+    `Zoom out — ${keys.zoomOut}`
+  );
+  await expect(page.locator("#zoomFit")).toHaveAttribute(
+    "data-tooltip",
+    `Fit to screen — ${keys.zoomFit}`
+  );
+  await expect(page.locator("#zoomIn")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomIn);
+  await expect(page.locator("#zoomOut")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomOut);
+  await expect(page.locator("#zoomFit")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomFit);
+
+  // Clear any residual login-input focus so the office-level guards permit the
+  // trusted keyboard chords.
+  await page.locator("#selfCard").click({ position: { x: 4, y: 4 } });
+
+  const micChord = keys.mac ? "Meta+m" : "Alt+m";
+  await page.keyboard.press(micChord);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { micLive?: boolean };
+        };
+        return h?.state?.micLive ?? false;
+      })
+    )
+    .toBe(true);
+  await expect
+    .poll(() => page.locator("#micBtn").getAttribute("data-tooltip"))
+    .toBe(`Mute microphone — ${keys.mic}`);
+  await page.keyboard.press(micChord);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { micLive?: boolean };
+        };
+        return h?.state?.micLive ?? true;
+      })
+    )
+    .toBe(false);
+
+  const shareChord = keys.mac ? "Meta+s" : "Alt+s";
+  await page.keyboard.press(shareChord);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { shareLive?: boolean };
+        };
+        return h?.state?.shareLive ?? false;
+      })
+    )
+    .toBe(true);
+  await expect
+    .poll(() => page.locator("#shareBtn").getAttribute("data-tooltip"))
+    .toBe(`Stop sharing your screen — ${keys.share}`);
+  await page.keyboard.press(shareChord);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+          state?: { shareLive?: boolean };
+        };
+        return h?.state?.shareLive ?? true;
+      })
+    )
+    .toBe(false);
+
+  const zoomState = () =>
+    page.evaluate(() => {
+      const h = (window as unknown as Record<string, unknown>)["__voffice"] as {
+        scene: { zoomState(): { zoom: number; fit: number; ladder: number[] } };
+      };
+      return h.scene.zoomState();
+    });
+  const initialZoom = await zoomState();
+  const zoomInChord = keys.mac ? "Meta+Equal" : "Alt+Equal";
+  await page.keyboard.press(zoomInChord);
+  await expect.poll(async () => (await zoomState()).zoom).toBeGreaterThan(initialZoom.zoom);
+  const zoomedIn = await zoomState();
+  await page.keyboard.press(keys.mac ? "Meta+Minus" : "Alt+Minus");
+  await expect.poll(async () => (await zoomState()).zoom).toBeLessThan(zoomedIn.zoom);
+  await page.keyboard.press(keys.mac ? "Meta+Digit0" : "Alt+Digit0");
+  await expect
+    .poll(async () => {
+      const z = await zoomState();
+      return Math.abs(z.zoom - z.fit);
+    })
+    .toBeLessThan(0.001);
   expect(errors).toEqual([]);
 });
 

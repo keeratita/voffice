@@ -48,6 +48,7 @@
             id="miniVoiceChip"
             class="mini-voice-chip"
             [attr.data-tone]="voiceChip().tone"
+            [attr.title]="voiceHeading()"
           >
             <span class="mini-voice-chip-dot" aria-hidden="true"></span>
             <span>{{ voiceChip().label }}</span>
@@ -73,8 +74,40 @@
         class="mini-btn mini-stop"
         type="button"
         aria-label="Stop sharing your screen"
+        [attr.aria-keyshortcuts]="shortcutAria.share"
+        [attr.title]="stopShareTooltip"
         (click)="stopSharing()"
       >Stop</button>
+    </section>
+  } @else if (shareConfirmOpen()) {
+    <section
+      id="miniShareConfirm"
+      class="mini-sharing mini-share-confirm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="miniShareConfirmTitle"
+    >
+      <div class="mini-sharing-info">
+        <h2 id="miniShareConfirmTitle" class="mini-sharing-state">{{ shareConfirmTitle() }}</h2>
+        <p class="mini-sharing-privacy">{{ shareConfirmWarning }}</p>
+      </div>
+      <div class="mini-confirm-actions">
+        <button
+          #shareConfirmPrimary
+          id="miniShareConfirmStart"
+          class="mini-btn mini-primary"
+          type="button"
+          [attr.title]="confirmStartTooltip"
+          (click)="confirmShare()"
+        >{{ shareConfirmAction() }}</button>
+        <button
+          id="miniShareConfirmCancel"
+          class="mini-btn"
+          type="button"
+          [attr.title]="confirmCancelTooltip"
+          (click)="cancelShareConfirm(true)"
+        >{{ shareConfirmCancelLabel }}</button>
+      </div>
     </section>
   } @else {
     <section class="mini-voice" aria-labelledby="miniVoiceHeading">
@@ -143,6 +176,7 @@
                   type="button"
                   aria-pressed="true"
                   aria-label="Cancel your request to speak"
+                  [attr.title]="cancelHandTooltip"
                   [disabled]="!live()"
                   (click)="cancelHand()"
                 >Cancel</button>
@@ -152,6 +186,7 @@
                   class="mini-btn mini-primary"
                   type="button"
                   aria-label="Raise your hand to speak"
+                  [attr.title]="raiseHandTooltip"
                   [disabled]="!live()"
                   (click)="raiseHand()"
                 >Raise hand</button>
@@ -162,6 +197,7 @@
                 class="mini-btn"
                 type="button"
                 aria-label="Yield the stage and leave the speaker list"
+                [attr.title]="yieldStageTooltip"
                 [disabled]="!live()"
                 (click)="yieldStage()"
               >Yield</button>
@@ -240,6 +276,7 @@
         [class.live]="self.micLive()"
         [attr.aria-pressed]="self.micLive() ? 'true' : 'false'"
         [attr.aria-label]="self.micLive() ? 'Mute microphone' : 'Unmute microphone'"
+        [attr.aria-keyshortcuts]="shortcutAria.mic"
         [attr.title]="micTooltip()"
         [attr.aria-disabled]="micLocked() ? 'true' : 'false'"
         [disabled]="micLocked()"
@@ -273,6 +310,34 @@
         </span>
         <span>{{ micActionLabel() }}</span>
       </button>
+      <button
+        #shareButton
+        id="miniShareBtn"
+        class="mini-btn mini-icon-btn mini-share-btn"
+        type="button"
+        [class.active]="self.shareRequestPending()"
+        [attr.aria-keyshortcuts]="shortcutAria.share"
+        [attr.aria-label]="shareButtonLabel()"
+        [attr.title]="shareButtonTooltip()"
+        [attr.aria-disabled]="!live() || (micLocked() && !self.shareRequestPending()) ? 'true' : 'false'"
+        [disabled]="!live() || (micLocked() && !self.shareRequestPending())"
+        (click)="onShareClick()"
+      >
+        <svg
+          class="mini-ico"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="2.5" y="4" width="15" height="10" rx="2" />
+          <path d="M7 17h6" />
+          <path d="M10 11V7.5" />
+          <path d="M8 9.5 10 7.5l2 2" />
+        </svg>
+      </button>
       @if (pttEnabled() && !micLocked()) {
         <span class="mini-hint" id="miniPttHint">Hold {{ pttKeyLabel }}</span>
       }
@@ -302,6 +367,7 @@
           class="mini-btn mini-action"
           type="button"
           [attr.aria-label]="pokeMemberLabel(picked.name)"
+          [attr.title]="pokeMemberLabel(picked.name)"
           (click)="pokeSelected()"
         >Poke</button>
         <button
@@ -318,6 +384,7 @@
           type="button"
           [attr.aria-pressed]="selectedPeerMuted() ? 'true' : 'false'"
           [attr.aria-label]="muteMemberLabel(picked.name)"
+          [attr.title]="muteMemberLabel(picked.name)"
           (click)="toggleSelectedPeerMuted()"
         >{{ selectedPeerMuted() ? "Unmute" : "Mute" }}</button>
         <button
@@ -352,6 +419,7 @@
               [value]="statusValue()"
               [disabled]="!live()"
               aria-label="Availability status"
+              [attr.title]="availabilityTooltip()"
               (change)="onStatusChange($event)"
             >
               @for (st of presenceStatuses; track st) {
@@ -396,7 +464,7 @@
             </svg>
           </button>
         </section>
-        <section class="mini-chat" aria-label="Unread counts">
+        <section class="mini-chat" aria-label="Unread counts" [attr.title]="chatTooltip()">
           <span class="mini-chat-ico" aria-hidden="true">
             <svg
               viewBox="0 0 16 16"

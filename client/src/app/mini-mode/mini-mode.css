@@ -876,7 +876,8 @@ button.mini-member:focus-visible {
   stroke: var(--mm-muted);
   fill: none;
 }
-.mini-dnd .mini-ico {
+.mini-dnd .mini-ico,
+.mini-share-btn .mini-ico {
   width: 14px;
   height: 14px;
 }
@@ -956,9 +957,10 @@ button.mini-member:focus-visible {
   min-width: 0;
 }
 .mini-sharing-state {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
   min-width: 0;
   font-size: 13px;
   font-weight: 600;
@@ -969,6 +971,20 @@ button.mini-member:focus-visible {
   font-size: 11px;
   line-height: 1.35;
   color: var(--mm-muted);
+}
+.mini-share-confirm .mini-sharing-privacy {
+  margin-top: 1px;
+}
+.mini-confirm-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.mini-confirm-actions .mini-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
 }
 .mini-live-dot {
   position: relative;
@@ -1070,6 +1086,9 @@ button.mini-member:focus-visible {
     width: 44px;
     min-width: 44px;
     height: 44px;
+    min-height: 44px;
+  }
+  .mini-confirm-actions .mini-btn {
     min-height: 44px;
   }
   .mini-select {

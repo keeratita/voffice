@@ -1,7 +1,12 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { shortcutPlatform, zoomShortcutAriaLabels, zoomShortcutLabels } from "../media-shortcuts";
 import { OVERLAY_BRIDGE, OverlayBridge, type OverlayPlaque } from "../overlay-bridge";
 import { OfficeOverlayComponent } from "./office-overlay.component";
+
+const ZOOM_SHORTCUTS = zoomShortcutLabels();
+const ZOOM_ARIA = zoomShortcutAriaLabels();
+const MAC_PLATFORM = shortcutPlatform() === "mac";
 
 const ZERO = "".length;
 const ONE = "x".length;
@@ -48,6 +53,7 @@ describe("OfficeOverlayComponent (Angular plaque layer + zoom dial)", () => {
   });
 
   afterEach(() => {
+    fixture.destroy();
     TestBed.resetTestingModule();
   });
 
@@ -75,15 +81,16 @@ describe("OfficeOverlayComponent (Angular plaque layer + zoom dial)", () => {
     expect(dial.classList.contains("is-hidden")).toBe(true);
     expect(dial.getAttribute("role")).toBe("group");
     expect(dial.getAttribute("aria-label")).toBe("Map controls");
-    for (const [id, label, tip] of [
-      ["zoomIn", "Zoom in", "Zoom in"],
-      ["zoomFit", "Fit to screen", "Fit to screen"],
-      ["zoomOut", "Zoom out", "Zoom out"],
-      ["goToCharacter", "Go to my Character", "Go to my Character"],
+    for (const [id, label, tip, shortcut] of [
+      ["zoomIn", "Zoom in", `Zoom in — ${ZOOM_SHORTCUTS.in}`, ZOOM_ARIA.in],
+      ["zoomFit", "Fit to screen", `Fit to screen — ${ZOOM_SHORTCUTS.fit}`, ZOOM_ARIA.fit],
+      ["zoomOut", "Zoom out", `Zoom out — ${ZOOM_SHORTCUTS.out}`, ZOOM_ARIA.out],
+      ["goToCharacter", "Go to my Character", "Go to my Character", null],
     ]) {
       const btn = root().querySelector(`#${id}`) as HTMLButtonElement;
       expect(btn.getAttribute("aria-label")).toBe(label);
       expect(btn.dataset.tooltip).toBe(tip);
+      expect(btn.getAttribute("aria-keyshortcuts")).toBe(shortcut);
       expect(btn.querySelector("svg")).toBeTruthy();
     }
     await show();
@@ -163,6 +170,85 @@ describe("OfficeOverlayComponent (Angular plaque layer + zoom dial)", () => {
     expect(zoomIn.disabled).toBe(false);
     zoomIn.click();
     expect(zooms.in).toBe(TWO);
+  });
+
+  it("routes platform zoom chords and guards typing, modals, visibility and limits", async () => {
+    await show();
+    const chord = (code: string, key: string, init: KeyboardEventInit = {}) =>
+      new KeyboardEvent("keydown", {
+        code,
+        key,
+        altKey: !MAC_PLATFORM,
+        metaKey: MAC_PLATFORM,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+    const press = (code: string, key: string, init: KeyboardEventInit = {}) => {
+      const event = chord(code, key, init);
+      window.dispatchEvent(event);
+      return event;
+    };
+
+    const zoomInKey = press("Equal", "=");
+    expect(zoomInKey.defaultPrevented).toBe(true);
+    expect(zooms.in).toBe(ONE);
+    press("Equal", "+", { shiftKey: true });
+    press("NumpadAdd", "+");
+    expect(zooms.in).toBe(3);
+    press("Minus", "-");
+    press("NumpadSubtract", "-");
+    expect(zooms.out).toBe(2);
+    press("Digit0", "0");
+    press("Numpad0", "0");
+    expect(zooms.fit).toBe(2);
+
+    // Repeat, extra modifier, wrong platform modifier and shifted non-plus keys are ignored.
+    press("Equal", "=", { repeat: true });
+    press("Equal", "=", { ctrlKey: true });
+    press(
+      "Equal",
+      "=",
+      MAC_PLATFORM ? { altKey: true, metaKey: false } : { altKey: false, metaKey: true }
+    );
+    press("Minus", "_", { shiftKey: true });
+    press("Digit0", ")", { shiftKey: true });
+    expect(zooms).toEqual({ in: 3, out: 2, fit: 2, goTo: 0 });
+
+    // Typing and open modals leave browser defaults alone.
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    try {
+      input.focus();
+      const typing = press("Equal", "=");
+      expect(typing.defaultPrevented).toBe(false);
+      expect(zooms.in).toBe(3);
+    } finally {
+      input.remove();
+    }
+    const modal = document.createElement("div");
+    modal.className = "modal";
+    document.body.appendChild(modal);
+    try {
+      const blocked = press("Digit0", "0");
+      expect(blocked.defaultPrevented).toBe(false);
+      expect(zooms.fit).toBe(2);
+    } finally {
+      modal.remove();
+    }
+
+    // Hidden overlay and disabled zoom controls do not dispatch handlers.
+    bridge.setOfficeVisible(false);
+    const hidden = press("Minus", "-");
+    expect(hidden.defaultPrevented).toBe(false);
+    expect(zooms.out).toBe(2);
+    await show();
+    bridge.setZoomDisabled("in", true);
+    await settle();
+    const disabled = press("Equal", "=");
+    expect(disabled.defaultPrevented).toBe(true);
+    expect(zooms.in).toBe(3);
+    expect(zooms).toEqual({ in: 3, out: 2, fit: 2, goTo: 0 });
   });
 
   it("drives the viewport voice ring active class and resolved glow colour", async () => {

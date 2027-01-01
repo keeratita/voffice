@@ -265,6 +265,9 @@
           [class.live]="self.micLive()"
           [class.locked]="micLocked()"
           [attr.aria-label]="micAria()"
+          [attr.aria-keyshortcuts]="shortcutAria.mic"
+          [attr.title]="micAria()"
+          [attr.data-tooltip]="micAria()"
           [attr.aria-pressed]="self.micLive() ? 'true' : 'false'"
           [attr.aria-disabled]="micLocked() ? 'true' : 'false'"
           (click)="self.requestMic()"
@@ -284,6 +287,8 @@
           class="dock-caret"
           aria-label="Microphone and audio options"
           aria-controls="dockMicPopover"
+          [attr.title]="micCaretTooltip"
+          [attr.data-tooltip]="micCaretTooltip"
           [attr.aria-expanded]="openPopover() === 'mic' ? 'true' : 'false'"
           (click)="togglePopover('mic')"
         >
@@ -302,7 +307,7 @@
         </button>
         @if (openPopover() === "mic") {
           <div id="dockMicPopover" class="dock-popover" role="dialog" aria-label="Microphone options">
-            <div class="dock-pop-row">Press <kbd>M</kbd> to toggle mic</div>
+            <div class="dock-pop-row">Press <kbd>{{ mediaShortcuts.mic }}</kbd> to toggle mic</div>
             <button
               type="button"
               class="dock-pop-action"
@@ -320,6 +325,9 @@
           [class.live]="self.shareLive()"
           [class.locked]="micLocked()"
           [attr.aria-label]="shareAria()"
+          [attr.aria-keyshortcuts]="shortcutAria.share"
+          [attr.title]="shareAria()"
+          [attr.data-tooltip]="shareAria()"
           [attr.aria-pressed]="self.shareLive() ? 'true' : 'false'"
           [attr.aria-disabled]="micLocked() ? 'true' : 'false'"
           (click)="onShareClick()"
@@ -335,6 +343,8 @@
           class="dock-caret"
           aria-label="Screen share quality"
           aria-controls="dockSharePopover"
+          [attr.title]="shareCaretTooltip"
+          [attr.data-tooltip]="shareCaretTooltip"
           [attr.aria-expanded]="openPopover() === 'share' ? 'true' : 'false'"
           (click)="togglePopover('share')"
         >
@@ -353,6 +363,9 @@
         </button>
         @if (openPopover() === "share") {
           <div id="dockSharePopover" class="dock-popover dock-quality-pop" role="dialog" aria-label="Share quality">
+            <div class="dock-pop-row">
+              Press <kbd>{{ mediaShortcuts.share }}</kbd> to share or stop
+            </div>
             @for (preset of qualityPresets; track preset.id) {
               <button
                 type="button"
@@ -377,6 +390,8 @@
           class="dock-btn"
           [attr.aria-label]="`Status: ${currentStatusLabel()}`"
           aria-controls="dockStatusPopover"
+          [attr.title]="statusTooltip()"
+          [attr.data-tooltip]="statusTooltip()"
           [attr.aria-expanded]="openPopover() === 'status' ? 'true' : 'false'"
           (click)="togglePopover('status')"
         >
@@ -432,6 +447,8 @@
           type="button"
           class="dock-btn"
           [attr.aria-label]="`Group · ${groupCount()} members`"
+          [attr.title]="groupTooltip()"
+          [attr.data-tooltip]="groupTooltip()"
           (click)="onToggleGroup()"
         >
           <span class="dock-label">Group · {{ groupCount() }}</span>
@@ -444,6 +461,8 @@
         class="dock-btn"
         [class.active]="chat.ledgerOpen()"
         [attr.aria-label]="chatUnread() > 0 ? `Chat (${chatUnread()} unread)` : 'Chat'"
+        [attr.title]="chatTooltip()"
+        [attr.data-tooltip]="chatTooltip()"
         [attr.aria-pressed]="chat.ledgerOpen() ? 'true' : 'false'"
         (click)="onToggleChat()"
       >

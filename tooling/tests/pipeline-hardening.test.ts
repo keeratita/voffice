@@ -255,6 +255,19 @@ describe("Pipeline hardening", () => {
     expect(combined).not.toContain("baked art drift");
   });
 
+  test("verify:pipeline --skip-covered-by-tooling omits only checks run in test:tooling", async () => {
+    const { cliChecks } = await import("../src/verify-pipeline.ts");
+    const full = cliChecks([]);
+    const ci = cliChecks(["--skip-covered-by-tooling"]);
+    expect(full.some((c) => c.label === "character masters drift")).toBe(true);
+    expect(full.some((c) => c.label === "baked art drift + pixel gates")).toBe(true);
+    expect(ci.some((c) => c.label === "character masters drift")).toBe(false);
+    expect(ci.some((c) => c.label === "baked art drift + pixel gates")).toBe(false);
+    expect(full.length - ci.length).toBe(2);
+    expect(ci.some((c) => c.label === "independent Rust geometry audit")).toBe(true);
+    expect(ci.some((c) => c.label === "metrics snapshot + doc drift")).toBe(true);
+  });
+
   test("author_character_masters --check matches committed masters and generated catalog", () => {
     const result = spawnSync(
       process.execPath,

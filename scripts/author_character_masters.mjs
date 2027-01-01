@@ -22,7 +22,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { encodePng } from "./lib/png.mjs";
+import { encodePngBatch } from "./lib/png.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -158,8 +158,10 @@ function renderComponentMasters(frames) {
   }
 
   return {
-    basePng: encodePng(outW, outH, baseRgba),
-    detailPng: encodePng(outW, outH, detailRgba),
+    width: outW,
+    height: outH,
+    baseRgba,
+    detailRgba,
   };
 }
 
@@ -292,61 +294,69 @@ export function generateCharacterMasters() {
   const files = new Map(); // relative to MASTERS_DIR -> Buffer
   const counts = { heads: 0, tops: 0, bottoms: 0, shoes: 0, accessories: 0 };
 
-  for (const spec of specs) {
-    const frames = [];
-    for (let li = 0; li < LOCAL_FRAMES; li++) frames.push(spec.makeCell(li));
-    const { basePng, detailPng } = renderComponentMasters(frames);
-    const baseRel = `${spec.relDir}/${spec.fileStem}_base@4x.png`;
-    const detailRel = `${spec.relDir}/${spec.fileStem}_detail@4x.png`;
-    files.set(baseRel, basePng);
-    files.set(detailRel, detailPng);
-    counts[spec.group]++;
+  const ENCODE_CHUNK_SPECS = 8;
+  for (let start = 0; start < specs.length; start += ENCODE_CHUNK_SPECS) {
+    const chunkSpecs = specs.slice(start, start + ENCODE_CHUNK_SPECS);
+    const encodeItems = [];
+    const relPaths = [];
+    for (const spec of chunkSpecs) {
+      const frames = [];
+      for (let li = 0; li < LOCAL_FRAMES; li++) frames.push(spec.makeCell(li));
+      const { width, height, baseRgba, detailRgba } = renderComponentMasters(frames);
+      const baseRel = `${spec.relDir}/${spec.fileStem}_base@4x.png`;
+      const detailRel = `${spec.relDir}/${spec.fileStem}_detail@4x.png`;
+      encodeItems.push({ width, height, rgba: baseRgba }, { width, height, rgba: detailRgba });
+      relPaths.push(baseRel, detailRel);
+      counts[spec.group]++;
 
-    artifacts.push({
-      id: spec.id,
-      name: spec.name,
-      owner: "Character atlas assembly — build-only component layer set",
-      buildOnly: true,
-      dependencies: [],
-      output: {
-        kind: "sheet",
-        frameW: L.CW,
-        frameH: L.CH,
-        cols: COLS,
-        frameCount: LOCAL_FRAMES,
-      },
-      layers: [
-        {
-          id: "base",
-          file: baseRel,
-          paletteGroup: "character-base",
-          role: "structural-base",
+      artifacts.push({
+        id: spec.id,
+        name: spec.name,
+        owner: "Character atlas assembly — build-only component layer set",
+        buildOnly: true,
+        dependencies: [],
+        output: {
+          kind: "sheet",
+          frameW: L.CW,
+          frameH: L.CH,
+          cols: COLS,
+          frameCount: LOCAL_FRAMES,
         },
-        {
-          id: "detail",
-          file: detailRel,
-          paletteGroup: "character-base",
-          role: "tonal-detail",
+        layers: [
+          {
+            id: "base",
+            file: baseRel,
+            paletteGroup: "character-base",
+            role: "structural-base",
+          },
+          {
+            id: "detail",
+            file: detailRel,
+            paletteGroup: "character-base",
+            role: "tonal-detail",
+          },
+        ],
+        outline: { mode: "none" },
+        gate: {
+          maxColors: 256,
+          hardAlpha: true,
+          requireNonEmptyFrames: spec.requireNonEmptyFrames,
         },
-      ],
-      outline: { mode: "none" },
-      gate: {
-        maxColors: 256,
-        hardAlpha: true,
-        requireNonEmptyFrames: spec.requireNonEmptyFrames,
-      },
-      metadata: spec.meta,
-    });
-    sources.push({
-      artifact: spec.id,
-      group: spec.group,
-      data: spec.sourceData,
-    });
-    layerRoles.push({
-      artifact: spec.id,
-      group: spec.group,
-      layers: ["base", "detail"],
-    });
+        metadata: spec.meta,
+      });
+      sources.push({
+        artifact: spec.id,
+        group: spec.group,
+        data: spec.sourceData,
+      });
+      layerRoles.push({
+        artifact: spec.id,
+        group: spec.group,
+        layers: ["base", "detail"],
+      });
+    }
+    const encoded = encodePngBatch(encodeItems);
+    for (let i = 0; i < relPaths.length; i++) files.set(relPaths[i], encoded[i]);
   }
 
   const totalFrames = specs.length * LOCAL_FRAMES;

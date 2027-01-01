@@ -21,6 +21,7 @@ import {
   compileLayout,
   deriveWallsFromDoc,
   findRoute,
+  navGrid,
 } from "./lib/layout.mjs";
 import { decodePng } from "./lib/png.mjs";
 
@@ -82,14 +83,16 @@ export function buildDeterministicSnapshot(root = ROOT) {
   const connectingDoors = fixtures.doors.filter((d) => d.connecting);
 
   // Verify café bidirectional routes explicitly from the compiled collision.
+  // Build the nav grid once rather than rebuilding it on every A* call.
   const collision = [...deriveWallsFromDoc(mapDoc), ...mapDoc.solids];
+  const grid = navGrid(collision, fixtures.size.w, fixtures.size.h);
   const spawnStart = fixtures.starts.find((s) => s.id === "office_spawn") ?? fixtures.spawn;
   let cafeBidirectional = 0;
   const cafeSeats = seats.filter((s) => s.zone === "coffee");
   for (const seat of cafeSeats) {
     const target = { x: seat.standX, y: seat.standY };
-    const forth = findRoute(collision, fixtures.size.w, fixtures.size.h, spawnStart, target);
-    const back = findRoute(collision, fixtures.size.w, fixtures.size.h, target, spawnStart);
+    const forth = findRoute(collision, fixtures.size.w, fixtures.size.h, spawnStart, target, { grid });
+    const back = findRoute(collision, fixtures.size.w, fixtures.size.h, target, spawnStart, { grid });
     if (forth && back) cafeBidirectional++;
   }
 
@@ -105,7 +108,7 @@ export function buildDeterministicSnapshot(root = ROOT) {
     if (a !== 255) previewPartial++;
     else {
       previewOpaque++;
-      previewColors.add(`${previewPng.data[i]},${previewPng.data[i + 1]},${previewPng.data[i + 2]}`);
+      previewColors.add((previewPng.data[i] << 16) | (previewPng.data[i + 1] << 8) | previewPng.data[i + 2]);
     }
   }
   const digestPath = path.join(root, "art/reports/preview-digests.json");
@@ -465,14 +468,14 @@ export function runCli(argv, io = { log: console.log, error: console.error }) {
       return 0;
     }
     if (check) {
-      const { failures } = checkMetricsSnapshot();
+      const { failures, current } = checkMetricsSnapshot();
       if (failures.length) {
         io.error("metrics snapshot check FAILED:\n  - " + failures.join("\n  - "));
         return 1;
       }
       io.log(
         "metrics snapshot check OK: snapshot + README block match; current " +
-          `${buildDeterministicSnapshot().props.total} props / ${buildDeterministicSnapshot().seats.total} seats`
+          `${current.props.total} props / ${current.seats.total} seats`
       );
       return 0;
     }

@@ -86,14 +86,20 @@ kill_tree() {
   kill "-$sig" "$pid" 2>/dev/null || true
 }
 
-# wait_for_url — poll until the URL answers or the timeout (seconds) elapses.
-# Uses `localhost` (not 127.0.0.1) so IPv6-only listeners are reachable too.
+# wait_for_url — poll until the URL answers, the owning PID exits, or the
+# timeout (seconds) elapses. Uses `localhost` (not 127.0.0.1) so IPv6-only
+# listeners are reachable too.
 wait_for_url() {
   local url="$1"
   local name="$2"
   local timeout="${3:-60}"
+  local owner_pid="${4:-}"
   local tries=0
   until curl -fsS -o /dev/null "$url" 2>/dev/null; do
+    if [[ -n "$owner_pid" ]] && ! kill -0 "$owner_pid" 2>/dev/null; then
+      echo "  $name exited before answering $url" >&2
+      return 1
+    fi
     tries=$((tries + 1))
     if (( tries > timeout )); then
       echo "  $name did not come up at $url (gave up after ${timeout}s)" >&2
@@ -159,11 +165,11 @@ cmd_start() {
     "$client_pid" "$(proc_start "$client_pid")" > "$PID_FILE"
 
   # cold cargo builds can take a while — give the server a long leash
-  if ! wait_for_url "http://localhost:$server_port/healthz" "Rust server" 300; then
+  if ! wait_for_url "http://localhost:$server_port/healthz" "Rust server" 300 "$server_pid"; then
     cmd_stop
     die "Rust server failed to start — see $SERVER_LOG"
   fi
-  if ! wait_for_url "http://localhost:$DEV_PORT/" "Angular CLI dev server" 60; then
+  if ! wait_for_url "http://localhost:$DEV_PORT/" "Angular CLI dev server" 60 "$client_pid"; then
     cmd_stop
     die "Angular CLI dev server failed to start — see $CLIENT_LOG"
   fi

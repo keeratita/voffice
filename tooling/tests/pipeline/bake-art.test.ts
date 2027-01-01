@@ -189,10 +189,18 @@ test("committed bake passes --check and all family outputs pass hard-pixel gates
   assert.ok(fs.existsSync(path.join(ROOT, "art/reports/bake-baseline.json")));
 });
 
+let cachedFirstFullBake = null;
+function getFirstFullBake() {
+  if (!cachedFirstFullBake) {
+    cachedFirstFullBake = bakeAll({ outputDir: null, previewDir: null });
+  }
+  return cachedFirstFullBake;
+}
+
 test(
   "bakeAll is deterministic: repeated in-memory runs are byte-identical",
   () => {
-    const a = bakeAll({ outputDir: null, previewDir: null });
+    const a = getFirstFullBake();
     const b = bakeAll({ outputDir: null, previewDir: null });
     assert.equal(JSON.stringify(a.manifest), JSON.stringify(b.manifest));
     assert.deepEqual([...a.previews.keys()].sort(), [...b.previews.keys()].sort());
@@ -466,7 +474,8 @@ test("character atlas contract matches canonical catalog, 12680 frames, 317 gend
 });
 
 test("character composition honours presets, extreme combos, gender remap, Kimono gating and skirt order", () => {
-  const baked = bakeAll({ family: "character", outputDir: null, previewDir: null }).results[0];
+  const baked = getFirstFullBake().results.find((r) => r.art.id === "character.atlas");
+  assert.ok(baked, "character.atlas present in full bake");
   const accessor = createAtlasAccessor(baked);
   const custom = accessor.meta.customization;
   const sunny = lookFromPreset(custom.presets.find((p) => p.id === "sunny"));

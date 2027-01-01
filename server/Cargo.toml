@@ -55,6 +55,14 @@ criterion = { version = "0.5", default-features = false, features = ["cargo_benc
 name = "actor_100"
 harness = false
 
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.release-tools]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [profile.release]
 lto = true
 codegen-units = 1

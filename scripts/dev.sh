@@ -11,11 +11,12 @@
 #      proxying /login,/signup,/me,/ws,/rtc,/admin,/maps,/fonts,/healthz to Rust
 #
 # Usage:
-#   scripts/dev.sh start     start both servers (logs under .dev/)
-#   scripts/dev.sh stop stop both servers
-#   scripts/dev.sh restart stop, then start
-#   scripts/dev.sh status show whether dev mode is running
-#   scripts/dev.sh logs tail the dev logs
+#   scripts/dev.sh start      start both servers (logs under .dev/)
+#   scripts/dev.sh stop       stop both servers
+#   scripts/dev.sh restart    stop, then start
+#   scripts/dev.sh reseed-map stop, drop cached seed map row, then start
+#   scripts/dev.sh status     show whether dev mode is running
+#   scripts/dev.sh logs       tail the dev logs
 #
 # State (pidfile + logs) lives in .dev/ at the repo root (gitignored).
 set -euo pipefail
@@ -245,14 +246,57 @@ cmd_logs() {
   tail -f "$SERVER_LOG" "$CLIENT_LOG"
 }
 
+cmd_reseed_map() {
+  local data_dir="$REPO_ROOT/data"
+  local space_id="voffice-v1"
+  local db_backend=""
+  local db_url=""
+  if [[ -f "$REPO_ROOT/.env" ]]; then
+    # shellcheck disable=SC1091
+    set -a; source "$REPO_ROOT/.env"; set +a
+    data_dir="${DATA_DIR:-$data_dir}"
+    space_id="${VOFFICE_SPACE_ID:-$space_id}"
+    db_backend="${VOFFICE_DB_BACKEND:-}"
+    db_url="${VOFFICE_DB_URL:-}"
+  fi
+  if [[ -n "$db_backend" && "$db_backend" != "sqlite" ]] || [[ -n "$db_url" && "$db_url" != sqlite:* ]]; then
+    die "reseed-map only supports the default SQLite backend"
+  fi
+  if [[ "$data_dir" != /* ]]; then
+    data_dir="$REPO_ROOT/$data_dir"
+  fi
+  local db_path="$data_dir/voffice.sqlite3"
+  if [[ -n "$db_url" ]]; then
+    db_path="${db_url#sqlite://}"
+    db_path="${db_path#sqlite:}"
+    db_path="${db_path%%\?*}"
+    if [[ "$db_path" != /* ]]; then
+      db_path="$REPO_ROOT/$db_path"
+    fi
+  fi
+
+  cmd_stop
+  if [[ ! -f "$db_path" ]]; then
+    log "no SQLite DB at $db_path — starting fresh so the server seeds maps/office.json"
+  else
+    command -v sqlite3 >/dev/null 2>&1 || die "sqlite3 is required for reseed-map"
+    local escaped_space="${space_id//\'/\'\'}"
+    local deleted
+    deleted="$(sqlite3 "$db_path" "DELETE FROM maps WHERE space_id = '${escaped_space}' AND map_id = 'default' AND updated_by = 'seed'; SELECT changes();")"
+    log "cleared $deleted cached seed map row(s) for space '$space_id' in $db_path"
+  fi
+  cmd_start
+}
+
 case "${1:-}" in
-  start)   cmd_start ;;
-  stop)    cmd_stop ;;
-  restart) cmd_stop; cmd_start ;;
-  status)  cmd_status ;;
-  logs)    cmd_logs ;;
+  start)      cmd_start ;;
+  stop)       cmd_stop ;;
+  restart)    cmd_stop; cmd_start ;;
+  reseed-map) cmd_reseed_map ;;
+  status)     cmd_status ;;
+  logs)       cmd_logs ;;
   *)
-    echo "usage: $0 {start|stop|restart|status|logs}" >&2
+    echo "usage: $0 {start|stop|restart|reseed-map|status|logs}" >&2
     exit 1
     ;;
 esac

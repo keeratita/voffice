@@ -18,6 +18,7 @@ import {
   presenceSummary,
   sanitizeStatusText,
 } from "../../presence";
+import { BOOKING_BRIDGE } from "../booking-bridge";
 import { CHAT_BRIDGE } from "../chat-bridge";
 import { EDITOR_LAUNCHER_BRIDGE } from "../editor-launcher-bridge";
 import {
@@ -47,6 +48,7 @@ import { SHELL_ARIA, SHELL_LABELS } from "../shell-messages";
 export class OfficeStatusComponent {
   readonly bridge = inject(STATUS_BRIDGE);
   readonly chat = inject(CHAT_BRIDGE);
+  readonly booking = inject(BOOKING_BRIDGE);
   private readonly launcher = inject(EDITOR_LAUNCHER_BRIDGE);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -57,6 +59,7 @@ export class OfficeStatusComponent {
 
   readonly rosterOpen = signal(false);
   readonly podDrawerOpen = signal(false);
+  readonly regionMenuOpen = signal(false);
   readonly searchQuery = signal("");
   /** Selected profile card row id (empty = no card open). */
   readonly profileId = signal<string | null>(null);
@@ -120,6 +123,16 @@ export class OfficeStatusComponent {
     () => this.bridge.officeVisible() && this.podDrawerOpen() && this.podDrawerCount() > 0
   );
   readonly podDrawerLabel = computed(() => SHELL_LABELS.status.podDrawer(this.podDrawerCount()));
+  /** Narrow screens fold the pod chips shown in the region sign into a menu. */
+  readonly regionActionsAvailable = computed(
+    () =>
+      !this.bridge.claimHidden() ||
+      this.bridge.lockVisible() ||
+      this.bridge.decorateVisible() ||
+      this.podDrawerCount() > 0 ||
+      !!this.bridge.knockTarget() ||
+      !!this.bridge.keeperTarget()
+  );
 
   /** Live office presence merged with the durable colleague directory. */
   readonly people = computed(() =>
@@ -136,6 +149,11 @@ export class OfficeStatusComponent {
 
   private readonly onPointerDown = (event: Event): void => {
     const target = event.target;
+    if (this.regionMenuOpen()) {
+      if (!(target instanceof Element && target.closest("#regionMenuBtn, #regionActions"))) {
+        this.closeRegionMenu();
+      }
+    }
     if (this.podDrawerOpen()) {
       if (!(target instanceof Element && target.closest("#podDrawerBtn, #podDrawer"))) {
         this.podDrawerOpen.set(false);
@@ -153,6 +171,11 @@ export class OfficeStatusComponent {
     // Higher-priority overlays above roster/pod/knock: dialogs, ledger
     // overlays, share popover, presenter stage, and voice roster.
     if (hasOpenLayerAbove("officeStatusSurface", doc)) return;
+    if (this.regionMenuOpen()) {
+      event.preventDefault();
+      this.closeRegionMenu(true);
+      return;
+    }
     if (this.podDrawerOpen()) {
       event.preventDefault();
       this.podDrawerOpen.set(false);
@@ -200,9 +223,11 @@ export class OfficeStatusComponent {
       if (!this.bridge.officeVisible()) {
         this.rosterOpen.set(false);
         this.podDrawerOpen.set(false);
+        this.regionMenuOpen.set(false);
         this.profileId.set(null);
         this.searchQuery.set("");
       }
+      if (!this.regionActionsAvailable()) this.regionMenuOpen.set(false);
       if (this.podDrawerCount() === 0) this.podDrawerOpen.set(false);
     });
     // A profile card lives while its person is listed; close it if they leave
@@ -231,6 +256,56 @@ export class OfficeStatusComponent {
     if (next && this.rosterOpen()) this.closeRoster();
   }
 
+  toggleRegionMenu(): void {
+    if (!this.bridge.officeVisible() || !this.regionActionsAvailable()) return;
+    this.regionMenuOpen.update((open) => !open);
+  }
+
+  closeRegionMenu(returnFocus = false): void {
+    if (!this.regionMenuOpen()) return;
+    this.regionMenuOpen.set(false);
+    if (returnFocus) document.getElementById("regionMenuBtn")?.focus();
+  }
+
+  onClaimClick(): void {
+    this.closeRegionMenu();
+    this.bridge.requestClaim();
+  }
+
+  onLockClick(): void {
+    this.closeRegionMenu();
+    this.onTogglePodLock();
+  }
+
+  onDecorateClick(): void {
+    this.closeRegionMenu();
+    this.bridge.requestDecorate();
+  }
+
+  onPodDrawerClick(): void {
+    const wasOpen = this.podDrawerVisible();
+    this.closeRegionMenu();
+    if (wasOpen) this.togglePodDrawer();
+    else {
+      this.podDrawerOpen.set(true);
+      if (this.rosterOpen()) this.closeRoster();
+    }
+  }
+
+  onKnockClick(): void {
+    this.closeRegionMenu();
+    this.onKnock();
+  }
+
+  onKeeperUnlockClick(): void {
+    this.closeRegionMenu();
+    this.onKeeperUnlock();
+  }
+
+  openBooking(): void {
+    this.booking.requestOpen();
+  }
+
   toggleRoster(): void {
     if (!this.bridge.officeVisible()) return;
     if (this.rosterOpen()) {
@@ -238,6 +313,7 @@ export class OfficeStatusComponent {
       return;
     }
     if (this.podDrawerOpen()) this.podDrawerOpen.set(false);
+    this.closeRegionMenu();
     this.rosterOpen.set(true);
     this.profileId.set(null);
     this.searchQuery.set("");

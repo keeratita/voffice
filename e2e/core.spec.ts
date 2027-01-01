@@ -142,13 +142,13 @@ test("cabinet keeps the People tab when bans arrive; Invites copy stays disabled
   await loginViaUi(page, server.baseUrl, ADMIN_USER, ADMIN_PASS);
   await page.click("#gearBtn");
   await expect(page.locator("#adminModal")).toBeVisible();
-  await expect(page.locator("#cabinetBody")).toContainText("the office is empty");
+  await expect(page.locator("#cabinetBody")).toContainText("no one else is here right now");
   await page.click("#ctabBanned");
   // Immediately switch back to People while the bans response is in flight;
   // the pushed frame must not overwrite the active People tab.
   await page.click("#ctabPeople");
   await page.waitForTimeout(250);
-  await expect(page.locator("#cabinetBody")).toContainText("the office is empty");
+  await expect(page.locator("#cabinetBody")).toContainText("no one else is here right now");
   await expect(page.locator("#cabinetBody")).not.toContainText("nobody is in the drawer yet");
   await expect(page.locator("#ctabPeople")).toHaveAttribute("aria-pressed", "true");
 
@@ -257,7 +257,14 @@ test("Angular self-card owns profile, customizer open/close focus and object-nam
   await expect(page.locator("#customizerBtn")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#closeCustomizer")).toBeFocused();
   await expect(page.locator("#charTabList [role=tab]")).toHaveCount(10);
-  await expect(page.locator("#characterRows .opt-btn")).toHaveCount(84);
+  // The generated Character catalog grows; assert full option rendering
+  // structurally instead of freezing a catalog total.
+  await expect(page.locator("#characterRows .char-panel")).toHaveCount(10);
+  await expect(page.locator("#characterRows .char-panel:visible")).toHaveCount(1);
+  const optionCount = await page.locator("#characterRows .opt-btn").count();
+  expect(optionCount).toBeGreaterThanOrEqual(84);
+  await expect(page.locator("#characterRows .opt-btn canvas")).toHaveCount(optionCount);
+  await expect(page.locator("#characterRows .opt-btn .opt-name")).toHaveCount(optionCount);
   await expect(page.locator(".preview-tile canvas")).toHaveCount(4);
   await expect(page.locator("#previewWalk")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#charTabPreset").focus();

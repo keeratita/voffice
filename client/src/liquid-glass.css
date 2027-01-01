@@ -721,6 +721,14 @@ html[data-theme="glass"] :is(.dock-btn.live) {
     0 4px 16px rgba(30, 180, 80, 0.2);
 }
 html[data-theme="glass"] .tool.live {
+  background-color: var(--g-green-soft);
+  border-color: var(--g-green-line);
+  color: #c4f7d0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 16px rgba(30, 180, 80, 0.2);
+}
+html[data-theme="glass"] :is(#shareBtn.live, #dockShareBtn.live) {
   background-color: var(--g-red-soft-2);
   border-color: var(--g-red-line);
   color: #ffffff;
@@ -811,8 +819,8 @@ html[data-theme="glass"] #selfCard .you-tag .dot {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
 }
 html[data-theme="glass"] #selfCard .who {
-  font-size: 10.5px;
-  letter-spacing: 0.035em;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
   color: var(--g-text-2);
 }
 html[data-theme="glass"] #selfCard .voice-toggle {
@@ -1078,8 +1086,8 @@ html[data-theme="glass"] #onlineCount {
 }
 html[data-theme="glass"] .online-label {
   color: var(--g-text-2);
-  font-size: 9.5px;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  letter-spacing: 0.03em;
   font-weight: 600;
 }
 html[data-theme="glass"] .online-pill .dots i {
@@ -1127,8 +1135,8 @@ html[data-theme="glass"] .roster-title {
 }
 html[data-theme="glass"] .roster-count {
   color: var(--g-text-2);
-  letter-spacing: 0.03em;
-  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  font-size: 11px;
 }
 html[data-theme="glass"] .roster-search {
   min-height: 36px;
@@ -1189,11 +1197,11 @@ html[data-theme="glass"] .member-name {
 }
 html[data-theme="glass"] :is(.member-handle, .member-where) {
   color: var(--g-text-2);
-  font-size: 10px;
+  font-size: 11px;
 }
 html[data-theme="glass"] .member-status {
   color: var(--g-text-2);
-  font-size: 9.5px;
+  font-size: 10.5px;
 }
 html[data-theme="glass"] .status-dot {
   border: 1px solid rgba(255, 255, 255, 0.34);
@@ -1209,9 +1217,9 @@ html[data-theme="glass"] .member-you {
   color: var(--g-accent);
   border: 1px solid var(--g-blue-line);
   border-radius: 999px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   text-transform: none;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   padding: 2px 5px;
 }
@@ -1252,8 +1260,8 @@ html[data-theme="glass"] .presence-form {
 }
 html[data-theme="glass"] .presence-form-title {
   color: var(--g-text-2);
-  letter-spacing: 0.03em;
-  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  font-size: 11px;
   font-weight: 600;
 }
 html[data-theme="glass"] .presence-form-current,
@@ -1321,8 +1329,8 @@ html[data-theme="glass"] .profile-action.primary:hover {
   color: #c9efff;
 }
 html[data-theme="glass"] .presence-hint {
-  color: var(--g-text-3);
-  font-size: 9.5px;
+  color: var(--g-text-2);
+  font-size: 11px;
 }
 html[data-theme="glass"] .roster-status,
 html[data-theme="glass"] .roster-note {
@@ -1893,13 +1901,13 @@ html[data-theme="glass"] .cabinet-head h2 {
 }
 html[data-theme="glass"] :is(.account-help, .audio-help, .audio-sub, .cabinet-sub, .pane-help) {
   color: var(--g-text-2);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   letter-spacing: 0;
 }
 html[data-theme="glass"] .field-meta {
-  color: var(--g-text-3);
-  font-size: 10px;
+  color: var(--g-text-2);
+  font-size: 11.5px;
   letter-spacing: 0;
 }
 html[data-theme="glass"] .account-name,
@@ -1918,8 +1926,8 @@ html[data-theme="glass"] .account-role {
   border: 1px solid var(--g-blue-line);
   border-radius: 999px;
   color: var(--g-accent);
-  font-size: 9px;
-  letter-spacing: 0.02em;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
   text-transform: none;
   font-weight: 600;
   padding: 2px 7px;
@@ -2048,7 +2056,8 @@ html[data-theme="glass"] #accountSignout.account-signout:hover {
 }
 html[data-theme="glass"] .lobby-err {
   color: var(--g-red-text);
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 /* audio modal */
@@ -3115,3 +3124,170 @@ html[data-theme="glass"]
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* --- compact pod action menu + mobile control sizing -------------------- */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  html[data-theme="glass"] .region-sign {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  html[data-theme="glass"] .region-menu-btn {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 11px;
+    border-radius: 999px;
+  }
+  html[data-theme="glass"] .region-actions {
+    background-color: var(--g-bg-strong);
+    background-image: linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.03) 34%,
+      rgba(0, 0, 0, 0.06) 100%
+    );
+    border: 1px solid var(--g-line);
+    border-top-color: var(--g-line-top);
+    border-radius: 18px;
+    box-shadow: var(--g-shadow), var(--g-sheen);
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+    padding: 6px;
+  }
+  html[data-theme="glass"] .region-actions .chip-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    justify-content: flex-start;
+    font-size: 13px;
+    border-radius: 12px;
+    border-color: var(--g-line);
+    background-color: var(--g-fill);
+    color: var(--g-text);
+  }
+  html[data-theme="glass"] .region-actions .chip-btn.knock-btn,
+  html[data-theme="glass"] .region-actions .chip-btn.is-pod-locked {
+    background-color: var(--g-red-soft);
+    border-color: var(--g-red-line);
+    color: var(--g-red-text);
+  }
+  html[data-theme="glass"] .region-actions .chip-btn.keeper-unlock-btn {
+    background-color: var(--g-blue-soft);
+    border-color: var(--g-blue-line);
+    color: var(--g-accent);
+  }
+}
+
+/* --- touch ergonomics: 16px inputs avoid iOS focus zoom, large targets --- */
+@media (pointer: coarse) {
+  html[data-theme="glass"]
+    :is(
+      #loginForm input,
+      #signupForm input,
+      #resetForm input,
+      #forgotForm input,
+      #accountModal .invite-row input,
+      #chatInput,
+      #quickChatInput,
+      .roster-search input,
+      .presence-text-input,
+      .audio-select,
+      .audio-range,
+      #bookingModal input,
+      #bookingModal select,
+      #dockStatusPopover input,
+      .pd-search-input
+    ) {
+    font-size: 16px;
+  }
+  html[data-theme="glass"] .zoom-dial {
+    gap: 6px;
+  }
+  html[data-theme="glass"] .zoom-dial button {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+  }
+  html[data-theme="glass"] .gear {
+    width: 44px;
+    height: 44px;
+  }
+  html[data-theme="glass"] .online-pill {
+    min-height: 44px;
+  }
+  html[data-theme="glass"] .virtual-dpad-toggle {
+    width: 44px;
+    height: 44px;
+  }
+  html[data-theme="glass"] #selfCard .voice-toggle {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+  html[data-theme="glass"]
+    :is(.account-close, .audio-close, .cabinet-close, .customizer-head .icon-btn, #closeBooking) {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+  html[data-theme="glass"] #chatLedger :is(.ledger-tool, .ledger-close) {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
+  }
+  html[data-theme="glass"] #chatLedger :is(#sendBtn, #chatAttachBtn) {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+  html[data-theme="glass"] #chatInput {
+    min-height: 44px;
+  }
+  html[data-theme="glass"] .roster-search {
+    min-height: 44px;
+  }
+  html[data-theme="glass"] #accountModal .invite-row {
+    min-height: 48px;
+    padding: 7px 10px;
+  }
+  html[data-theme="glass"] #accountModal .invite-row input {
+    min-height: 38px;
+  }
+  html[data-theme="glass"]
+    :is(
+      #accountModal .btn-action,
+      #audioModal .btn-action,
+      #audioModal .audio-mode-btn,
+      #accountModal .btn-action.save,
+      #bookingModal .btn-action,
+      #bookingModal .booking-refresh,
+      .status-choice,
+      .profile-action,
+      .presence-text-input,
+      .audio-select,
+      .audio-toggle-row,
+      #bookingModal input,
+      #bookingModal select
+    ) {
+    min-height: 44px;
+  }
+  html[data-theme="glass"] .audio-mode-btn {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  html[data-theme="glass"] #bookingModal .booking-field input[type="datetime-local"] {
+    min-height: 44px;
+  }
+  html[data-theme="glass"] .pd-btn,
+  html[data-theme="glass"] .pd-look-card {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 520px) {
+  html[data-theme="glass"] .zoom-dial {
+    top: 40%;
+    gap: 5px;
+  }
+}
+
+

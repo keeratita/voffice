@@ -182,7 +182,9 @@ describe("CabinetComponent (Angular signal cabinet + invites)", () => {
     expect(root().querySelector("#adminModal")?.classList.contains("is-hidden")).toBe(false);
     expect(opened).toBe(ONE);
     expect(root().querySelector("#cabinetClose")).toBe(document.activeElement);
-    expect(root().querySelector("#cabinetBody")?.textContent).toContain("the office is empty");
+    expect(root().querySelector("#cabinetBody")?.textContent).toContain(
+      "no one else is here right now"
+    );
     expect(root().querySelector("#ctabPeople")?.getAttribute("aria-pressed")).toBe("true");
     expect(root().querySelector("#logoutBtn")).toBeTruthy();
     expect(root().querySelectorAll(".ctab").length).toBe(THREE);

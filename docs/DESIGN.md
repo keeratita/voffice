@@ -15,12 +15,14 @@ state over decorative noise.
   runtime art, audited palette of at most 256 opaque colours per image. HD masters under
   `art/masters/` are build-time sources and never loaded in the browser.
 - **Chrome** — Liquid Glass HUD and dialogs: translucent glass surfaces, restrained borders
-  and spatial depth, over the fixed pixel world. Text uses self-hosted **Bitcount Prop Single**
-  (UI, UI-adjacent data), **Doto** (display/wordmark) and **Chakra Petch** (Thai glyphs).
+  and spatial depth, over the fixed pixel world. HUD and dialog copy uses the system UI stack;
+  self-hosted **Doto** carries the wordmark and display accents, **Bitcount Prop Single** powers
+  the lobby and editorial surfaces, and **Chakra Petch** supplies Thai glyphs.
 - **Colour** — warm parchment/brass/sage map-art anchors paired with sage/celadon and
-  slate-blue office ramps, terracotta and ochre café ramps. Palette tokens live in
-  `client/src/map/stack/palette.ts`; the overview schematic and HUD reuse the same token
-  system.
+  slate-blue office ramps, terracotta and ochre café ramps. The runtime HUD uses the unified
+  Liquid Glass surface/accent tokens (`--g-*` in `client/src/liquid-glass.css`), shared by the
+  Filing Cabinet, pod decorator and drafting editor; the lobby keeps the paper-and-brass
+  editorial palette. Palette tokens live in `client/src/map/stack/palette.ts`.
 
 ## Screens
 

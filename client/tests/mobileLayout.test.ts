@@ -66,7 +66,9 @@ describe("phone/touch layout contracts", () => {
   test("compact controls meet the target floor and keep focus-visible rings", () => {
     expect(CSS).toMatch(/\.hint-keyboard|\.ltab:focus-visible|\.cbtn:focus-visible/);
     expect(CSS).toMatch(/\.avatar-tag\[role="button"\] \{[^}]*min-height:\s*24px/);
-    expect(CSS).toMatch(/#loginForm input, #signupForm input \{[^}]*min-height:\s*26px/);
+    expect(CSS).toMatch(
+      /#loginForm input, #signupForm input, #resetForm input, #forgotForm input \{[^}]*min-height:\s*26px/
+    );
   });
 });
 

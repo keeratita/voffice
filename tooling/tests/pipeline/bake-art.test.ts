@@ -189,19 +189,26 @@ test("committed bake passes --check and all family outputs pass hard-pixel gates
   assert.ok(fs.existsSync(path.join(ROOT, "art/reports/bake-baseline.json")));
 });
 
-test("bakeAll is deterministic: repeated in-memory runs are byte-identical", () => {
-  const a = bakeAll({ outputDir: null, previewDir: null });
-  const b = bakeAll({ outputDir: null, previewDir: null });
-  assert.equal(JSON.stringify(a.manifest), JSON.stringify(b.manifest));
-  assert.deepEqual([...a.previews.keys()].sort(), [...b.previews.keys()].sort());
-  for (const r1 of a.results) {
-    const r2 = b.results.find((r) => r.art.id === r1.art.id);
-    assert.ok(r2);
-    assert.ok(r1.pngBytes.equals(r2.pngBytes), `${r1.art.id} PNG bytes differ across runs`);
-    assert.equal(r1.metaText, r2.metaText);
-  }
-  for (const k of a.previews.keys()) assert.ok(a.previews.get(k).equals(b.previews.get(k)), k);
-});
+test(
+  "bakeAll is deterministic: repeated in-memory runs are byte-identical",
+  () => {
+    const a = bakeAll({ outputDir: null, previewDir: null });
+    const b = bakeAll({ outputDir: null, previewDir: null });
+    assert.equal(JSON.stringify(a.manifest), JSON.stringify(b.manifest));
+    assert.deepEqual([...a.previews.keys()].sort(), [...b.previews.keys()].sort());
+    for (const r1 of a.results) {
+      const r2 = b.results.find((r) => r.art.id === r1.art.id);
+      assert.ok(r2);
+      assert.ok(r1.pngBytes.equals(r2.pngBytes), `${r1.art.id} PNG bytes differ across runs`);
+      assert.equal(r1.metaText, r2.metaText);
+    }
+    for (const k of a.previews.keys()) assert.ok(a.previews.get(k).equals(b.previews.get(k)), k);
+  },
+  // Two full in-memory catalog bakes can exceed the global 60s test timeout
+  // on slower CI runners when the suite runs parallel; give this golden test
+  // an explicit, bounded budget for its doubled work.
+  { timeout: 180_000 }
+);
 
 test("character atlas contract matches canonical catalog, 12680 frames, 317 gendered layer sets", () => {
   const meta = JSON.parse(

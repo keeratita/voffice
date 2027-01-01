@@ -10,7 +10,7 @@
 >
   @if (visible()) {
   <div class="account-dialog card">
-    <header class="account-head">
+    <div class="account-head">
       <div class="account-title">
         <span class="account-hue" [style.background]="hueColor()" aria-hidden="true"></span>
         <div>
@@ -28,7 +28,7 @@
         type="button"
         (click)="close()"
       >✕</button>
-    </header>
+    </div>
 
     <div class="account-body">
       <form class="account-panel" novalidate (submit)="onSaveName(); $event.preventDefault()">

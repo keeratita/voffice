@@ -764,7 +764,14 @@ export class Connection {
   }
 
   sendModAction(
-    action: "mute" | "unmute" | "timeout" | "untimeout" | "room_timeout" | "room_clear",
+    action:
+      | "mute"
+      | "unmute"
+      | "timeout"
+      | "untimeout"
+      | "end_share"
+      | "room_timeout"
+      | "room_clear",
     target: string,
     opts: { durationS?: number; region?: string } = {}
   ): void {

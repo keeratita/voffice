@@ -61,9 +61,19 @@ export const SHELL_LABELS = {
     areaFallback: "this area",
     visibleTo: (count: number, scope: string): string => `Visible to ${count} in ${scope}`,
     watching: (count: number, scope: string): string => `${count} watching · ${scope}`,
+    /** Viewer stage count includes the viewer themselves. */
+    viewerWatching: (count: number, scope: string): string =>
+      count <= 1
+        ? `You are watching · ${scope}`
+        : `You + ${count - 1} ${count === 2 ? "other" : "others"} watching · ${scope}`,
     exitFullscreen: "Exit full screen",
     enterFullscreen: "Enter full screen",
     zoomFit: "Fit",
+    chatOpen: "Open chat",
+    chatClose: "Close chat",
+    chatUnread: (count: number): string => `Open chat — ${count} unread`,
+    theaterHint: "Esc for map · Ctrl/⌘+wheel zooms · Chat opens over the share",
+    theaterHintPortrait: "Rotate for a larger view · Tap for controls",
   },
   groupStrip: {
     presenting: "presenting",

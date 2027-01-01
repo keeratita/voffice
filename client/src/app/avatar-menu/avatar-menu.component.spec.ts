@@ -26,6 +26,7 @@ describe("AvatarMenuComponent (Angular signal avatar action menu)", () => {
   let closes: number;
   let volumes: number[];
   let mutes: boolean[];
+  let endShares: number;
 
   beforeEach(async () => {
     bridge = new AvatarMenuBridge();
@@ -34,6 +35,7 @@ describe("AvatarMenuComponent (Angular signal avatar action menu)", () => {
     closes = ZERO;
     volumes = [];
     mutes = [];
+    endShares = ZERO;
     bridge.register({
       poke: () => {
         pokes++;
@@ -54,6 +56,10 @@ describe("AvatarMenuComponent (Angular signal avatar action menu)", () => {
       mute: (muted) => {
         mutes.push(muted);
         bridge.setPeerPlayback(bridge.peerVolume(), muted);
+      },
+      endShare: () => {
+        endShares++;
+        bridge.close();
       },
     });
     await TestBed.configureTestingModule({
@@ -144,6 +150,37 @@ describe("AvatarMenuComponent (Angular signal avatar action menu)", () => {
     expect(whispers).toBe(ONE);
     expect(pokes).toBe(ONE);
     expect(bridge.open()).toBe(false);
+  });
+
+  it("shows staff End screen share only for a sharing target and confirms before acting", async () => {
+    await openMenu(target({ sharing: true, canEndShare: true }));
+    const end = root().querySelector("#endShareBtn") as HTMLButtonElement;
+    expect(end).toBeTruthy();
+    expect(root().querySelector("#confirmEndShareBtn")).toBeNull();
+    end.click();
+    await settle();
+    const confirm = root().querySelector("#confirmEndShareBtn") as HTMLButtonElement;
+    expect(confirm).toBeTruthy();
+    expect(root().querySelector("#endShareBtn")).toBeNull();
+    expect(document.activeElement).toBe(confirm);
+    confirm.click();
+    await settle();
+    expect(endShares).toBe(ONE);
+    expect(bridge.open()).toBe(false);
+
+    await openMenu(target({ sharing: true, canEndShare: true }));
+    (root().querySelector("#endShareBtn") as HTMLButtonElement).click();
+    await settle();
+    (root().querySelector("#cancelEndShareBtn") as HTMLButtonElement).click();
+    await settle();
+    expect(endShares).toBe(ONE);
+    expect(root().querySelector("#endShareBtn")).toBeTruthy();
+    expect(bridge.open()).toBe(true);
+
+    await openMenu(target({ sharing: true, canEndShare: false }));
+    expect(root().querySelector("#endShareBtn")).toBeNull();
+    await openMenu(target({ sharing: false, canEndShare: true }));
+    expect(root().querySelector("#endShareBtn")).toBeNull();
   });
 
   it("dismisses on outside pointerdown and Escape, but ignores inside pointerdown", async () => {

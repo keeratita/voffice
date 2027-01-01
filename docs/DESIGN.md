@@ -75,9 +75,13 @@ Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
    colleague directory. Reactions, edits, deletes, reply quotes, mentions, search and image
    attachments are supported with per-channel retention rules.
 5. **Screen sharing** — 1-click sharing with presets (Data saver, Balanced, Sharp), one
-   presenter per scope, request/hand-over flow, a unified floating presenter bar above the
-   dock with a sleek toggleable live self-preview thumbnail, and an Auto-Spotlight viewer
-   stage that collapses with one click or Escape into a docked live mini video tile (plus
+   presenter per scope, request/hand-over flow, and a unified floating presenter bar above
+   the dock. Movement is pinned by default while sharing with an explicit unpin warning; the
+   presenter keeps a larger live self-preview with an Enlarged preview overlay (button,
+   double-click, `P`, Escape/backdrop restore), a Chat companion, and switch/stop controls.
+   Viewers enter a full-viewport Theater stage whose 16:9 content fits near maximum with
+   map chrome hidden and thin auto-hiding overlay controls; Chat opens as an overlay drawer
+   above the share, and Map/Escape collapses to the docked live mini video tile (plus
    zoom/pan, fullscreen and Picture-in-Picture).
 6. **Pods and moderation** — claim one Home pod, lock/knock/admit/revoke guests, decorate it
    live (drag catalog cards straight onto floor, wall or desk surfaces, filter seasonal/cozy
@@ -97,7 +101,12 @@ Product terms are defined in [CONTEXT.md](../CONTEXT.md). Key distinctions:
   under reduced motion.
 - All controls are real DOM elements with visible focus, keyboard parity, focus trapping for
   modals and roving tab focus in tablists. Interactive targets meet at least 24×24 CSS px
-  on touch.
+  in dense desktop chrome and 44×44 CSS px on coarse-pointer share/Theater and chat controls.
+- The Theater overlay crops no shared content (`object-fit: contain`), hides map chrome from
+  layout and assistive technology while maximized, and its thin chrome auto-fades after idle
+  without trapping focus; Chat opens as an overlay drawer above the Theater and unwinds first
+  on Escape. The presenter's larger preview/Enlarged overlay keeps the same muted video node and
+  stream across all size states.
 - State is never conveyed by colour alone; live regions announce Region changes, connection
   state, loading progress, chat alerts and presenter events. Phone portrait and landscape
   layouts keep primary actions reachable with touch-safe spacing.

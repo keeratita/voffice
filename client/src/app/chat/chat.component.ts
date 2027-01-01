@@ -404,7 +404,8 @@ export class ChatComponent {
         !isTyping() &&
         this.bridge.officeVisible() &&
         !this.bridge.quickChatOpen() &&
-        !hasOpenDialog(this.doc)
+        !hasOpenDialog(this.doc) &&
+        !this.doc?.body.classList.contains("is-presenter-theater")
       ) {
         event.preventDefault();
         this.quickChatReturnFocus =
@@ -650,7 +651,12 @@ export class ChatComponent {
     this.bridge.closeLedger();
     afterNextRender(
       () => {
-        if (this.bridge.officeVisible()) this.bubble()?.nativeElement.focus();
+        if (!this.bridge.officeVisible()) return;
+        if (this.doc?.body.classList.contains("is-presenter-theater")) {
+          this.doc.getElementById("presenterChat")?.focus();
+        } else {
+          this.bubble()?.nativeElement.focus();
+        }
       },
       { injector: this.injector }
     );

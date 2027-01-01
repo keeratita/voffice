@@ -13,6 +13,32 @@
   </div>
   <button #firstButton id="pokeBtn" class="cbtn" type="button" (click)="onPoke()">Poke</button>
   <button id="whisperBtn" class="cbtn" type="button" (click)="onWhisper()">Whisper</button>
+  @if (bridge.target()?.sharing && bridge.target()?.canEndShare) {
+    @if (endShareConfirm()) {
+      <div class="av-end-share-confirm" role="group" aria-label="Confirm ending screen share">
+        <p class="av-end-share-copy">{{ name() }} is sharing their screen.</p>
+        <div class="av-end-share-actions">
+          <button
+            #confirmEndShareButton
+            id="confirmEndShareBtn"
+            class="cbtn av-end-share-danger"
+            type="button"
+            (click)="onConfirmEndShare()"
+          >End screen share</button>
+          <button
+            id="cancelEndShareBtn"
+            class="cbtn"
+            type="button"
+            (click)="onCancelEndShare()"
+          >Cancel</button>
+        </div>
+      </div>
+    } @else {
+      <button id="endShareBtn" class="cbtn av-end-share" type="button" (click)="onEndShare()">
+        End screen share
+      </button>
+    }
+  }
   <div class="av-audio" role="group" aria-label="Peer audio">
     <div class="av-audio-row">
       <label for="avPeerVolume" class="av-audio-label">

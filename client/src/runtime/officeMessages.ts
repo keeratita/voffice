@@ -58,10 +58,13 @@ export const OFFICE_TOASTS = {
   statusSet: (summary: string): string => `Status set: ${summary}`,
   movementPinned: "Movement pinned while sharing",
   movementUnpinned: "Movement unpinned",
+  movementUnpinnedSharing: "Movement unpinned — leaving the voice area ends sharing",
   outOfVoiceMuted: "Out of voice — mic muted",
+  outOfVoiceShareStopped: "Out of voice — screen share stopped",
   voiceJoinedMuted: (space: string, count: number): string =>
     `${space} voice with ${count} — mic starts muted`,
   stageListenOnly: (space: string): string => `${space} is listen-only — raise your hand to speak`,
+  endedShare: (name: string): string => `Ended ${name}'s screen share`,
   whisperingOffline: (name: string): string =>
     `Now whispering to ${name} — offline, notes wait for them`,
   pickInWhispersToReply: (who: string): string => `Pick ${who} in Whispers to reply`,
@@ -128,6 +131,8 @@ export const SHARE_MESSAGES = {
   qualityChanged: (label: string): string => `Screen-share quality: ${label}`,
   colleagueFallback: "A colleague",
   colleagueLowerFallback: "a colleague",
+  hostFallback: "a moderator",
+  endedByHost: (name: string): string => `Your screen share was ended by ${name}`,
   asksToPresent: (name: string): string => `${name} asks to present`,
   approvedToPresent: "Approved to present — click Share to start",
   requestDeclined: "Your screen-share request was declined",

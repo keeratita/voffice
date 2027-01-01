@@ -134,6 +134,15 @@ export class ConversationDockComponent {
   readonly groupCount = computed(() => (this.voice.active() ? this.voice.otherCount() + 1 : 0));
   readonly watchingCount = computed(() => this.self.shareAudienceCount() ?? 0);
   readonly chatUnread = computed(() => this.chat.unread());
+  readonly presenterChatLabel = computed(() => {
+    if (this.chat.ledgerOpen()) return DOCK_ARIA.chatClose;
+    const unread = this.chat.unread();
+    return unread > 0 ? DOCK_ARIA.chatUnread(unread) : DOCK_ARIA.chatOpen;
+  });
+  readonly presenterChatBadge = computed(() => {
+    const unread = this.chat.unread();
+    return unread > 0 ? (unread > 9 ? "9+" : String(unread)) : "";
+  });
 
   private readonly onWindowKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing || event.defaultPrevented) return;

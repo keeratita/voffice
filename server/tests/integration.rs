@@ -7496,3 +7496,143 @@ fn dm_persist_failure_returns_unavailable_without_ack_or_delivery() {
     assert!(a_frames.iter().all(|f| f.kind != FrameKind::ChatAck));
     assert!(out(&h, "p_b").iter().all(|f| f.kind != FrameKind::Whisper));
 }
+
+/// Staff moderation can end an active screen share (distinct from muting and
+/// timeout): server clears only the share flag, notifies the presenter with an
+/// `ended` share event, broadcasts presence, and records an audit row.
+#[tokio::test]
+async fn staff_end_share_stops_presenter_notifies_and_audits() {
+    let h = handle("p1-8-end-share");
+    let db = h.db().clone();
+    let accounts = voffice_server::accounts::AccountStore::from_db(db.clone());
+    accounts.create("root", "pw-123456", "Root", true).unwrap();
+    accounts.create("bob", "pw-123456", "Bob", false).unwrap();
+    accounts
+        .create("alice", "pw-123456", "Alice", false)
+        .unwrap();
+
+    let root = sess("p_root", "Root", true);
+    let bob = sess("p_b", "Bob", false);
+    let alice = sess("p_a", "Alice", false);
+    h.join_at(&root, 100, HALL_A.0, HALL_A.1).unwrap();
+    h.join_at(&bob, 100, HALL_A.0 + 20.0, HALL_A.1).unwrap();
+    h.join_at(&alice, 100, HALL_A.0 + 40.0, HALL_A.1).unwrap();
+    h.step_at(150);
+    for id in ["p_root", "p_b", "p_a"] {
+        let _ = out(&h, id);
+    }
+
+    // Grant Bob the durable co-moderator role.
+    h.handle_at(
+        200,
+        "p_root",
+        frame(
+            FrameKind::Role,
+            RolePayload {
+                action: RoleAction::Grant,
+                target: "bob".into(),
+            },
+        ),
+    );
+    for id in ["p_root", "p_b", "p_a"] {
+        let _ = out(&h, id);
+    }
+
+    // Alice starts sharing.
+    h.handle_at(
+        300,
+        "p_a",
+        frame(
+            FrameKind::MediaState,
+            MediaStatePayload {
+                mic: false,
+                share: true,
+            },
+        ),
+    );
+    assert!(error_codes(&out(&h, "p_a")).is_empty());
+    h.step_at(350);
+    for id in ["p_root", "p_b", "p_a"] {
+        let _ = out(&h, id);
+    }
+
+    // Non-staff cannot end a share.
+    h.handle_at(
+        400,
+        "p_a",
+        frame(
+            FrameKind::ModAction,
+            ModActionPayload {
+                action: ModerationAction::EndShare,
+                target: "bob".into(),
+                duration_s: 0,
+                region: String::new(),
+            },
+        ),
+    );
+    assert_eq!(error_codes(&out(&h, "p_a")), vec!["forbidden"]);
+
+    // Bob ends Alice's active share: parity frame to Bob, ended event to Alice.
+    h.handle_at(
+        500,
+        "p_b",
+        frame(
+            FrameKind::ModAction,
+            ModActionPayload {
+                action: ModerationAction::EndShare,
+                target: "alice".into(),
+                duration_s: 0,
+                region: String::new(),
+            },
+        ),
+    );
+    assert!(error_codes(&out(&h, "p_b")).is_empty());
+    let ended = out(&h, "p_a")
+        .into_iter()
+        .find(|f| f.kind == FrameKind::ShareEvent)
+        .expect("presenter receives ended share event")
+        .payload::<ShareEventPayload>()
+        .unwrap();
+    assert_eq!(ended.kind, ShareEventKind::Ended);
+    assert_eq!(ended.name, "Bob");
+
+    // Peers see the presenter stop sharing after the next tick; Alice's mic is untouched.
+    h.step_at(550);
+    let alice_presence = out(&h, "p_b")
+        .into_iter()
+        .rev()
+        .find(|f| {
+            f.kind == FrameKind::Presence
+                && f.payload::<PresencePayload>()
+                    .map(|p| p.id == "p_a")
+                    .unwrap_or(false)
+        })
+        .expect("share-cleared presence broadcast")
+        .payload::<PresencePayload>()
+        .unwrap();
+    assert!(!alice_presence.share);
+    assert!(!alice_presence.mic);
+
+    // Ending again has no target presenter to stop.
+    h.handle_at(
+        600,
+        "p_b",
+        frame(
+            FrameKind::ModAction,
+            ModActionPayload {
+                action: ModerationAction::EndShare,
+                target: "alice".into(),
+                duration_s: 0,
+                region: String::new(),
+            },
+        ),
+    );
+    assert_eq!(error_codes(&out(&h, "p_b")), vec!["no_presenter"]);
+
+    h.flush().await;
+    let audit = db.recent_audit(10).unwrap();
+    assert!(
+        audit.iter().any(|row| row.action == "end_share"),
+        "staff end-share action is written to the audit ledger"
+    );
+}

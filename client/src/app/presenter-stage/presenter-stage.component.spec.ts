@@ -1,24 +1,31 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { PRESENTER_BRIDGE, PresenterBridge } from "../presenter-bridge";
 import { PresenterStageComponent } from "./presenter-stage.component";
 
 describe("PresenterStageComponent (Gather-style Spotlight & Live Mini Tile)", () => {
   let fixture: ComponentFixture<PresenterStageComponent>;
   let bridge: PresenterBridge;
+  let chat: ChatBridge;
 
   beforeEach(async () => {
     bridge = new PresenterBridge();
+    chat = new ChatBridge();
+    chat.setOfficeVisible(true);
     await TestBed.configureTestingModule({
       imports: [PresenterStageComponent],
-      providers: [{ provide: PRESENTER_BRIDGE, useValue: bridge }],
+      providers: [
+        { provide: PRESENTER_BRIDGE, useValue: bridge },
+        { provide: CHAT_BRIDGE, useValue: chat },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(PresenterStageComponent);
     await fixture.whenStable();
   });
 
   afterEach(() => {
-    document.body.classList.remove("is-stage-focus", "is-presenter-open");
+    document.body.classList.remove("is-stage-focus", "is-presenter-open", "is-presenter-theater");
     TestBed.resetTestingModule();
   });
 
@@ -91,7 +98,7 @@ describe("PresenterStageComponent (Gather-style Spotlight & Live Mini Tile)", ()
     );
     expect(root().querySelector("#presenterName")?.textContent).toBe("Maya");
     expect(root().querySelector("#presenterAudience")?.textContent?.trim()).toBe(
-      "Visible to 2 in West Lounge"
+      "You + 1 other watching · West Lounge"
     );
     expect(document.body.classList.contains("is-presenter-open")).toBe(true);
     expect(document.body.classList.contains("is-stage-focus")).toBe(true);
@@ -454,7 +461,7 @@ describe("PresenterStageComponent (Gather-style Spotlight & Live Mini Tile)", ()
     expect(stage.classList.contains("is-hidden")).toBe(false);
     expect(root().querySelector("#presenterViewers")).toBeNull();
     expect(root().querySelector("#presenterAudience")?.textContent?.trim()).toBe(
-      "3 watching · West Lounge"
+      "You + 2 others watching · West Lounge"
     );
 
     btn("presenterAudience").click();
@@ -542,5 +549,59 @@ describe("PresenterStageComponent (Gather-style Spotlight & Live Mini Tile)", ()
     await settle();
     expect(root().querySelector(".presenter-pan-hint")?.textContent?.trim()).toBe("Drag to pan");
     bridge.resetSession();
+  });
+
+  it("drives full-viewport Theater chrome, idle reveal, chat drawer Escape order and pin-free state", async () => {
+    chat.setRoomName("West Lounge", "west");
+    bridge.setPresenter({ peerId: "p1", name: "Maya" });
+    bridge.setAudience(2, "West Lounge", ["Alex", "Lee"]);
+    bridge.show();
+    await settle();
+    const stage = root().querySelector("#presenterStage") as HTMLElement;
+    expect(stage.classList.contains("is-theater")).toBe(true);
+    expect(stage.dataset.theater).toBe("true");
+    expect(document.body.classList.contains("is-presenter-theater")).toBe(true);
+    expect(stage.classList.contains("is-chrome-hidden")).toBe(false);
+
+    // Idle fade hides chrome; pointer activity reveals it again.
+    fixture.componentInstance.controlsVisible.set(false);
+    await settle();
+    expect(stage.classList.contains("is-chrome-hidden")).toBe(true);
+    fixture.componentInstance.onStagePointerActivity();
+    await settle();
+    expect(stage.classList.contains("is-chrome-hidden")).toBe(false);
+
+    // Chat opens over the share defaulting to Here; escapes closes chat first.
+    btn("presenterChat").click();
+    await settle();
+    expect(chat.ledgerOpen()).toBe(true);
+    expect(chat.activeTab()).toBe("region");
+    expect(btn("presenterChat").getAttribute("aria-pressed")).toBe("true");
+    expect(btn("presenterChat").getAttribute("aria-label")).toBe("Close chat");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await settle();
+    await Promise.resolve();
+    await settle();
+    expect(chat.ledgerOpen()).toBe(false);
+    expect(stage.classList.contains("is-minimized")).toBe(false);
+    expect(btn("presenterChat").getAttribute("aria-pressed")).toBe("false");
+    expect(document.activeElement).toBe(btn("presenterChat"));
+
+    // The next Escape (or Map button) collapses to the map mini tile.
+    btn("presenterMinimize").click();
+    await settle();
+    expect(stage.classList.contains("is-minimized")).toBe(true);
+    expect(stage.classList.contains("is-theater")).toBe(false);
+    expect(document.body.classList.contains("is-presenter-theater")).toBe(false);
+
+    // Unread badge appears when chat is closed with pending notes.
+    chat.bumpUnread("region");
+    bridge.resetSession();
+    await settle();
+    bridge.show();
+    chat.setRoomName("West Lounge", "west");
+    await settle();
+    expect(btn("presenterChat").getAttribute("aria-label")).toContain("1 unread");
+    expect(root().querySelector(".presenter-chat-badge")?.textContent?.trim()).toBe("1");
   });
 });

@@ -1,0 +1,181 @@
+/* Presenter Preview: enlarged overlay, scrim, chat/enlarge controls. */
+
+:host-context(body.is-share-preview-enlarged) .self-card {
+  z-index: 42;
+  /* The entrance animation's filled identity transform creates a fixed-position
+     containing block; clear filters/animation so the overlay centres on the viewport. */
+  animation: none !important;
+  transform: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.self-card .share-preview-scrim {
+  display: none;
+}
+.self-card .share-preview-scrim.is-visible {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(4, 6, 10, 0.7);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(8px) saturate(130%);
+  cursor: default;
+}
+
+.share-preview.is-enlarged:not(.is-collapsed) {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: min(86vw, calc(78dvh * 1.7778), 1100px);
+  max-width: calc(100vw - 20px);
+  padding: 10px;
+  z-index: 1;
+  background-color: var(--g-bg-strong, var(--paper));
+  border: 1px solid var(--g-line-strong, var(--brass-deep));
+  border-top-color: var(--g-line-top, var(--brass-deep));
+  border-radius: 20px;
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.55),
+    var(--hud-shadow);
+}
+.share-preview.is-enlarged:not(.is-collapsed) .share-preview-frame {
+  margin-bottom: 8px;
+  border-radius: 10px;
+}
+.share-preview.is-enlarged:not(.is-collapsed) .share-preview-frame video,
+.share-preview.is-enlarged:not(.is-collapsed) video {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.share-preview-overlay-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.share-preview-enlarge {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(12, 14, 20, 0.76);
+  color: #f5f5f7;
+}
+.share-preview-enlarge:hover {
+  background: rgba(28, 32, 44, 0.94);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.share-preview-enlarge svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+}
+.share-preview-enlarge:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.share-preview-chat {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--g-line, var(--brass-deep));
+  border-radius: 999px;
+  background: var(--g-fill, var(--paper-2));
+  color: var(--g-text, var(--ink));
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.share-preview-chat svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  stroke: currentColor;
+}
+.share-preview-chat:hover {
+  border-color: var(--g-line-strong, var(--ink));
+  background: var(--g-fill-2, var(--paper));
+}
+.share-preview-chat.active,
+.share-preview-chat[aria-pressed="true"] {
+  border-color: var(--g-blue-line, var(--ink));
+  background: var(--g-blue-soft, var(--ink));
+  color: var(--g-accent, var(--paper));
+}
+.share-preview-chat-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e0362d;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  .share-preview.is-enlarged:not(.is-collapsed) {
+    left: calc(10px + env(safe-area-inset-left));
+    right: calc(10px + env(safe-area-inset-right));
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: auto;
+    max-width: none;
+  }
+  .share-preview.is-enlarged .share-preview-chat,
+  .share-preview.is-enlarged .share-preview-enlarge,
+  .share-preview.is-enlarged .share-preview-collapse {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* Compact previews expose the dedicated mobile pin row instead. */
+  .share-preview-actions #sharePreviewPin {
+    display: none;
+  }
+}
+
+/* Shared presenter preview sizing token (host supplies one scale for panel + roster). */
+:host {
+  --share-preview-width: clamp(360px, 32vw, 560px);
+}
+:host .share-preview {
+  width: var(--share-preview-width);
+}
+:host .voice-roster.beside-share {
+  left: calc(var(--share-preview-width) + 10px);
+}
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  :host .share-preview {
+    width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-width: calc(100vw - 20px);
+  }
+  :host .voice-roster.beside-share {
+    left: 0;
+  }
+}

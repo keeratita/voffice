@@ -138,6 +138,8 @@ export class OfficeUiController {
   /** Last stage Region we announced ("listen-only stage — raise your hand"). */
   private lastStageNoticeKey = "";
   private officeActive = false;
+  /** One-shot guard so the default movement pin primes on each share start. */
+  private sharePinPrimed = false;
   private readonly speechBubbles = new OfficeSpeechBubbles();
 
   constructor(opts: OfficeUiControllerOptions) {
@@ -501,6 +503,20 @@ export class OfficeUiController {
         avatarMenuBridge.setPeerPlayback(vol, isMuted);
         voiceBridge.setPeerPlayback(target, vol, isMuted);
       },
+      endShare: () => {
+        const target = this.avMenuTarget;
+        if (!target) return;
+        const p = this.state.participantById(target);
+        if (!p?.username) {
+          this.toast(OFFICE_ERRORS.personSteppedOut, this.state.meHue);
+          this.closeAvMenu();
+          return;
+        }
+        if (!this.state.isAdmin && !this.state.isModerator) return;
+        this.conn.sendModAction("end_share", p.username);
+        this.toast(OFFICE_TOASTS.endedShare(p.name), p.hue);
+        this.closeAvMenu();
+      },
     });
 
     selfCardBridge.register({
@@ -662,6 +678,7 @@ export class OfficeUiController {
     this.stopAudioMeter();
     this.stopSpeakingMonitor();
     this.officeActive = false;
+    this.sharePinPrimed = false;
     this.voiceJoinAnnounced = false;
     this.lastStageNoticeKey = "";
     this.voiceFp = "";
@@ -1076,7 +1093,7 @@ export class OfficeUiController {
   }
 
   onShareEvent(ev: {
-    kind: "prompt" | "closed" | "approved" | "denied" | "handed_over";
+    kind: "prompt" | "closed" | "approved" | "denied" | "handed_over" | "ended";
     requester: string;
     name?: string;
     hue?: string;
@@ -1165,8 +1182,17 @@ export class OfficeUiController {
     const homeLabel = hasHome && homeRegion ? regionName(homeRegion) : "";
     selfCardBridge.setHome(hasHome, homeLabel);
     if (!st.shareLive) {
+      this.sharePinPrimed = false;
       if (selfCardBridge.sharePinMovement()) this.scene.setMovementPinned?.(false);
       this.shareController.handleShareInactive();
+    } else if (!this.sharePinPrimed) {
+      // Default to freezing local movement while presenting; the presenter
+      // can unpin explicitly (with a warning that leaving scope ends sharing).
+      this.sharePinPrimed = true;
+      if (canTalk) {
+        selfCardBridge.setSharePinMovement(true);
+        this.scene.setMovementPinned?.(true);
+      }
     }
     // my own mic/share badges ride the same state
     if (st.meId) this.scene.setPeerMedia(st.meId, st.micLive, st.shareLive);
@@ -1192,7 +1218,14 @@ export class OfficeUiController {
     }
     selfCardBridge.setSharePinMovement(pinned);
     this.scene.setMovementPinned?.(pinned);
-    this.toast(pinned ? OFFICE_TOASTS.movementPinned : OFFICE_TOASTS.movementUnpinned, st.meHue);
+    this.toast(
+      pinned
+        ? OFFICE_TOASTS.movementPinned
+        : st.shareLive
+          ? OFFICE_TOASTS.movementUnpinnedSharing
+          : OFFICE_TOASTS.movementUnpinned,
+      st.meHue
+    );
   }
 
   forceMute(): void {
@@ -1203,6 +1236,7 @@ export class OfficeUiController {
     }
     if (st.shareLive) {
       st.shareLive = false;
+      this.toast(OFFICE_TOASTS.outOfVoiceShareStopped, st.meHue);
     }
     this.resetTransientShareUi();
     this.syncSelfCard();
@@ -1759,6 +1793,12 @@ export class OfficeUiController {
       name: p.name,
       hue: p.hue,
       anchor: this.scene.avatarScreenPos(id),
+      ...(p.share
+        ? {
+            sharing: true,
+            canEndShare: this.state.isAdmin || this.state.isModerator,
+          }
+        : {}),
     });
   }
 

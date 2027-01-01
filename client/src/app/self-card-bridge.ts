@@ -83,6 +83,8 @@ export class SelfCardBridge {
   /** Pre-share popover, collapsible preview and accidental-exit guard state. */
   readonly shareStartPopoverOpen = signal(false);
   readonly sharePreviewCollapsed = signal(false);
+  /** Local preview overlay mode; keeps the same video node and live stream. */
+  readonly sharePreviewEnlarged = signal(false);
   readonly sharePinMovement = signal(false);
   /** Name of another scope presenter (for Ask to take over / Waiting copy). */
   readonly activePresenterName = signal<string | null>(null);
@@ -190,6 +192,11 @@ export class SelfCardBridge {
 
   setSharePreviewCollapsed(collapsed: boolean): void {
     this.sharePreviewCollapsed.set(collapsed);
+    if (collapsed) this.sharePreviewEnlarged.set(false);
+  }
+
+  setSharePreviewEnlarged(enlarged: boolean): void {
+    this.sharePreviewEnlarged.set(this.shareLive() && !this.sharePreviewCollapsed() && enlarged);
   }
 
   setSharePinMovement(pinned: boolean): void {
@@ -316,6 +323,7 @@ export class SelfCardBridge {
     this.shareGrantSecondsLeft.set(null);
     this.shareStartPopoverOpen.set(false);
     this.sharePreviewCollapsed.set(false);
+    this.sharePreviewEnlarged.set(false);
     this.sharePinMovement.set(false);
     this.activePresenterName.set(null);
     this.shareAudiencePreviewCount.set(null);

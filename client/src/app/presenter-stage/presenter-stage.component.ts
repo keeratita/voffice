@@ -8,6 +8,7 @@ import {
   Injector,
   inject,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import {
@@ -15,6 +16,7 @@ import {
   PRESENTER_ZOOM_LEVELS,
   type PresenterZoomLevel,
 } from "../presenter-bridge";
+import { CHAT_BRIDGE } from "../chat-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { hasOpenLayerAbove } from "../ui-layers";
 import { SHELL_LABELS } from "../shell-messages";
@@ -25,6 +27,8 @@ type PipVideo = HTMLVideoElement & {
 };
 
 const WHEEL_ZOOM_COOLDOWN_MS = 120;
+const THEATER_CONTROLS_IDLE_MS = 2600;
+const THEATER_HINT_SEEN_KEY = "voffice.presenterTheaterHintSeen";
 
 async function exitPip(video: PipVideo | undefined): Promise<void> {
   try {
@@ -46,12 +50,14 @@ async function exitPip(video: PipVideo | undefined): Promise<void> {
 /**
  * Angular remote screen-share presenter stage modeled on Gather.town's
  * Spotlight ↔ Live Mini Tile flow:
- * - Arriving shares open directly in a spacious Spotlight theater view that
- *   fills the main canvas between the top strip and bottom dock, smoothly
- *   reflowing beside Chat only when the chat rail is open;
+ * - Arriving shares open directly in a full-viewport Theater overlay: the
+ *   video fills the viewport with `object-fit: contain`, map chrome is hidden,
+ *   and presenter controls live on a thin auto-hiding overlay;
+ * - Chat opens a complementary overlay drawer above the Theater instead of
+ *   narrowing the shared media;
  * - Clicking "Map view" or pressing Escape collapses into a docked live mini
  *   video tile (without detaching `#presenterVideo.srcObject`), and clicking
- *   anywhere on the mini tile or its Expand button restores Spotlight;
+ *   anywhere on the mini tile or its Expand button restores Theater;
  * - Floating bottom-right zoom controls support Fit + 100/125/150/200%,
  *   Ctrl/Cmd+wheel zoom, and pointer drag-to-pan;
  * - Fullscreen (button or double-click) and viewer-only OS PiP remain intact.
@@ -59,9 +65,11 @@ async function exitPip(video: PipVideo | undefined): Promise<void> {
 @Component({
   selector: "app-presenter-stage",
   templateUrl: "./presenter-stage.component.html",
+  styleUrl: "./presenter-stage.component.css",
 })
 export class PresenterStageComponent {
   readonly bridge = inject(PRESENTER_BRIDGE);
+  readonly chat = inject(CHAT_BRIDGE);
   private readonly self = inject(SELF_CARD_BRIDGE);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -72,6 +80,7 @@ export class PresenterStageComponent {
   private readonly restoreButton = viewChild<ElementRef<HTMLButtonElement>>("restoreButton");
   private readonly minimizeButton = viewChild<ElementRef<HTMLButtonElement>>("minimizeButton");
   private readonly audienceButton = viewChild<ElementRef<HTMLButtonElement>>("audienceButton");
+  private readonly chatButton = viewChild<ElementRef<HTMLButtonElement>>("chatButton");
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>("presenterVideo");
 
   readonly minimized = this.bridge.minimized;
@@ -80,6 +89,10 @@ export class PresenterStageComponent {
   readonly fullscreen = this.bridge.fullscreen;
   readonly dragging = signal(false);
   readonly viewersOpen = signal(false);
+  /** Thin overlay chrome stays visible until idle; focus/pointer pauses hiding. */
+  readonly controlsVisible = signal(true);
+  readonly theaterHintVisible = signal(false);
+  readonly portraitPhone = signal(false);
   readonly fullscreenSupported = signal(
     typeof document !== "undefined" &&
       typeof document.documentElement?.requestFullscreen === "function"
@@ -87,6 +100,15 @@ export class PresenterStageComponent {
   /** Standard HTMLVideoElement PiP or Safari presentation-mode fallback. */
   readonly pipSupported = signal(false);
   readonly pipActive = this.bridge.pipActive;
+
+  /** Immersive stage: remote share is open and not reduced to the mini tile. */
+  readonly theaterMode = computed(
+    () => this.bridge.visible() && this.bridge.focusMode() && !this.minimized()
+  );
+  readonly theaterChrome = computed(() => this.theaterMode() && !this.fullscreen());
+  readonly chromeHidden = computed(
+    () => this.theaterChrome() && !this.controlsVisible() && !this.viewersOpen() && !this.dragging()
+  );
 
   readonly presenterName = computed(
     () => this.bridge.presenterName() || SHELL_LABELS.presenter.someoneFallback
@@ -99,7 +121,7 @@ export class PresenterStageComponent {
     const count = this.bridge.audienceCount();
     if (count === null) return "";
     const scope = this.bridge.audienceScope() || SHELL_LABELS.presenter.areaFallback;
-    return SHELL_LABELS.presenter.visibleTo(count, scope);
+    return SHELL_LABELS.presenter.viewerWatching(count, scope);
   });
   readonly audienceBadge = computed(() => {
     const detail = this.bridge.audienceDetail();
@@ -107,8 +129,22 @@ export class PresenterStageComponent {
     const count = this.bridge.audienceCount();
     if (count === null) return "";
     const scope = this.bridge.audienceScope() || SHELL_LABELS.presenter.areaFallback;
-    return SHELL_LABELS.presenter.watching(count, scope);
+    return SHELL_LABELS.presenter.viewerWatching(count, scope);
   });
+  readonly chatLabel = computed(() => {
+    if (this.chat.ledgerOpen()) return SHELL_LABELS.presenter.chatClose;
+    const unread = this.chat.unread();
+    return unread > 0 ? SHELL_LABELS.presenter.chatUnread(unread) : SHELL_LABELS.presenter.chatOpen;
+  });
+  readonly chatBadge = computed(() => {
+    const unread = this.chat.unread();
+    return unread > 0 ? (unread > 9 ? "9+" : String(unread)) : "";
+  });
+  readonly theaterHint = computed(() =>
+    this.portraitPhone()
+      ? SHELL_LABELS.presenter.theaterHintPortrait
+      : SHELL_LABELS.presenter.theaterHint
+  );
   readonly fullscreenLabel = computed(() =>
     this.fullscreen()
       ? SHELL_LABELS.presenter.exitFullscreen
@@ -157,6 +193,9 @@ export class PresenterStageComponent {
   });
 
   private lastWheelZoomAt = 0;
+  private controlsTimer: ReturnType<typeof setTimeout> | null = null;
+  private hintTimer: ReturnType<typeof setTimeout> | null = null;
+  private hintShownForStage = false;
   private drag: {
     pointerId: number;
     startX: number;
@@ -178,22 +217,114 @@ export class PresenterStageComponent {
       return;
     }
     this.viewersOpen.set(false);
+    this.scheduleControlsHide();
   };
 
+  private clearControlsTimer(): void {
+    if (this.controlsTimer !== null) clearTimeout(this.controlsTimer);
+    this.controlsTimer = null;
+  }
+
+  private clearHintTimer(): void {
+    if (this.hintTimer !== null) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+  }
+
+  private scheduleControlsHide(): void {
+    this.clearControlsTimer();
+    const active = untracked(() => this.theaterChrome() && this.controlsVisible());
+    if (typeof setTimeout !== "function" || !active) {
+      return;
+    }
+    this.controlsTimer = setTimeout(() => {
+      this.controlsTimer = null;
+      if (
+        !this.bridge.visible() ||
+        !this.theaterChrome() ||
+        this.viewersOpen() ||
+        this.dragging()
+      ) {
+        return;
+      }
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (
+        active instanceof Element &&
+        active.closest(
+          "#presenterStage .presenter-head, #presenterStage .presenter-zoom-dock, #presenterViewers, #chatLedger"
+        )
+      ) {
+        return;
+      }
+      this.controlsVisible.set(false);
+    }, THEATER_CONTROLS_IDLE_MS);
+  }
+
+  /** Reveal overlay controls and restart the idle fade timer. */
+  revealControls(): void {
+    if (!this.theaterChrome()) return;
+    this.controlsVisible.set(true);
+    this.scheduleControlsHide();
+  }
+
+  onStagePointerActivity(): void {
+    this.revealControls();
+  }
+
+  onStageFocusIn(): void {
+    if (!this.theaterChrome()) return;
+    this.controlsVisible.set(true);
+    this.clearControlsTimer();
+  }
+
+  onStageFocusOut(): void {
+    this.scheduleControlsHide();
+  }
+
+  dismissTheaterHint(): void {
+    this.clearHintTimer();
+    this.theaterHintVisible.set(false);
+    this.scheduleControlsHide();
+  }
+
+  private hintAlreadySeen(): boolean {
+    try {
+      return (
+        typeof localStorage !== "undefined" && localStorage.getItem(THEATER_HINT_SEEN_KEY) === "1"
+      );
+    } catch {
+      return true;
+    }
+  }
+
+  private markHintSeen(): void {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(THEATER_HINT_SEEN_KEY, "1");
+      }
+    } catch {
+      // Storage unavailable (private mode/jsdom) — show the hint for this mount only.
+    }
+  }
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    if (!this.bridge.visible() || event.defaultPrevented || event.isComposing) return;
+    if (this.theaterChrome()) this.revealControls();
+    if (event.key !== "Escape") return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (!this.bridge.visible()) return;
     const doc = typeof document !== "undefined" ? document : null;
     const stage = this.stage()?.nativeElement ?? null;
     if (!doc || !stage) return;
-    // Higher-priority surfaces: dialogs, ledger inline overlays + share
-    // popover. Everything else unwinds after viewers popover → fullscreen →
-    // collapse Spotlight to live mini tile.
+    // Higher-priority surfaces: dialogs, ledger inline overlays and share
+    // popover. In Theater, the chat drawer closes before the stage collapses.
     if (hasOpenLayerAbove("presenterStage", doc)) return;
     if (this.viewersOpen()) {
       event.preventDefault();
       this.closeViewers(true);
+      return;
+    }
+    if (this.theaterMode() && this.chat.ledgerOpen()) {
+      event.preventDefault();
+      this.closeTheaterChat(true);
       return;
     }
     if (this.bridge.fullscreen() || doc.fullscreenElement === stage) {
@@ -211,12 +342,15 @@ export class PresenterStageComponent {
       document.addEventListener("fullscreenchange", this.onFullscreenChange);
       document.addEventListener("pointerdown", this.onDocumentPointerDown, true);
       const doc = document;
-      // Explicit root classes (no :has) lay out Spotlight and Chat lanes cleanly.
+      // Explicit root classes (no :has) drive the immersive Theater layout and
+      // hide map chrome from both layout and the accessibility tree.
       effect(() => {
         const open = this.bridge.visible() && !this.minimized();
         const focused = open && this.bridge.focusMode();
+        const theater = this.theaterMode();
         doc.body.classList.toggle("is-stage-focus", focused);
         doc.body.classList.toggle("is-presenter-open", open);
+        doc.body.classList.toggle("is-presenter-theater", theater);
       });
       // Presenter stop/scope-leave hides the stage; close any active video PiP.
       effect(() => {
@@ -233,17 +367,67 @@ export class PresenterStageComponent {
         this.viewersOpen.set(false);
       }
     });
+    // Arm/hide the thin Theater chrome as the stage enters, leaves or focuses.
+    effect(() => {
+      if (this.theaterChrome()) {
+        this.controlsVisible.set(true);
+        this.scheduleControlsHide();
+      } else {
+        this.clearControlsTimer();
+        this.controlsVisible.set(true);
+      }
+    });
+    effect(() => {
+      if (this.viewersOpen() || this.dragging()) this.clearControlsTimer();
+    });
+    // One-time Keyboard/chat hint per browser; never repeats on subsequent shares.
+    effect(() => {
+      const theater = this.theaterChrome();
+      if (theater && !this.hintShownForStage) {
+        this.hintShownForStage = true;
+        if (!this.hintAlreadySeen()) {
+          this.markHintSeen();
+          this.theaterHintVisible.set(true);
+          this.clearHintTimer();
+          this.hintTimer = setTimeout(() => {
+            this.hintTimer = null;
+            this.theaterHintVisible.set(false);
+          }, 8000);
+        }
+      } else if (!theater) {
+        this.hintShownForStage = false;
+        this.clearHintTimer();
+        this.theaterHintVisible.set(false);
+      }
+    });
     afterNextRender(() => this.pipSupported.set(this.detectPipSupport()), {
       injector: this.injector,
     });
     if (typeof window !== "undefined") {
       window.addEventListener("keydown", this.onKeyDown);
     }
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      const portrait = window.matchMedia("(orientation: portrait) and (max-width: 720px)");
+      this.portraitPhone.set(portrait.matches);
+      const onPortraitChange = (event: MediaQueryListEvent): void => {
+        this.portraitPhone.set(event.matches);
+      };
+      if (typeof portrait.addEventListener === "function") {
+        portrait.addEventListener("change", onPortraitChange);
+        this.destroyRef.onDestroy(() => portrait.removeEventListener("change", onPortraitChange));
+      }
+    }
     this.destroyRef.onDestroy(() => {
+      this.clearControlsTimer();
+      this.clearHintTimer();
       if (typeof document !== "undefined") {
         document.removeEventListener("fullscreenchange", this.onFullscreenChange);
         document.removeEventListener("pointerdown", this.onDocumentPointerDown, true);
-        document.body.classList.remove("is-stage-focus", "is-presenter-open");
+        document.body.classList.remove(
+          "is-stage-focus",
+          "is-presenter-open",
+          "is-presenter-theater"
+        );
         const stage = this.stage()?.nativeElement ?? null;
         if (stage && document.fullscreenElement === stage) void document.exitFullscreen?.();
       }
@@ -256,6 +440,7 @@ export class PresenterStageComponent {
   toggleViewers(): void {
     if (!this.hasViewerList() || this.minimized()) return;
     this.viewersOpen.update((open) => !open);
+    this.revealControls();
   }
 
   closeViewers(restoreFocus = false): void {
@@ -264,6 +449,42 @@ export class PresenterStageComponent {
     if (restoreFocus) {
       this.audienceButton()?.nativeElement.focus();
     }
+    this.scheduleControlsHide();
+  }
+
+  /** Open/close the complementary Chat drawer above the Theater (defaults to Here). */
+  toggleChat(): void {
+    if (!this.bridge.visible() || this.minimized()) return;
+    if (this.chat.ledgerOpen()) {
+      this.closeTheaterChat(true);
+      return;
+    }
+    // Open the ephemeral audience feed first while presenting; viewers can
+    // still switch to Messages/Whispers from the drawer tabs.
+    this.chat.selectTab(this.chat.roomName() !== null ? "region" : "nearby", {
+      markRead: true,
+      refresh: true,
+    });
+    this.chat.openLedger();
+    this.chat.requestDirectoryRefresh();
+    this.chat.requestComposerFocus();
+    this.revealControls();
+  }
+
+  private closeTheaterChat(restoreFocus: boolean): void {
+    if (!this.chat.ledgerOpen()) return;
+    this.chat.closeLedger();
+    if (restoreFocus) {
+      afterNextRender(
+        () => {
+          if (this.bridge.visible() && !this.bridge.minimized() && !this.chat.ledgerOpen()) {
+            this.chatButton()?.nativeElement.focus();
+          }
+        },
+        { injector: this.injector }
+      );
+    }
+    this.scheduleControlsHide();
   }
 
   onViewportClick(): void {

@@ -40,7 +40,8 @@ export const mediaHandlers: FrameHandlerMap = {
       f.kind === "closed" ||
       f.kind === "approved" ||
       f.kind === "denied" ||
-      f.kind === "handed_over"
+      f.kind === "handed_over" ||
+      f.kind === "ended"
         ? f.kind
         : null;
     if (!kind || !f.requester || f.requester.length > 64) return;

@@ -1514,7 +1514,8 @@ pub struct ShareRequestPayload {
 }
 
 /// Server share-request events: `prompt`/`closed` go to active
-/// presenters, `approved`/`denied` go to the requester.
+/// presenters, `approved`/`denied` go to the requester, `ended` goes to a
+/// presenter whose share was stopped by staff.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ShareEventKind {
@@ -1525,6 +1526,8 @@ pub enum ShareEventKind {
     /// Option B hand-over: the requester started sharing with their grant,
     /// so the previous presenter must stop its capture and release the stage.
     HandedOver,
+    /// Staff ended the recipient's active share; `name`/`hue` carry the actor.
+    Ended,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -1678,6 +1681,9 @@ pub enum ModerationAction {
     /// Timed communications suspension (staff only).
     Timeout,
     Untimeout,
+    /// Stop an online presenter's active screen share without muting them
+    /// (staff only; audited moderation action).
+    EndShare,
     /// Pod owner or staff removes/blocks a member from one claimed pod.
     RoomTimeout,
     /// Lift an active room timeout early.

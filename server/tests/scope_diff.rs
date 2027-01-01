@@ -106,7 +106,7 @@ fn apply_scope(frames: &[Frame], scope: &mut HashSet<String>) -> Vec<ScopePayloa
     scopes
 }
 
-const HALL_Y: f64 = 520.0;
+const HALL_Y: f64 = 498.0;
 
 #[tokio::test]
 async fn link_hysteresis_at_120_and_190_thresholds() {
@@ -160,7 +160,7 @@ async fn randomized_churn_replay_equals_fresh_snapshot_and_idle_ticks_are_empty(
     let token = |i: usize| -> (f64, f64) {
         (
             1215.0 + (i % 4) as f64 * 15.0,
-            505.0 + (i / 4) as f64 * 10.0,
+            488.0 + (i / 4) as f64 * 10.0,
         )
     };
     for (i, id) in ids.iter().enumerate() {
@@ -262,7 +262,7 @@ async fn randomized_churn_replay_equals_fresh_snapshot_and_idle_ticks_are_empty(
             let dx = (next() % 5) as f64 - 2.0;
             let dy = (next() % 3) as f64 - 1.0;
             let nx = (x + dx).clamp(1205.0, 1270.0);
-            let ny = (y + dy).clamp(495.0, 525.0);
+            let ny = (y + dy).clamp(480.0, 502.0);
             positions.insert(id.clone(), (nx, ny));
             h.handle_at(now, id, mv(nx, ny));
         }

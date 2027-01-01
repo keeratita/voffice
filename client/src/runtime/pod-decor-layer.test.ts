@@ -6,7 +6,8 @@ import type { LayoutFixtures } from "../map/stack/layoutFixtures";
 import { composeStackMap } from "../map/stack/compose";
 import { createPixelBuffer, fillRect } from "../map/stack/raster";
 import { packToken } from "../map/stack/palette";
-import { patchPodDecorRect, POD_EMPTY_Z } from "./pod-decor-layer";
+import { patchPodDecorRect, patchPodDecorRectWithSilhouette, POD_EMPTY_Z } from "./pod-decor-layer";
+import { WALL_OCCLUDED_ALPHA } from "./office-avatar-paint";
 import { emptyPodDecorDoc } from "../podDecor";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -147,5 +148,79 @@ describe("patchPodDecorRect", () => {
     expect(
       propZ[Math.round(room.y + targetY - 20) * frame.width + Math.round(desk.x)]
     ).toBeGreaterThan(POD_EMPTY_Z + 1e8);
+  });
+
+  it("emits viewer-local translucent silhouettes behind outward and shared south walls without altering the painted wall", () => {
+    const images = stubImages();
+    for (const podId of ["pod10", "pod7"] as const) {
+      const composed = composeStackMap(MAP_DOC, FIXTURES, images, { background: "paperShade" });
+      const frame = composed.render();
+      const beforeWall = new Uint32Array(frame.data);
+      const beforeZ = new Float32Array(composed.scene.stage.zBuf);
+      const propZ = new Float32Array(beforeZ);
+      const room = MAP_DOC.rooms.find((r) => r.id === podId)!;
+
+      const res = patchPodDecorRectWithSilhouette(
+        {
+          doc: MAP_DOC,
+          fixtures: FIXTURES,
+          images,
+          fullScene: composed.scene,
+          mapFrame: frame,
+          mapCanvas: null,
+          propZ,
+          wallOcclusion: composed.wallOcclusion,
+        },
+        podId,
+        {
+          ...emptyPodDecorDoc(),
+          ground: [{ id: "splant", object: "plant_small", x: 32, y: 175 }],
+        }
+      );
+
+      expect(res.patched).toBe(true);
+      expect(res.silhouette).not.toBeNull();
+      const sil = res.silhouette!;
+      expect(sil.x).toBe(Math.round(room.x));
+      expect(sil.y).toBe(Math.round(room.y + room.h));
+
+      let silCount = 0;
+      for (let sy = 0; sy < sil.buffer.height; sy++) {
+        const gy = sil.y + sy;
+        for (let sx = 0; sx < sil.buffer.width; sx++) {
+          const gx = sil.x + sx;
+          const idx = gy * frame.width + gx;
+          // Painted wall in mapFrame/propZ stays solid and unchanged from outside.
+          if (composed.wallOcclusion.faceAt[idx] !== 0) {
+            expect(frame.data[idx]).toBe(beforeWall[idx]);
+            expect(propZ[idx]).toBe(beforeZ[idx]);
+          }
+          const px = sil.buffer.data[sy * sil.buffer.width + sx] >>> 0;
+          const alpha = px >>> 24;
+          if (alpha !== 0) {
+            expect(alpha).toBe(WALL_OCCLUDED_ALPHA);
+            silCount++;
+          }
+        }
+      }
+      expect(silCount).toBeGreaterThan(20);
+
+      const cleared = patchPodDecorRectWithSilhouette(
+        {
+          doc: MAP_DOC,
+          fixtures: FIXTURES,
+          images,
+          fullScene: composed.scene,
+          mapFrame: frame,
+          mapCanvas: null,
+          propZ,
+          wallOcclusion: composed.wallOcclusion,
+        },
+        podId,
+        null
+      );
+      expect(cleared.patched).toBe(true);
+      expect(cleared.silhouette).toBeNull();
+    }
   });
 });

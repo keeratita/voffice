@@ -34,6 +34,7 @@ import {
   CHARACTER_DEPTH_BIAS,
   CHARACTER_SEAT_DEPTH_BIAS,
   CharacterCompositor,
+  MutableCharacterRenderSpec,
   characterRenderSpec,
   characterShadowDots,
   characterShadowPixels,
@@ -43,6 +44,13 @@ import {
   writeCharacterIntoStage,
   type CharacterRenderSpec,
 } from "../src/map/stack/characterCompositor";
+import {
+  WALL_OCCLUDED_ALPHA,
+  renderCharacterView,
+  wallOccludedPixel,
+  type AvatarRenderHost,
+} from "../src/runtime/office-avatar-paint";
+import { CharacterShadowSampler, CharacterViewStore } from "../src/world/characterViews";
 import {
   RUN_DUST_INTERVAL_MS,
   RUN_DUST_MAX_PUFFS,
@@ -1837,5 +1845,121 @@ describe("RunDustSystem — foot-grounded pixel-art running smoke", () => {
     // Stepping past max lifetime cleanly retires every puff.
     for (let i = 0; i < 40; i++) sys.step(0.05);
     expect(sys.length).toBe(0);
+  });
+});
+
+describe("Gather-style wall-occluded Character silhouette", () => {
+  const composed = composeStackMap(DOC, FIXTURES, loadBakedWorldImagesForTest());
+  composed.render();
+  const zBuf = composed.scene.stage.zBuf;
+  const camDepth = (sy: number, z: number) => composed.scene.cameraDepthOf(sy, z);
+
+  function renderAt(x: number, y: number, dir: "S" | "N" | "E" | "W" = "S") {
+    const look = lookFromPreset("sunny");
+    const putData = new Uint8ClampedArray(32 * 46 * 4);
+    const spec = new MutableCharacterRenderSpec();
+    const view = {
+      id: "self",
+      name: "Alice",
+      isLocal: true,
+      look,
+      lookKey: characterLookKey(look),
+      controller: null,
+      remote: { x, y, dir, moving: false, walkPhase: 0, seat: null },
+      pose: { x, y, dir, moving: false, walkPhase: 0, seated: null, glideT: null },
+      spec,
+      imageData: { data: putData, width: 32, height: 46 } as ImageData,
+      ctx: { putImageData: () => {} } as unknown as CanvasRenderingContext2D,
+      sprite: {
+        setVisible: () => {},
+        setPosition: () => {},
+        setDepth: () => {},
+      },
+      culled: false,
+      dirtyWhileCulled: false,
+    };
+    const host: AvatarRenderHost = {
+      compositor: () => COMP,
+      composed: () => composed,
+      propRevision: () => 1,
+      cameraDepth: () => camDepth,
+      mapW: () => DOC.size.w,
+      mapH: () => DOC.size.h,
+      viewStore: new CharacterViewStore(),
+      shadowSampler: new CharacterShadowSampler(),
+      shadowCore: () => packColor(STACK_PALETTE.wallBase),
+      shadowRim: () => packColor(STACK_PALETTE.shadowDark),
+      propZ: () => zBuf,
+      wallRowCache: new Map<number, number>(),
+      overviewMode: () => false,
+      scaleWidth: () => DOC.size.w,
+      scaleHeight: () => DOC.size.h,
+      zoom: () => 1,
+      screenScratch: { x: 0, y: 0 },
+      worldToScreen: (wx, wy, out) => {
+        const dst = out ?? { x: 0, y: 0 };
+        dst.x = wx;
+        dst.y = wy;
+        return dst;
+      },
+    };
+    renderCharacterView(host, view as unknown as Parameters<typeof renderCharacterView>[1], true);
+
+    const cell = COMP.getFrame(look, spec.localFrame);
+    let opaqueCount = 0;
+    let ghostCount = 0;
+    let shadowCount = 0;
+    for (let r = 0; r < 46; r++) {
+      const my = spec.top + r;
+      const d = spec.depthAt(r);
+      for (let c = 0; c < 32; c++) {
+        const p = (r * 32 + c) * 4;
+        const alpha = putData[p + 3]!;
+        const raw = cell.data[r * 32 + c]!;
+        const mx = spec.left + c;
+        const idx = my * DOC.size.w + mx;
+        if ((raw >>> 24) === 0) {
+          if (alpha !== 0) shadowCount++;
+          continue;
+        }
+        const wallD = wallFaceDepthAtPixel(composed.wallOcclusion, mx, my, camDepth);
+        const behindWall = wallD !== null && d <= wallD;
+        if (d <= zBuf[idx]!) {
+          expect(alpha).toBe(0);
+        } else if (behindWall) {
+          ghostCount++;
+          expect(alpha).toBe(WALL_OCCLUDED_ALPHA);
+          const expected = wallOccludedPixel(raw);
+          expect(putData[p]).toBe(expected & 255);
+          expect(putData[p + 1]).toBe((expected >>> 8) & 255);
+          expect(putData[p + 2]).toBe((expected >>> 16) & 255);
+        } else {
+          opaqueCount++;
+          expect(alpha).toBe(255);
+        }
+      }
+    }
+    return { opaqueCount, ghostCount, shadowCount };
+  }
+
+  test("renders behind-wall pixels at ghost alpha behind an outward south wall while keeping head crisp and shadows hidden", () => {
+    const { opaqueCount, ghostCount, shadowCount } = renderAt(1148, 860, "S");
+    expect(opaqueCount).toBeGreaterThan(40);
+    expect(ghostCount).toBeGreaterThan(150);
+    expect(shadowCount).toBe(0);
+  });
+
+  test("renders behind-wall pixels at ghost alpha behind a shared north wall while keeping head crisp and shadows hidden", () => {
+    const { opaqueCount, ghostCount, shadowCount } = renderAt(1148, 702, "S");
+    expect(opaqueCount).toBeGreaterThan(40);
+    expect(ghostCount).toBeGreaterThan(150);
+    expect(shadowCount).toBe(0);
+  });
+
+  test("leaves Characters fully opaque with floor shadow when standing in the open doorway or hallway", () => {
+    const { opaqueCount, ghostCount, shadowCount } = renderAt(1148, 892, "S");
+    expect(opaqueCount).toBeGreaterThan(200);
+    expect(ghostCount).toBe(0);
+    expect(shadowCount).toBeGreaterThan(0);
   });
 });

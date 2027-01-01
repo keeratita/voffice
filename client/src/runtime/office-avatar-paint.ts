@@ -141,6 +141,15 @@ function wallDepthFor(
     return depth;
   }
 
+/** Translucent alpha (~38%) applied to Character pixels behind painted 3/4 walls
+ * so avatars remain subtly visible when walking behind south/shared walls. */
+export const WALL_OCCLUDED_ALPHA = 96;
+
+/** Return `raw` with its alpha replaced by `WALL_OCCLUDED_ALPHA`. */
+export function wallOccludedPixel(raw: number): number {
+  return ((raw & 0x00ffffff) | (WALL_OCCLUDED_ALPHA << 24)) >>> 0;
+}
+
 function paintCharacterView(host: AvatarRenderHost, view: CharacterView): void {
     const compositor = host.compositor();
     if (!compositor || !host.composed()) return;
@@ -177,6 +186,8 @@ function paintCharacterView(host: AvatarRenderHost, view: CharacterView): void {
     }
     // Character pixels: per-pixel depth against the baked prop z-buffer and
     // painted camera-facing wall faces (north tall walls / south cutaways).
+    // Pixels behind a painted wall render at translucent ghost alpha instead
+    // of disappearing completely; props in front still fully occlude.
     for (let r = 0; r < CHAR_H; r++) {
       const my = spec.top + r;
       if (my < 0 || my >= host.mapH()) continue;
@@ -188,11 +199,10 @@ function paintCharacterView(host: AvatarRenderHost, view: CharacterView): void {
         const mx = spec.left + c;
         if (mx < 0 || mx >= host.mapW()) continue;
         const idx = my * host.mapW() + mx;
+        if (d <= host.propZ()[idx]) continue;
         const faceId = wallOcc.faceAt[idx];
-        if (faceId !== 0 && d <= wallDepthFor(host, wallOcc, faceId, my)) continue;
-        if (d > host.propZ()[idx]) {
-          out[rowOff + c] = raw;
-        }
+        const behindWall = faceId !== 0 && d <= wallDepthFor(host, wallOcc, faceId, my);
+        out[rowOff + c] = behindWall ? wallOccludedPixel(raw) : raw;
       }
     }
     // Write packed RGBA into the avatar's native 32×46 CanvasTexture.

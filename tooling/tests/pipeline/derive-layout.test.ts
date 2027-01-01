@@ -141,7 +141,7 @@ test("logical Regions: walled rooms + wall-less open red-box areas, coffee shop 
   const nf = (r) =>
     Math.min(
       r.h,
-      r.northFace ?? { large: 48, coffee: 48, meeting: 40, pod: 30, booth: 40 }[r.kind] ?? 40
+      r.northFace ?? { large: 48, coffee: 48, meeting: 40, pod: 40, booth: 40 }[r.kind] ?? 40
     );
   for (const rt of mapDoc.rooms) {
     if (rt.kind === "coffee") continue;
@@ -325,24 +325,27 @@ test("single connected nav component and every free cell is accounted for", () =
 test("north wall collision extends inward to the painted tall-face base (red line)", () => {
   const out = cachedCompiled();
   const { mapDoc, golden } = out;
-  const room = mapDoc.rooms.find((r) => r.id === "large1");
+  const room = mapDoc.rooms.find((r) => r.id === "meeting4");
   assert.ok(room);
   const northH =
-    room.northFace ?? { large: 48, coffee: 48, meeting: 40, pod: 30, booth: 40 }[room.kind] ?? 40;
+    room.northFace ?? { large: 48, coffee: 48, meeting: 40, pod: 40, booth: 40 }[room.kind] ?? 40;
   const roomN = mapDoc.rooms.filter((r) => r.kind === "pod" && r.northFace === 40);
   assert.ok(roomN.length > 0);
+  const large1 = mapDoc.rooms.find((r) => r.id === "large1");
+  assert.ok(large1);
+  assert.equal(large1.northFace, 0, "flush-north rooms share the outer north wall");
   for (const wt of [mapDoc.wallThickness]) {
-    // large1 has a south door -> full-width north bar reaches y + northH.
+    // meeting4 has a south door -> full-width north bar sits at y + northH - wt.
     const bar = golden.walls
       .map((r) => ({ x: r[0], y: r[1], w: r[2], h: r[3] }))
       .find(
         (w) =>
           Math.abs(w.x - (room.x - wt)) < 1e-6 &&
-          Math.abs(w.y - (room.y - wt)) < 1e-6 &&
+          Math.abs(w.y - (room.y + northH - wt)) < 1e-6 &&
           Math.abs(w.w - (room.w + 2 * wt)) < 1e-6 &&
-          Math.abs(w.h - (northH + wt)) < 1e-6
+          Math.abs(w.h - wt) < 1e-6
       );
-    assert.ok(bar, "north wall collision reaches the painted face base");
+    assert.ok(bar, "north wall collision sits at the painted face base");
     const oldOutsideOnly = { x: room.x - wt, y: room.y - wt, w: room.w + 2 * wt, h: wt };
     assert.ok(
       !golden.walls.some(
@@ -360,7 +363,7 @@ test("north wall collision extends inward to the painted tall-face base (red lin
   assert.ok(northDoorRoom);
   const ndNorthH =
     northDoorRoom.northFace ??
-    { large: 48, coffee: 48, meeting: 40, pod: 30, booth: 40 }[northDoorRoom.kind] ??
+    { large: 48, coffee: 48, meeting: 40, pod: 40, booth: 40 }[northDoorRoom.kind] ??
     40;
   const cx = northDoorRoom.x + northDoorRoom.w / 2;
   const behindWallY = northDoorRoom.y + 10;
@@ -766,9 +769,12 @@ test("wall fixtures embed in their room's north-facing wall band and clear north
   for (const prop of fixtures.props.filter((p) => p.surface === "wall")) {
     const room = mapDoc.rooms.find((r) => r.id === prop.zone);
     assert.ok(room, `${prop.id} has a room`);
+    const flushNorth = room.northFace === 0 && room.y <= 120;
     const face = faceHeight[room.kind] ?? 40;
-    assert.ok(prop.rect.y >= room.y, `${prop.id} starts inside north wall face`);
-    assert.ok(prop.rect.y + prop.rect.h <= room.y + face, `${prop.id} ends inside north wall face`);
+    const wallTop = flushNorth ? room.y - face : room.y;
+    const wallBottom = flushNorth ? room.y : room.y + face;
+    assert.ok(prop.rect.y >= wallTop, `${prop.id} starts inside north wall face`);
+    assert.ok(prop.rect.y + prop.rect.h <= wallBottom, `${prop.id} ends inside north wall face`);
     assert.ok(prop.rect.x >= room.x);
     assert.ok(prop.rect.x + prop.rect.w <= room.x + room.w);
     if (room.door === "north") {
@@ -1028,7 +1034,7 @@ test("layout v3 Option C rooms, axes, coffee wing and door contract", () => {
   assert.equal(fixtures.starts.find((s) => s.id === "office_spawn").x, 440);
   assert.equal(fixtures.starts.find((s) => s.id === "office_spawn").y, 1605);
   assert.equal(fixtures.starts.find((s) => s.id === "coffee_entry").x, 2356);
-  assert.equal(fixtures.starts.find((s) => s.id === "north_hall").y, 510);
+  assert.equal(fixtures.starts.find((s) => s.id === "north_hall").y, 498);
   const startPoints = [fixtures.spawn, ...fixtures.starts.filter((s) => s.id !== "office_spawn")];
   for (const start of startPoints) {
     for (const p of fixtures.props.filter((p) => p.surface === "ground")) {
@@ -1065,10 +1071,10 @@ test("expanded office: pod banks, booths, trees/benches, high tables and North C
   const overlaps = (a, b) =>
     a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-  // -- Pod banks: compact 152×142 rooms in the new compressed 3×4 grids ---
+  // -- Pod banks: 152×152 rooms with uniform 40px north walls ---
   const WEST = [1072, 1231, 1390];
   const EAST = [1680, 1839, 1998];
-  const ROWS = [566, 715, 955, 1104];
+  const ROWS = [524, 683, 935, 1094];
   const doorFor = (r, c) => (c === 0 ? "west" : c === 2 ? "east" : r % 2 === 0 ? "north" : "south");
   for (const [bankIdx, cols] of [
     [0, WEST],
@@ -1083,12 +1089,12 @@ test("expanded office: pod banks, booths, trees/benches, high tables and North C
         assert.equal(room.cap, 5);
         assert.deepEqual(
           [room.x, room.y, room.w, room.h],
-          [cols[c], ROWS[r], 152, 142],
+          [cols[c], ROWS[r], 152, 152],
           `pod${n} geometry`
         );
         assert.equal(room.door, doorFor(r, c), `pod${n} door side`);
         assert.equal(room.doorW, 64);
-        assert.equal(room.northFace, 30, `pod${n} compact north face`);
+        assert.equal(room.northFace, 40, `pod${n} north face`);
         const door = fixtures.doors.find((d) => d.roomId === `pod${n}`);
         assert.ok(
           door && door.side === room.door && door.navCrossingCells >= 1,
@@ -1152,12 +1158,12 @@ test("expanded office: pod banks, booths, trees/benches, high tables and North C
   for (const [n, side] of Object.entries(expectedDoors))
     assert.equal(roomsById[`pod${n}`].door, side, `pod${n}`);
   // Central aisle (13? between banks) and 50px clear band between middle pod rows are prop-free.
-  const aisle = { x: 1542, y: ROWS[0], w: EAST[0] - (WEST[2] + 152), h: ROWS[3] + 142 - ROWS[0] };
+  const aisle = { x: 1542, y: ROWS[0], w: EAST[0] - (WEST[2] + 152), h: ROWS[3] + 152 - ROWS[0] };
   const walkway = {
     x: WEST[0],
-    y: ROWS[1] + 142 + 7,
+    y: ROWS[1] + 152 + 7,
     w: EAST[2] + 152 - WEST[0],
-    h: ROWS[2] - (ROWS[1] + 142 + 7),
+    h: ROWS[2] - (ROWS[1] + 152 + 7),
   };
   assert.ok(aisle.w === 138, "wide central aisle");
   for (const p of ground) {

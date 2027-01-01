@@ -13,6 +13,7 @@ import {
   paintGroundContactShadow,
   paintRoomWalls,
   paintRug,
+  paintSideDoorThresholds,
   paintWallFixture,
 } from "../map/stack/backdrop";
 import { accentForProp } from "../map/stack/compose";
@@ -52,11 +53,25 @@ import {
   baseTabletopCenterLocal,
   extractPodBaseProps,
   orientedFootprint,
+  podSouthFloorExtension,
 } from "../podDecor";
+import type { WallOcclusionMap } from "../map/stack/wallOcclusion";
+import { wallOccludedPixel } from "./office-avatar-paint";
 import type { PodDecorDoc } from "../wire";
 
 export const POD_EMPTY_Z = -1e9;
 const POD_EMPTY_Z_LIMIT = -1e8;
+
+export interface PodDecorSilhouettePatch {
+  x: number;
+  y: number;
+  buffer: PixelBuffer;
+}
+
+export interface PodDecorPatchResult {
+  patched: boolean;
+  silhouette: PodDecorSilhouettePatch | null;
+}
 
 export interface PodPatchTarget {
   doc: MapDoc;
@@ -66,6 +81,7 @@ export interface PodPatchTarget {
   mapFrame: PixelBuffer;
   mapCanvas: HTMLCanvasElement | null;
   propZ: Float32Array;
+  wallOcclusion?: WallOcclusionMap;
 }
 
 function buildFloorBase(
@@ -181,41 +197,14 @@ function toLocalRoomProp(prop: PropFixture, room: Room): PropFixture {
  * Re-render a single pod's room rect into `target.mapFrame`, `target.propZ`,
  * and `target.mapCanvas`. Passing `decor = null` restores the base map props.
  */
-export function patchPodDecorRect(
-  target: PodPatchTarget,
+function populatePodSceneProps(
+  scene: StackScene,
+  room: Room,
   regionId: string,
-  decor: PodDecorDoc | null
-): boolean {
-  const room = target.doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
-  if (!room) return false;
-  const rx = Math.round(room.x);
-  const ry = Math.round(room.y);
-  const rw = Math.round(room.w);
-  const rh = Math.round(room.h);
-  if (rw <= 0 || rh <= 0) return false;
-  const localRoom: Room = { ...room, x: 0, y: 0 };
-  const base = extractPodBaseProps(room, target.fixtures);
-  const localBuf = createPixelBuffer(rw, rh, 0);
-
-  // 1) Floor + optional rug.
-  buildFloorBase(localBuf, room, target.fixtures, target.images, decor?.floorTheme);
-  if (decor?.rug && target.images.rugMotifs) {
-    paintRug(
-      localBuf,
-      target.images,
-      {
-        x: Math.round(decor.rug.x),
-        y: Math.round(decor.rug.y),
-        w: Math.round(decor.rug.w),
-        h: Math.round(decor.rug.h),
-      },
-      decor.rug.theme,
-      decor.rug.pattern as RugPattern
-    );
-  }
-
-  // 2) Gather ground/tabletop props to render in the local StackScene.
-  const localScene = createStackScene(rw, rh, { shadows: false });
+  base: ReturnType<typeof extractPodBaseProps>,
+  decor: PodDecorDoc | null,
+  target: PodPatchTarget
+): PropFixture[] {
   const groundFixtures: PropFixture[] = [];
   const supportHeights = new Map<string, { x: number; y: number; h: number; yaw: number }>();
 
@@ -234,7 +223,7 @@ export function patchPodDecorRect(
     const vol = resolveGroundVolume(object, variant, accent, target.fixtures, id, regionId);
     if (!vol) return;
     const yaw = facingYaw(facing);
-    localScene.place(id, vol, lx, ly, { z: 0, yaw, radius: 8 });
+    scene.place(id, vol, lx, ly, { z: 0, yaw, radius: 8 });
     groundFixtures.push({
       id,
       object,
@@ -322,7 +311,103 @@ export function patchPodDecorRect(
     );
   }
 
-  // Contact shadows strictly inside the walkable floor.
+  const hiddenBase = new Set(decor?.hiddenBaseProps ?? []);
+  const deskSup = base.desk ? supportHeights.get(base.desk.id) : undefined;
+  if (deskSup) {
+    for (const tp of base.tabletop) {
+      if (hiddenBase.has(tp.id)) continue;
+      const center = baseTabletopCenterLocal(room, base, decor, tp);
+      if (!center) continue;
+      const vol = resolveTabletopVolume(tp.object, tp.variant, target.fixtures, tp.id, regionId);
+      if (!vol) continue;
+      scene.place(tp.id, vol, center.x, center.y, {
+        z: tabletopZ(deskSup.h),
+        yaw: deskSup.yaw,
+        radius: 8,
+        liftBottomOutline: true,
+      });
+    }
+  }
+  for (const item of decor?.tabletop ?? []) {
+    const sup =
+      supportHeights.get(item.support) ?? supportHeights.get(`pd_${regionId}_${item.support}`);
+    if (!sup) continue;
+    const vol = resolveTabletopVolume(
+      item.object,
+      item.variant ?? undefined,
+      target.fixtures,
+      item.id,
+      regionId
+    );
+    if (!vol) continue;
+    scene.place(`pd_${regionId}_${item.id}`, vol, sup.x + item.dx, sup.y + item.dy, {
+      z: tabletopZ(sup.h),
+      yaw: sup.yaw,
+      radius: 8,
+      liftBottomOutline: true,
+    });
+  }
+
+  return groundFixtures;
+}
+
+/**
+ * Re-render a single pod's room rect into `target.mapFrame`, `target.propZ`,
+ * and `target.mapCanvas`. Passing `decor = null` restores the base map props.
+ * When any decor extends into the south behind-wall strip, pixels behind the
+ * painted wall are returned as a viewer-local translucent silhouette patch
+ * without modifying the opaque wall in `mapFrame`/`propZ`.
+ */
+export function patchPodDecorRectWithSilhouette(
+  target: PodPatchTarget,
+  regionId: string,
+  decor: PodDecorDoc | null
+): PodDecorPatchResult {
+  const room = target.doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
+  if (!room) return { patched: false, silhouette: null };
+  const rx = Math.round(room.x);
+  const ry = Math.round(room.y);
+  const rw = Math.round(room.w);
+  const rh = Math.round(room.h);
+  if (rw <= 0 || rh <= 0) return { patched: false, silhouette: null };
+  const localRoom: Room = { ...room, x: 0, y: 0 };
+  const base = extractPodBaseProps(room, target.fixtures);
+  const southExt = podSouthFloorExtension(room, target.doc);
+  const hasSouthDecor =
+    southExt > 0 &&
+    ((!!decor?.rug && decor.rug.y + decor.rug.h > rh) ||
+      (!!decor?.baseDeskPos && decor.baseDeskPos.y >= rh - 24) ||
+      (decor?.ground ?? []).some((item) => {
+        const fp = orientedFootprint(item.object, item.facing);
+        return item.y + fp.h / 2 >= rh - 4;
+      }));
+  const extH = hasSouthDecor ? rh + southExt : rh;
+  const localBuf = createPixelBuffer(rw, extH, 0);
+
+  // 1) Floor + optional rug (strictly inside 0..rh for the base room paint).
+  const floorBuf = createPixelBuffer(rw, rh, 0);
+  buildFloorBase(floorBuf, room, target.fixtures, target.images, decor?.floorTheme);
+  if (decor?.rug && target.images.rugMotifs) {
+    paintRug(
+      floorBuf,
+      target.images,
+      {
+        x: Math.round(decor.rug.x),
+        y: Math.round(decor.rug.y),
+        w: Math.round(decor.rug.w),
+        h: Math.round(decor.rug.h),
+      },
+      decor.rug.theme,
+      decor.rug.pattern as RugPattern
+    );
+  }
+  localBuf.data.set(floorBuf.data.subarray(0, rw * rh), 0);
+
+  // 2) Gather ground/tabletop props to render in the local StackScene.
+  const localScene = createStackScene(rw, extH, { shadows: false });
+  const groundFixtures = populatePodSceneProps(localScene, room, regionId, base, decor, target);
+
+  // Contact shadows strictly inside the walkable interior floor (0..rh).
   const nf = Math.min(rh, northFaceHeight(room.kind, room.northFace));
   const floorShadowBuf = createPixelBuffer(rw, rh, 0);
   for (const gp of groundFixtures) paintGroundContactShadow(floorShadowBuf, gp);
@@ -333,10 +418,15 @@ export function patchPodDecorRect(
     }
   }
 
-  // 3) Interior 3/4 walls + wall art (base unless hidden + custom items).
+  // 3) Interior 3/4 walls + side-door threshold + wall art (base unless hidden + custom items).
   paintRoomWalls(localBuf, localRoom, target.images, {
     omitSouth: true,
     wallThickness: target.doc.wallThickness,
+  });
+  paintSideDoorThresholds(localBuf, target.doc, target.fixtures, {
+    onlyRoomId: regionId,
+    originX: room.x,
+    originY: room.y,
   });
   if (base.wallArt && !decor?.hideBaseWallArt) {
     paintWallFixture(localBuf, target.images, toLocalRoomProp(base.wallArt, room), localRoom);
@@ -367,51 +457,14 @@ export function patchPodDecorRect(
     }
   }
 
-  // 4) Place pre-existing desk tabletop props (unless hidden/promoted) and custom tabletop props.
-  const hiddenBase = new Set(decor?.hiddenBaseProps ?? []);
-  const deskSup = base.desk ? supportHeights.get(base.desk.id) : undefined;
-  if (deskSup) {
-    for (const tp of base.tabletop) {
-      if (hiddenBase.has(tp.id)) continue;
-      const center = baseTabletopCenterLocal(room, base, decor, tp);
-      if (!center) continue;
-      const vol = resolveTabletopVolume(tp.object, tp.variant, target.fixtures, tp.id, regionId);
-      if (!vol) continue;
-      localScene.place(tp.id, vol, center.x, center.y, {
-        z: tabletopZ(deskSup.h),
-        yaw: deskSup.yaw,
-        radius: 8,
-        liftBottomOutline: true,
-      });
-    }
-  }
-  for (const item of decor?.tabletop ?? []) {
-    const sup =
-      supportHeights.get(item.support) ?? supportHeights.get(`pd_${regionId}_${item.support}`);
-    if (!sup) continue;
-    const vol = resolveTabletopVolume(
-      item.object,
-      item.variant ?? undefined,
-      target.fixtures,
-      item.id,
-      regionId
-    );
-    if (!vol) continue;
-    localScene.place(`pd_${regionId}_${item.id}`, vol, sup.x + item.dx, sup.y + item.dy, {
-      z: tabletopZ(sup.h),
-      yaw: sup.yaw,
-      radius: 8,
-      liftBottomOutline: true,
-    });
-  }
-
-  // 5) Render local stage and composite into global mapFrame + depth-aligned propZ.
+  // 4) Render local stage and composite visible interior (0..rh) into global
+  //    mapFrame + depth-aligned propZ.
   const rendered = localScene.renderFrame(localBuf);
   const localZ = localScene.stage.zBuf;
   const mapW = target.mapFrame.width;
   const mapH = target.mapFrame.height;
   const deltaZ =
-    target.fullScene.cameraDepthOf((ry + rh / 2 - mapH / 2) / STACK_SQUASH, 0) -
+    target.fullScene.cameraDepthOf((ry + extH / 2 - mapH / 2) / STACK_SQUASH, 0) -
     localScene.cameraDepthOf(0, 0);
 
   for (let ly = 0; ly < rh; ly++) {
@@ -428,22 +481,134 @@ export function patchPodDecorRect(
     }
   }
 
-  // 6) Push only the dirty room rectangle to the live mapCanvas.
+  // 5) South behind-wall strip: keep painted walls opaque in mapFrame/propZ,
+  //    restore open south-doorway carpet, and emit a viewer-local translucent
+  //    silhouette buffer for behind-wall decor pixels.
+  const hasSouthDoor = room.door === "south" && southExt > 0;
+  const wallOcc = target.wallOcclusion;
+  let silhouette: PodDecorSilhouettePatch | null = null;
+  if (hasSouthDoor) {
+    const baseFloor = target.fixtures.floors.find(
+      (f) => f.kind === "carpet" && (f.roomId === room.id || f.zone === room.id)
+    );
+    const doorGapStart = Math.round((rw - room.doorW) / 2);
+    const doorGapEnd = doorGapStart + Math.round(room.doorW);
+    const doorBuf = createPixelBuffer(rw, southExt, 0);
+    if (target.images.carpets) {
+      const resolved = resolveCarpetTheme(baseFloor?.theme ?? "mint");
+      fillTiled(
+        doorBuf,
+        target.images.carpets,
+        { x: Math.max(0, doorGapStart), y: 0, w: Math.min(rw, doorGapEnd) - Math.max(0, doorGapStart), h: southExt },
+        { cell: CARPET_TILES[resolved], originX: -rx, originY: -(ry + rh) }
+      );
+    }
+    for (let sy = 0; sy < southExt; sy++) {
+      const gy = ry + rh + sy;
+      if (gy < 0 || gy >= mapH) continue;
+      const gRow = gy * mapW;
+      for (let lx = Math.max(0, doorGapStart); lx < Math.min(rw, doorGapEnd); lx++) {
+        const gx = rx + lx;
+        if (gx < 0 || gx >= mapW) continue;
+        if (wallOcc && wallOcc.faceAt[gRow + gx] !== 0) continue;
+        const px = doorBuf.data[sy * rw + lx];
+        if (px >>> 24 !== 0) {
+          target.mapFrame.data[gRow + gx] = px;
+          target.propZ[gRow + gx] = POD_EMPTY_Z;
+        }
+      }
+    }
+  }
+
+  if (hasSouthDecor) {
+    const propsScene = createStackScene(rw, extH, { shadows: false });
+    populatePodSceneProps(propsScene, room, regionId, base, decor, target);
+    const propsRendered = propsScene.renderFrame(createPixelBuffer(rw, extH, 0));
+    const propsZ = propsScene.stage.zBuf;
+    let rugBuf: PixelBuffer | null = null;
+    if (decor?.rug && decor.rug.y + decor.rug.h > rh && target.images.rugMotifs) {
+      rugBuf = createPixelBuffer(rw, extH, 0);
+      paintRug(
+        rugBuf,
+        target.images,
+        {
+          x: Math.round(decor.rug.x),
+          y: Math.round(decor.rug.y),
+          w: Math.round(decor.rug.w),
+          h: Math.round(decor.rug.h),
+        },
+        decor.rug.theme,
+        decor.rug.pattern as RugPattern
+      );
+    }
+    const silBuf = createPixelBuffer(rw, southExt, 0);
+    let silPixels = 0;
+    for (let ly = rh; ly < extH; ly++) {
+      const gy = ry + ly;
+      if (gy < 0 || gy >= mapH) continue;
+      const gRow = gy * mapW;
+      const lRow = ly * rw;
+      const sRow = (ly - rh) * rw;
+      const rugDepth = propsScene.cameraDepthOf((ly - extH / 2) / STACK_SQUASH, 0) + deltaZ;
+      for (let lx = 0; lx < rw; lx++) {
+        const gx = rx + lx;
+        if (gx < 0 || gx >= mapW) continue;
+        const gIdx = gRow + gx;
+        const propPx = propsRendered.data[lRow + lx] >>> 0;
+        const propAlpha = propPx >>> 24;
+        const rugPx = rugBuf ? rugBuf.data[lRow + lx] >>> 0 : 0;
+        const faceId = wallOcc ? wallOcc.faceAt[gIdx] : 0;
+        if (faceId === 0) {
+          if (propAlpha !== 0) {
+            target.mapFrame.data[gIdx] = propPx;
+            const z = propsZ[lRow + lx];
+            if (z > POD_EMPTY_Z_LIMIT) target.propZ[gIdx] = z + deltaZ;
+          } else if (rugPx >>> 24 !== 0) {
+            target.mapFrame.data[gIdx] = rugPx;
+          }
+          continue;
+        }
+        const fgPx = propAlpha !== 0 ? propPx : rugPx;
+        if (fgPx >>> 24 === 0) continue;
+        const fgDepth = propAlpha !== 0 ? propsZ[lRow + lx] + deltaZ : rugDepth;
+        if (fgDepth > target.propZ[gIdx]) {
+          silBuf.data[sRow + lx] = wallOccludedPixel(fgPx);
+          silPixels++;
+        }
+      }
+    }
+    if (silPixels > 0) {
+      silhouette = { x: rx, y: ry + rh, buffer: silBuf };
+    }
+  }
+
+  // 6) Push the dirty room rectangle (plus south doorway if touched) to mapCanvas.
   if (target.mapCanvas) {
     const ctx = target.mapCanvas.getContext("2d");
     if (ctx) {
+      const dirtyH = hasSouthDoor ? rh + southExt : rh;
       ctx.imageSmoothingEnabled = false;
       const rgba = toRgbaBytes({
         width: rw,
-        height: rh,
-        data: cropRowData(target.mapFrame, rx, ry, rw, rh),
+        height: dirtyH,
+        data: cropRowData(target.mapFrame, rx, ry, rw, dirtyH),
       });
-      const imageData = ctx.createImageData ? ctx.createImageData(rw, rh) : new ImageData(rw, rh);
+      const imageData = ctx.createImageData
+        ? ctx.createImageData(rw, dirtyH)
+        : new ImageData(rw, dirtyH);
       imageData.data.set(rgba);
       ctx.putImageData(imageData, rx, ry);
     }
   }
-  return true;
+  return { patched: true, silhouette };
+}
+
+export function patchPodDecorRect(
+  target: PodPatchTarget,
+  regionId: string,
+  decor: PodDecorDoc | null
+): boolean {
+  return patchPodDecorRectWithSilhouette(target, regionId, decor).patched;
 }
 
 function cropRowData(

@@ -15,7 +15,7 @@ import {
 } from "../app/pod-decor/pod-decor-bridge";
 import { PALETTE } from "../colors";
 import type { Connection } from "../connection";
-import type { Room, Wall } from "../map/types";
+import type { MapDoc, Room, Wall } from "../map/types";
 import { accentForProp } from "../map/stack/compose";
 import { decorVariantAssignments } from "../map/stack/decorCatalog";
 import type { LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
@@ -35,6 +35,7 @@ import {
   orientedFootprint,
   podDecorCapacityBlockReason,
   podEditableBounds,
+  podSouthFloorExtension,
   type PodBaseProps,
   validatePodDecor,
 } from "../podDecor";
@@ -59,6 +60,7 @@ export interface PodDecorHost {
   state: ClientState;
   conn: Connection;
   rooms(): Room[];
+  mapDoc?(): MapDoc | null;
   fixtures(): LayoutFixtures;
   worldImages?(): WorldBakedImages;
   regionNameOf(regionId: string): string;
@@ -571,6 +573,7 @@ export class PodDecorController {
         base,
         doc,
         fixtures: this.host.fixtures(),
+        mapDoc: this.host.mapDoc?.() ?? null,
         supportCenter: (targetDoc, targetBase, supportId) =>
           this.supportCenterInDoc(targetDoc, room, targetBase, supportId),
         supportHeight: (targetDoc, targetBase, supportId) =>
@@ -871,8 +874,9 @@ export class PodDecorController {
 
   private participantsInPod(room: Room): Array<{ x: number; y: number }> {
     const out: Array<{ x: number; y: number }> = [];
+    const maxY = room.y + room.h + podSouthFloorExtension(room, this.host.mapDoc?.() ?? null);
     for (const p of this.host.state.participants.values()) {
-      if (p.x >= room.x && p.x <= room.x + room.w && p.y >= room.y && p.y <= room.y + room.h) {
+      if (p.x >= room.x && p.x <= room.x + room.w && p.y >= room.y && p.y <= maxY) {
         out.push({ x: p.x, y: p.y });
       }
     }
@@ -913,7 +917,8 @@ export class PodDecorController {
       room,
       base,
       this.priorSolids(room),
-      this.participantsInPod(room)
+      this.participantsInPod(room),
+      this.host.mapDoc?.() ?? null
     );
     if (!verdict.ok) {
       this.reportInvalid(verdict.reason || POD_DECOR_ERRORS.cantPlaceThere);
@@ -1093,7 +1098,8 @@ export class PodDecorController {
       room,
       base,
       this.priorSolids(room),
-      this.participantsInPod(room)
+      this.participantsInPod(room),
+      this.host.mapDoc?.() ?? null
     );
     const targetSel = res.nextSelection ?? sel;
     const targetAdapter = this.resolveSelection(room, base, cand, targetSel);
@@ -1346,7 +1352,7 @@ export class PodDecorController {
       return;
     }
     const base = extractPodBaseProps(room, this.host.fixtures());
-    const bounds = podEditableBounds(room);
+    const bounds = podEditableBounds(room, this.host.mapDoc?.() ?? null);
 
     let mode: PodDecorGhostMode = "idle";
     let activeSurface: PodDecorGhostSurface = null;
@@ -1387,7 +1393,8 @@ export class PodDecorController {
           room,
           base,
           this.priorSolids(room),
-          this.participantsInPod(room)
+          this.participantsInPod(room),
+          this.host.mapDoc?.() ?? null
         );
         previewRect = cand.rect;
         footprintRect = cand.footprintRect;

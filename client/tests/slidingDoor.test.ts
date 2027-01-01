@@ -13,7 +13,6 @@ import {
   DOOR_HOLD_MS,
   DOOR_SLIDE_STEP_MS,
   DOOR_SLIDE_STEPS,
-  SIDE_WALL_WIDTH,
   SOUTH_CUTAWAY_HEIGHT,
   SLIDING_DOOR_TOKENS,
   auditPixelBuffer,
@@ -98,16 +97,13 @@ describe("sliding door anchors at every room", () => {
         }
       } else {
         expect(anchor.horizontal).toBe(false);
-        // E/W doors keep their slim 8px leaf width but line up outward with
-        // the 7px structural wall slab (outer edge on the gap boundary).
-        expect(anchor.w).toBe(SIDE_WALL_WIDTH);
+        // E/W doors match the structural wall slab thickness (`wt`) exactly,
+        // leaving the inward side-wall band cutout as open floor.
+        expect(anchor.w).toBe(wt);
+        expect(anchor.x).toBe(Math.round(door.gap.x0));
+        expect(anchor.x + anchor.w).toBe(Math.round(door.gap.x1));
         expect(anchor.y).toBe(Math.round(door.gap.y0));
         expect(anchor.h).toBe(Math.round(door.gap.y1 - door.gap.y0));
-        if (door.side === "east") {
-          expect(anchor.x + anchor.w).toBe(Math.round(door.gap.x1));
-        } else {
-          expect(anchor.x).toBe(Math.round(door.gap.x0));
-        }
       }
       // Anchors sit inside the map frame and never overlap the structural bars.
       expect(anchor.x).toBeGreaterThanOrEqual(0);
@@ -210,16 +206,41 @@ describe("sliding door art", () => {
     expect(signature(halfH)).not.toBe(signature(closedH));
     expect(signature(slidingDoorFrame(horizontal, 8))).not.toBe(signature(closedH));
 
-    // Vertical side-wall door: slim 8px-wide leaves retract along y so the
-    // door reads as thin as the painted interior wall band.
+    // Vertical side-wall door: matches the structural wall slab thickness
+    // (`wt = 7`), mirrors room-facing brass trim between east and west, and
+    // slides symmetrically along y.
+    const wt = Math.round(DOC.wallThickness);
     const halfV = slidingDoorFrame(vertical, 4);
-    expect(halfV.width).toBe(8);
+    expect(halfV.width).toBe(wt);
     expect(halfV.height).toBe(64);
     const closedV = slidingDoorFrame(vertical, 0);
     for (let y = 0; y < vertical.h; y++) {
-      expect((closedV.data[y * closedV.width]! >>> 0)).toBe(packToken("outline"));
-      expect((closedV.data[y * closedV.width + 7]! >>> 0)).toBe(packToken("outline"));
+      expect(closedV.data[y * closedV.width]! >>> 0).toBe(packToken("outline"));
+      expect(closedV.data[y * closedV.width + (wt - 1)]! >>> 0).toBe(packToken("outline"));
     }
+    // Seam rows stay clean outline mullions with no brass kickplate bleeding
+    // across the horizontal meeting edge; both leaves carry brass pull handles,
+    // and east/west mirror the brass inner trim vs walnut outer rail.
+    const seamY = Math.floor(vertical.h / 2);
+    expect(closedV.data[(seamY - 1) * closedV.width + 3]! >>> 0).toBe(packToken("outline"));
+    expect(closedV.data[seamY * closedV.width + 3]! >>> 0).toBe(packToken("outline"));
+    expect(closedV.data[8 * closedV.width + 1]! >>> 0).toBe(packToken("brass"));
+    expect(closedV.data[8 * closedV.width + (wt - 2)]! >>> 0).toBe(packToken("woodFront"));
+    let topGrip = 0;
+    let botGrip = 0;
+    for (let y = 0; y < vertical.h; y++) {
+      if ((closedV.data[y * closedV.width + Math.floor(wt / 2)]! >>> 0) === packToken("brassHi")) {
+        if (y < seamY) topGrip++;
+        else botGrip++;
+      }
+    }
+    expect(topGrip).toBeGreaterThanOrEqual(4);
+    expect(botGrip).toBeGreaterThanOrEqual(4);
+    const westDoor = anchors.find((a) => a.id === "pod7.west")!;
+    const closedW = slidingDoorFrame(westDoor, 0);
+    expect(closedW.width).toBe(wt);
+    expect(closedW.data[8 * closedW.width + 1]! >>> 0).toBe(packToken("woodFront"));
+    expect(closedW.data[8 * closedW.width + (wt - 2)]! >>> 0).toBe(packToken("brass"));
     const midY0 = Math.floor(vertical.h / 2) - 8;
     const midY1 = Math.floor(vertical.h / 2) + 8;
     expect(opaqueInRect(halfV, 0, midY0, vertical.w - 1, midY1)).toBe(0);

@@ -1,10 +1,10 @@
 # Current metrics snapshot (generated)
 
 > **Generated file — do not hand-edit.** Regenerate with `node scripts/metrics_snapshot.mjs --update`.
-> Authority: `art/reports/metrics-snapshot.json`; layout source `maps/layout-v2.json` (vOffice — Office + Coffee Shop (layout v3 Option C), source hash `a3ff29644152a9d64bd37bd6258cda85cfc05fa51b36ff21f2242628e974c206`).
+> Authority: `art/reports/metrics-snapshot.json`; layout source `maps/layout-v2.json` (vOffice — Office + Coffee Shop (layout v3 Option C), source hash `f39976fe24583b97a609e8f7cededa5802bf159332fef80102173c79f9a5cc47`).
 
 <!-- current-metrics:begin -->
-**Current layout metrics** (generated from the single-source layout, golden and fixtures by `node scripts/metrics_snapshot.mjs --update`; do not hand-edit): **2576×1449** reference render (3200×1800 source lattice) · 43 rooms (2 large rooms, 4 meeting rooms, 30 pods, 6 booths, 1 café) · **53 logical regions = 42 walled room regions + 11 wall-less open regions** (north_commons, west_lounge, south_lounge, coffee_bar, coffee_corner_booth, coffee_nook, coffee_communal_north, coffee_communal_south, coffee_reading_nook, coffee_private_booth, coffee_lounge; coffee shop room acts as open floor, no Coffee Shop region) · 43 doors (N11/S7/E15/W10; 1 connecting) · 42 shared-wall pairs · 52 floors (44 base/room + 8 rugs) · **585 props = 542 scene + 43 wall** · 165 ground SOLIDS + 121 passable ground props + 256 tabletop · **149 seats** (104 office + 45 café; 78 chair, 12 stool, 18 sofa seats, 11 armchair, 30 bench) · **1 nav component · 10,816 free nav cells · 149/149 routes from 4 starts · 45/45 café seats bidirectional** · **251 opaque colours / 0 partial-alpha** · previews pinned in `art/reports/preview-digests.json`; timing/cache ranges in `art/reports/preview-metrics.json`.
+**Current layout metrics** (generated from the single-source layout, golden and fixtures by `node scripts/metrics_snapshot.mjs --update`; do not hand-edit): **2576×1449** reference render (3200×1800 source lattice) · 43 rooms (2 large rooms, 4 meeting rooms, 30 pods, 6 booths, 1 café) · **53 logical regions = 42 walled room regions + 11 wall-less open regions** (north_commons, west_lounge, south_lounge, coffee_bar, coffee_corner_booth, coffee_nook, coffee_communal_north, coffee_communal_south, coffee_reading_nook, coffee_private_booth, coffee_lounge; coffee shop room acts as open floor, no Coffee Shop region) · 43 doors (N11/S7/E15/W10; 1 connecting) · 42 shared-wall pairs · 52 floors (44 base/room + 8 rugs) · **585 props = 542 scene + 43 wall** · 165 ground SOLIDS + 121 passable ground props + 256 tabletop · **149 seats** (104 office + 45 café; 78 chair, 12 stool, 18 sofa seats, 11 armchair, 30 bench) · **1 nav component · 11,244 free nav cells · 149/149 routes from 4 starts · 45/45 café seats bidirectional** · **251 opaque colours / 0 partial-alpha** · previews pinned in `art/reports/preview-digests.json`; timing/cache ranges in `art/reports/preview-metrics.json`.
 <!-- current-metrics:end -->
 
 ## Layout and navigation
@@ -12,13 +12,13 @@
 - Canvas: 3200×1800; rooms {"large":2,"meeting":4,"pod":30,"booth":6,"coffee":1}; doors {"north":11,"south":7,"east":15,"west":10} (1 connecting); shared-wall pairs 42.
 - Regions: 53 logical regions = 42 walled room regions + 11 wall-less open regions (north_commons, west_lounge, south_lounge, coffee_bar, coffee_corner_booth, coffee_nook, coffee_communal_north, coffee_communal_south, coffee_reading_nook, coffee_private_booth, coffee_lounge); open-area rooms ["coffee"]; Coffee Shop region present false.
 - Floors: 52 total ({"wood":1,"terrazzo":1,"carpet":42,"rug":8}); rugs 8, base/room 44.
-- Routes: 149/149 from 4 starts; 45/45 café bidirectional; 1 nav component; 10816 free cells.
+- Routes: 149/149 from 4 starts; 45/45 café bidirectional; 1 nav component; 11244 free cells.
 - Source provenance: map voffice-map/2, fixtures voffice-layout-fixtures/2, golden voffice-geometry-golden/2; layout voffice-layout/2 v2.
 
 ## Composed preview facts
 
 - `art/previews/stack-map-1x.png`: 2576×1449, 251 opaque colours, 0 partial-alpha, 3732624 opaque pixels.
-- Preview digest baseline: 23 composed PNGs in `art/reports/preview-digests.json` (`voffice-preview-digests/1`, sha256 `c105fee4e5d6a21e0bb5f0ac302d0102539871d22966194c95a520e60a3631f8`).
+- Preview digest baseline: 23 composed PNGs in `art/reports/preview-digests.json` (`voffice-preview-digests/1`, sha256 `4c8436e5b33791612e4c30be94f281490148d1d6dc86f692950f81c5f6491be4`).
 
 ## Prop counts by object
 
@@ -91,5 +91,5 @@
 
 ## Performance (informational)
 
-- Source: `art/reports/preview-metrics.json` measured 2026-12-30T02:26:35.887Z (v26.12.1 on darwin).
+- Source: `art/reports/preview-metrics.json` measured 2027-01-01T14:14:16.950Z (v26.12.1 on darwin).
 - Reported as ranges only; see `art/reports/preview-metrics.json` for cold/warm samples, cache counts and map audit. These are not exact contract gates.

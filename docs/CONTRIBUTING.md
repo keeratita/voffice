@@ -41,7 +41,7 @@ VOFFICE_ORIGIN=http://localhost:5173 cargo run --manifest-path server/Cargo.toml
 bun run --cwd client dev
 
 # or both processes with logs under .dev/
-scripts/dev.sh start | status | logs | stop
+scripts/dev.sh start | status | logs | restart | reseed-map | stop
 ```
 
 `client/proxy.conf.json` forwards API, WebSocket and asset routes to the backend.

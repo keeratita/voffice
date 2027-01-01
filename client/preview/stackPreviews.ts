@@ -329,7 +329,7 @@ previewRegion("stack-map-booth-3x.png", { x: 704, y: 1460, w: 235, h: 226 }, 3);
 // Meeting core and both large rooms.
 previewRegion("stack-map-meeting-2x.png", { x: 358, y: 636, w: 330, h: 282 }, 2);
 previewRegion("stack-map-meetings-core-2x.png", { x: 358, y: 632, w: 650, h: 514 }, 2);
-previewRegion("stack-map-large-2x.png", { x: 375, y: 104, w: 610, h: 388 }, 2);
+previewRegion("stack-map-large-2x.png", { x: 372, y: 70, w: 614, h: 422 }, 2);
 // Office commons: west lounge, North Commons, approach, both pod banks, court, high tables, lounges/street.
 previewRegion("stack-map-lobby-2x.png", { x: 200, y: 1320, w: 480, h: 360 }, 2);
 previewRegion("stack-map-north-commons-2x.png", { x: 930, y: 128, w: 605, h: 350 }, 2);
@@ -341,7 +341,7 @@ previewRegion("stack-map-office-high-tables-2x.png", { x: 1740, y: 1246, w: 500,
 previewRegion("stack-map-office-south-lounge-2x.png", { x: 1740, y: 1320, w: 520, h: 355 }, 2);
 previewRegion("stack-map-office-south-street-2x.png", { x: 380, y: 1180, w: 1350, h: 400 }, 2);
 // Café wing: L bar, NW/NE lounges, SW reading nook/booth, SE lounge/SW trio, door + central communal + east tables.
-previewRegion("stack-map-coffee-counter-3x.png", { x: 2280, y: 125, w: 792, h: 380 }, 3);
+previewRegion("stack-map-coffee-counter-3x.png", { x: 2273, y: 70, w: 814, h: 435 }, 3);
 previewRegion("stack-map-coffee-upper-2x.png", { x: 2290, y: 390, w: 775, h: 320 }, 2);
 previewRegion("stack-map-coffee-communal-2x.png", { x: 2270, y: 1020, w: 800, h: 300 }, 2);
 previewRegion("stack-map-coffee-lounge-2x.png", { x: 2260, y: 1310, w: 820, h: 370 }, 2);

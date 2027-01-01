@@ -22,6 +22,7 @@ import {
   paintPaverFloor,
   paintRoomWalls,
   paintRug,
+  paintSideDoorThresholds,
   paintStackBackdrop,
   paintStructuralSlabs,
   paintTallFaceStrip,
@@ -400,6 +401,53 @@ describe("3/4 wall facades and door gaps", () => {
     }
   });
 
+  test("side-door thresholds continue the inner wall band and skip connecting doors", () => {
+    const { doc, fixtures } = loadMapAndFixtures();
+    const buf = createPixelBuffer(doc.size.w, doc.size.h, 0);
+    paintSideDoorThresholds(buf, doc, fixtures);
+    const westDoor = fixtures.doors.find((d) => d.id === "pod7.west")!;
+    const westRoom = doc.rooms.find((r) => r.id === westDoor.roomId)!;
+    const midY = Math.round((westDoor.gap.y0 + westDoor.gap.y1) / 2);
+    expect(getPixel(buf, Math.round(westRoom.x), midY)).toBe(packToken("ink"));
+    expect(getPixel(buf, Math.round(westRoom.x) + 1, midY)).toBe(packToken("wallHighlight"));
+    expect(getPixel(buf, Math.round(westRoom.x) + SIDE_WALL_WIDTH - 1, midY)).toBe(
+      packToken("wallBase")
+    );
+    expect(getPixel(buf, Math.round(westRoom.x) + 2, Math.round(westDoor.gap.y0))).toBe(
+      packToken("wallShade")
+    );
+    expect(getPixel(buf, Math.round(westRoom.x) + 2, Math.round(westDoor.gap.y1) - 1)).toBe(
+      packToken("wallShade")
+    );
+    const eastDoor = fixtures.doors.find((d) => d.id === "pod1.east")!;
+    const eastRoom = doc.rooms.find((r) => r.id === eastDoor.roomId)!;
+    const eastX = Math.round(eastRoom.x + eastRoom.w) - SIDE_WALL_WIDTH;
+    const eastMidY = Math.round((eastDoor.gap.y0 + eastDoor.gap.y1) / 2);
+    expect(getPixel(buf, eastX, eastMidY)).toBe(packToken("wallBase"));
+    expect(getPixel(buf, eastX + SIDE_WALL_WIDTH - 1, eastMidY)).toBe(packToken("ink"));
+    // Connecting café door stays unpainted so its welcome mat remains unobstructed.
+    const connecting = fixtures.doors.find((d) => d.connecting)!;
+    const coffeeRoom = doc.rooms.find((r) => r.id === connecting.roomId)!;
+    expect(
+      getPixel(
+        buf,
+        Math.round(coffeeRoom.x) + 2,
+        Math.round((connecting.gap.y0 + connecting.gap.y1) / 2)
+      )
+    ).toBe(0);
+    // Single-room local origin mode paints the same band inside a pod-decor buffer.
+    const localBuf = createPixelBuffer(Math.round(westRoom.w), Math.round(westRoom.h), 0);
+    paintSideDoorThresholds(localBuf, doc, fixtures, {
+      onlyRoomId: westRoom.id,
+      originX: westRoom.x,
+      originY: westRoom.y,
+    });
+    expect(getPixel(localBuf, 0, midY - Math.round(westRoom.y))).toBe(packToken("ink"));
+    expect(
+      getPixel(localBuf, SIDE_WALL_WIDTH - 1, midY - Math.round(westRoom.y))
+    ).toBe(packToken("wallBase"));
+  });
+
   test("tall strip stretches only the baked central face rows for 40/48px walls", () => {
     const short = createPixelBuffer(128, 50, 0);
     const tall = createPixelBuffer(128, 60, 0);
@@ -439,12 +487,11 @@ describe("3/4 wall facades and door gaps", () => {
     expect(occFaces.some((f) => f.kind === "room-south" && f.roomId === "booth1")).toBe(false);
     const pod6South = occFaces.find((f) => f.kind === "room-south" && f.roomId === "pod6");
     expect(pod6South?.h).toBe(SOUTH_CUTAWAY_HEIGHT + doc.wallThickness);
-    // Rooms flush with the outer north frame must not claim the outer-top
-    // cap rows (y-wallT..y) with their deeper room base line.
+    // Rooms flush with the outer north frame share the single outer-top wall
+    // (northFace = 0, no duplicate room-north face).
     const large1 = doc.rooms.find((r) => r.id === "large1")!;
-    const largeNorth = occFaces.find((f) => f.kind === "room-north" && f.roomId === "large1")!;
-    expect(largeNorth.y).toBe(large1.y);
-    expect(largeNorth.h).toBe(NORTH_FACE_HEIGHTS[large1.kind]);
+    expect(large1.northFace).toBe(0);
+    expect(occFaces.find((f) => f.kind === "room-north" && f.roomId === "large1")).toBeUndefined();
     const capRow = large1.y - doc.wallThickness + 1;
     const capCol = Math.round(large1.x + large1.w / 2);
     const largeOcc = createWallOcclusionMap(doc.size.w, doc.size.h, occFaces);
@@ -619,12 +666,15 @@ describe("full layout-v2 backdrop paint", () => {
   });
 
   test("wall fixtures are inside their rooms and every shared wall rect is structural", () => {
+    const outerNorthTopY = 120 - OUTER_TOP_FACE_HEIGHT;
     for (const prop of fixtures.props) {
       if (prop.surface !== "wall") continue;
       const room = findRoomForProp(doc, prop);
       expect(room, `room for ${prop.id}`).toBeDefined();
+      const flushNorth = room!.northFace === 0 && room!.y <= 120;
+      const wallTop = flushNorth ? outerNorthTopY : room!.y;
       expect(prop.rect.x).toBeGreaterThanOrEqual(room!.x);
-      expect(prop.rect.y).toBeGreaterThanOrEqual(room!.y);
+      expect(prop.rect.y).toBeGreaterThanOrEqual(wallTop);
       expect(prop.rect.x + prop.rect.w).toBeLessThanOrEqual(room!.x + room!.w);
       expect(prop.rect.y + prop.rect.h).toBeLessThanOrEqual(room!.y + room!.h);
     }

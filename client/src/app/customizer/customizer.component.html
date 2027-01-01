@@ -10,7 +10,7 @@
   (keydown)="onKeydown($event)"
 >
   <div class="customizer card" [class.closing]="closing()">
-    <header class="customizer-head">
+    <div class="customizer-head">
       <h2>Customize Character</h2>
       <button
         #closeButton
@@ -20,7 +20,7 @@
         aria-label="Close customizer"
         (click)="close()"
       >✕</button>
-    </header>
+    </div>
     <div class="customizer-body">
       <div
         id="charTabList"

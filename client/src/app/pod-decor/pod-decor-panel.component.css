@@ -2216,3 +2216,129 @@
     transition: none;
   }
 }
+
+/* --- Liquid Glass theme: align the decorator folio with the office HUD --- */
+:host-context(html[data-theme="glass"])
+  :is(
+    .pod-decor-panel,
+    .pod-decor-popover,
+    .pd-edge-tab,
+    .pd-pinned-edit,
+    .pd-catalog-drag-preview,
+    .pd-confirm-layer
+  ) {
+  --pd-paper: rgba(28, 31, 40, 0.92);
+  --pd-paper-2: rgba(255, 255, 255, 0.09);
+  --pd-ink: #f5f5f7;
+  --pd-ink-soft: rgba(235, 235, 245, 0.74);
+  --pd-brass: #0b6be2;
+  --pd-brass-deep: rgba(100, 210, 255, 0.56);
+  --pd-brass-highlight: #0d70e6;
+  --pd-ember: #ff453a;
+  --pd-ember-strong: #ff9e95;
+  --pd-sage: #30d158;
+  --pd-sage-strong: #30d158;
+  --pd-border: rgba(255, 255, 255, 0.17);
+  --pd-border-strong: rgba(255, 255, 255, 0.34);
+  --pd-control-border: rgba(255, 255, 255, 0.32);
+  --pd-well: rgba(6, 8, 12, 0.42);
+  --pd-thumb-bg: rgba(255, 255, 255, 0.08);
+  font-family: var(--g-font, system-ui, sans-serif);
+}
+:host-context(html[data-theme="glass"]) .pod-decor-panel {
+  background: linear-gradient(180deg, rgba(32, 35, 45, 0.96), rgba(15, 17, 23, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  border-top-color: rgba(255, 255, 255, 0.5);
+  border-radius: 20px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.48),
+    0 3px 12px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+}
+:host-context(html[data-theme="glass"]) :is(.pod-decor-popover, .pd-edge-tab, .pd-pinned-edit) {
+  background: rgba(18, 20, 27, 0.94);
+  border: 1px solid var(--pd-border);
+  border-top-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+:host-context(html[data-theme="glass"]) .pd-btn-primary {
+  background: var(--g-blue-fill, #0b6be2);
+  border-color: var(--g-blue-line, rgba(100, 210, 255, 0.56));
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.16);
+}
+:host-context(html[data-theme="glass"]) .pd-btn-primary:hover:not(:disabled) {
+  background: var(--g-blue-fill-hi, #0d70e6);
+  border-color: #b9e6ff;
+  color: #ffffff;
+}
+:host-context(html[data-theme="glass"]) .pd-btn-danger {
+  background: var(--g-red-soft, rgba(255, 69, 58, 0.26));
+  border-color: var(--g-red-line, rgba(255, 69, 58, 0.56));
+  color: #ff9e95;
+}
+:host-context(html[data-theme="glass"]) .pd-btn-quiet:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--pd-ink);
+}
+:host-context(html[data-theme="glass"]) .pd-card-fav {
+  background: rgba(18, 20, 27, 0.88);
+  border-color: var(--pd-border);
+}
+:host-context(html[data-theme="glass"]) :is(.pd-search-input, .pd-catalog-search) {
+  background: var(--g-well, rgba(6, 8, 12, 0.42));
+  border-color: var(--pd-border);
+  color: var(--pd-ink);
+  font-family: var(--g-font, system-ui, sans-serif);
+}
+:host-context(html[data-theme="glass"]) :is(.pd-search-input, .pd-catalog-search)::placeholder {
+  color: rgba(235, 235, 245, 0.54);
+}
+:host-context(html[data-theme="glass"]) .pd-object-head,
+:host-context(html[data-theme="glass"]) .pd-object-meta,
+:host-context(html[data-theme="glass"]) .pd-opt-btn,
+:host-context(html[data-theme="glass"]) .pd-btn,
+:host-context(html[data-theme="glass"]) .pod-decor-tab,
+:host-context(html[data-theme="glass"]) .pd-catalog-card {
+  font-family: var(--g-font, system-ui, sans-serif);
+  letter-spacing: 0;
+}
+:host-context(html[data-theme="glass"]) .pod-decor-tab {
+  border-color: var(--pd-border);
+  background-color: var(--g-fill, rgba(255, 255, 255, 0.09));
+  color: var(--pd-ink-soft);
+}
+:host-context(html[data-theme="glass"]) .pod-decor-tab.active,
+:host-context(html[data-theme="glass"]) .pod-decor-tab[aria-selected="true"] {
+  background-color: var(--g-blue-soft, rgba(10, 132, 255, 0.28));
+  border-color: var(--g-blue-line, rgba(100, 210, 255, 0.56));
+  color: var(--g-accent, #64d2ff);
+}
+:host-context(html[data-theme="glass"]) .pd-look-card {
+  background-color: var(--g-fill, rgba(255, 255, 255, 0.09));
+  border-color: var(--pd-border);
+  color: var(--pd-ink);
+}
+:host-context(html[data-theme="glass"]) .pd-look-card.active {
+  background-color: var(--g-blue-soft, rgba(10, 132, 255, 0.28));
+  border-color: var(--g-blue-line, rgba(100, 210, 255, 0.56));
+  color: var(--g-accent, #64d2ff);
+}
+:host-context(html[data-theme="glass"]) .pd-look-title {
+  color: var(--pd-ink);
+}
+:host-context(html[data-theme="glass"]) .pd-look-desc {
+  color: var(--pd-ink-soft);
+}
+:host-context(html[data-theme="glass"]) .pd-confirm-card {
+  background: rgba(18, 20, 27, 0.96);
+  border-color: var(--pd-border);
+  color: var(--pd-ink);
+  font-family: var(--g-font, system-ui, sans-serif);
+}

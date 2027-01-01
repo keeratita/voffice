@@ -244,7 +244,7 @@
   </button>
 </ng-template>
 
-<aside
+<div
   #panelEl
   id="podDecorPanel"
   class="pod-decor-panel"
@@ -295,7 +295,7 @@
           <button
             type="button"
             class="pd-btn pd-btn-quiet pd-collapse-btn"
-            aria-label="Collapse folio to inspect room"
+            aria-label="Hide folio to inspect room"
             title="Collapse to edge tab"
             (click)="toggleRail()"
           >Hide</button>
@@ -440,7 +440,6 @@
                 class="pd-look-card"
                 [class.active]="look.active"
                 [attr.aria-pressed]="look.active ? 'true' : 'false'"
-                [attr.aria-label]="`Apply starting look — ${look.label}`"
                 (click)="applyStartingLook(look)"
               >
                 @if (look.thumb) {
@@ -801,7 +800,7 @@
       </footer>
     }
   }
-</aside>
+</div>
 
 @if (!phoneLayout() && bridge.railCollapsed()) {
   <button

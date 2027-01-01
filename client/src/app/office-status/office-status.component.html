@@ -1,68 +1,88 @@
-<header class="region-sign card" aria-live="polite" [class.is-hidden]="!bridge.officeVisible()">
+<div class="region-sign card" role="group" aria-label="Current region" aria-live="polite" [class.is-hidden]="!bridge.officeVisible()">
   <h2 id="regionName" [attr.aria-label]="bridge.regionName()">{{ bridge.regionName() }}</h2>
   <span id="regionOcc" class="chip" [class.is-hidden]="occupancy() === null">@if (occupancy()?.unlimited) {<span>{{ occupancy()?.count }}/</span><span class="occ-inf">∞</span>} @else {<span>{{ occupancy()?.count }}/{{ occupancy()?.cap }}</span>}</span>
-  <button
-    id="claimBtn"
-    class="chip-btn"
-    type="button"
-    [class.is-hidden]="bridge.claimHidden()"
-    [class.locked]="bridge.claimLocked()"
-    (click)="bridge.requestClaim()"
-  >{{ bridge.claimLabel() }}</button>
-  <button
-    id="lockBtn"
-    class="chip-btn lock-btn"
-    type="button"
-    [class.is-hidden]="!bridge.lockVisible()"
-    [class.is-pod-locked]="bridge.lockLocked()"
-    [attr.aria-pressed]="bridge.lockLocked() ? 'true' : 'false'"
-    [attr.aria-label]="bridge.lockLabel()"
-    (click)="onTogglePodLock()"
-  >{{ bridge.lockLabel() }}</button>
-  <button
-    id="decorateBtn"
-    class="chip-btn decorate-btn"
-    type="button"
-    [class.is-hidden]="!bridge.decorateVisible()"
-    aria-label="Decorate pod"
-    (click)="bridge.requestDecorate()"
-  >Decorate</button>
-  <button
-    id="podDrawerBtn"
-    class="chip-btn pod-drawer-btn"
-    type="button"
-    [class.is-hidden]="podDrawerCount() === 0"
-    [attr.aria-expanded]="podDrawerVisible() ? 'true' : 'false'"
-    aria-controls="podDrawer"
-    [attr.aria-label]="podDrawerVisible() ? 'Close pod guests and occupants' : 'Show pod guests and occupants'"
-    (click)="togglePodDrawer()"
-  >{{ podDrawerLabel() }}</button>
-  <button
-    id="knockBtn"
-    class="chip-btn knock-btn"
-    type="button"
-    [class.is-hidden]="!bridge.knockTarget()"
-    [attr.aria-label]="knockAria()"
-    [attr.aria-disabled]="knockBusy() ? 'true' : 'false'"
-    [disabled]="knockBusy()"
-    (click)="onKnock()"
-  >{{ knockLabel() }}</button>
+  <div
+    id="regionActions"
+    class="region-actions"
+    role="group"
+    aria-label="Pod actions"
+    [class.open]="regionMenuOpen()"
+  >
+    <button
+      id="claimBtn"
+      class="chip-btn"
+      type="button"
+      [class.is-hidden]="bridge.claimHidden()"
+      [class.locked]="bridge.claimLocked()"
+      (click)="onClaimClick()"
+    >{{ bridge.claimLabel() }}</button>
+    <button
+      id="lockBtn"
+      class="chip-btn lock-btn"
+      type="button"
+      [class.is-hidden]="!bridge.lockVisible()"
+      [class.is-pod-locked]="bridge.lockLocked()"
+      [attr.aria-pressed]="bridge.lockLocked() ? 'true' : 'false'"
+      [attr.aria-label]="bridge.lockLabel()"
+      (click)="onLockClick()"
+    >{{ bridge.lockLabel() }}</button>
+    <button
+      id="decorateBtn"
+      class="chip-btn decorate-btn"
+      type="button"
+      [class.is-hidden]="!bridge.decorateVisible()"
+      aria-label="Decorate pod"
+      (click)="onDecorateClick()"
+    >Decorate</button>
+    <button
+      id="podDrawerBtn"
+      class="chip-btn pod-drawer-btn"
+      type="button"
+      [class.is-hidden]="podDrawerCount() === 0"
+      [attr.aria-expanded]="podDrawerVisible() ? 'true' : 'false'"
+      aria-controls="podDrawer"
+      [attr.aria-label]="podDrawerVisible() ? 'Close pod guests and occupants' : 'Show pod guests and occupants'"
+      (click)="onPodDrawerClick()"
+    >{{ podDrawerLabel() }}</button>
+    <button
+      id="knockBtn"
+      class="chip-btn knock-btn"
+      type="button"
+      [class.is-hidden]="!bridge.knockTarget()"
+      [attr.aria-label]="knockAria()"
+      [attr.aria-disabled]="knockBusy() ? 'true' : 'false'"
+      [disabled]="knockBusy()"
+      (click)="onKnockClick()"
+    >{{ knockLabel() }}</button>
+    <button
+      id="keeperUnlockBtn"
+      class="chip-btn keeper-unlock-btn"
+      type="button"
+      [class.is-hidden]="!bridge.keeperTarget()"
+      [attr.aria-label]="keeperUnlockAria()"
+      (click)="onKeeperUnlockClick()"
+    >Keeper unlock</button>
+  </div>
+  @if (regionActionsAvailable()) {
+    <button
+      id="regionMenuBtn"
+      class="chip-btn region-menu-btn"
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="regionMenuOpen() ? 'true' : 'false'"
+      aria-controls="regionActions"
+      aria-label="Pod actions"
+      (click)="toggleRegionMenu()"
+    >Pod<span aria-hidden="true"> ▾</span></button>
+  }
   <button
     id="editorBtn"
     class="chip-btn editor-btn-entry"
     type="button"
-    aria-label="Map Editor"
+    aria-label="Edit map"
     [class.is-hidden]="!bridge.editorVisible()"
     (click)="openEditor()"
-  >Map</button>
-  <button
-    id="keeperUnlockBtn"
-    class="chip-btn keeper-unlock-btn"
-    type="button"
-    [class.is-hidden]="!bridge.keeperTarget()"
-    [attr.aria-label]="keeperUnlockAria()"
-    (click)="onKeeperUnlock()"
-  >Keeper unlock</button>
+  >Edit map</button>
   <span
     id="connectionStatus"
     class="chip connection-chip"
@@ -82,7 +102,7 @@
       (click)="onReconnect()"
     >Use here</button>
   }
-</header>
+</div>
 <section
   id="knockPrompts"
   class="knock-prompts card"
@@ -379,6 +399,15 @@
               (click)="onProfilePoke(person)"
             >Poke</button>
           }
+        } @else {
+          <button
+            id="profileBookingBtn"
+            class="profile-action"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="bookingModal"
+            (click)="openBooking()"
+          >Desk booking</button>
         }
         <button
           id="profileClose"

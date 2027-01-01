@@ -868,9 +868,10 @@ test("mobile: mic and screen share permission paths run from phone taps", async 
     await page.locator("#micBtn").tap();
     await expect(page.locator("#micBtn")).toHaveAttribute("aria-pressed", "false");
 
+    // Idle sharing starts on one tap; the confirmation popover is reserved
+    // for takeover requests and when Mini mode is open.
     await page.locator("#shareBtn").tap();
-    await expect(page.locator("#shareStartPopover")).toBeVisible();
-    await page.locator("#shareStartPrimary").tap();
+    await expect(page.locator("#shareStartPopover")).toHaveCount(0);
     await expect(page.locator("#shareBtn")).toHaveAttribute("aria-pressed", "true", {
       timeout: 20_000,
     });
@@ -911,8 +912,7 @@ test("mobile: unsupported display capture explains browser support while mic wor
       .toBe("false");
 
     await page.locator("#shareBtn").tap();
-    await expect(page.locator("#shareStartPopover")).toBeVisible();
-    await page.locator("#shareStartPrimary").tap();
+    await expect(page.locator("#shareStartPopover")).toHaveCount(0);
     await expect(page.locator("#toasts")).toContainText(
       "Screen sharing isn't available in this browser"
     );

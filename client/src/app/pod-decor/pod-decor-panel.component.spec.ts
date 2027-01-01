@@ -719,11 +719,11 @@ describe("PodDecorPanelComponent", () => {
     expect(selectItem).toHaveBeenCalledWith({ kind: "ground", id: "g1" });
     expect(el.querySelector(".pd-object-title")?.textContent?.trim()).toBe("Armchair");
 
-    (
-      el.querySelector(
-        'button[aria-label="Apply starting look — Warm Studio"]'
-      ) as HTMLButtonElement
-    ).click();
+    const warmStudio = [...el.querySelectorAll<HTMLButtonElement>(".pd-look-card")].find((card) =>
+      card.textContent?.includes("Warm Studio")
+    );
+    expect(warmStudio).toBeTruthy();
+    warmStudio!.click();
     expect(applyDoc).toHaveBeenCalledTimes(1);
     const next = applyDoc.mock.calls[0]![0];
     expect(next.floorTheme).toBe("sand");
@@ -769,7 +769,7 @@ describe("PodDecorPanelComponent", () => {
     const { fixture, settle, bridge, reframeCamera } = await setup();
     const el: HTMLElement = fixture.nativeElement;
     const collapse = el.querySelector(
-      'button[aria-label="Collapse folio to inspect room"]'
+      'button[aria-label="Hide folio to inspect room"]'
     ) as HTMLButtonElement;
     collapse.click();
     await settle();

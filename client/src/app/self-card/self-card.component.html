@@ -1,4 +1,4 @@
-<aside id="selfCard" class="self-card card" [class.is-hidden]="!bridge.officeVisible()" [class.roster-open]="voiceRosterVisible()">
+<aside id="selfCard" class="self-card card" aria-label="Your presence and tools" [class.is-hidden]="!bridge.officeVisible()" [class.roster-open]="voiceRosterVisible()">
   <div class="you-tag">
     <span class="dot" id="meDot" [style.background]="dotColor()"></span>
     <span id="meName">{{ bridge.name() }}</span>

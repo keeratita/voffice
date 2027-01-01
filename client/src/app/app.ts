@@ -66,11 +66,35 @@ const SESSION_CHECK_FAILURE_MESSAGE = SHELL_ERRORS.sessionCheckFailure;
     PodDecorLauncherComponent,
     VirtualDpadComponent,
   ],
-  template:
-    "<app-world-host /><app-lobby /><app-account /><app-audio /><app-chat /><app-cabinet /><app-avatar-menu /><app-self-card /><app-customizer /><app-office-status /><app-group-strip /><app-conversation-dock /><app-booking /><app-office-overlay /><app-toasts /><app-presenter-stage /><app-boot-loading /><app-boot-fallback /><app-editor-launcher /><app-pod-decor-launcher /><app-virtual-dpad />",
+  template: `
+    <main class="office-main" [class.is-hidden]="lobbyVisible()">
+      <app-world-host />
+      <app-self-card />
+      <app-office-status />
+      <app-group-strip />
+      <app-conversation-dock />
+      <app-office-overlay />
+      <app-chat />
+      <app-toasts />
+      <app-presenter-stage />
+      <app-virtual-dpad />
+    </main>
+    <app-lobby />
+    <app-account />
+    <app-audio />
+    <app-cabinet />
+    <app-avatar-menu />
+    <app-customizer />
+    <app-booking />
+    <app-boot-loading />
+    <app-boot-fallback />
+    <app-editor-launcher />
+    <app-pod-decor-launcher />
+  `,
   host: { style: "display: contents" },
 })
 export class App {
+  readonly lobbyVisible = inject(LOBBY_BRIDGE).visible;
   constructor() {
     // Eager owner of the lazy Document PiP Mini mode lifecycle (no initial
     // component or CSS import; only the bridge and listeners register here).

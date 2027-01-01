@@ -67,16 +67,25 @@ button, input, select, textarea { font-family: inherit; }
 /* ============ lobby ============ */
 #lobby {
   background: var(--dusk);
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding:
+    max(20px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
 }
 #lobby::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
+  content: ""; position: fixed; inset: 0; pointer-events: none;
   background: linear-gradient(180deg, #1b2735e0, #1b27354c 32%, #1b273594 76%, #1b2735eb);
 }
 #lobbyMap {
-  position: absolute; left: 6%; right: -8%; top: 4%; bottom: -10%;
-  width: auto; height: auto;
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
   object-fit: cover;
   image-rendering: pixelated;
   filter: blur(3px) saturate(.9) brightness(.8);
@@ -85,7 +94,9 @@ button, input, select, textarea { font-family: inherit; }
 .lobby-scrim { display: none; }
 .lobby-card {
   position: relative; z-index: 2;
-  width: min(440px, 92vw);
+  flex: none;
+  margin: auto;
+  width: min(440px, 100%);
   padding: 40px 44px;
   text-align: center;
   color: var(--paper);
@@ -103,6 +114,7 @@ button, input, select, textarea { font-family: inherit; }
   margin: 0 0 8px;
   letter-spacing: .02em;
   line-height: 1;
+  white-space: nowrap;
   text-shadow: 4px 4px 0 #140e0859;
   color: var(--paper);
 }
@@ -119,7 +131,10 @@ button, input, select, textarea { font-family: inherit; }
 .privacy { color: #B8A88F; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 28px; }
 .lobby-version { color: #B8A88F; font-size: 11px; letter-spacing: .06em; text-align: center; margin-top: 20px; text-transform: none; }
 #inviteForm { display: grid; gap: 10px; text-align: left; }
-#loginForm, #signupForm { display: grid; gap: 10px; text-align: left; }
+#loginForm, #signupForm, #resetForm, #forgotForm {
+  display: grid; gap: 10px; text-align: left;
+  grid-template-columns: minmax(0, 1fr);
+}
 .lobby-switch { text-align: center; font-size: 13px; color: #B8A88F; margin: 12px 0 0; }
 .lobby-switch .linklike {
   font-size: 13px; color: var(--brass);
@@ -132,7 +147,7 @@ button, input, select, textarea { font-family: inherit; }
 .linklike:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .acc-sep { border: none; border-top: 1px solid #c9973e59; margin: 18px 0; }
 .invite-row {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 12px; min-width: 0;
   padding: 11px 14px;
   background: #f7efdf1c;
   border: 1px solid #c9973e80;
@@ -158,13 +173,25 @@ button, input, select, textarea { font-family: inherit; }
 #loginForm input:focus-visible, #signupForm input:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 .options-pane input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .invite-row .chip { color: var(--brass); font-size: 15px; flex: 0 0 22px; text-align: center; }
+.reveal-btn {
+  flex: none; width: 28px; height: 28px; padding: 0;
+  border: none; border-radius: 6px; background: transparent;
+  color: #D8C8AC; cursor: pointer; display: grid; place-items: center;
+}
+.reveal-btn:hover { color: var(--paper); background: #f7efdf1c; }
+.reveal-btn:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+.reveal-btn svg { width: 16px; height: 16px; }
 #inviteForm label {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
-#loginForm label, #signupForm label {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
+#loginForm label, #signupForm label, #resetForm label, #forgotForm label {
+  flex: none;
+  width: auto; height: auto; overflow: visible;
+  clip: auto; white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: .02em;
+  color: #EADDC2;
 }
 #inviteForm input {
   flex: 1; min-width: 0;
@@ -175,7 +202,7 @@ button, input, select, textarea { font-family: inherit; }
   outline: none;
   color: var(--paper);
 }
-#loginForm input, #signupForm input {
+#loginForm input, #signupForm input, #resetForm input, #forgotForm input {
   flex: 1; min-width: 0;
   min-height: 26px;
   font-size: 15px;
@@ -205,6 +232,49 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: var(--hud-shadow);
 }
 .cta:hover { background: var(--brass-highlight); }
+@media (max-width: 480px) {
+  .lobby-card { padding: 30px 24px; }
+  .wordmark { font-size: clamp(48px, 15vw, 66px); }
+  .invite-row { gap: 8px; padding: 9px 11px; }
+  .invite-row .chip { flex-basis: 18px; font-size: 13px; }
+  .tagline { font-size: 15px; margin: 10px 0 3px; }
+  .privacy { margin-bottom: 18px; }
+  .lobby-version { margin-top: 14px; }
+}
+@media (max-width: 340px) {
+  .lobby-card { padding: 24px 18px; }
+  .wordmark { font-size: clamp(42px, 14vw, 52px); }
+  #loginForm, #signupForm, #resetForm, #forgotForm { gap: 8px; }
+  .invite-row { gap: 6px; padding: 8px 9px; }
+  .invite-row .chip { flex-basis: 15px; font-size: 12px; }
+  .reveal-btn { width: 24px; height: 24px; }
+}
+@media (max-height: 600px) and (min-height: 361px) {
+  .lobby-card { padding-top: 22px; padding-bottom: 22px; }
+  .wordmark { font-size: clamp(42px, 12vh, 64px); }
+  .tagline { margin: 6px 0 2px; font-size: 15px; }
+  .privacy { margin-bottom: 12px; }
+  .lobby-version { margin-top: 10px; }
+  .cta { margin-top: 10px; padding: 11px 16px; }
+  .lobby-switch { margin-top: 8px; }
+  .invite-row { padding-top: 7px; padding-bottom: 7px; }
+}
+@media (pointer: coarse) {
+  #loginForm input, #signupForm input, #resetForm input, #forgotForm input {
+    font-size: 16px;
+    min-height: 32px;
+  }
+  .invite-row { min-height: 44px; }
+  .reveal-btn { width: 34px; height: 34px; }
+  .cta { min-height: 44px; }
+  .lobby-switch .linklike { min-height: 44px; padding-inline: 8px; }
+}
+#motes {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
 #motes span {
   position: absolute;
   bottom: -8px;
@@ -524,6 +594,8 @@ button, input, select, textarea { font-family: inherit; }
   position: absolute;
 }
 
+.region-actions { display: contents; }
+.region-menu-btn { display: none; }
 .region-sign {
   top: 24px; left: 50%;
   transform: translateX(-50%);
@@ -3805,6 +3877,34 @@ body:has(#chatLedger:not(.is-hidden)) .hint { display: none; }
 
 /* Compact phone chrome shared by portrait (<=720px) and short landscape. */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  .region-sign { flex-wrap: nowrap; overflow: visible; }
+  .region-sign:has(.region-actions.open) { z-index: 12; }
+  .region-menu-btn { display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none; min-height: 34px; padding: 2px 8px; }
+  .region-actions {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(240px, calc(100vw - 24px));
+    padding: 6px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    border-radius: 16px;
+  }
+  .region-actions.open { display: flex; }
+  .region-actions .chip-btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+  .region-actions .chip-btn.is-hidden { display: none !important; }
   .online-roster-list { max-height: none; overflow: visible; padding-right: 0; }
   .region-sign .editor-btn-entry { display: none; }
   .zone-cue { top: calc(62px + env(safe-area-inset-top)); max-width: calc(100vw - 32px); }
@@ -4272,4 +4372,22 @@ html[data-chrome="ready"] .ledger {
   border-radius: 12px 12px 12px 18px;
   background-color: var(--paper);
   background-clip: border-box;
+}
+
+/* Keep the chat launcher out of the pod decorator folio's lane. */
+body:has(#podDecorPanel) #chatBubble {
+  display: none !important;
+}
+
+/* Portrait phones reserve the top lane between the gear and online pill. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .region-sign {
+    left: calc(68px + env(safe-area-inset-left));
+    right: calc(104px + env(safe-area-inset-right));
+    transform: none;
+    animation: none;
+    width: max-content;
+    max-width: calc(100vw - 172px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    margin-inline: auto;
+  }
 }

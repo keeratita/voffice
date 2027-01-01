@@ -7,7 +7,7 @@
   (keydown)="onKeydown($event)"
 >
   <div class="cabinet filing-cabinet card" role="dialog" aria-modal="true" aria-label="Filing Cabinet">
-    <header class="cabinet-head">
+    <div class="cabinet-head">
       <div class="cabinet-title">
         <span class="cabinet-crest" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -30,7 +30,7 @@
         aria-label="Close cabinet"
         (click)="close()"
       >✕</button>
-    </header>
+    </div>
 
     <div class="cabinet-tabs" role="group" aria-label="Cabinet sections">
       <button
@@ -181,7 +181,7 @@
                 }
               </div>
             } @empty {
-              <div class="c-empty"><span class="empty-glyph" aria-hidden="true">◌</span>the office is empty…</div>
+              <div class="c-empty"><span class="empty-glyph" aria-hidden="true">◌</span>no one else is here right now…</div>
             }
           </div>
         }

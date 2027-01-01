@@ -1,4 +1,4 @@
-<section id="lobby" class="screen" [class.is-hidden]="!visible()">
+<main id="lobby" class="screen" [class.is-hidden]="!visible()">
   <canvas id="lobbyMap" width="3200" height="1800" aria-hidden="true"></canvas>
   <div class="lobby-scrim" aria-hidden="true"></div>
   <div class="lobby-card">
@@ -28,14 +28,16 @@
           [attr.aria-describedby]="
             loginForm.username().touched() && loginForm.username().invalid() ? 'loginErr' : null
           "
-        />
+        
+          spellcheck="false"
+          autocapitalize="none" />
       </div>
       <div class="invite-row">
         <span class="chip" aria-hidden="true">✉</span>
         <label for="loginPass">Password</label>
         <input
           id="loginPass"
-          type="password"
+          [type]="showLoginPassword() ? 'text' : 'password'"
           autocomplete="current-password"
           placeholder="your password…"
           [formField]="loginForm.password"
@@ -44,6 +46,18 @@
             loginForm.password().touched() && loginForm.password().invalid() ? 'loginErr' : null
           "
         />
+      
+
+        <button
+          type="button"
+          class="reveal-btn"
+          [attr.aria-label]="showLoginPassword() ? 'Hide password' : 'Show password'"
+          [attr.aria-pressed]="showLoginPassword() ? 'true' : 'false'"
+          aria-controls="loginPass"
+          (click)="togglePasswordVisibility('loginPass')"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
+        </button>
       </div>
       @if (resetNotice()) {
         <p id="loginNotice" class="lobby-switch" role="status">{{ resetNotice() }}</p>
@@ -84,7 +98,9 @@
           [attr.aria-describedby]="
             signupForm.invite().touched() && signupForm.invite().invalid() ? 'signupErr' : null
           "
-        />
+        
+          spellcheck="false"
+          autocapitalize="none" />
       </div>
       <div class="invite-row">
         <span class="chip" aria-hidden="true">✦</span>
@@ -98,14 +114,16 @@
           [attr.aria-describedby]="
             signupForm.username().touched() && signupForm.username().invalid() ? 'signupErr' : null
           "
-        />
+        
+          spellcheck="false"
+          autocapitalize="none" />
       </div>
       <div class="invite-row">
         <span class="chip" aria-hidden="true">✉</span>
         <label for="signupPass">Password</label>
         <input
           id="signupPass"
-          type="password"
+          [type]="showSignupPassword() ? 'text' : 'password'"
           autocomplete="new-password"
           placeholder="8–128 characters"
           [formField]="signupForm.password"
@@ -114,6 +132,18 @@
             signupForm.password().touched() && signupForm.password().invalid() ? 'signupErr' : null
           "
         />
+      
+
+        <button
+          type="button"
+          class="reveal-btn"
+          [attr.aria-label]="showSignupPassword() ? 'Hide password' : 'Show password'"
+          [attr.aria-pressed]="showSignupPassword() ? 'true' : 'false'"
+          aria-controls="signupPass"
+          (click)="togglePasswordVisibility('signupPass')"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
+        </button>
       </div>
       <div class="invite-row">
         <span class="chip" aria-hidden="true">✦</span>
@@ -155,7 +185,7 @@
         <label for="resetPass">New password</label>
         <input
           id="resetPass"
-          type="password"
+          [type]="showResetPass() ? 'text' : 'password'"
           autocomplete="new-password"
           placeholder="8–128 characters"
           [formField]="resetForm.password"
@@ -164,13 +194,25 @@
             resetForm.password().touched() && resetForm.password().invalid() ? 'resetErr' : null
           "
         />
+      
+
+        <button
+          type="button"
+          class="reveal-btn"
+          [attr.aria-label]="showResetPass() ? 'Hide password' : 'Show password'"
+          [attr.aria-pressed]="showResetPass() ? 'true' : 'false'"
+          aria-controls="resetPass"
+          (click)="togglePasswordVisibility('resetPass')"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
+        </button>
       </div>
       <div class="invite-row">
         <span class="chip" aria-hidden="true">✦</span>
         <label for="resetConfirm">Confirm password</label>
         <input
           id="resetConfirm"
-          type="password"
+          [type]="showResetConfirm() ? 'text' : 'password'"
           autocomplete="new-password"
           placeholder="repeat your new password"
           [formField]="resetForm.confirm"
@@ -179,6 +221,18 @@
             resetForm.confirm().touched() && resetForm.confirm().invalid() ? 'resetErr' : null
           "
         />
+      
+
+        <button
+          type="button"
+          class="reveal-btn"
+          [attr.aria-label]="showResetConfirm() ? 'Hide password' : 'Show password'"
+          [attr.aria-pressed]="showResetConfirm() ? 'true' : 'false'"
+          aria-controls="resetConfirm"
+          (click)="togglePasswordVisibility('resetConfirm')"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>
+        </button>
       </div>
       <p id="resetErr" class="lobby-err" [class.is-hidden]="!resetError()" role="alert">
         {{ resetError() ?? "" }}
@@ -213,7 +267,9 @@
           [attr.aria-describedby]="
             forgotForm.username().touched() && forgotForm.username().invalid() ? 'forgotErr' : null
           "
-        />
+        
+          spellcheck="false"
+          autocapitalize="none" />
       </div>
       @if (forgotNotice()) {
         <p id="forgotNotice" class="lobby-switch" role="status">{{ forgotNotice() }}</p>
@@ -246,4 +302,4 @@
       ></span>
     }
   </div>
-</section>
+</main>

@@ -160,6 +160,10 @@ export class LobbyComponent {
   readonly appVersion = APP_VERSION;
   readonly visible = this.bridge.visible;
   readonly mode = signal<"login" | "signup" | "reset" | "forgot">("login");
+  readonly showLoginPassword = signal(false);
+  readonly showSignupPassword = signal(false);
+  readonly showResetPass = signal(false);
+  readonly showResetConfirm = signal(false);
   readonly resetToken = signal<string | null>(null);
   readonly resetNotice = signal<string | null>(null);
   readonly forgotNotice = signal<string | null>(null);
@@ -386,6 +390,18 @@ export class LobbyComponent {
     setTimeout(() => document.getElementById(id)?.focus(), 0);
   }
 
+  togglePasswordVisibility(field: "loginPass" | "signupPass" | "resetPass" | "resetConfirm"): void {
+    const target =
+      field === "loginPass"
+        ? this.showLoginPassword
+        : field === "signupPass"
+          ? this.showSignupPassword
+          : field === "resetPass"
+            ? this.showResetPass
+            : this.showResetConfirm;
+    target.update((shown) => !shown);
+  }
+
   private clearFeedback(): void {
     this.loginError.set(null);
     this.signupError.set(null);
@@ -411,6 +427,10 @@ export class LobbyComponent {
 
   showLogin(): void {
     this.mode.set("login");
+    this.showLoginPassword.set(false);
+    this.showSignupPassword.set(false);
+    this.showResetPass.set(false);
+    this.showResetConfirm.set(false);
     clearStoredResetToken();
     this.resetToken.set(null);
     this.bridge.setResetRequest(false);
@@ -432,6 +452,10 @@ export class LobbyComponent {
 
   showSignup(): void {
     this.mode.set("signup");
+    this.showLoginPassword.set(false);
+    this.showSignupPassword.set(false);
+    this.showResetPass.set(false);
+    this.showResetConfirm.set(false);
     clearStoredResetToken();
     this.cancelPendingRequests();
     this.clearFeedback();

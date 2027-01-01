@@ -140,7 +140,7 @@
 
   @if (ready()) {
     <div class="editor-body">
-      <aside class="editor-left">
+      <aside class="editor-left" aria-label="Map editing tools">
         <div class="editor-toolbar" role="toolbar" aria-label="Editor tools">
           @for (t of tools; track t.id) {
             <button
@@ -289,7 +289,7 @@
         </div>
       </aside>
 
-      <main class="editor-main">
+      <div class="editor-main">
         <div class="editor-viewbar" role="group" aria-label="Map zoom and pan">
           <button id="editorZoomOut" type="button" class="editor-btn small" aria-label="Zoom out" (click)="viewport.zoomStep(-1)">−</button>
           <output id="editorZoomPercent" class="editor-zoom-readout" aria-label="Zoom level">{{ viewport.zoomLabel() }}</output>
@@ -350,9 +350,9 @@
             <label><input type="checkbox" [checked]="showRegions()" (change)="toggleOverlay('regions', $event)" /> Regions</label>
           </span>
         </footer>
-      </main>
+      </div>
 
-      <aside class="editor-right">
+      <aside class="editor-right" aria-label="Diagnostics and props">
         <div class="editor-panel">
           <h3>Diagnostics <span id="editorDiagCount" class="editor-count">{{ diagnostics().length }}</span></h3>
           <div id="editorDiagnostics" class="editor-diags">

@@ -761,31 +761,46 @@ export function paintOuterFrameWalls(
   if (width <= 0 || height <= 0) return;
   // Tall top/back face sits in the top frame band, ending at the floor edge.
   const topH = Math.min(OUTER_TOP_FACE_HEIGHT, inner.minY);
+  const topY = inner.minY - topH;
   if (topH > 0) {
-    paintTallFaceStrip(buffer, images, inner.minX, inner.minY - topH, width, topH);
+    paintTallFaceStrip(buffer, images, inner.minX, topY, width, topH);
   }
   // Continuous tall upright south frame wall inside the southern frame bar.
   paintTallFaceStrip(buffer, images, inner.minX, inner.maxY, width, SOUTH_CUTAWAY_HEIGHT);
-  // West/east face strips inside the frame slabs.
-  paintSideWallBand(buffer, inner.minX - SIDE_WALL_WIDTH, inner.minY, height, "west");
-  paintSideWallBand(buffer, inner.maxX, inner.minY, height, "east");
+  // Single structural outer west/east rails running full height from the north
+  // wall header through the south wall footer, closing all four corners and
+  // matching interior room caps without doubling flush room side bands.
+  const wt = Math.max(1, Math.round(doc.wallThickness));
+  const railH = inner.maxY + SOUTH_CUTAWAY_HEIGHT - topY;
+  const ink = packToken("ink");
+  const shade = packToken("wallShade");
+  for (const rx of [inner.minX - wt, inner.maxX]) {
+    if (wt >= 3 && railH >= 3) {
+      fillRect(buffer, rx, topY, wt, railH, ink);
+      fillRect(buffer, rx + 1, topY + 1, wt - 2, railH - 2, shade);
+    } else {
+      fillRect(buffer, rx, topY, wt, railH, ink);
+    }
+  }
 }
 
 // Fixtures, decals and shadows.
 
-/** Draw a baked wall fixture inside its fixture rect, clamped to its room. */
+/** Draw a baked wall fixture inside its fixture rect, clamped to its room
+ * (or an explicit clip rect when mounted on the shared outer north wall). */
 export function paintWallFixture(
   buffer: PixelBuffer,
   images: WorldBakedImages,
   prop: PropFixture,
-  room?: Room
+  room?: Room,
+  clipOverride?: Rect
 ): boolean {
   const resolved = resolveWallArt(prop.object, prop.variant);
   if (!resolved) return false;
   const image = images[resolved.image];
   if (!image) return false; // contextual-lazy asset not loaded yet: skip cleanly
   const r = roundRect(prop.rect);
-  const clip = room ? clipToRoom(room) : undefined;
+  const clip = clipOverride ?? (room ? clipToRoom(room) : undefined);
   if (resolved.cell) {
     const c = resolved.cell;
     if (c.x + c.w > image.width || c.y + c.h > image.height) {
@@ -1117,10 +1132,23 @@ export function paintStackBackdrop(
   paintSideDoorThresholds(buffer, doc, fixtures);
   paintWallSegments(buffer, doc, images);
 
+  const inner = doc.bars && doc.bars.length > 0 ? innerBounds(doc) : null;
+  const outerTopH =
+    inner && Number.isFinite(inner.minY) ? Math.min(OUTER_TOP_FACE_HEIGHT, inner.minY) : 0;
   for (const prop of fixtures.props) {
     if (prop.surface !== "wall") continue;
     const room = findRoomForProp(doc, prop);
-    paintWallFixture(buffer, images, prop, room);
+    const flushNorth =
+      !!room && !!inner && outerTopH > 0 && room.y <= inner.minY + 0.5;
+    const clip = flushNorth
+      ? {
+          x: Math.round(room.x),
+          y: Math.round(room.y) - outerTopH,
+          w: Math.round(room.x + room.w) - Math.round(room.x),
+          h: Math.round(room.y + room.h) - Math.round(room.y) + outerTopH,
+        }
+      : undefined;
+    paintWallFixture(buffer, images, prop, room, clip);
   }
   return buffer;
 }

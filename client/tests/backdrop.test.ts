@@ -487,12 +487,11 @@ describe("3/4 wall facades and door gaps", () => {
     expect(occFaces.some((f) => f.kind === "room-south" && f.roomId === "booth1")).toBe(false);
     const pod6South = occFaces.find((f) => f.kind === "room-south" && f.roomId === "pod6");
     expect(pod6South?.h).toBe(SOUTH_CUTAWAY_HEIGHT + doc.wallThickness);
-    // Rooms flush with the outer north frame must not claim the outer-top
-    // cap rows (y-wallT..y) with their deeper room base line.
+    // Rooms flush with the outer north frame share the single outer-top wall
+    // (northFace = 0, no duplicate room-north face).
     const large1 = doc.rooms.find((r) => r.id === "large1")!;
-    const largeNorth = occFaces.find((f) => f.kind === "room-north" && f.roomId === "large1")!;
-    expect(largeNorth.y).toBe(large1.y);
-    expect(largeNorth.h).toBe(NORTH_FACE_HEIGHTS[large1.kind]);
+    expect(large1.northFace).toBe(0);
+    expect(occFaces.find((f) => f.kind === "room-north" && f.roomId === "large1")).toBeUndefined();
     const capRow = large1.y - doc.wallThickness + 1;
     const capCol = Math.round(large1.x + large1.w / 2);
     const largeOcc = createWallOcclusionMap(doc.size.w, doc.size.h, occFaces);
@@ -667,12 +666,15 @@ describe("full layout-v2 backdrop paint", () => {
   });
 
   test("wall fixtures are inside their rooms and every shared wall rect is structural", () => {
+    const outerNorthTopY = 120 - OUTER_TOP_FACE_HEIGHT;
     for (const prop of fixtures.props) {
       if (prop.surface !== "wall") continue;
       const room = findRoomForProp(doc, prop);
       expect(room, `room for ${prop.id}`).toBeDefined();
+      const flushNorth = room!.northFace === 0 && room!.y <= 120;
+      const wallTop = flushNorth ? outerNorthTopY : room!.y;
       expect(prop.rect.x).toBeGreaterThanOrEqual(room!.x);
-      expect(prop.rect.y).toBeGreaterThanOrEqual(room!.y);
+      expect(prop.rect.y).toBeGreaterThanOrEqual(wallTop);
       expect(prop.rect.x + prop.rect.w).toBeLessThanOrEqual(room!.x + room!.w);
       expect(prop.rect.y + prop.rect.h).toBeLessThanOrEqual(room!.y + room!.h);
     }

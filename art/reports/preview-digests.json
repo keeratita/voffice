@@ -18,8 +18,8 @@
       "height": 1640
     },
     "stack-map-1x.png": {
-      "sha256": "e1d71449ecd4747fc0f6ad9493c416ddbf5d1b983442d9abb39d50c023971427",
-      "bytes": 519076,
+      "sha256": "a431e69d0291b1026e532c1f5d78f1a2bff81b209679fbe92d462c565caa8f5a",
+      "bytes": 519090,
       "width": 2576,
       "height": 1449
     },
@@ -36,10 +36,10 @@
       "height": 600
     },
     "stack-map-coffee-counter-3x.png": {
-      "sha256": "bb249f7b9ada1e0bb014b3dc1966100f99b6a726f75aa929fecd7a73b985e166",
-      "bytes": 93802,
-      "width": 2376,
-      "height": 1140
+      "sha256": "f14e1db19309eb3a7ce51bcea5abb05fc4c89d7ca4e3468d59ff8382af48827f",
+      "bytes": 108437,
+      "width": 2442,
+      "height": 1305
     },
     "stack-map-coffee-lounge-2x.png": {
       "sha256": "78316cb4cf72d0cf8797f99054802ff44eb0cb1760e774f026f78dd5effdad82",
@@ -54,16 +54,16 @@
       "height": 640
     },
     "stack-map-door-2x.png": {
-      "sha256": "2ce72de6f694afe7cffb5b3d64b8686e80ad42b71dd015ebab067c2bada48c23",
-      "bytes": 59426,
+      "sha256": "852b2d44a9597c508a482961845bdef90069185dce297d331f634b26309dd375",
+      "bytes": 58857,
       "width": 1720,
       "height": 700
     },
     "stack-map-large-2x.png": {
-      "sha256": "43314b3b0b3e57a1969de84002e758c146f09decd3db48f4294233899cd0dc1f",
-      "bytes": 39543,
-      "width": 1220,
-      "height": 776
+      "sha256": "5b2e53e65979be8efe455c7213cf9f05439e6452dc12c0daff11a3b8cddd097b",
+      "bytes": 43394,
+      "width": 1228,
+      "height": 844
     },
     "stack-map-lobby-2x.png": {
       "sha256": "36edf4e6f3c90ab744d7bbe61b0efacca02b769928bed095d6590f290239a47a",
@@ -84,8 +84,8 @@
       "height": 1028
     },
     "stack-map-north-commons-2x.png": {
-      "sha256": "feb1b0cddd772ff3067ada7415e7a701461ac67573016da158b69389162780f4",
-      "bytes": 38123,
+      "sha256": "430051093e294463a9ded20f8993a434615b007156325a7cb98a9c90f6bb1df4",
+      "bytes": 38257,
       "width": 1210,
       "height": 700
     },
@@ -120,8 +120,8 @@
       "height": 800
     },
     "stack-map-pod-3x.png": {
-      "sha256": "e125f7dc89161f8e9339cb968a7762a30b72e8fcaa37aa1e1169b444bbf6ee88",
-      "bytes": 15978,
+      "sha256": "ab82be66c7cec795aecefeb1057aecc973bba2798739b8752bdec60fe5bfd812",
+      "bytes": 15695,
       "width": 615,
       "height": 585
     },
@@ -138,8 +138,8 @@
       "height": 1440
     },
     "stack-map-pods-2x.png": {
-      "sha256": "ec5a6b7db8d1e6fa33eac7a34e2ca7b5a1e6a1d39ace632eaea3d9c992172765",
-      "bytes": 25263,
+      "sha256": "c3245ee00939a3e0d2d9d0944d125c11bf0658ee1d8546ba30abdf6b2e510c4c",
+      "bytes": 24745,
       "width": 480,
       "height": 740
     }

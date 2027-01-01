@@ -443,8 +443,10 @@ describe("four small meeting rooms", () => {
     for (const prop of FIXTURES.props.filter((p) => p.surface === "wall")) {
       const room = DOC.rooms.find((r) => r.id === prop.zone)!;
       expect(room, `${prop.id} room`).toBeDefined();
-      const faceBottom = room.y + northFaceHeight(room.kind, room.northFace);
-      expect(prop.rect.y, `${prop.id} below wall top`).toBeGreaterThanOrEqual(room.y);
+      const flushNorth = room.northFace === 0 && room.y <= 120;
+      const wallTop = flushNorth ? room.y - 48 : room.y;
+      const faceBottom = flushNorth ? room.y : room.y + northFaceHeight(room.kind, room.northFace);
+      expect(prop.rect.y, `${prop.id} below wall top`).toBeGreaterThanOrEqual(wallTop);
       expect(prop.rect.y + prop.rect.h, `${prop.id} inside north wall face`).toBeLessThanOrEqual(
         faceBottom
       );
@@ -1031,6 +1033,16 @@ describe("layout v3 — non-overlapping rugs, aligned office/common zones, corri
         expect(Math.min(mL, mR, mT, mB), `${cp.prop.id} visual bbox inside ${rug.id}`).toBeGreaterThanOrEqual(12);
       }
       // Shared & café sprites stay strictly inside outer perimeter walls (x=127..3073, y=127..1673).
+      // Appliances tucked flush against the shared outer north wall keep their
+      // solid footprints inside the floor (y >= 127) while tall sprites overlap
+      // up onto the outer north wall face (y >= 72).
+      const wallHuggingNorth = new Set([
+        "coffee_backbar_w",
+        "coffee_backbar_e",
+        "coffee_low_station",
+        "coffee_fridge",
+        "coffee_vending",
+      ]);
       if (
         cp.prop.zone === "coffee" ||
         cp.prop.zone === "north_commons" ||
@@ -1041,7 +1053,12 @@ describe("layout v3 — non-overlapping rugs, aligned office/common zones, corri
       ) {
         expect(bx0, `${cp.prop.id} clears west outer wall`).toBeGreaterThanOrEqual(127);
         expect(bx1, `${cp.prop.id} clears east outer wall`).toBeLessThanOrEqual(3073);
-        expect(by0, `${cp.prop.id} clears north outer wall`).toBeGreaterThanOrEqual(127);
+        if (wallHuggingNorth.has(cp.prop.id)) {
+          expect(cp.prop.rect.y, `${cp.prop.id} footprint clears north outer wall`).toBeGreaterThanOrEqual(127);
+          expect(by0, `${cp.prop.id} sprite stays inside outer north wall face`).toBeGreaterThanOrEqual(72);
+        } else {
+          expect(by0, `${cp.prop.id} clears north outer wall`).toBeGreaterThanOrEqual(127);
+        }
         expect(by1, `${cp.prop.id} clears south outer wall`).toBeLessThanOrEqual(1673);
         if (cp.prop.zone === "coffee") {
           expect(bx0, `${cp.prop.id} clears café divider wall`).toBeGreaterThanOrEqual(2287);

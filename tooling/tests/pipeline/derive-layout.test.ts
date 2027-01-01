@@ -325,24 +325,27 @@ test("single connected nav component and every free cell is accounted for", () =
 test("north wall collision extends inward to the painted tall-face base (red line)", () => {
   const out = cachedCompiled();
   const { mapDoc, golden } = out;
-  const room = mapDoc.rooms.find((r) => r.id === "large1");
+  const room = mapDoc.rooms.find((r) => r.id === "meeting4");
   assert.ok(room);
   const northH =
     room.northFace ?? { large: 48, coffee: 48, meeting: 40, pod: 40, booth: 40 }[room.kind] ?? 40;
   const roomN = mapDoc.rooms.filter((r) => r.kind === "pod" && r.northFace === 40);
   assert.ok(roomN.length > 0);
+  const large1 = mapDoc.rooms.find((r) => r.id === "large1");
+  assert.ok(large1);
+  assert.equal(large1.northFace, 0, "flush-north rooms share the outer north wall");
   for (const wt of [mapDoc.wallThickness]) {
-    // large1 has a south door -> full-width north bar reaches y + northH.
+    // meeting4 has a south door -> full-width north bar sits at y + northH - wt.
     const bar = golden.walls
       .map((r) => ({ x: r[0], y: r[1], w: r[2], h: r[3] }))
       .find(
         (w) =>
           Math.abs(w.x - (room.x - wt)) < 1e-6 &&
-          Math.abs(w.y - (room.y - wt)) < 1e-6 &&
+          Math.abs(w.y - (room.y + northH - wt)) < 1e-6 &&
           Math.abs(w.w - (room.w + 2 * wt)) < 1e-6 &&
-          Math.abs(w.h - (northH + wt)) < 1e-6
+          Math.abs(w.h - wt) < 1e-6
       );
-    assert.ok(bar, "north wall collision reaches the painted face base");
+    assert.ok(bar, "north wall collision sits at the painted face base");
     const oldOutsideOnly = { x: room.x - wt, y: room.y - wt, w: room.w + 2 * wt, h: wt };
     assert.ok(
       !golden.walls.some(
@@ -766,9 +769,12 @@ test("wall fixtures embed in their room's north-facing wall band and clear north
   for (const prop of fixtures.props.filter((p) => p.surface === "wall")) {
     const room = mapDoc.rooms.find((r) => r.id === prop.zone);
     assert.ok(room, `${prop.id} has a room`);
+    const flushNorth = room.northFace === 0 && room.y <= 120;
     const face = faceHeight[room.kind] ?? 40;
-    assert.ok(prop.rect.y >= room.y, `${prop.id} starts inside north wall face`);
-    assert.ok(prop.rect.y + prop.rect.h <= room.y + face, `${prop.id} ends inside north wall face`);
+    const wallTop = flushNorth ? room.y - face : room.y;
+    const wallBottom = flushNorth ? room.y : room.y + face;
+    assert.ok(prop.rect.y >= wallTop, `${prop.id} starts inside north wall face`);
+    assert.ok(prop.rect.y + prop.rect.h <= wallBottom, `${prop.id} ends inside north wall face`);
     assert.ok(prop.rect.x >= room.x);
     assert.ok(prop.rect.x + prop.rect.w <= room.x + room.w);
     if (room.door === "north") {

@@ -1,6 +1,6 @@
 {
   "schema": "voffice-preview-metrics/1",
-  "measuredAt": "2027-01-01T13:36:29.486Z",
+  "measuredAt": "2027-01-01T14:14:16.950Z",
   "environment": {
     "node": "v26.12.1",
     "platform": "darwin"
@@ -26,52 +26,52 @@
   },
   "timingsMs": {
     "backdropPaint": {
-      "cold": 27.5,
+      "cold": 19.3,
       "warm": {
         "runs": [
-          11.1,
-          16.3,
-          18.1,
-          21.6,
-          32.8
+          10.3,
+          11,
+          11.2,
+          11.3,
+          12.8
         ],
-        "median": 18.1,
+        "median": 11.2,
         "range": [
-          11.1,
-          32.8
+          10.3,
+          12.8
         ]
       }
     },
     "kitRender": {
-      "cold": 32,
-      "warm": 1.8
+      "cold": 27.5,
+      "warm": 1.6
     },
     "compose": {
       "runs": [
-        143.1,
-        14.2,
-        24.2
+        115,
+        11.8,
+        11.6
       ],
-      "median": 24.2,
+      "median": 11.8,
       "range": [
-        14.2,
-        143.1
+        11.6,
+        115
       ]
     },
     "mapRender": {
-      "cold": 44.7,
+      "cold": 18.7,
       "warm": {
         "runs": [
+          6.6,
           5.4,
-          7.4,
-          13.8,
-          6.8,
-          6.3
+          5.5,
+          5.3,
+          5.4
         ],
-        "median": 6.8,
+        "median": 5.4,
         "range": [
-          5.4,
-          13.8
+          5.3,
+          6.6
         ]
       }
     }

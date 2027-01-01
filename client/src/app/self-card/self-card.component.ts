@@ -11,12 +11,14 @@ import {
   viewChild,
 } from "@angular/core";
 import { hslToHex } from "../../colors";
+import { CHAT_BRIDGE } from "../chat-bridge";
 import { MINI_MODE_BRIDGE } from "../mini-mode/mini-mode-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { SHARE_QUALITY_PRESETS, type ShareQualityId } from "../../sharePrefs";
+import { isTyping } from "../../dom";
 import { mediaLockReason, mediaLockTooltip } from "../media-lock";
-import { hasOpenLayerAbove } from "../ui-layers";
+import { hasOpenDialog, hasOpenLayerAbove } from "../ui-layers";
 import { SELF_CARD_ARIA, SELF_CARD_LABELS, SELF_CARD_TOOLTIPS } from "./self-card-messages";
 
 /**
@@ -30,9 +32,11 @@ import { SELF_CARD_ARIA, SELF_CARD_LABELS, SELF_CARD_TOOLTIPS } from "./self-car
 @Component({
   selector: "app-self-card",
   templateUrl: "./self-card.component.html",
+  styleUrl: "./self-card.component.css",
 })
 export class SelfCardComponent {
   readonly bridge = inject(SELF_CARD_BRIDGE);
+  readonly chat = inject(CHAT_BRIDGE);
   readonly mini = inject(MINI_MODE_BRIDGE);
   readonly voice = inject(VOICE_BRIDGE);
   private readonly destroyRef = inject(DestroyRef);
@@ -40,6 +44,10 @@ export class SelfCardComponent {
   readonly shareQualityPresets = SHARE_QUALITY_PRESETS;
 
   private readonly shareButton = viewChild<ElementRef<HTMLButtonElement>>("shareButton");
+  private readonly previewEnlargeButton =
+    viewChild<ElementRef<HTMLButtonElement>>("previewEnlargeButton");
+  private readonly previewChatButton =
+    viewChild<ElementRef<HTMLButtonElement>>("previewChatButton");
   private prevShareLive = false;
   private wasSharePopoverVisible = false;
   private shareTriggerId: "shareBtn" | "dockShareBtn" = "shareBtn";
@@ -61,6 +69,23 @@ export class SelfCardComponent {
   readonly sharePreviewVisible = computed(
     () => this.bridge.shareLive() && this.bridge.sharePreviewLive()
   );
+  readonly previewEnlarged = computed(
+    () =>
+      this.bridge.shareLive() &&
+      this.bridge.sharePreviewLive() &&
+      this.bridge.sharePreviewEnlarged() &&
+      !this.bridge.sharePreviewCollapsed()
+  );
+  readonly previewChatLabel = computed(() => {
+    if (this.chat.ledgerOpen()) return SELF_CARD_ARIA.previewChatClose;
+    const unread = this.chat.unread();
+    return unread > 0 ? SELF_CARD_ARIA.previewChatUnread(unread) : SELF_CARD_ARIA.previewChatOpen;
+  });
+  readonly previewChatBadge = computed(() => {
+    const unread = this.chat.unread();
+    return unread > 0 ? (unread > 9 ? "9+" : String(unread)) : "";
+  });
+  readonly previewChatText = SELF_CARD_LABELS.previewChat;
   readonly shareStartPopoverVisible = computed(
     () =>
       this.bridge.officeVisible() && this.bridge.shareStartPopoverOpen() && !this.bridge.shareLive()
@@ -259,12 +284,25 @@ export class SelfCardComponent {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") return;
     if (event.defaultPrevented || event.isComposing) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const doc = typeof document === "undefined" ? null : document;
+    if (event.key === "p" || event.key === "P") {
+      if (event.repeat || isTyping()) return;
+      if (!this.sharePreviewVisible() || this.bridge.sharePreviewCollapsed()) return;
+      if (hasOpenDialog(doc) || hasOpenLayerAbove("sharePopover", doc)) return;
+      event.preventDefault();
+      this.toggleEnlargedPreview();
+      return;
+    }
+    if (event.key !== "Escape") return;
     // Higher-priority surfaces belong to the ledger/presenter components.
     if (hasOpenLayerAbove("sharePopover", doc)) return;
+    if (this.bridge.sharePreviewEnlarged()) {
+      event.preventDefault();
+      this.closeEnlargedPreview(true);
+      return;
+    }
     if (this.bridge.shareStartPopoverOpen()) {
       event.preventDefault();
       this.closeSharePopover(true);
@@ -307,20 +345,34 @@ export class SelfCardComponent {
       if (typeof window !== "undefined") {
         window.removeEventListener("keydown", this.onKeyDown);
       }
+      if (typeof document !== "undefined") {
+        document.body.classList.remove("is-share-preview-enlarged");
+      }
     });
     effect(() => {
       if (!this.bridge.officeVisible()) {
         this.voiceRosterOpen.set(false);
         this.bridge.setShareStartPopoverOpen(false);
+        this.bridge.setSharePreviewEnlarged(false);
       }
     });
+    if (typeof document !== "undefined") {
+      const doc = document;
+      effect(() => {
+        const enlarged = this.previewEnlarged();
+        doc.body.classList.toggle("is-share-preview-enlarged", enlarged);
+      });
+    }
     // Auto-collapse the preview on phones when a share begins; reset when it
     // ends so the next share starts in a predictable state.
     effect(() => {
       const live = this.bridge.shareLive();
       const started = live && !this.prevShareLive;
       this.prevShareLive = live;
-      if (!live) return;
+      if (!live) {
+        this.bridge.setSharePreviewEnlarged(false);
+        return;
+      }
       if (started && this.isCompactViewport()) {
         this.bridge.setSharePreviewCollapsed(true);
       }
@@ -417,6 +469,7 @@ export class SelfCardComponent {
 
   collapsePreview(): void {
     if (!this.bridge.shareLive()) return;
+    this.bridge.setSharePreviewEnlarged(false);
     this.bridge.setSharePreviewCollapsed(true);
     afterNextRender(
       () => {
@@ -433,6 +486,7 @@ export class SelfCardComponent {
   }
 
   expandPreview(): void {
+    this.bridge.setSharePreviewEnlarged(false);
     this.bridge.setSharePreviewCollapsed(false);
     afterNextRender(
       () => {
@@ -442,6 +496,61 @@ export class SelfCardComponent {
       },
       { injector: this.injector }
     );
+  }
+
+  onPreviewFrameDoubleClick(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest("button, a, input, select, textarea")) return;
+    this.toggleEnlargedPreview();
+  }
+
+  toggleEnlargedPreview(): void {
+    if (!this.sharePreviewVisible() || this.bridge.sharePreviewCollapsed()) return;
+    const next = !this.bridge.sharePreviewEnlarged();
+    this.bridge.setSharePreviewEnlarged(next);
+    if (next) this.voiceRosterOpen.set(false);
+    afterNextRender(
+      () => {
+        if (this.previewEnlarged() === next && this.sharePreviewVisible()) {
+          this.previewEnlargeButton()?.nativeElement.focus();
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  closeEnlargedPreview(restoreFocus = false): void {
+    if (!this.bridge.sharePreviewEnlarged()) return;
+    this.bridge.setSharePreviewEnlarged(false);
+    if (restoreFocus) {
+      afterNextRender(
+        () => {
+          if (this.sharePreviewVisible() && !this.bridge.sharePreviewEnlarged()) {
+            this.previewEnlargeButton()?.nativeElement.focus();
+          }
+        },
+        { injector: this.injector }
+      );
+    }
+  }
+
+  togglePreviewChat(): void {
+    if (!this.sharePreviewVisible()) return;
+    if (this.chat.ledgerOpen()) {
+      this.chat.closeLedger();
+      afterNextRender(
+        () => {
+          if (this.sharePreviewVisible() && !this.chat.ledgerOpen()) {
+            this.previewChatButton()?.nativeElement.focus();
+          }
+        },
+        { injector: this.injector }
+      );
+      return;
+    }
+    this.chat.openLedger();
+    this.chat.requestDirectoryRefresh();
+    this.chat.requestComposerFocus();
   }
 
   onToggleSharePin(): void {

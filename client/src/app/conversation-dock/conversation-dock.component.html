@@ -215,6 +215,28 @@
           <span class="dock-pill-label">Preview</span>
         </button>
 
+        <button
+          id="dockShareChatBtn"
+          type="button"
+          class="dock-pill-btn"
+          [class.active]="chat.ledgerOpen()"
+          [attr.aria-pressed]="chat.ledgerOpen() ? 'true' : 'false'"
+          [attr.aria-label]="presenterChatLabel()"
+          [attr.title]="presenterChatLabel()"
+          (click)="onToggleChat()"
+        >
+          <span class="dock-pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2.75 4.25h10.5a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H8.4L4.5 13.75V11.75H2.75a1.5 1.5 0 0 1-1.5-1.5v-4.5a1.5 1.5 0 0 1 1.5-1.5z" />
+              <path d="M4.75 7.2h6.5M4.75 9.2h4" />
+            </svg>
+          </span>
+          <span class="dock-pill-label">Chat</span>
+          @if (presenterChatBadge()) {
+            <span class="dock-pill-badge" aria-hidden="true">{{ presenterChatBadge() }}</span>
+          }
+        </button>
+
         <span class="presenter-pill-sep" aria-hidden="true"></span>
 
         <button

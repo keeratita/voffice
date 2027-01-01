@@ -107,14 +107,18 @@ controls belong to the self-card voice panel.
 **Screen share** — Broadcast of a presenter's display (optional tab/system audio) to their
 current voice scope. Exactly one presenter per scope. Presets persist per device: Data
 saver, Balanced (default), Sharp. Sharing starts in one click with a unified floating
-presenter bar above the bottom dock and a toggleable live self-preview; viewers open in the
-Spotlight presenter stage.
+presenter bar above the bottom dock, movement pinned by default (explicit unpin warns that
+leaving voice scope ends the share), a larger live self-preview with an Enlarged preview
+overlay (button, double-click, `P`, Escape/backdrop restore) and a Chat companion; viewers
+open in the full-viewport Theater presenter stage.
 
-**Presenter stage** — Viewer panel for a remote share that auto-opens in a spacious
-Spotlight view (reflowing beside Chat when open) and collapses with one click or Escape into
-a docked live mini video tile. Includes a watchers popover, Fit/zoom/pan (plus Ctrl/Cmd+wheel
-zoom), fullscreen and viewer-only Picture-in-Picture. Escape unwinds nested overlays in
-order.
+**Presenter stage** — Viewer Theater and live mini tile for a remote share. Theater fills
+the viewport with near-maximum fitted video, hides map chrome, and keeps thin auto-hiding
+overlay controls (presenter/audience, Chat drawer, Pop out, Full screen, Map, zoom/pan) with
+a one-time keyboard/chat hint; Chat opens as an overlay drawer above the share, closing with
+Escape before Theater collapses. Map/Escape collapses into a docked live mini video tile.
+Includes a watchers popover, Fit/zoom/pan (plus Ctrl/Cmd+wheel zoom), fullscreen and
+viewer-only Picture-in-Picture. Escape unwinds nested overlays in order.
 
 **Share request** — Permission handshake used when someone wants to take over while a
 presenter is live: pending requests are bounded, the presenter approves/declines, and an
@@ -200,6 +204,12 @@ non-staff.
 
 **Server mute** — Staff sanction forcing microphone/share off and rejecting media publication
 while text and reading remain available; account-keyed RAM state with expiry/unmute.
+
+**End share** — Keeper/Co-moderator account action that stops an online presenter's active
+screen share without muting their microphone or disconnecting them. Sent as the audited
+`end_share` moderation action; the presenter gets an `ended` share event and a typed notice,
+while viewers' stages tear down from normal presence updates. Offered from the avatar profile
+menu only when the target is sharing and the viewer is staff.
 
 **Communications timeout** — Timed sanction blocking chat, whispers, reactions, edits,
 pokes, share requests, stage raises and media until expiry, while movement and reading stay

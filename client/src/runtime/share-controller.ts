@@ -136,14 +136,29 @@ export class ShareController {
     this.host.toast(SHARE_MESSAGES.qualityChanged(preset.label), this.host.state.meHue);
   }
 
-  /** Share-request prompt / resolution / hand-over events. */
+  /** Share-request prompt / resolution / hand-over / staff-end events. */
   onShareEvent(ev: {
-    kind: "prompt" | "closed" | "approved" | "denied" | "handed_over";
+    kind: "prompt" | "closed" | "approved" | "denied" | "handed_over" | "ended";
     requester: string;
     name?: string;
     hue?: string;
   }): void {
     const st = this.host.state;
+    if (ev.kind === "ended") {
+      // Staff stopped our share server-side; release local capture and explain.
+      if (st.shareLive) {
+        st.shareLive = false;
+        void this.host.media.setShare(false).then(() => {
+          st.shareLive = false;
+          this.host.syncSelfCard();
+        });
+      }
+      this.resetTransientUi();
+      const actor = ev.name || SHARE_MESSAGES.hostFallback;
+      this.host.toast(SHARE_MESSAGES.endedByHost(actor), PALETTE.brass);
+      this.host.syncSelfCard();
+      return;
+    }
     if (ev.kind === "prompt") {
       if (!st.shareLive) return;
       const current = selfCardBridge.shareRequests();
@@ -306,6 +321,7 @@ export class ShareController {
       selfCardBridge.setShareAudio(false, false);
     }
     if (selfCardBridge.sharePreviewCollapsed()) selfCardBridge.setSharePreviewCollapsed(false);
+    if (selfCardBridge.sharePreviewEnlarged()) selfCardBridge.setSharePreviewEnlarged(false);
     if (selfCardBridge.sharePinMovement()) selfCardBridge.setSharePinMovement(false);
     this.shareAudioNotified = false;
   }

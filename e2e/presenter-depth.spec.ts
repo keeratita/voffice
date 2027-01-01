@@ -67,6 +67,11 @@ async function waitForScope(page: Page): Promise<void> {
     .toBeGreaterThanOrEqual(2);
 }
 
+async function wakeStage(page: Page): Promise<void> {
+  await page.locator("#presenterStage").dispatchEvent("pointermove");
+  await page.waitForTimeout(20);
+}
+
 test("quality presets, 1-to-1 Option B hand-over and single-presenter Spotlight stage", async ({
   browser,
 }) => {
@@ -159,6 +164,7 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter Spotlight 
     await expect(stageOnB).toBeVisible({ timeout: 20_000 });
     await expect(stageOnC).toBeVisible({ timeout: 20_000 });
     await expect(b.page.locator("#presenterName")).toHaveText(aName);
+    await wakeStage(b.page);
     await b.page.click("#presenterAudience");
     await expect(b.page.locator("#presenterViewers")).toBeVisible();
     await expect(b.page.locator("#presenterViewers")).toContainText(cName);
@@ -168,7 +174,9 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter Spotlight 
     await expect(c.page.locator("#presenterSwitcher")).toHaveCount(0);
     await expect(c.page.locator(".presenter-tab")).toHaveCount(0);
 
-    // -- B asks to take over: confirmation popover CTA -> pending banner --
+    // -- B asks to take over: leave Theater to the live mini tile, then dock CTA --
+    await b.page.keyboard.press("Escape");
+    await expect(stageOnB).toHaveClass(/is-mini-tile/);
     await b.page.click("#dockShareBtn");
     await expect(b.page.locator("#shareStartPopover")).toBeVisible();
     await expect(b.page.locator("#shareStartPrimary")).toHaveText("Ask to take over");
@@ -218,6 +226,7 @@ test("quality presets, 1-to-1 Option B hand-over and single-presenter Spotlight 
     await expect(c.page.locator("#presenterName")).toHaveText(bName, { timeout: 20_000 });
     await expect(stageOnC).toBeVisible();
     await expect(c.page.locator("#presenterSwitcher")).toHaveCount(0);
+    await wakeStage(c.page);
     await c.page.click("#presenterAudience");
     await expect(c.page.locator("#presenterViewers")).toContainText(aName);
     await expect(c.page.locator("#presenterViewers")).toContainText(cName);

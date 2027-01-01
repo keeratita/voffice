@@ -98,7 +98,8 @@ APIs. The server grants same-origin microphone and display-capture through
 screen constraints fall back to an unconstrained video-only picker on mobile browsers.
 Voice and screen sharing use WebRTC mesh transport inside the current conversation scope
 (a Region or an open-floor proximity group), capped at ten peers. Screen sharing has one
-presenter per scope; a permission handshake supports takeover hand-over. When the optional
+presenter per scope; a permission handshake supports takeover hand-over and staff can stop an
+active share through the audited `end_share` moderation action. When the optional
 LiveKit SFU backend is enabled, a large room with more than ten occupants becomes a
 listen-only stage: up to three speakers publish, the rest subscribe, and screen share is
 routed through the SFU while the Rust Space remains the policy authority and mints

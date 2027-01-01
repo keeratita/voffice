@@ -204,14 +204,25 @@
     </section>
   }
   <div
+    class="share-preview-scrim"
+    [class.is-visible]="previewEnlarged()"
+    aria-hidden="true"
+    (click)="closeEnlargedPreview(true)"
+  ></div>
+  <div
     #sharePreview
     id="sharePreview"
     class="share-preview"
     [class.is-hidden]="!sharePreviewVisible()"
     [class.is-collapsed]="bridge.sharePreviewCollapsed()"
+    [class.is-enlarged]="previewEnlarged()"
     [attr.aria-hidden]="!sharePreviewVisible()"
   >
-    <div class="share-preview-frame" [class.is-hidden]="bridge.sharePreviewCollapsed()">
+    <div
+      class="share-preview-frame"
+      [class.is-hidden]="bridge.sharePreviewCollapsed()"
+      (dblclick)="onPreviewFrameDoubleClick($event)"
+    >
       <video
         id="sharePreviewVideo"
         class="share-preview-video"
@@ -225,18 +236,42 @@
           <span class="live-dot" aria-hidden="true"></span>
           <span id="sharePreviewLabel">Your screen</span>
         </span>
-        <button
-          id="sharePreviewCollapse"
-          class="icon-btn share-preview-collapse"
-          type="button"
-          aria-label="Hide screen preview"
-          title="Hide preview"
-          (click)="collapsePreview()"
-        >
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 6l4 4 4-4" />
-          </svg>
-        </button>
+        <span class="share-preview-overlay-actions">
+          <button
+            #previewEnlargeButton
+            id="sharePreviewEnlarge"
+            class="icon-btn share-preview-enlarge"
+            type="button"
+            [attr.aria-pressed]="previewEnlarged() ? 'true' : 'false'"
+            [attr.aria-label]="previewEnlarged() ? 'Restore preview panel' : 'Enlarge screen preview'"
+            [attr.title]="previewEnlarged() ? 'Restore preview panel (Esc)' : 'Enlarge preview (P)'"
+            (click)="toggleEnlargedPreview()"
+          >
+            @if (previewEnlarged()) {
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10" />
+              </svg>
+            }
+          </button>
+          @if (!previewEnlarged()) {
+            <button
+              id="sharePreviewCollapse"
+              class="icon-btn share-preview-collapse"
+              type="button"
+              aria-label="Hide screen preview"
+              title="Hide preview"
+              (click)="collapsePreview()"
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+            </button>
+          }
+        </span>
       </div>
     </div>
     @if (bridge.sharePreviewCollapsed()) {
@@ -259,8 +294,46 @@
     } @else {
       <div class="share-preview-head">
         <span id="sharePreviewAudience" class="share-preview-audience" role="status" aria-live="polite">{{ shareAudienceLabel() }}</span>
+        <button
+          #previewChatButton
+          id="sharePreviewChat"
+          class="share-preview-chat"
+          type="button"
+          [class.active]="chat.ledgerOpen()"
+          [attr.aria-pressed]="chat.ledgerOpen() ? 'true' : 'false'"
+          [attr.aria-label]="previewChatLabel()"
+          [attr.title]="previewChatLabel()"
+          (click)="togglePreviewChat()"
+        >
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.75 4.25h10.5a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H8.4L4.5 13.75V11.75H2.75a1.5 1.5 0 0 1-1.5-1.5v-4.5a1.5 1.5 0 0 1 1.5-1.5z" />
+            <path d="M4.75 7.2h6.5M4.75 9.2h4" />
+          </svg>
+          <span>{{ previewChatText }}</span>
+          @if (previewChatBadge()) {
+            <span class="share-preview-chat-badge" aria-hidden="true">{{ previewChatBadge() }}</span>
+          }
+        </button>
       </div>
       <div class="share-preview-actions">
+        <button
+          id="sharePreviewPin"
+          class="cbtn share-action share-pin-toggle"
+          type="button"
+          [class.active]="bridge.sharePinMovement()"
+          [attr.aria-pressed]="bridge.sharePinMovement() ? 'true' : 'false'"
+          [attr.aria-label]="
+            bridge.sharePinMovement()
+              ? 'Unpin movement while sharing'
+              : 'Pin movement while sharing'
+          "
+          [attr.title]="
+            bridge.sharePinMovement()
+              ? 'Pinned — unpin to walk (leaving the voice area ends sharing)'
+              : 'Pin movement while sharing — stay in this region'
+          "
+          (click)="onToggleSharePin()"
+        >{{ bridge.sharePinMovement() ? "Pinned" : "Pin" }}</button>
         <button
           id="shareReplace"
           class="cbtn share-action"

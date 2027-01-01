@@ -32,6 +32,8 @@ export const SELF_CARD_LABELS = {
   shareAudience: (count: number, scope: string): string => `Visible to ${count} in ${scope}`,
   watching: (count: number): string => `${count} watching`,
   requestBadge: (count: number): string => `${count} request${count === 1 ? "" : "s"}`,
+  previewEnlarge: (enlarged: boolean): string => (enlarged ? "Restore preview" : "Enlarge preview"),
+  previewChat: "Chat",
   namesOnTitle: "Object names: on",
   namesOffTitle: "Object names: off",
 } as const;
@@ -64,6 +66,11 @@ export const SELF_CARD_ARIA = {
   homeUnclaimed: "Run home — no pod claimed",
   namesHide: "Hide object names",
   namesShow: "Show object names",
+  previewEnlarge: "Enlarge screen preview",
+  previewRestore: "Restore preview panel",
+  previewChatOpen: "Open chat while sharing",
+  previewChatClose: "Close chat",
+  previewChatUnread: (count: number): string => `Open chat — ${count} unread`,
 } as const;
 
 export const SELF_CARD_TOOLTIPS = {

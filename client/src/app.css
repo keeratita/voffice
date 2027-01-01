@@ -4391,3 +4391,11 @@ body:has(#podDecorPanel) #chatBubble {
     margin-inline: auto;
   }
 }
+
+/* Screen-share Theater hides map chrome except the overlays themselves. */
+body.is-presenter-theater .office-main > :not(app-chat, app-presenter-stage),
+body.is-presenter-theater .chat-bubble,
+body.is-presenter-theater .quick-chat-bar {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

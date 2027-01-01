@@ -7,6 +7,7 @@ import {
   effect,
   Injector,
   inject,
+  signal,
   viewChild,
 } from "@angular/core";
 import { AVATAR_MENU_BRIDGE } from "../avatar-menu-bridge";
@@ -20,6 +21,7 @@ import { AVATAR_MENU_BRIDGE } from "../avatar-menu-bridge";
 @Component({
   selector: "app-avatar-menu",
   templateUrl: "./avatar-menu.component.html",
+  styleUrl: "./avatar-menu.component.css",
 })
 export class AvatarMenuComponent {
   readonly bridge = inject(AVATAR_MENU_BRIDGE);
@@ -31,9 +33,12 @@ export class AvatarMenuComponent {
   readonly name = computed(() => this.target()?.name ?? "");
   readonly hue = computed(() => this.target()?.hue ?? "");
   readonly volumePercent = computed(() => Math.round(this.bridge.peerVolume() * 100));
+  readonly endShareConfirm = signal(false);
 
   private readonly menu = viewChild<ElementRef<HTMLElement>>("menu");
   private readonly firstButton = viewChild<ElementRef<HTMLButtonElement>>("firstButton");
+  private readonly confirmEndShareButton =
+    viewChild<ElementRef<HTMLButtonElement>>("confirmEndShareButton");
   private wasOpen = false;
 
   private readonly onPointerDown = (event: Event): void => {
@@ -60,6 +65,12 @@ export class AvatarMenuComponent {
       }
       if (typeof window !== "undefined") {
         window.removeEventListener("keydown", this.onKeyDown);
+      }
+    });
+
+    effect(() => {
+      if (!this.bridge.open() || !this.bridge.target()?.sharing) {
+        this.endShareConfirm.set(false);
       }
     });
 
@@ -115,5 +126,34 @@ export class AvatarMenuComponent {
 
   onToggleMute(): void {
     this.bridge.requestPeerMute(!this.bridge.peerMuted());
+  }
+
+  onEndShare(): void {
+    if (!this.bridge.target()?.canEndShare) return;
+    this.endShareConfirm.set(true);
+    afterNextRender(
+      () => {
+        if (this.bridge.open() && this.endShareConfirm()) {
+          this.confirmEndShareButton()?.nativeElement.focus();
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  onConfirmEndShare(): void {
+    if (!this.bridge.target()?.canEndShare) return;
+    this.endShareConfirm.set(false);
+    this.bridge.requestEndShare();
+  }
+
+  onCancelEndShare(): void {
+    this.endShareConfirm.set(false);
+    afterNextRender(
+      () => {
+        if (this.bridge.open()) this.menu()?.nativeElement.focus();
+      },
+      { injector: this.injector }
+    );
   }
 }

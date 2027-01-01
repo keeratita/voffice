@@ -1423,3 +1423,110 @@
   font-family: var(--g-font);
   font-size: 12px;
 }
+
+/* --- Chat overlay drawers while presenting / previewing enlarged --------- */
+:host-context(body.is-presenter-theater.is-chat-open) .ledger,
+:host-context(body.is-share-preview-enlarged) .ledger {
+  position: fixed;
+  left: auto;
+  /* Leave the top overlay controls unobstructed; the drawer starts below them. */
+  top: calc(68px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 48;
+  width: min(380px, 38vw);
+  max-width: calc(100vw - 24px);
+  height: auto;
+  margin: 0;
+  animation: none;
+  box-shadow: var(--hud-shadow);
+}
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  :host-context(body.is-presenter-theater.is-chat-open) .ledger,
+  :host-context(body.is-share-preview-enlarged) .ledger {
+    left: calc(10px + env(safe-area-inset-left));
+    right: calc(10px + env(safe-area-inset-right));
+    top: auto;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    height: min(46dvh, 420px);
+    min-height: 220px;
+  }
+}
+
+/* --- Chat readability & hit targets (share companion) -------------------- */
+@media (min-width: 721px) {
+  .note {
+    font-size: 14px;
+  }
+}
+@media (max-width: 720px) {
+  .note {
+    font-size: 13px;
+  }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  .note {
+    font-size: 12.5px;
+  }
+}
+#chatLedger button,
+#chatLedger [role="button"],
+#chatLedger .peer-row,
+#chatLedger [role="tab"] {
+  min-height: 32px;
+}
+#chatLedger .ledger-tool,
+#chatLedger .ledger-close,
+#chatLedger .icon-btn,
+#chatLedger .picker-clear,
+#chatLedger .dm-thread-back,
+#chatLedger .note-pill-btn,
+#chatLedger .note-more-btn {
+  min-width: 32px;
+  min-height: 32px;
+}
+#chatLedger .ledger-tool,
+#chatLedger .ledger-close,
+#chatLedger .icon-btn {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+}
+.quick-chat-close {
+  min-width: 32px;
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  #chatLedger button,
+  #chatLedger [role="button"],
+  #chatLedger .peer-row,
+  #chatLedger [role="tab"] {
+    min-height: 44px;
+  }
+  #chatLedger .ledger-tool,
+  #chatLedger .ledger-close,
+  #chatLedger .icon-btn,
+  #chatLedger .picker-clear,
+  #chatLedger .dm-thread-back,
+  #chatLedger .note-pill-btn,
+  #chatLedger .note-more-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #chatLedger .ledger-tool,
+  #chatLedger .ledger-close,
+  #chatLedger .icon-btn {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+  .quick-chat-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .quick-chat-input {
+    min-height: 44px;
+  }
+}

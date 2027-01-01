@@ -31,4 +31,7 @@ export const DOCK_ARIA = {
   shareAudioNone: "No shared audio",
   shareAudioUnmute: "Unmute screen audio",
   shareAudioMute: "Mute screen audio",
+  chatOpen: "Open chat while sharing",
+  chatClose: "Close chat",
+  chatUnread: (count: number): string => `Open chat — ${count} unread`,
 } as const;

@@ -395,12 +395,13 @@ impl SpaceInner {
         let m: ModActionPayload = frame
             .payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOD_ACTION))?;
-        let (actor_name, actor_username, actor_admin, actor_mod) = {
+        let (actor_name, actor_hue, actor_username, actor_admin, actor_mod) = {
             let Some(me) = self.participants.get(&id) else {
                 return Err(err(ERR_UNKNOWN_SESSION, MSG_JOIN_FIRST));
             };
             (
                 me.name.clone(),
+                me.hue.clone(),
                 me.username.clone(),
                 me.is_admin,
                 me.is_moderator,
@@ -526,6 +527,60 @@ impl SpaceInner {
                     actor = %mask_name(&self.pepper, &actor_name),
                     target = %mask_name(&self.pepper, &username),
                     action = audit_action,
+                    "moderation action"
+                );
+                Ok(())
+            }
+            ModerationAction::EndShare => {
+                if actor_rank == 0 {
+                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_NOT_MOD));
+                }
+                if m.target.trim().to_ascii_lowercase() == actor_username {
+                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_SELF));
+                }
+                let (username, _target_id, target_rank) = self.resolve_mod_target(&m.target)?;
+                if target_rank >= actor_rank {
+                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
+                }
+                let stopped: Vec<String> = self
+                    .participants
+                    .iter()
+                    .filter(|(_, p)| p.username == username && p.share)
+                    .map(|(pid, _)| pid.clone())
+                    .collect();
+                if stopped.is_empty() {
+                    return Err(err(ERR_NO_PRESENTER, MSG_NO_PRESENTER));
+                }
+                let target_ref = mask_name(&self.pepper, &username);
+                let actor_ref = mask_name(&self.pepper, &actor_username);
+                for pid in &stopped {
+                    if let Some(p) = self.participants.get_mut(pid) {
+                        p.share = false;
+                        p.dirty = true;
+                    }
+                    self.share_grants.remove(pid);
+                }
+                // Any pending approval grant issued by the stopped presenter is
+                // stale; pending requests are pruned with denials/closed notices.
+                self.share_grants
+                    .retain(|_, grant| !stopped.contains(&grant.approver));
+                self.prune_share_requests();
+                for pid in &stopped {
+                    let ev = ShareEventPayload {
+                        kind: ShareEventKind::Ended,
+                        requester: pid.clone(),
+                        name: actor_name.clone(),
+                        hue: actor_hue.clone(),
+                    };
+                    self.send_share_event(pid, &ev);
+                }
+                self.pending_audit
+                    .push((actor_ref, "end_share".into(), target_ref, String::new()));
+                Metrics::bump(&self.metrics, &MetricsKey::AuditMods);
+                tracing::info!(
+                    actor = %mask_name(&self.pepper, &actor_name),
+                    target = %mask_name(&self.pepper, &username),
+                    action = "end_share",
                     "moderation action"
                 );
                 Ok(())

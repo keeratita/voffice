@@ -8,6 +8,7 @@ export type EscapeLayer =
   | "modal"
   | "ledgerInline"
   | "sharePopover"
+  | "previewOverlay"
   | "presenterStage"
   | "voiceRoster"
   | "officeStatusSurface"
@@ -17,6 +18,7 @@ const ESCAPE_RANK: Record<EscapeLayer, number> = {
   modal: 100,
   ledgerInline: 90,
   sharePopover: 80,
+  previewOverlay: 75,
   presenterStage: 70,
   voiceRoster: 60,
   officeStatusSurface: 50,
@@ -29,6 +31,7 @@ const SURFACE_SELECTORS: Record<EscapeLayer, string> = {
   ledgerInline:
     "#chatSearchBar, .note-edit-form, .reaction-picker, #noteDeleteConfirm, #mentionPalette",
   sharePopover: "#shareStartPopover",
+  previewOverlay: "#sharePreview.is-enlarged:not(.is-hidden)",
   presenterStage: "#presenterStage:not(.is-hidden):not(.is-minimized)",
   voiceRoster: "#voiceRoster:not(.is-hidden)",
   officeStatusSurface:
@@ -64,5 +67,6 @@ export const DPAD_BLOCKING_OVERLAY_SELECTOR = [
   SURFACE_SELECTORS.modal,
   SURFACE_SELECTORS.chatLedger,
   SURFACE_SELECTORS.presenterStage,
+  SURFACE_SELECTORS.previewOverlay,
   SURFACE_SELECTORS.sharePopover,
 ].join(", ");

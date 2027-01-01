@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hslToHex } from "../../colors";
+import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { VOICE_BRIDGE, VoiceBridge, type VoiceMemberView } from "../voice-bridge";
 import { SelfCardComponent } from "./self-card.component";
@@ -14,6 +15,7 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
   let fixture: ComponentFixture<SelfCardComponent>;
   let bridge: SelfCardBridge;
   let voice: VoiceBridge;
+  let chat: ChatBridge;
   const stageActions: string[] = [];
   const shareQualities: string[] = [];
   const shareResponses: Array<[string, boolean]> = [];
@@ -34,6 +36,8 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
   beforeEach(async () => {
     bridge = new SelfCardBridge();
     voice = new VoiceBridge();
+    chat = new ChatBridge();
+    chat.setOfficeVisible(true);
     voice.setOfficeVisible(true);
     stageActions.length = ZERO;
     shareQualities.length = ZERO;
@@ -104,6 +108,7 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
       providers: [
         { provide: SELF_CARD_BRIDGE, useValue: bridge },
         { provide: VOICE_BRIDGE, useValue: voice },
+        { provide: CHAT_BRIDGE, useValue: chat },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(SelfCardComponent);
@@ -111,6 +116,7 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
   });
 
   afterEach(() => {
+    document.body.classList.remove("is-share-preview-enlarged");
     TestBed.resetTestingModule();
   });
 
@@ -949,6 +955,59 @@ describe("SelfCardComponent (Angular signal self-card)", () => {
     pin.click();
     await settle();
     expect(sharePins).toEqual([true, false]);
+  });
+
+  it("enlarges the local preview (button/P), preserves the video node, closes with Escape/scrim and toggles chat", async () => {
+    await show();
+    bridge.setMediaState(true, false, true);
+    chat.bumpUnread("region");
+    await settle();
+    const preview = root().querySelector("#sharePreview") as HTMLElement;
+    const video = root().querySelector("#sharePreviewVideo") as HTMLVideoElement;
+    const enlarge = root().querySelector("#sharePreviewEnlarge") as HTMLButtonElement;
+    const scrim = root().querySelector(".share-preview-scrim") as HTMLElement;
+    expect(preview.classList.contains("is-enlarged")).toBe(false);
+    expect(enlarge.getAttribute("aria-pressed")).toBe("false");
+    expect(scrim.classList.contains("is-visible")).toBe(false);
+
+    enlarge.click();
+    await settle();
+    expect(preview.classList.contains("is-enlarged")).toBe(true);
+    expect(document.body.classList.contains("is-share-preview-enlarged")).toBe(true);
+    expect(enlarge.getAttribute("aria-pressed")).toBe("true");
+    expect(enlarge.getAttribute("aria-label")).toBe("Restore preview panel");
+    expect(root().querySelector("#sharePreviewVideo")).toBe(video);
+    expect(scrim.classList.contains("is-visible")).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "p" }));
+    await settle();
+    expect(preview.classList.contains("is-enlarged")).toBe(false);
+    expect(document.body.classList.contains("is-share-preview-enlarged")).toBe(false);
+
+    // Escape and backdrop click both return to the standard panel.
+    enlarge.click();
+    await settle();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await settle();
+    expect(preview.classList.contains("is-enlarged")).toBe(false);
+    enlarge.click();
+    await settle();
+    scrim.click();
+    await settle();
+    expect(preview.classList.contains("is-enlarged")).toBe(false);
+    expect(root().querySelector("#sharePreviewVideo")).toBe(video);
+
+    // Preview chat companion exposes unread state and toggles the ledger.
+    const chatBtn = root().querySelector("#sharePreviewChat") as HTMLButtonElement;
+    expect(chatBtn.getAttribute("aria-label")).toContain("1 unread");
+    expect(root().querySelector(".share-preview-chat-badge")?.textContent?.trim()).toBe("1");
+    chatBtn.click();
+    await settle();
+    expect(chat.ledgerOpen()).toBe(true);
+    expect(chatBtn.getAttribute("aria-pressed")).toBe("true");
+    chatBtn.click();
+    await settle();
+    expect(chat.ledgerOpen()).toBe(false);
   });
 
   it("takeover confirmation popover, quality selection, cancellation and Escape focus return", async () => {

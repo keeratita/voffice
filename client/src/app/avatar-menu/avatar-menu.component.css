@@ -1,0 +1,41 @@
+/* Staff 'End screen share' profile-menu confirmation. */
+
+.av-end-share {
+  min-height: 32px;
+}
+.av-end-share-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border: 1px solid var(--g-red-line, var(--brass-deep));
+  border-radius: 14px;
+  background: var(--g-red-soft, var(--paper-2));
+  color: var(--g-text, var(--ink));
+}
+.av-end-share-copy {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: inherit;
+}
+.av-end-share-actions {
+  display: flex;
+  gap: 5px;
+}
+.av-end-share-actions .cbtn {
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 4px 7px;
+  font-size: 10px;
+  white-space: normal;
+}
+.av-end-share-danger {
+  background-color: #e0362d;
+  border-color: var(--g-red-line, var(--ink));
+  color: #ffffff;
+}
+.av-end-share-danger:hover {
+  background-color: #f24438;
+}

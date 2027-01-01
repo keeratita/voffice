@@ -8,6 +8,8 @@
   [class.is-mini-tile]="liveMiniTile()"
   [class.is-pip]="pipActive()"
   [class.is-focused]="focusMode() && !minimized()"
+  [class.is-theater]="theaterChrome()"
+  [class.is-chrome-hidden]="chromeHidden()"
   [class.is-zoomed]="isZoomed()"
   [class.is-fullscreen]="fullscreen()"
   [attr.aria-hidden]="bridge.visible() ? 'false' : 'true'"
@@ -16,6 +18,11 @@
   [attr.data-zoom]="zoomLevel()"
   [attr.data-focus]="focusMode() && !minimized() ? 'true' : 'false'"
   [attr.data-fullscreen]="fullscreen() ? 'true' : 'false'"
+  [attr.data-theater]="theaterMode() ? 'true' : 'false'"
+  (pointermove)="onStagePointerActivity()"
+  (pointerdown)="onStagePointerActivity()"
+  (focusin)="onStageFocusIn()"
+  (focusout)="onStageFocusOut()"
 >
   <span id="presenterLabel" class="presenter-label">{{ bridge.label() }}</span>
 
@@ -102,6 +109,26 @@
           <span>{{ pipActive() ? "Return" : "Expand" }}</span>
         </button>
       } @else {
+        <button
+          #chatButton
+          id="presenterChat"
+          class="presenter-ctl presenter-ctl-chat"
+          type="button"
+          [class.is-open]="chat.ledgerOpen()"
+          [attr.aria-pressed]="chat.ledgerOpen() ? 'true' : 'false'"
+          [attr.aria-label]="chatLabel()"
+          [attr.title]="chatLabel()"
+          (click)="toggleChat()"
+        >
+          <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.75 4.25h10.5a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H8.4L4.5 13.75V11.75H2.75a1.5 1.5 0 0 1-1.5-1.5v-4.5a1.5 1.5 0 0 1 1.5-1.5z" />
+            <path d="M4.75 7.2h6.5M4.75 9.2h4" />
+          </svg>
+          <span class="presenter-ctl-text">Chat</span>
+          @if (chatBadge()) {
+            <span class="presenter-chat-badge" aria-hidden="true">{{ chatBadge() }}</span>
+          }
+        </button>
         @if (pipSupported()) {
           <button
             id="presenterPopOut"
@@ -160,6 +187,19 @@
     </div>
   </div>
 
+  @if (theaterHintVisible() && theaterMode() && !minimized()) {
+    <button
+      id="presenterTheaterHint"
+      class="presenter-hint"
+      type="button"
+      [attr.aria-label]="`Dismiss hint — ${theaterHint()}`"
+      (click)="dismissTheaterHint()"
+    >
+      <span>{{ theaterHint() }}</span>
+      <span class="presenter-hint-x" aria-hidden="true">✕</span>
+    </button>
+  }
+
   <div class="presenter-stage-body">
     <div
       #viewport
@@ -213,13 +253,17 @@
         <div class="presenter-size presenter-zoom" role="group" aria-label="Video zoom">
           <button
             id="presenterFit"
-            class="presenter-ctl"
+            class="presenter-ctl presenter-ctl-fit"
             type="button"
             [attr.aria-pressed]="zoomLevel() === 'fit' ? 'true' : 'false'"
             aria-label="Fit shared screen to the stage"
+            title="Fit shared screen to the stage"
             (click)="setZoomLevel('fit')"
           >
-            Fit
+            <svg class="presenter-ico" viewBox="0 0 16 16" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 2.5 6.3 6.3M13.5 2.5 9.7 6.3M2.5 13.5 6.3 9.7M13.5 13.5 9.7 9.7" />
+              <rect x="6.4" y="6.4" width="3.2" height="3.2" rx="0.7" />
+            </svg>
           </button>
           <button
             id="presenterZoomOut"

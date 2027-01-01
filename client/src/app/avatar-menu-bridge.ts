@@ -10,6 +10,10 @@ export interface AvatarMenuTarget {
   name: string;
   hue: string;
   anchor: AvatarMenuAnchor | null;
+  /** Whether this participant currently has an active screen share. */
+  sharing?: boolean;
+  /** Staff may stop an active share from the profile menu. */
+  canEndShare?: boolean;
 }
 
 export interface AvatarMenuHandlers {
@@ -19,6 +23,8 @@ export interface AvatarMenuHandlers {
   /** Per-peer playback controls: volume 0..1 and independent mute. */
   volume?(volume: number): void;
   mute?(muted: boolean): void;
+  /** Staff moderation: end this participant's active screen share. */
+  endShare?(): void;
 }
 
 /**
@@ -72,6 +78,10 @@ export class AvatarMenuBridge {
 
   requestPeerMute(muted: boolean): void {
     this.handlers.mute?.(muted);
+  }
+
+  requestEndShare(): void {
+    this.handlers.endShare?.();
   }
 
   resetSession(): void {

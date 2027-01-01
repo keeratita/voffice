@@ -30,6 +30,11 @@ async function enterOffice(
   return { page, errors, close: () => context.close() };
 }
 
+async function wakeStage(page: Page): Promise<void> {
+  await page.locator("#presenterStage").dispatchEvent("pointermove");
+  await page.waitForTimeout(20);
+}
+
 test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop and takeover decline", async ({
   browser,
 }) => {
@@ -92,7 +97,9 @@ test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop a
     await expect(b.page.locator("body")).toHaveClass(/is-stage-focus/);
     await expect(b.page.locator("#presenterName")).toHaveText("Voice A");
     await expect(b.page.locator("#presenterLabel")).toHaveText("Voice A is sharing their screen");
-    await expect(b.page.locator("#presenterAudience")).toContainText("1 watching · West Lounge");
+    await expect(b.page.locator("#presenterAudience")).toContainText(
+      "You are watching · West Lounge"
+    );
     await expect(stage).toHaveAttribute("data-minimized", "false");
     await expect(stage).toHaveAttribute("data-zoom", "fit");
     await expect(b.page.locator("#presenterFit")).toHaveAttribute("aria-pressed", "true");
@@ -111,6 +118,7 @@ test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop a
 
     // Zoom ladder: Fit → 100% pins intrinsic video pixels → 125% scales them;
     // Fit resets and clears inline sizing.
+    await wakeStage(b.page);
     await b.page.click("#presenterZoomIn");
     await expect(stage).toHaveAttribute("data-zoom", "100");
     await expect(b.page.locator("#presenterZoomReadout")).toHaveText("100%");
@@ -123,6 +131,7 @@ test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop a
         })
       )
       .toBe(true);
+    await wakeStage(b.page);
     await b.page.click("#presenterZoomIn");
     await expect(stage).toHaveAttribute("data-zoom", "125");
     await expect(b.page.locator("#presenterZoomReadout")).toHaveText("125%");
@@ -138,6 +147,7 @@ test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop a
       .toBe(true);
     await expect(b.page.locator("#presenterZoomOut")).toBeEnabled();
     await expect(b.page.locator("#presenterZoomIn")).toBeEnabled();
+    await wakeStage(b.page);
     await b.page.click("#presenterFit");
     await expect(stage).toHaveAttribute("data-zoom", "fit");
     await expect(b.page.locator("#presenterFit")).toHaveAttribute("aria-pressed", "true");
@@ -149,6 +159,7 @@ test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop a
     ).toBe("");
 
     // Fullscreen entry (user gesture), state + Escape exits back to Spotlight.
+    await wakeStage(b.page);
     await b.page.click("#presenterFullscreen");
     await expect
       .poll(() => b.page.evaluate(() => document.fullscreenElement?.id ?? null))
@@ -294,6 +305,9 @@ test("presenter stage Spotlight, live mini tile, zoom, fullscreen, Switch/Stop a
     await expect(stageOnA).toHaveAttribute("aria-hidden", "false");
     await expect(a.page.locator("#presenterName")).toHaveText("Voice B");
     await expect(b.page.locator("#sharePreview")).toBeVisible();
+    // Theater hides the map dock; Esc returns to the live mini tile before asking to take over.
+    await a.page.keyboard.press("Escape");
+    await expect(stageOnA).toHaveClass(/is-mini-tile/);
     await a.page.click("#dockShareBtn");
     await expect(a.page.locator("#shareStartPopover")).toBeVisible();
     await expect(a.page.locator("#shareStartPrimary")).toHaveText("Ask to take over");

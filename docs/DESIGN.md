@@ -44,8 +44,12 @@ state over decorative noise.
   anchored object popover with style, color, rotation and Reset position controls.
 - **Map Editor** — Keeper-only lazy workspace for the active map: palette-locked editing,
   validate/publish, diagnostics and walktest.
-- **Mini mode** — compact Document Picture-in-Picture presence and voice controls with
-  counts-only unread flags; shows only `Sharing · N watching [Stop]` while presenting.
+- **Mini mode** — compact Document Picture-in-Picture presence and voice panel: slim brand
+  header with Region/occupancy and a voice/stage state chip, two-line availability presence
+  tiles (initial avatar, status dot, name and status), inline tile member actions (Poke,
+  Whisper hand-off, mute-for-you), stage queue controls and a single-row bottom dock for
+  mic, availability/DND and counts-only unread flags; collapses to a private sharing card
+  showing `Sharing · N watching`, a privacy note and Stop while presenting.
 
 ## Domain vocabulary
 

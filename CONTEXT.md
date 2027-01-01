@@ -255,9 +255,12 @@ recoverable fallback dialog.
 **Lobby** — Account sign-in, invitation-gated sign-up, forgot/reset password flows and app
 version footer.
 
-**Mini mode** — Small Document Picture-in-Picture window showing Region/occupancy, voice
-roster, stage controls, availability and counts-only unread flags; collapses to a slim
-sharing bar while presenting. Auto-closes when the session ends or PiP exits.
+**Mini mode** — Small Document Picture-in-Picture window with a compact Region/occupancy
+and voice/stage context bar, availability-aware presence tiles (initial avatars, status
+dots and status lines), inline member actions (Poke, Whisper hand-off to the main chat,
+mute-for-you), stage queue controls, and a bottom dock for mic, availability/DND and
+counts-only unread flags; collapses to a privacy-first sharing card while presenting.
+Auto-closes when the session ends or PiP exits.
 
 **Presenter PiP** — Viewer-only Picture-in-Picture window for the remote presenter stream,
 opened from the stage; survives hand-over and exits when the presenter stops or peer scope

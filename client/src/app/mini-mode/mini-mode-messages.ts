@@ -20,12 +20,15 @@ export const MINI_MODE_STATUS = {
   occupancy: (count: number, cap: number | null): string =>
     cap === null || cap === 0 ? `${count} here` : `${count}/${cap} here`,
   outsideVoice: "Outside voice area",
+  outsideVoiceHint: "Move near someone in the office to start talking.",
   listenOnlyStage: (space: string | null | undefined): string =>
     `Listen-only stage${space ? ` · ${space}` : ""}`,
   inVoiceSpace: (space: string): string => `In voice · ${space}`,
   inVoice: "In voice",
   sharingDetail: (detail: string): string => `Sharing · ${detail}`,
   sharingWatching: (count: number): string => `Sharing · ${count} watching`,
+  sharingPrivacy: "Names and chat are hidden while you share",
+  poked: (name: string): string => `Poked ${name}`,
 } as const;
 
 export const MINI_MODE_HINTS = {
@@ -38,6 +41,12 @@ export const MINI_MODE_LABELS = {
   mediaTitle: "vOffice",
   mediaArtist: "Mini mode",
   openFloor: "Open floor",
+  voiceChip: {
+    live: "In voice",
+    stage: "Stage",
+    onStage: "On stage",
+    muted: "Outside voice",
+  },
   mic: {
     offline: "Offline",
     locked: "Locked",
@@ -46,6 +55,13 @@ export const MINI_MODE_LABELS = {
     mute: "Mute",
     unmute: "Unmute",
   },
+  memberActions: (name: string): string => `Actions for ${name}`,
+  pokeMember: (name: string): string => `Poke ${name}`,
+  whisperMember: (name: string): string =>
+    `Whisper to ${name} — opens a private chat in the main vOffice window`,
+  muteForMe: (name: string, muted: boolean): string =>
+    `${muted ? "Unmute" : "Mute"} ${name} for you`,
+  closeMemberActions: (name: string): string => `Close actions for ${name}`,
 } as const;
 
 export const MINI_MODE_LOGS = {

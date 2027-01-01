@@ -25,6 +25,9 @@ describe("MiniModeComponent", () => {
     share: number;
     presence: Array<[string, string]>;
     close: number;
+    poke: string[];
+    whisper: string[];
+    peerMuted: Array<[string, boolean]>;
   };
 
   async function settle(): Promise<void> {
@@ -63,8 +66,19 @@ describe("MiniModeComponent", () => {
       share: 0,
       presence: [],
       close: 0,
+      poke: [],
+      whisper: [],
+      peerMuted: [],
     };
-    voice.register({ stageAction: (action) => handlers.stage.push(action) });
+    voice.register({
+      stageAction: (action) => handlers.stage.push(action),
+      pokePeer: (id) => handlers.poke.push(id),
+      whisperPeer: (id) => handlers.whisper.push(id),
+      setPeerMuted: (id, muted) => {
+        handlers.peerMuted.push([id, muted]);
+        voice.setPeerPlayback(id, 1, muted);
+      },
+    });
     self.register({
       mic: () => {
         handlers.mic++;
@@ -167,6 +181,104 @@ describe("MiniModeComponent", () => {
     expect(document.activeElement?.id).toBe("miniMicBtn");
     // No message-body previews exist in mini mode chrome.
     expect(root().querySelector("[data-message-preview]")).toBeNull();
+    expect(q("#miniVoiceHeading").textContent).toContain("In voice · West Lounge");
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("In voice");
+    expect(root().querySelector(".mini-member .mini-avatar-disc")?.textContent?.trim()).toBe("M");
+  });
+
+  it("shows at-a-glance availability for self and nearby voice members", async () => {
+    status.setSelfPresence("away", "Lunch");
+    status.setOnline(
+      2,
+      ["hsl(30,55%,45%)", "hsl(200,55%,45%)"],
+      [
+        {
+          id: "me",
+          name: "Mia",
+          hue: "hsl(30,55%,45%)",
+          isMe: true,
+          where: "West Lounge",
+          status: "away",
+          statusText: "Lunch",
+        },
+        {
+          id: "p2",
+          name: "Ben",
+          hue: "hsl(200,55%,45%)",
+          isMe: false,
+          where: "West Lounge",
+          status: "busy",
+        },
+      ]
+    );
+    await settle();
+    const cards = [...root().querySelectorAll<HTMLButtonElement>(".mini-member")];
+    const me = cards.find((card) => card.dataset["memberId"] === "me")!;
+    const ben = cards.find((card) => card.dataset["memberId"] === "p2")!;
+    expect(me.getAttribute("aria-disabled")).toBe("true");
+    expect(me.getAttribute("tabindex")).toBe("-1");
+    expect(me.getAttribute("data-presence")).toBe("away");
+    expect(ben.getAttribute("data-presence")).toBe("busy");
+    expect(ben.getAttribute("aria-label")).toContain("Busy");
+    expect(ben.getAttribute("aria-label")).toContain("mic on, speaking");
+    expect(ben.getAttribute("aria-expanded")).toBe("false");
+    expect(ben.getAttribute("title")).toBe("Ben — Busy");
+  });
+
+  it("offers Poke, Whisper and Mute for a nearby member without leaving mini controls", async () => {
+    const findBen = (): HTMLButtonElement =>
+      [...root().querySelectorAll<HTMLButtonElement>(".mini-member")].find(
+        (card) => card.dataset["memberId"] === "p2"
+      )!;
+    findBen().click();
+    await settle();
+    expect(findBen().getAttribute("aria-expanded")).toBe("true");
+    expect(findBen().getAttribute("aria-controls")).toBe("miniMemberActions");
+    const actions = q("#miniMemberActions");
+    expect(actions.getAttribute("role")).toBe("group");
+    expect(actions.getAttribute("aria-label")).toBe("Actions for Ben");
+    expect(root().querySelector(".mini-console")).toBeNull();
+    expect(btn("miniMemberPoke").getAttribute("aria-label")).toBe("Poke Ben");
+    expect(btn("miniMemberWhisper").getAttribute("aria-label")).toContain(
+      "opens a private chat in the main vOffice window"
+    );
+    expect(document.activeElement?.id).toBe("miniMemberPoke");
+
+    btn("miniMemberMute").click();
+    await settle();
+    expect(handlers.peerMuted.at(-1)).toEqual(["p2", true]);
+    expect(btn("miniMemberMute").getAttribute("aria-pressed")).toBe("true");
+    expect(btn("miniMemberMute").textContent?.trim()).toBe("Unmute");
+    btn("miniMemberMute").click();
+    await settle();
+    expect(handlers.peerMuted.at(-1)).toEqual(["p2", false]);
+
+    btn("miniMemberPoke").click();
+    await settle();
+    expect(handlers.poke).toEqual(["p2"]);
+    expect(q("#miniLive").textContent).toBe("Poked Ben");
+    expect(root().querySelector("#miniMemberActions")).toBeNull();
+    expect(findBen().getAttribute("aria-expanded")).toBe("false");
+
+    findBen().click();
+    await settle();
+    const keydown = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    q("#miniMemberPoke").dispatchEvent(keydown);
+    await settle();
+    expect(root().querySelector("#miniMemberActions")).toBeNull();
+    expect(document.activeElement).toBe(findBen());
+
+    findBen().click();
+    await settle();
+    btn("miniMemberWhisper").click();
+    await settle();
+    expect(handlers.whisper).toEqual(["p2"]);
+    expect(handlers.close).toBe(1);
+    expect(root().querySelector("#miniMemberActions")).toBeNull();
   });
 
   it("toggles mic, status and DND through existing bridge handlers", async () => {
@@ -228,6 +340,7 @@ describe("MiniModeComponent", () => {
     expect(btn("miniMicBtn").disabled).toBe(true);
     expect(btn("miniMicBtn").textContent).toContain("Locked");
     expect(q("#miniStageSpeakers").textContent).toContain("Maya");
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("Stage");
     btn("miniRaiseHand").click();
     expect(handlers.stage.at(-1)).toBe("raise");
 
@@ -243,6 +356,7 @@ describe("MiniModeComponent", () => {
     voice.ownRole.set("speaker");
     voice.listenOnly.set(false);
     await settle();
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("On stage");
     btn("miniYield").click();
     expect(handlers.stage.at(-1)).toBe("yield");
   });
@@ -252,6 +366,7 @@ describe("MiniModeComponent", () => {
     self.setShareAudience(3, "West Lounge", ["Ben", "Ana", "Lee"]);
     await settle();
     expect(q("#miniSharing").textContent).toContain("Sharing · 3 watching");
+    expect(q("#miniSharing").textContent).toContain("Names and chat are hidden while you share");
     expect(q("#miniSharing").textContent).not.toContain("Ben");
     expect(root().querySelector("#miniVoiceList")).toBeNull();
     expect(root().querySelector("#miniUnreadTotal")).toBeNull();
@@ -275,7 +390,12 @@ describe("MiniModeComponent", () => {
     });
     self.setMediaState(false, false, false);
     await settle();
-    expect(q("#miniOutside").textContent).toBe("Outside voice area");
+    expect(q("#miniOutside").textContent).toContain("Outside voice area");
+    expect(q("#miniOutside").textContent).toContain(
+      "Move near someone in the office to start talking."
+    );
+    expect(q("#miniOutside .mini-empty-title").textContent?.trim()).toBe("Outside voice area");
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("Outside voice");
     expect(btn("miniMicBtn").disabled).toBe(true);
     expect(root().querySelector("#miniPttHint")).toBeNull();
 

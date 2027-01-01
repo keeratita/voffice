@@ -25,15 +25,23 @@ import { CHAT_BRIDGE } from "../chat-bridge";
 import { MINI_MODE_BRIDGE } from "./mini-mode-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
-import { VOICE_BRIDGE } from "../voice-bridge";
+import { VOICE_BRIDGE, type VoiceMemberView } from "../voice-bridge";
 import { MINI_MODE_HINTS, MINI_MODE_LABELS, MINI_MODE_STATUS } from "./mini-mode-messages";
+
+interface MiniRosterMember extends VoiceMemberView {
+  presence: PresenceStatus;
+  statusDetail: string;
+  ariaLabel: string;
+  initial: string;
+}
 
 /**
  * Mini mode view rendered inside a Document Picture-in-Picture
  * window by MiniModeService (lazy chunk, same injector). Presentation only:
- * reads existing bridges and calls existing handlers. Counts-only chat,
- * sharing-collapse privacy, stage Raise/Cancel/Yield, status/DND and one
- * polite live region (mic changes + new mention).
+ * reads existing bridges and calls existing handlers. Availability-aware voice
+ * roster with inline member actions, counts-only chat, sharing-collapse
+ * privacy, stage Raise/Cancel/Yield, status/DND and one polite live region
+ * (mic changes, new mention and poked feedback).
  */
 @Component({
   selector: "app-mini-mode",
@@ -47,12 +55,17 @@ export class MiniModeComponent {
   readonly self = inject(SELF_CARD_BRIDGE);
   readonly chat = inject(CHAT_BRIDGE);
   readonly audio = inject(AUDIO_BRIDGE);
+  private readonly host = inject(ElementRef) as ElementRef<HTMLElement>;
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly micButton = viewChild<ElementRef<HTMLButtonElement>>("micButton");
+  private readonly memberActionFirst =
+    viewChild<ElementRef<HTMLButtonElement>>("memberActionFirst");
   readonly presenceStatuses = PRESENCE_STATUSES;
   readonly pttKeyLabel = PUSH_TO_TALK_KEY_LABEL;
+  readonly outsideHint = MINI_MODE_STATUS.outsideVoiceHint;
+  readonly sharingPrivacy = MINI_MODE_STATUS.sharingPrivacy;
 
   readonly live = computed(() => this.status.connectionPhase() === "live");
   readonly sharing = computed(() => this.self.shareLive());
@@ -125,6 +138,18 @@ export class MiniModeComponent {
       ? MINI_MODE_STATUS.inVoiceSpace(this.voice.space())
       : MINI_MODE_STATUS.inVoice;
   });
+  readonly voiceChip = computed<{ label: string; tone: "live" | "stage" | "muted" }>(() => {
+    if (this.outside()) return { label: MINI_MODE_LABELS.voiceChip.muted, tone: "muted" };
+    if (this.stage()) {
+      return {
+        label: this.isStageSpeaker()
+          ? MINI_MODE_LABELS.voiceChip.onStage
+          : MINI_MODE_LABELS.voiceChip.stage,
+        tone: "stage",
+      };
+    }
+    return { label: MINI_MODE_LABELS.voiceChip.live, tone: "live" };
+  });
   readonly chatUnread = computed(() => this.chat.unread());
   readonly mentionFlag = computed(() => this.chat.mentionUnread());
   readonly messagesUnread = computed(() => this.chat.tabUnread().whisper);
@@ -139,6 +164,35 @@ export class MiniModeComponent {
     return MINI_MODE_STATUS.sharingWatching(count ?? 0);
   });
   readonly liveAnnouncement = signal("");
+  readonly selectedMemberId = signal<string | null>(null);
+  readonly roster = computed<MiniRosterMember[]>(() => {
+    const online = new Map(this.status.onlineUsers().map((user) => [user.id, user]));
+    const ownStatus = this.status.selfStatus();
+    const ownStatusText = this.status.selfStatusText();
+    return this.voice.members().map((member) => {
+      const peer = online.get(member.id);
+      const presence = normalizePresenceStatus(member.isMe ? ownStatus : peer?.status);
+      const statusText = member.isMe ? ownStatusText : (peer?.statusText ?? "");
+      const statusDetail = presenceSummary(presence, statusText);
+      return {
+        ...member,
+        presence,
+        statusDetail,
+        initial: this.initialOf(member.name),
+        ariaLabel: `${member.name}${member.isMe ? " (you)" : ""}, ${statusDetail}, ${
+          member.micLive ? "mic on" : "muted"
+        }${member.speaking ? ", speaking" : ""}`,
+      };
+    });
+  });
+  readonly selectedMember = computed<MiniRosterMember | null>(() => {
+    const id = this.selectedMemberId();
+    return id ? (this.roster().find((member) => member.id === id) ?? null) : null;
+  });
+  readonly selectedPeerMuted = computed(() => {
+    const member = this.selectedMember();
+    return !!member && this.voice.peerMutedIds().has(member.id);
+  });
 
   private liveInit = false;
   private prevMic = false;
@@ -151,6 +205,15 @@ export class MiniModeComponent {
       },
       { injector: this.injector }
     );
+    effect(() => {
+      const selectedId = this.selectedMemberId();
+      if (
+        selectedId !== null &&
+        (this.sharing() || !this.roster().some((member) => member.id === selectedId))
+      ) {
+        this.selectedMemberId.set(null);
+      }
+    });
     effect(() => {
       const mic = this.self.micLive();
       const mention = this.chat.mentionUnread();
@@ -210,6 +273,97 @@ export class MiniModeComponent {
 
   returnToMain(): void {
     this.mini.requestClose();
+  }
+
+  onMemberClick(member: MiniRosterMember): void {
+    if (member.isMe) return;
+    if (this.selectedMemberId() === member.id) {
+      this.closeMemberActions(true);
+      return;
+    }
+    this.selectedMemberId.set(member.id);
+    const memberId = member.id;
+    afterNextRender(
+      () => {
+        const first = this.memberActionFirst()?.nativeElement;
+        if (first && !first.disabled && this.selectedMemberId() === memberId) first.focus();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  onEscape(event: Event): void {
+    if (!this.selectedMemberId()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeMemberActions(true);
+  }
+
+  closeMemberActions(restoreFocus = false): void {
+    const memberId = this.selectedMemberId();
+    if (!memberId) return;
+    this.selectedMemberId.set(null);
+    if (!restoreFocus) return;
+    afterNextRender(
+      () => {
+        const cards = this.host.nativeElement.querySelectorAll<HTMLButtonElement>(
+          ".mini-member[data-member-id]"
+        );
+        for (const card of cards) {
+          if (card.dataset["memberId"] === memberId) {
+            card.focus();
+            break;
+          }
+        }
+      },
+      { injector: this.injector }
+    );
+  }
+
+  pokeSelected(): void {
+    const member = this.selectedMember();
+    if (!member) return;
+    this.voice.requestPokePeer(member.id);
+    this.liveAnnouncement.set(MINI_MODE_STATUS.poked(member.name));
+    this.closeMemberActions(true);
+  }
+
+  whisperSelected(): void {
+    const member = this.selectedMember();
+    if (!member) return;
+    this.voice.requestWhisperPeer(member.id);
+    this.selectedMemberId.set(null);
+    this.mini.requestClose();
+  }
+
+  toggleSelectedPeerMuted(): void {
+    const member = this.selectedMember();
+    if (!member) return;
+    this.voice.requestSetPeerMuted(member.id, !this.voice.peerMutedIds().has(member.id));
+  }
+
+  memberActionsLabel(name: string): string {
+    return MINI_MODE_LABELS.memberActions(name);
+  }
+
+  pokeMemberLabel(name: string): string {
+    return MINI_MODE_LABELS.pokeMember(name);
+  }
+
+  whisperMemberLabel(name: string): string {
+    return MINI_MODE_LABELS.whisperMember(name);
+  }
+
+  muteMemberLabel(name: string): string {
+    return MINI_MODE_LABELS.muteForMe(name, this.selectedPeerMuted());
+  }
+
+  closeMemberActionsLabel(name: string): string {
+    return MINI_MODE_LABELS.closeMemberActions(name);
+  }
+
+  initialOf(name: string): string {
+    return Array.from(name.trim())[0]?.toUpperCase() ?? "?";
   }
 
   presenceLabel(status: PresenceStatus): string {

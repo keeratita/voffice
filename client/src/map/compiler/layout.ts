@@ -170,7 +170,7 @@ export function roomWalls(rt, wt, ctx = {}) {
       const sy = outwardSouth ? y + h + SOUTH_CUTAWAY_HEIGHT : y + h;
       for (const [a, b] of cut(westEdge, eastEdge, gaps("south", x + w / 2))) push(a, sy, b - a, wt);
     }
-    const sideY = ctx.sharedNorth ? y - wt : y;
+    const sideY = ctx.sharedNorth ? y - wt : touchesOuterNorth ? y : ny;
     const sideBottom = outwardSouth ? y + h + wt + SOUTH_CUTAWAY_HEIGHT : y + h;
     for (const [a, b] of cut(sideY, sideBottom, gaps("west", y + h / 2))) push(x - wt, a, wt, b - a);
     for (const [a, b] of cut(sideY, sideBottom, gaps("east", y + h / 2))) push(x + w, a, wt, b - a);
@@ -184,8 +184,9 @@ export function roomWalls(rt, wt, ctx = {}) {
   const northH = roomNorthFaceHeight(rt);
   // Floor-level horizontal wall collision is `wt` (7px) at the wall's base so
   // Characters walk behind tall 40px walls on shared walls (e.g. Pod 5 behind
-  // Pod 6's north wall) as well as non-shared south walls. Rooms flush against
-  // the outer north bar keep a solid `wt + northH` north slab (no dead pocket).
+  // Pod 6's north wall), open-north rooms (starting side walls at `ny`), and
+  // non-shared south walls. Rooms flush against the outer north bar keep a
+  // solid `wt + northH` north slab (no dead pocket).
   const touchesOuterNorth = Boolean(ctx.touchesOuterNorth);
   const ny = touchesOuterNorth ? y - wt : y + northH - wt;
   const nh = touchesOuterNorth ? wt + northH : wt;
@@ -205,7 +206,7 @@ export function roomWalls(rt, wt, ctx = {}) {
       push(x - wt, sy, w + 2 * wt, wt);
     }
   }
-  const sideY = ctx.sharedNorth ? y - wt : y;
+  const sideY = ctx.sharedNorth ? y - wt : touchesOuterNorth ? y : ny;
   const sideBottom = outwardSouth ? y + h + wt + SOUTH_CUTAWAY_HEIGHT : y + h;
   if (hasDoor && door === "west") {
     push(x - wt, sideY, wt, cy - dy - sideY);

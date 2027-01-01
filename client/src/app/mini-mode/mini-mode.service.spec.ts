@@ -209,7 +209,11 @@ describe("MiniModeService (Document PiP lifecycle)", () => {
   it("opens an Angular component in the PiP document, copies lazy CSS and returns focus", async () => {
     expect(mini.open()).toBe(false);
     await openMini();
-    expect(requestWindow).toHaveBeenCalledWith({ width: 320, height: 220 });
+    expect(requestWindow).toHaveBeenCalledWith({
+      width: 320,
+      height: 220,
+      preferInitialWindowPlacement: true,
+    });
     expect(pipWindow.document.documentElement.lang).toBe("en");
     expect(pipWindow.document.title).toBe("vOffice mini mode");
     expect(pipWindow.document.querySelector("app-mini-mode .mini-mode-root")).toBeTruthy();

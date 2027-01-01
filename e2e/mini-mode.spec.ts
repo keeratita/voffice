@@ -501,8 +501,9 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
   await expect(page.locator("#zoomOut")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomOut);
   await expect(page.locator("#zoomFit")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomFit);
 
-  // Every custom tooltip bubble now carries a little pointer caret aimed at
-  // the hovered control (self-card above, dock above, zoom dial below).
+  // Every custom tooltip bubble carries a mitered glass diamond caret aimed at
+  // the hovered control (self-card above, dock above, zoom dial below), and the
+  // self-card caret must clear the legacy 9-slice border-image on .tool::after.
   await page.hover("#micBtn");
   const selfCardTip = await page.evaluate(() => {
     const button = document.getElementById("micBtn")!;
@@ -511,15 +512,23 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
     return {
       bubble: bubble.visibility,
       caret: caret.visibility,
-      caretWidth: caret.borderTopWidth,
-      caretColor: caret.borderTopColor,
+      width: caret.width,
+      height: caret.height,
+      borderRightWidth: caret.borderRightWidth,
+      borderBottomWidth: caret.borderBottomWidth,
+      borderImageSource: caret.borderImageSource,
+      backgroundColor: caret.backgroundColor,
     };
   });
   expect(selfCardTip).toEqual({
     bubble: "visible",
     caret: "visible",
-    caretWidth: "7px",
-    caretColor: "rgba(18, 20, 27, 0.9)",
+    width: "8px",
+    height: "8px",
+    borderRightWidth: "1px",
+    borderBottomWidth: "1px",
+    borderImageSource: "none",
+    backgroundColor: "rgb(20, 22, 30)",
   });
 
   await page.hover("#dockMicCaret");
@@ -530,15 +539,21 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
     return {
       bubble: bubble.visibility,
       caret: caret.visibility,
-      caretWidth: caret.borderTopWidth,
-      caretColor: caret.borderTopColor,
+      width: caret.width,
+      height: caret.height,
+      borderRightWidth: caret.borderRightWidth,
+      borderBottomWidth: caret.borderBottomWidth,
+      backgroundColor: caret.backgroundColor,
     };
   });
   expect(dockCaretTip).toEqual({
     bubble: "visible",
     caret: "visible",
-    caretWidth: "7px",
-    caretColor: "rgba(18, 20, 27, 0.9)",
+    width: "8px",
+    height: "8px",
+    borderRightWidth: "1px",
+    borderBottomWidth: "1px",
+    backgroundColor: "rgb(20, 22, 30)",
   });
 
   await page.hover("#dockStatusBtn");
@@ -557,16 +572,24 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
     const caret = getComputedStyle(button, "::after");
     return {
       bubble: bubble.visibility,
+      bubbleImage: bubble.backgroundImage,
       caret: caret.visibility,
-      caretWidth: caret.borderBottomWidth,
-      caretColor: caret.borderBottomColor,
+      width: caret.width,
+      height: caret.height,
+      borderLeftWidth: caret.borderLeftWidth,
+      borderTopWidth: caret.borderTopWidth,
+      backgroundColor: caret.backgroundColor,
     };
   });
   expect(zoomTip).toEqual({
     bubble: "visible",
+    bubbleImage: "none",
     caret: "visible",
-    caretWidth: "7px",
-    caretColor: "rgba(18, 20, 27, 0.9)",
+    width: "8px",
+    height: "8px",
+    borderLeftWidth: "1px",
+    borderTopWidth: "1px",
+    backgroundColor: "rgb(20, 22, 30)",
   });
   await page.mouse.move(640, 360);
 

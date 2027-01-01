@@ -1,27 +1,35 @@
-/* Self-card tooltip caret: points down at the hovered/focused tool button. */
+/* Self-card tooltip caret: mitered diamond pointing down at the hovered/focused tool button.
+   Explicitly clear inset/border-image/image-rendering inherited from html[data-chrome="ready"] .tool::after. */
 :host-context(html[data-theme="glass"]) .tool[data-tooltip]::after {
+  box-sizing: border-box;
   content: "" !important;
   position: absolute;
+  inset: auto;
   left: 50%;
-  bottom: calc(100% + 3px);
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 7px solid rgba(18, 20, 27, 0.9);
+  bottom: calc(100% + 4px);
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-right: 1px solid var(--g-line-strong);
+  border-bottom: 1px solid var(--g-line-strong);
+  border-image: none;
+  border-radius: 0 0 2px 0;
+  background-color: #14161e;
+  clip-path: polygon(100% -2%, 100% 100%, -2% 100%, -2% 82%, 82% -2%);
+  image-rendering: auto;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, -3px);
+  transform: translate(-50%, 4px) rotate(45deg);
   transition:
     opacity var(--motion-micro) var(--ease-out),
     transform var(--motion-micro) var(--ease-out);
-  z-index: 29;
+  z-index: 31;
 }
 :host-context(html[data-theme="glass"]) .tool[data-tooltip]:is(:hover, :focus-visible)::after {
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) rotate(45deg);
 }
 
 /* Presenter Preview: enlarged overlay, scrim, chat/enlarge controls. */

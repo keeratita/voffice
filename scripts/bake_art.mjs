@@ -325,13 +325,10 @@ function buildColorResolver(paletteGroupName, tokens) {
     b: rgb[2],
   }));
   const cache = new Map();
-  return (r, g, b, ctx) => {
+  return (r, g, b, ctx, sx = ctx.sx, sy = ctx.sy) => {
     const key = (r << 16) | (g << 8) | b;
     const hit = cache.get(key);
-    if (hit) {
-      if (hit.error) throw hit.error;
-      return hit.token;
-    }
+    if (hit !== undefined) return hit;
     let best = null;
     let bestD2 = Infinity;
     let bestName = "";
@@ -348,15 +345,13 @@ function buildColorResolver(paletteGroupName, tokens) {
     }
     const dist = Math.sqrt(bestD2);
     if (best === null || dist > ctx.maxColorDistance + 1e-9) {
-      const err = new BakeError(
-        `unmapped colour rgb(${r},${g},${b}) in ${ctx.file} at source (${ctx.sx},${ctx.sy}) ` +
+      throw new BakeError(
+        `unmapped colour rgb(${r},${g},${b}) in ${ctx.file} at source (${sx},${sy}) ` +
           `[layer ${ctx.layerId}, paletteGroup ${paletteGroupName}]: nearest token ` +
           `${best ? `"${best.name}" distance ${dist.toFixed(2)}` : "none"} > maxColorDistance ${ctx.maxColorDistance}`
       );
-      cache.set(key, { error: err });
-      throw err;
     }
-    cache.set(key, { token: best.name });
+    cache.set(key, best.name);
     return best.name;
   };
 }
@@ -370,6 +365,7 @@ function quantiseLayer(src, outW, outH, scale, resolver, ctx) {
   const blockArea = scale * scale;
   const data = src.data;
   const width = src.width;
+  const words = data.byteOffset % 4 === 0 ? new Uint32Array(data.buffer, data.byteOffset, width * src.height) : null;
   for (let ty = 0; ty < outH; ty++) {
     for (let tx = 0; tx < outW; tx++) {
       const sy0 = ty * scale;
@@ -380,34 +376,55 @@ function quantiseLayer(src, outW, outH, scale, resolver, ctx) {
       // or a homogeneous full-alpha supersample block (the overwhelmingly
       // common case for exact-block masters).
       if (firstA === 0 || firstA === 255) {
-        const fr = data[firstI];
-        const fg = data[firstI + 1];
-        const fb = data[firstI + 2];
         let homogeneous = true;
-        outer: for (let sy = 0; sy < scale; sy++) {
-          const row = ((sy0 + sy) * width + sx0) * 4;
-          for (let sx = 0; sx < scale; sx++) {
-            const i = row + sx * 4;
-            if (data[i + 3] !== firstA) {
-              homogeneous = false;
-              break outer;
+        if (words) {
+          const firstWord = words[sy0 * width + sx0];
+          if (firstA === 0) {
+            outer0: for (let sy = 0; sy < scale; sy++) {
+              const row = (sy0 + sy) * width + sx0;
+              for (let sx = 0; sx < scale; sx++) {
+                if ((data[(row + sx) * 4 + 3]) !== 0) {
+                  homogeneous = false;
+                  break outer0;
+                }
+              }
             }
-            if (
-              firstA === 255 &&
-              (data[i] !== fr || data[i + 1] !== fg || data[i + 2] !== fb)
-            ) {
-              homogeneous = false;
-              break outer;
+          } else {
+            outer255: for (let sy = 0; sy < scale; sy++) {
+              const row = (sy0 + sy) * width + sx0;
+              for (let sx = 0; sx < scale; sx++) {
+                if (words[row + sx] !== firstWord) {
+                  homogeneous = false;
+                  break outer255;
+                }
+              }
+            }
+          }
+        } else {
+          const fr = data[firstI];
+          const fg = data[firstI + 1];
+          const fb = data[firstI + 2];
+          outer: for (let sy = 0; sy < scale; sy++) {
+            const row = ((sy0 + sy) * width + sx0) * 4;
+            for (let sx = 0; sx < scale; sx++) {
+              const i = row + sx * 4;
+              if (data[i + 3] !== firstA) {
+                homogeneous = false;
+                break outer;
+              }
+              if (
+                firstA === 255 &&
+                (data[i] !== fr || data[i + 1] !== fg || data[i + 2] !== fb)
+              ) {
+                homogeneous = false;
+                break outer;
+              }
             }
           }
         }
         if (homogeneous) {
           if (firstA === 255) {
-            outTokens[ty * outW + tx] = resolver(fr, fg, fb, {
-              ...ctx,
-              sx: sx0,
-              sy: sy0,
-            });
+            outTokens[ty * outW + tx] = resolver(data[firstI], data[firstI + 1], data[firstI + 2], ctx, sx0, sy0);
           }
           continue;
         }
@@ -426,11 +443,7 @@ function quantiseLayer(src, outW, outH, scale, resolver, ctx) {
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
-          const token = resolver(r, g, b, {
-            ...ctx,
-            sx: sx0 + sx,
-            sy: sy0 + sy,
-          });
+          const token = resolver(r, g, b, ctx, sx0 + sx, sy0 + sy);
           votes.set(token, (votes.get(token) ?? 0) + a);
           totalAlpha += a;
           sumR += r * a;
@@ -550,8 +563,15 @@ function countTokensPerFrame(tokens, shape) {
 /**
  * Bake one artifact from its master layers. Returns bytes + metadata object.
  */
-export function bakeArtifact({ art, manifest, dir, family }) {
-  const bake = validateManifest(manifest, family, dir);
+export function bakeArtifact({
+  art,
+  manifest,
+  dir,
+  family,
+  _validated = null,
+  _skipBuildOnlyPng = false,
+}) {
+  const bake = _validated?.bake ?? validateManifest(manifest, family, dir);
   const shape = expectedOutputSize(art, manifest);
   const scale = manifest.supersample;
   const srcW = shape.outW * scale;
@@ -575,10 +595,19 @@ export function bakeArtifact({ art, manifest, dir, family }) {
       );
     }
     const group = manifest.paletteGroups[layer.paletteGroup];
-    const resolver = buildColorResolver(layer.paletteGroup, group.tokens);
+    let resolver = _validated?.colorResolvers.get(layer.paletteGroup);
+    if (!resolver) {
+      resolver = buildColorResolver(layer.paletteGroup, group.tokens);
+      _validated?.colorResolvers.set(layer.paletteGroup, resolver);
+    }
+    let paletteMap = _validated?.paletteMaps.get(layer.paletteGroup);
+    if (!paletteMap) {
+      paletteMap = new Map(Object.entries(group.tokens));
+      _validated?.paletteMaps.set(layer.paletteGroup, paletteMap);
+    }
     const ctx = {
       bake,
-      palette: new Map(Object.entries(group.tokens)),
+      palette: paletteMap,
       coverageThreshold: bake.coverageThreshold,
       maxColorDistance: bake.maxColorDistance,
       file: layer.file,
@@ -605,7 +634,10 @@ export function bakeArtifact({ art, manifest, dir, family }) {
   // hard-alpha / colour-cap gates on the final token grid
   const distinctColors = new Set();
   for (const tok of merged) {
-    if (tok !== null) distinctColors.add(palette.get(tok).join(","));
+    if (tok !== null) {
+      const rgb = palette.get(tok);
+      distinctColors.add((rgb[0] << 16) | (rgb[1] << 8) | rgb[2]);
+    }
   }
   const gate = effectiveGate(art, {
     maxColors: 256,
@@ -618,10 +650,10 @@ export function bakeArtifact({ art, manifest, dir, family }) {
     );
   }
 
+  const frameCounts = shape.kind === "sheet" ? countTokensPerFrame(merged, shape) : null;
   if (shape.kind === "sheet") {
-    const counts = countTokensPerFrame(merged, shape);
     if (gate.requireNonEmptyFrames) {
-      const empty = counts
+      const empty = frameCounts
         .map((n, i) => (n === 0 ? i : -1))
         .filter((i) => i >= 0);
       if (empty.length) {
@@ -642,14 +674,30 @@ export function bakeArtifact({ art, manifest, dir, family }) {
     }
   }
 
-  const pngBytes = tokensToPng(merged, shape.outW, shape.outH, palette);
-  const decodedCheck = decodePng(pngBytes);
-  const stats = colorStats(decodedCheck);
-  if (stats.partial !== 0) {
-    throw new BakeError(`artifact ${art.id}: output has ${stats.partial} partial-alpha pixels`);
-  }
-  if (stats.distinctColors > gate.maxColors) {
-    throw new BakeError(`artifact ${art.id}: output distinct colours ${stats.distinctColors} > ${gate.maxColors}`);
+  // Build-only component sheets are never written to disk; `bakeCellAtlas` reads
+  // `tokens`/`palette`/`shape` directly and runs the full PNG round-trip gate on
+  // the published atlas. Skip throwaway encode/decode work during `bakeAll()`.
+  let pngBytes = null;
+  let stats;
+  if (_skipBuildOnlyPng && art.buildOnly === true) {
+    let opaque = 0;
+    for (let i = 0; i < merged.length; i++) if (merged[i] !== null) opaque++;
+    stats = {
+      partial: 0,
+      transparent: merged.length - opaque,
+      opaque,
+      distinctColors: distinctColors.size,
+    };
+  } else {
+    pngBytes = tokensToPng(merged, shape.outW, shape.outH, palette);
+    const decodedCheck = decodePng(pngBytes);
+    stats = colorStats(decodedCheck);
+    if (stats.partial !== 0) {
+      throw new BakeError(`artifact ${art.id}: output has ${stats.partial} partial-alpha pixels`);
+    }
+    if (stats.distinctColors > gate.maxColors) {
+      throw new BakeError(`artifact ${art.id}: output distinct colours ${stats.distinctColors} > ${gate.maxColors}`);
+    }
   }
 
   const paletteObj = {};
@@ -688,7 +736,7 @@ export function bakeArtifact({ art, manifest, dir, family }) {
     },
     ...(art.metadata ?? {}),
   };
-  if (shape.kind === "sheet") metadata.framePixels = countTokensPerFrame(merged, shape);
+  if (shape.kind === "sheet") metadata.framePixels = frameCounts;
 
   const metaText = prettyMeta(metadata);
   return {
@@ -928,7 +976,12 @@ export function bakeAll({ family, outputDir = OUTPUT_DIR, previewDir = PREVIEW_D
   const components = [];
   for (const fam of families) {
     const manifest = JSON.parse(fs.readFileSync(fam.manifestPath, "utf8"));
-    validateManifest(manifest, fam.family, fam.dir);
+    const bake = validateManifest(manifest, fam.family, fam.dir);
+    const validated = {
+      bake,
+      colorResolvers: new Map(),
+      paletteMaps: new Map(),
+    };
     const manifestHash = stableManifestHash({
       schema: manifest.schema,
       family: manifest.family,
@@ -945,6 +998,8 @@ export function bakeAll({ family, outputDir = OUTPUT_DIR, previewDir = PREVIEW_D
         manifest,
         dir: fam.dir,
         family: fam.family,
+        _validated: validated,
+        _skipBuildOnlyPng: true,
       });
       baked.manifestHash = manifestHash;
       bakedById.set(art.id, baked);

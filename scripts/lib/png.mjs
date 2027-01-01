@@ -10,20 +10,24 @@
 // narrow and fails loudly on anything else instead of guessing.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const ROOT = path.resolve(import.meta.dirname, "../..");
+const RELEASE_TOOLS_BIN = path.join(ROOT, "server/target/release-tools/png-tool");
 const RELEASE_BIN = path.join(ROOT, "server/target/release/png-tool");
 const DEBUG_BIN = path.join(ROOT, "server/target/debug/png-tool");
+const MAX_BATCH_INPUT_BYTES = 48 * 1024 * 1024;
 
 let cachedBin = null;
 
 function resolvePngTool() {
   if (cachedBin && existsSync(cachedBin)) return cachedBin;
-  if (existsSync(RELEASE_BIN)) {
-    cachedBin = RELEASE_BIN;
+  const optCandidates = [RELEASE_TOOLS_BIN, RELEASE_BIN].filter((bin) => existsSync(bin));
+  if (optCandidates.length) {
+    optCandidates.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+    cachedBin = optCandidates[0];
     return cachedBin;
   }
   if (existsSync(DEBUG_BIN)) {
@@ -35,7 +39,8 @@ function resolvePngTool() {
     [
       "build",
       "--offline",
-      "--release",
+      "--profile",
+      "release-tools",
       "--manifest-path",
       path.join(ROOT, "server/Cargo.toml"),
       "-p",
@@ -48,8 +53,57 @@ function resolvePngTool() {
   if (built.status !== 0) {
     throw new Error(`failed to build png-tool: ${built.stderr || built.stdout}`);
   }
-  cachedBin = RELEASE_BIN;
+  cachedBin = RELEASE_TOOLS_BIN;
   return cachedBin;
+}
+
+function runPngToolBatch(requests) {
+  if (!requests.length) return [];
+  const bin = resolvePngTool();
+  const outputs = new Array(requests.length);
+  let start = 0;
+  while (start < requests.length) {
+    let end = start;
+    let totalBytes = 0;
+    while (end < requests.length) {
+      const nextSize = 6 + requests[end].payload.length;
+      if (end > start && totalBytes + nextSize > MAX_BATCH_INPUT_BYTES) break;
+      totalBytes += nextSize;
+      end++;
+    }
+    const frameBuf = Buffer.allocUnsafe(totalBytes);
+    let offset = 0;
+    for (let i = start; i < end; i++) {
+      const req = requests[i];
+      frameBuf[offset] = req.op;
+      frameBuf[offset + 1] = req.level ?? 0;
+      frameBuf.writeUInt32BE(req.payload.length, offset + 2);
+      offset += 6;
+      req.payload.copy(frameBuf, offset);
+      offset += req.payload.length;
+    }
+    const res = spawnSync(bin, ["batch"], {
+      input: frameBuf,
+      maxBuffer: 128 * 1024 * 1024,
+    });
+    if (res.status !== 0) {
+      const err = res.stderr ? res.stderr.toString("utf8").trim() : `exit ${res.status}`;
+      throw new Error(`png-tool batch failed: ${err}`);
+    }
+    const stdout = res.stdout;
+    let pos = 0;
+    for (let i = start; i < end; i++) {
+      if (pos + 4 > stdout.length) throw new Error("png-tool batch response truncated (header)");
+      const outLen = stdout.readUInt32BE(pos);
+      pos += 4;
+      if (pos + outLen > stdout.length) throw new Error("png-tool batch response truncated (payload)");
+      outputs[i] = stdout.subarray(pos, pos + outLen);
+      pos += outLen;
+    }
+    if (pos !== stdout.length) throw new Error("png-tool batch response had trailing bytes");
+    start = end;
+  }
+  return outputs;
 }
 
 function runPngTool(args, input) {
@@ -156,27 +210,39 @@ export function decodePng(input) {
   let rawPos = 0;
   for (let y = 0; y < height; y++) {
     const filter = raw[rawPos++];
-    for (let i = 0; i < stride; i++) cur[i] = raw[rawPos++];
-    for (let i = 0; i < stride; i++) {
-      const a = i >= bpp ? cur[i - bpp] : 0;
-      const b = prev[i];
-      const c = i >= bpp ? prev[i - bpp] : 0;
-      let v = cur[i];
-      if (filter === 1) v += a;
-      else if (filter === 2) v += b;
-      else if (filter === 3) v += (a + b) >> 1;
-      else if (filter === 4) {
-        const p = a + b - c;
-        const pa = Math.abs(p - a);
-        const pb = Math.abs(p - b);
-        const pc = Math.abs(p - c);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      } else if (filter !== 0) {
-        throw new Error(`unsupported PNG filter type ${filter}`);
-      }
-      cur[i] = v & 255;
+    if (colorType === 6 && filter === 0) {
+      const rowSlice = raw.subarray(rawPos, rawPos + stride);
+      out.set(rowSlice, y * stride);
+      prev.set(rowSlice);
+      rawPos += stride;
+      continue;
     }
-    if (colorType === 3) {
+    cur.set(raw.subarray(rawPos, rawPos + stride));
+    rawPos += stride;
+    if (filter !== 0) {
+      for (let i = 0; i < stride; i++) {
+        const a = i >= bpp ? cur[i - bpp] : 0;
+        const b = prev[i];
+        const c = i >= bpp ? prev[i - bpp] : 0;
+        let v = cur[i];
+        if (filter === 1) v += a;
+        else if (filter === 2) v += b;
+        else if (filter === 3) v += (a + b) >> 1;
+        else if (filter === 4) {
+          const p = a + b - c;
+          const pa = Math.abs(p - a);
+          const pb = Math.abs(p - b);
+          const pc = Math.abs(p - c);
+          v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        } else {
+          throw new Error(`unsupported PNG filter type ${filter}`);
+        }
+        cur[i] = v & 255;
+      }
+    }
+    if (colorType === 6) {
+      out.set(cur, y * stride);
+    } else if (colorType === 3) {
       for (let x = 0; x < width; x++) {
         const pi = cur[x];
         if (pi * 3 + 2 >= plte.length) throw new Error(`indexed PNG palette index ${pi} out of range`);
@@ -193,7 +259,7 @@ export function decodePng(input) {
         out[di] = cur[si];
         out[di + 1] = cur[si + 1];
         out[di + 2] = cur[si + 2];
-        out[di + 3] = colorType === 6 ? cur[si + 3] : 255;
+        out[di + 3] = 255;
       }
     }
     const tmp = prev;
@@ -255,6 +321,33 @@ function tryEncodeIndexedPng(width, height, rgba, level) {
   return Buffer.concat(chunks);
 }
 
+function buildRgbaScanlines(width, height, rgba) {
+  const stride = width * 4;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 0; // filter None
+    raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  }
+  return raw;
+}
+
+function finalizeRgbaPng(width, height, compressed) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  return Buffer.concat([
+    SIGNATURE,
+    chunk("IHDR", ihdr),
+    chunk("IDAT", compressed),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 /** Encode RGBA bytes into a deterministic PNG (filter 0, Rust miniz_oxide level 9). */
 export function encodePng(width, height, rgba, opts = {}) {
   if (rgba.length !== width * height * 4) {
@@ -265,30 +358,44 @@ export function encodePng(width, height, rgba, opts = {}) {
     const indexed = tryEncodeIndexedPng(width, height, rgba, level);
     if (indexed) return indexed;
   }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-  const stride = width * 4;
-  const raw = Buffer.alloc((stride + 1) * height);
-  for (let y = 0; y < height; y++) {
-    raw[y * (stride + 1)] = 0; // filter None
-    Buffer.from(rgba.buffer, rgba.byteOffset + y * stride, stride).copy(
-      raw,
-      y * (stride + 1) + 1
-    );
-  }
+  const raw = buildRgbaScanlines(width, height, rgba);
   const compressed = runPngTool(["deflate", String(level)], raw);
-  return Buffer.concat([
-    SIGNATURE,
-    chunk("IHDR", ihdr),
-    chunk("IDAT", compressed),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
+  return finalizeRgbaPng(width, height, compressed);
+}
+
+/** Encode multiple RGBA8 images through batched `png-tool batch` calls with identical bytes. */
+export function encodePngBatch(items) {
+  if (!items.length) return [];
+  const results = new Array(items.length);
+  const batchIndices = [];
+  const batchRequests = [];
+  for (let i = 0; i < items.length; i++) {
+    const { width, height, rgba, opts = {} } = items[i];
+    if (rgba.length !== width * height * 4) {
+      throw new Error(`encodePngBatch[${i}]: ${rgba.length} bytes != ${width}x${height}x4`);
+    }
+    const level = opts.level ?? 9;
+    if (opts.indexed) {
+      const indexed = tryEncodeIndexedPng(width, height, rgba, level);
+      if (indexed) {
+        results[i] = indexed;
+        continue;
+      }
+    }
+    batchIndices.push(i);
+    batchRequests.push({
+      op: 1,
+      level,
+      payload: buildRgbaScanlines(width, height, rgba),
+    });
+  }
+  const compressedList = runPngToolBatch(batchRequests);
+  for (let k = 0; k < batchIndices.length; k++) {
+    const idx = batchIndices[k];
+    const { width, height } = items[idx];
+    results[idx] = finalizeRgbaPng(width, height, compressedList[k]);
+  }
+  return results;
 }
 
 export const PNG_SIGNATURE = SIGNATURE;

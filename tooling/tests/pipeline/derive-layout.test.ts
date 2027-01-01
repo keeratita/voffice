@@ -30,6 +30,16 @@ function spec() {
   return JSON.parse(fs.readFileSync(SPEC_PATH, "utf8"));
 }
 
+let cachedDerivedValue = null;
+function cachedDerived() {
+  if (!cachedDerivedValue) cachedDerivedValue = deriveArtifacts();
+  return cachedDerivedValue;
+}
+
+function cachedCompiled() {
+  return cachedDerived().compiled;
+}
+
 test("layout v2 committed artefacts are deterministic and match --check", () => {
   const res = spawnSync(process.execPath, ["scripts/derive_layout.mjs", "--check"], {
     cwd: ROOT,
@@ -38,7 +48,7 @@ test("layout v2 committed artefacts are deterministic and match --check", () => 
   assert.equal(res.status, 0, res.stderr || res.stdout);
   assert.match(res.stdout, /layout v2 check: all derived files match/);
 
-  const derived = deriveArtifacts();
+  const derived = cachedDerived();
   assert.equal(derived.compiled.golden.sourceHash, sha256(canonicalJson(spec())));
   assert.equal(derived.compiled.mapDoc.schema, SNAPSHOT.source.mapSchema);
   assert.equal(derived.compiled.golden.schema, SNAPSHOT.source.goldenSchema);
@@ -58,7 +68,7 @@ test("layout v2 committed artefacts are deterministic and match --check", () => 
 test("total programme matches the declared programme/snapshot and has one connecting door", () => {
   const source = spec();
   const declared = source.programme.totals;
-  const out = compileLayout(source);
+  const out = cachedCompiled();
   const { mapDoc, golden, fixtures, report } = out;
   const count = (kind) => mapDoc.rooms.filter((r) => r.kind === kind).length;
   assert.equal(count("large"), declared.large);
@@ -104,7 +114,7 @@ test("total programme matches the declared programme/snapshot and has one connec
 
 test("logical Regions: walled rooms + wall-less open red-box areas, coffee shop acts as open floor", () => {
   const source = spec();
-  const { mapDoc, golden } = compileLayout(source);
+  const { mapDoc, golden } = cachedCompiled();
   const regions = mapDoc.regions;
   assert.ok(Array.isArray(regions) && regions.length === 53, "53 logical Regions");
   const walled = regions.filter((r) => r.kind !== "open");
@@ -237,7 +247,7 @@ test("openRegions validation rejects bad ids, framed escapes and overlaps", () =
 });
 
 test("shared-wall clusters share one wall slab with no gap between rooms", () => {
-  const out = compileLayout(spec());
+  const out = cachedCompiled();
   const { fixtures, golden } = out;
   const declared = spec().programme.totals;
   assert.equal(fixtures.sharedWalls.length, declared.sharedWallPairs);
@@ -288,7 +298,7 @@ test("shared-wall clusters share one wall slab with no gap between rooms", () =>
 });
 
 test("single connected nav component and every free cell is accounted for", () => {
-  const out = compileLayout(spec());
+  const out = cachedCompiled();
   const { mapDoc, golden, fixtures } = out;
   const collision = [...deriveWallsFromDoc(mapDoc), ...mapDoc.solids];
   const grid = navGrid(collision, mapDoc.size.w, mapDoc.size.h);
@@ -313,7 +323,7 @@ test("single connected nav component and every free cell is accounted for", () =
 });
 
 test("north wall collision extends inward to the painted tall-face base (red line)", () => {
-  const out = compileLayout(spec());
+  const out = cachedCompiled();
   const { mapDoc, golden } = out;
   const room = mapDoc.rooms.find((r) => r.id === "large1");
   assert.ok(room);
@@ -365,7 +375,7 @@ test("north wall collision extends inward to the painted tall-face base (red lin
 
 test("seat anchors derive from each model's cushion top height and facing rotation", () => {
   const source = spec();
-  const { fixtures } = compileLayout(source);
+  const { fixtures } = cachedCompiled();
   const propById = new Map(fixtures.props.map((p) => [p.id, p]));
   const seatById = new Map(fixtures.seats.map((s) => [s.id, s]));
   const chairS = propById.get("large1_chair_n1");
@@ -476,7 +486,7 @@ test("collidable ground props are SOLIDs; seats are passable; tabletop lifts +1 
       .filter(([, def]) => Array.isArray(def.seats) && def.seats.length > 0)
       .map(([object]) => object)
   );
-  const out = compileLayout(layout);
+  const out = cachedCompiled();
   const { mapDoc, fixtures } = out;
   const ground = fixtures.props.filter((p) => p.surface === "ground");
   const collidable = ground.filter((p) => p.solid);
@@ -521,7 +531,7 @@ test("collidable ground props are SOLIDs; seats are passable; tabletop lifts +1 
 });
 
 test("every seat has unique id, north/south yaw, exact-free stand point and is routable from all starts", () => {
-  const out = compileLayout(spec());
+  const out = cachedCompiled();
   const { mapDoc, fixtures, golden, report } = out;
   const collision = [...deriveWallsFromDoc(mapDoc), ...mapDoc.solids];
   assert.ok(fixtures.starts.length >= 3);
@@ -572,7 +582,7 @@ test("every seat has unique id, north/south yaw, exact-free stand point and is r
 
 test("chairs/stools face their referenced table/counter", () => {
   const s = spec();
-  const out = compileLayout(s);
+  const out = cachedCompiled();
   for (const p of s.props) {
     if (!p.faces) continue;
     const prop = out.fixtures.props.find((q) => q.id === p.id);
@@ -592,7 +602,7 @@ test("chairs/stools face their referenced table/counter", () => {
 });
 
 test("minimal layout floorplan render passes the pixel gate (0 partial alpha, <=256 colours)", () => {
-  const derived = deriveArtifacts();
+  const derived = cachedDerived();
   const png = decodePng(derived.buffered.previewPng);
   assert.equal(png.width, 3200);
   assert.equal(png.height, 1800);
@@ -688,7 +698,7 @@ test("compileLayout rejects programme, door and clearance violations", () => {
 
 test("booths and north/south-door pod-bank desks rotate tabletop items by support orientation", () => {
   const s = spec();
-  const { fixtures } = compileLayout(s);
+  const { fixtures } = cachedCompiled();
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   const rawByOn = new Map();
   for (const raw of s.props) {
@@ -751,7 +761,7 @@ test("booths and north/south-door pod-bank desks rotate tabletop items by suppor
 });
 
 test("wall fixtures embed in their room's north-facing wall band and clear north doors", () => {
-  const { mapDoc, fixtures } = compileLayout(spec());
+  const { mapDoc, fixtures } = cachedCompiled();
   const faceHeight = { large: 48, coffee: 48, meeting: 40, pod: 40 };
   for (const prop of fixtures.props.filter((p) => p.surface === "wall")) {
     const room = mapDoc.rooms.find((r) => r.id === prop.zone);
@@ -800,7 +810,7 @@ test("wall fixtures embed in their room's north-facing wall band and clear north
 });
 
 test("bottom informal lounges keep rugs, a gold floor lamp in one corner and a distinct plant in each remaining corner", () => {
-  const { fixtures, golden } = compileLayout(spec());
+  const { fixtures, golden } = cachedCompiled();
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   assert.equal(byId.reception_desk, undefined, "workstation reception desk replaced by lounge");
   const rugs = fixtures.floors.filter((f) => f.kind === "rug").map((f) => f.id);
@@ -858,7 +868,7 @@ test("bottom informal lounges keep rugs, a gold floor lamp in one corner and a d
 });
 
 test("west-terrace pod desks sit off the north wall face and pod plants vary safely off all wall bands", () => {
-  const { mapDoc, fixtures, golden } = compileLayout(spec());
+  const { mapDoc, fixtures, golden } = cachedCompiled();
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   const roomById = Object.fromEntries(mapDoc.rooms.map((r) => [r.id, r]));
   const westPlantOffsets = [
@@ -903,7 +913,7 @@ test("west-terrace pod desks sit off the north wall face and pod plants vary saf
 
 test("seat-to-table gaps are tightened everywhere while every stand point stays routable", () => {
   const sourceSpec = spec();
-  const { fixtures } = compileLayout(sourceSpec);
+  const { fixtures } = cachedCompiled();
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   const xGap = (a, b) =>
     Math.max(b.rect.x - (a.rect.x + a.rect.w), a.rect.x - (b.rect.x + b.rect.w));
@@ -955,7 +965,7 @@ test("seat-to-table gaps are tightened everywhere while every stand point stays 
 });
 
 test("both large rooms seat evenly around the training table at a fixed chair pitch", () => {
-  const { fixtures } = compileLayout(spec());
+  const { fixtures } = cachedCompiled();
   const PITCH = 60;
   for (const zone of ["large1", "large2"]) {
     const group = fixtures.props.filter((p) => p.zone === zone);
@@ -995,7 +1005,7 @@ test("both large rooms seat evenly around the training table at a fixed chair pi
 });
 
 test("layout v3 Option C rooms, axes, coffee wing and door contract", () => {
-  const { mapDoc, fixtures, golden } = compileLayout(spec());
+  const { mapDoc, fixtures, golden } = cachedCompiled();
   const byId = Object.fromEntries(mapDoc.rooms.map((r) => [r.id, r]));
   // Aligned architecture
   assert.equal(byId.large1.x, 380);
@@ -1047,7 +1057,7 @@ test("layout v3 Option C rooms, axes, coffee wing and door contract", () => {
 });
 
 test("expanded office: pod banks, booths, trees/benches, high tables and North Commons lounge", () => {
-  const { mapDoc, fixtures, golden } = compileLayout(spec());
+  const { mapDoc, fixtures, golden } = cachedCompiled();
   const ground = fixtures.props.filter((p) => p.surface === "ground");
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   const rawById = Object.fromEntries(spec().props.map((p) => [p.id, p]));
@@ -1504,7 +1514,7 @@ function rectGap(a, b) {
 }
 
 test("layout v4 rugs: eight calm non-overlapping open-floor rugs with wall/door/adjacent margins", () => {
-  const { mapDoc, fixtures, golden } = compileLayout(spec());
+  const { mapDoc, fixtures, golden } = cachedCompiled();
   const rugs = fixtures.floors.filter((f) => f.kind === "rug");
   assert.equal(rugs.length, 8);
   const expected = [
@@ -1560,7 +1570,7 @@ test("layout v4 rugs: eight calm non-overlapping open-floor rugs with wall/door/
 });
 
 test("layout v4 ground props stay >=16px inside rugs, clear of painted wall bands/doors/spawn and décor respects interior-wall margins", () => {
-  const { mapDoc, fixtures, golden } = compileLayout(spec());
+  const { mapDoc, fixtures, golden } = cachedCompiled();
   const rugs = fixtures.floors.filter((f) => f.kind === "rug");
   for (const p of fixtures.props.filter((p) => p.surface === "ground")) {
     for (const rug of rugs) {
@@ -1653,7 +1663,7 @@ test("layout v4 ground props stay >=16px inside rugs, clear of painted wall band
 });
 
 test("reset café: true L-bar, split service, left/right round seats, lounges and private booth", () => {
-  const { fixtures } = compileLayout(spec());
+  const { fixtures } = cachedCompiled();
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   const ground = fixtures.props.filter((p) => p.surface === "ground");
   const cafe = fixtures.props.filter((p) => p.zone === "coffee");
@@ -2069,7 +2079,7 @@ test("reset café: true L-bar, split service, left/right round seats, lounges an
   assert.equal(cafeWorkEquipment.length, 0, "no desks/monitors/laptops in café");
 });
 test("variety: thirty single-display pods, focus booths, meetings, lounge detail and café kit", () => {
-  const { fixtures, mapDoc } = compileLayout(spec());
+  const { fixtures, mapDoc } = cachedCompiled();
   const byId = Object.fromEntries(fixtures.props.map((p) => [p.id, p]));
   const displayTypes = new Set();
   const keyboardTypes = new Set();
@@ -2204,9 +2214,15 @@ test("python independent geometry audit rejects overlapping Regions and golden t
     );
     const mapPath = path.join(tmp, "office.json");
     const goldenPath = path.join(tmp, "geometry-golden.json");
-    const bin = path.join(ROOT, "server/target/release/audit-map");
+    const binCandidates = [
+      path.join(ROOT, "server/target/release-tools/audit-map"),
+      path.join(ROOT, "server/target/release/audit-map"),
+    ]
+      .filter((candidate) => fs.existsSync(candidate))
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+    const bin = binCandidates[0];
     const runAudit = (extra = []) =>
-      fs.existsSync(bin)
+      bin
         ? spawnSync(bin, [mapPath, "--golden", goldenPath, ...extra], {
             cwd: ROOT,
             encoding: "utf8",
@@ -2217,7 +2233,8 @@ test("python independent geometry audit rejects overlapping Regions and golden t
               "run",
               "-q",
               "--offline",
-              "--release",
+              "--profile",
+              "release-tools",
               "--manifest-path",
               "server/Cargo.toml",
               "-p",

@@ -95,9 +95,21 @@ if find "$STAGE" \( -name '*.map' -o -name '.env' -o -name '.env.*' -o -name 'no
 fi
 printf '%s\n' "$VERSION" | write_atomic "$STAGE/VERSION" 0644
 mkdir -p "$(dirname "$OUT")" "$(dirname "$CHECKSUM")"
-PKG_BIN="$REPO_ROOT/server/target/release/package-release"
-if [ ! -x "$PKG_BIN" ]; then
-  cargo build --offline --release --manifest-path "$REPO_ROOT/server/Cargo.toml" -p voffice-tools --bin package-release
+PKG_TOOLS_BIN="$REPO_ROOT/server/target/release-tools/package-release"
+PKG_RELEASE_BIN="$REPO_ROOT/server/target/release/package-release"
+if [ -x "$PKG_TOOLS_BIN" ] && [ -x "$PKG_RELEASE_BIN" ]; then
+  if [ "$PKG_RELEASE_BIN" -nt "$PKG_TOOLS_BIN" ]; then
+    PKG_BIN="$PKG_RELEASE_BIN"
+  else
+    PKG_BIN="$PKG_TOOLS_BIN"
+  fi
+elif [ -x "$PKG_TOOLS_BIN" ]; then
+  PKG_BIN="$PKG_TOOLS_BIN"
+elif [ -x "$PKG_RELEASE_BIN" ]; then
+  PKG_BIN="$PKG_RELEASE_BIN"
+else
+  cargo build --offline --profile release-tools --manifest-path "$REPO_ROOT/server/Cargo.toml" -p voffice-tools --bin package-release
+  PKG_BIN="$PKG_TOOLS_BIN"
 fi
 "$PKG_BIN" "$STAGE" "$OUT"
 DIGEST="$(sha256_file "$OUT")"

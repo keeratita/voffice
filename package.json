@@ -23,7 +23,7 @@
     "lint:fix": "bun run fmt && bun run lint:bun --fix && bun --bun eslint client/src/app --fix && cargo fmt --manifest-path server/Cargo.toml --all",
     "test": "bun run test:client && bun run test:tooling && bun run test:rust",
     "test:client": "bun run --cwd client test && bun run --cwd client test:angular",
-    "test:tooling": "bun test --timeout 60000 tooling/tests tooling/src ops/tests",
+    "test:tooling": "bun test --parallel --timeout 60000 tooling/tests tooling/src ops/tests",
     "test:bundle": "bun test --timeout 60000 tooling/tests/bundle-budget.test.ts",
     "test:rust": "cargo test --manifest-path server/Cargo.toml --workspace",
     "audit": "bun audit --audit-level=high && cd server && cargo deny check advisories licenses bans sources",

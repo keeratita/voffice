@@ -75,7 +75,7 @@ jobs:
       # Prebuild the offline helpers once so parallel test workers use the
       # binaries directly instead of contending on Cargo's build-directory lock.
       - name: Build offline Rust helpers
-        run: cargo build --locked --release --manifest-path server/Cargo.toml -p voffice-tools --bins
+        run: cargo build --locked --profile release-tools --manifest-path server/Cargo.toml -p voffice-tools --bins
       - name: Client tests (Bun + Angular/Vitest)
         run: bun run test:client
       - name: Tooling and ops tests
@@ -83,7 +83,7 @@ jobs:
       - name: Rust workspace tests
         run: cargo test --locked --manifest-path server/Cargo.toml --workspace
       - name: Pipeline drift checks
-        run: bun run verify:pipeline
+        run: bun run verify:pipeline -- --skip-covered-by-tooling
 
   build:
     name: Build

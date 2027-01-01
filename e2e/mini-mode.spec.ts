@@ -501,6 +501,75 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
   await expect(page.locator("#zoomOut")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomOut);
   await expect(page.locator("#zoomFit")).toHaveAttribute("aria-keyshortcuts", keys.ariaZoomFit);
 
+  // Every custom tooltip bubble now carries a little pointer caret aimed at
+  // the hovered control (self-card above, dock above, zoom dial below).
+  await page.hover("#micBtn");
+  const selfCardTip = await page.evaluate(() => {
+    const button = document.getElementById("micBtn")!;
+    const bubble = getComputedStyle(button, "::before");
+    const caret = getComputedStyle(button, "::after");
+    return {
+      bubble: bubble.visibility,
+      caret: caret.visibility,
+      caretWidth: caret.borderTopWidth,
+      caretColor: caret.borderTopColor,
+    };
+  });
+  expect(selfCardTip).toEqual({
+    bubble: "visible",
+    caret: "visible",
+    caretWidth: "7px",
+    caretColor: "rgba(18, 20, 27, 0.9)",
+  });
+
+  await page.hover("#dockMicCaret");
+  const dockCaretTip = await page.evaluate(() => {
+    const button = document.getElementById("dockMicCaret")!;
+    const bubble = getComputedStyle(button, "::after");
+    const caret = getComputedStyle(button, "::before");
+    return {
+      bubble: bubble.visibility,
+      caret: caret.visibility,
+      caretWidth: caret.borderTopWidth,
+      caretColor: caret.borderTopColor,
+    };
+  });
+  expect(dockCaretTip).toEqual({
+    bubble: "visible",
+    caret: "visible",
+    caretWidth: "7px",
+    caretColor: "rgba(18, 20, 27, 0.9)",
+  });
+
+  await page.hover("#dockStatusBtn");
+  const dockTip = await page.evaluate(() => {
+    const button = document.getElementById("dockStatusBtn")!;
+    const bubble = getComputedStyle(button, "::after");
+    const caret = getComputedStyle(button, "::before");
+    return { bubble: bubble.visibility, caret: caret.visibility };
+  });
+  expect(dockTip).toEqual({ bubble: "visible", caret: "visible" });
+
+  await page.hover("#zoomIn");
+  const zoomTip = await page.evaluate(() => {
+    const button = document.getElementById("zoomIn")!;
+    const bubble = getComputedStyle(button, "::before");
+    const caret = getComputedStyle(button, "::after");
+    return {
+      bubble: bubble.visibility,
+      caret: caret.visibility,
+      caretWidth: caret.borderBottomWidth,
+      caretColor: caret.borderBottomColor,
+    };
+  });
+  expect(zoomTip).toEqual({
+    bubble: "visible",
+    caret: "visible",
+    caretWidth: "7px",
+    caretColor: "rgba(18, 20, 27, 0.9)",
+  });
+  await page.mouse.move(640, 360);
+
   // Clear any residual login-input focus so the office-level guards permit the
   // trusted keyboard chords.
   await page.locator("#selfCard").click({ position: { x: 4, y: 4 } });

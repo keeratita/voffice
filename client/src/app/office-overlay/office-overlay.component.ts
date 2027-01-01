@@ -14,6 +14,7 @@ import { hasOpenDialog } from "../ui-layers";
 @Component({
   selector: "app-office-overlay",
   templateUrl: "./office-overlay.component.html",
+  styleUrl: "./office-overlay.component.css",
 })
 export class OfficeOverlayComponent {
   readonly bridge = inject(OVERLAY_BRIDGE);

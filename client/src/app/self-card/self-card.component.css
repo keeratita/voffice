@@ -1,3 +1,29 @@
+/* Self-card tooltip caret: points down at the hovered/focused tool button. */
+:host-context(html[data-theme="glass"]) .tool[data-tooltip]::after {
+  content: "" !important;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid rgba(18, 20, 27, 0.9);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -3px);
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+  z-index: 29;
+}
+:host-context(html[data-theme="glass"]) .tool[data-tooltip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
 /* Presenter Preview: enlarged overlay, scrim, chat/enlarge controls. */
 
 :host-context(body.is-share-preview-enlarged) .self-card {

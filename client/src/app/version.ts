@@ -1,9 +1,9 @@
 declare const __VOFFICE_VERSION__: string;
 
 /**
- * Application version injected by the client build (`0.3.2-<commit>`).
+ * Application version injected by the client build (`0.4.0-<commit>`).
  * Falls back to a plain dev marker when running unbundled (for example in
  * unit tests that do not pass the build define).
  */
 export const APP_VERSION: string =
-  typeof __VOFFICE_VERSION__ === "string" ? __VOFFICE_VERSION__ : "0.3.2-dev";
+  typeof __VOFFICE_VERSION__ === "string" ? __VOFFICE_VERSION__ : "0.4.0-dev";

@@ -222,6 +222,7 @@ export class OfficeUiController {
         return controller.conn;
       },
       rooms: () => controller.scene.currentRooms(),
+      mapDoc: () => controller.scene.currentMapDoc?.() ?? null,
       fixtures: () => controller.scene.currentFixtures(),
       worldImages: () => controller.scene.currentWorldImages(),
       regionNameOf: (id) => controller.regionNameOf(id),

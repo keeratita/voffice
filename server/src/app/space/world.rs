@@ -205,7 +205,7 @@ impl ActiveWorld {
                 .get(&row.region_id)
                 .cloned()
                 .unwrap_or_default();
-            match pod_decor::validate_pod_decor(&room, &base, &decor, &[], &[]) {
+            match pod_decor::validate_pod_decor(&self.map, &room, &base, &decor, &[], &[]) {
                 Ok(validated) => {
                     self.pod_decor.insert(
                         row.region_id.clone(),
@@ -251,6 +251,7 @@ impl ActiveWorld {
             .map(|s| s.solids_global.clone())
             .unwrap_or_default();
         let validated = pod_decor::validate_pod_decor(
+            &self.map,
             &room,
             &base,
             &decor,
@@ -355,7 +356,7 @@ impl ActiveWorld {
             let base = self.pod_base_info.get(&region).cloned().unwrap_or_default();
             let current = self.pod_decor.get(&region).cloned().unwrap();
             if let Ok(validated) =
-                pod_decor::validate_pod_decor(&room, &base, &current.decor, &[], &[])
+                pod_decor::validate_pod_decor(&self.map, &room, &base, &current.decor, &[], &[])
             {
                 if let Some(entry) = self.pod_decor.get_mut(&region) {
                     entry.solids_global = validated.solids_global;
@@ -409,7 +410,7 @@ impl ActiveWorld {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
         };
         let base = self.pod_base_info.get(region).cloned().unwrap_or_default();
-        pod_decor::validate_pod_decor(room, &base, decor, &[], &[]).map(|_| ())
+        pod_decor::validate_pod_decor(&self.map, room, &base, decor, &[], &[]).map(|_| ())
     }
 
     #[cfg(test)]

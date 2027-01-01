@@ -16,11 +16,15 @@ import {
   buildPodDecorSeats,
   buildPodDecorSolids,
   extractPodBaseProps,
+  podSouthFloorExtension,
 } from "../podDecor";
 import type { PodDecorDoc } from "../wire";
 import type { CanvasGraphics } from "./canvas-graphics";
 import type { PodDecorGhostState } from "./pod-decor-ghost-state";
-import { patchPodDecorRect } from "./pod-decor-layer";
+import {
+  patchPodDecorRectWithSilhouette,
+  type PodDecorSilhouettePatch,
+} from "./pod-decor-layer";
 
 export interface PodDecorPatchContext {
   doc: MapDoc;
@@ -30,6 +34,7 @@ export interface PodDecorPatchContext {
   mapFrame: PixelBuffer;
   mapCanvas: HTMLCanvasElement | null;
   propZ: Float32Array;
+  onSilhouette?(regionId: string, patch: PodDecorSilhouettePatch | null): void;
 }
 
 export function patchPodDecorRoom(
@@ -39,7 +44,7 @@ export function patchPodDecorRoom(
 ): Room | null {
   const room = ctx.doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
   if (!room) return null;
-  patchPodDecorRect(
+  const result = patchPodDecorRectWithSilhouette(
     {
       doc: ctx.doc,
       fixtures: ctx.fixtures,
@@ -48,10 +53,12 @@ export function patchPodDecorRoom(
       mapFrame: ctx.mapFrame,
       mapCanvas: ctx.mapCanvas,
       propZ: ctx.propZ,
+      wallOcclusion: ctx.composed.wallOcclusion,
     },
     regionId,
     decor
   );
+  if (result.patched) ctx.onSilhouette?.(regionId, result.silhouette);
   return room;
 }
 
@@ -120,12 +127,16 @@ export function rebuildPodDecorGeometry(params: {
   nextWalls.push(...added);
   walls.length = 0;
   walls.push(...nextWalls);
+  const patchRoomNav = (r: Room) => {
+    const ext = podSouthFloorExtension(r, doc);
+    nav.patchRect(walls, ext > 0 ? { x: r.x, y: r.y, w: r.w, h: r.h + ext } : r);
+  };
   if (changedRoom) {
-    nav.patchRect(walls, changedRoom);
+    patchRoomNav(changedRoom);
   } else if (applied.size > 0) {
     for (const regionId of applied.keys()) {
       const room = doc.rooms.find((r) => r.id === regionId && r.kind === "pod");
-      if (room) nav.patchRect(walls, room);
+      if (room) patchRoomNav(room);
     }
   }
   if (!baseSeats) return null;

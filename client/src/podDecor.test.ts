@@ -76,19 +76,46 @@ describe("podDecor contract & geometry parity", () => {
     }
   });
 
-  it("derives bounds from physical Room rather than Region padding", () => {
+  it("extends editable floor bounds through the south behind-wall walkable strip when mapDoc is supplied", () => {
     const pod10 = MAP_DOC.rooms.find((r) => r.id === "pod10")!;
-    const bounds = podEditableBounds(pod10);
-    // pod10 room h=152, northFace=40 -> floor y=40..152 (height 112), NOT region padding.
-    expect(bounds.northFace).toBe(40);
-    expect(bounds.floor).toEqual({ x: 8, y: 40, w: 136, h: 112 });
-    const rugInCutaway = {
+    const pod7 = MAP_DOC.rooms.find((r) => r.id === "pod7")!;
+    const localOnly = podEditableBounds(pod10);
+    expect(localOnly.northFace).toBe(40);
+    expect(localOnly.floor).toEqual({ x: 8, y: 40, w: 136, h: 112 });
+
+    const expanded10 = podEditableBounds(pod10, MAP_DOC);
+    expect(expanded10.floor).toEqual({ x: 8, y: 40, w: 136, h: 152 });
+    const rugInSouth = {
       ...emptyPodDecorDoc(),
       rug: { pattern: "border", theme: "coral", x: 16, y: 120, w: 64, h: 40 },
     };
-    expect(validatePodDecor(rugInCutaway, pod10, extractPodBaseProps(pod10, FIXTURES)).ok).toBe(
-      false
-    );
+    expect(
+      validatePodDecor(rugInSouth, pod10, extractPodBaseProps(pod10, FIXTURES), [], [], MAP_DOC).ok
+    ).toBe(true);
+    expect(
+      validatePodDecor(rugInSouth, pod10, extractPodBaseProps(pod10, FIXTURES)).ok
+    ).toBe(false);
+
+    const pastSouthWall = {
+      ...emptyPodDecorDoc(),
+      rug: { pattern: "border", theme: "coral", x: 16, y: 156, w: 64, h: 40 },
+    };
+    expect(
+      validatePodDecor(pastSouthWall, pod10, extractPodBaseProps(pod10, FIXTURES), [], [], MAP_DOC)
+        .ok
+    ).toBe(false);
+
+    // Shared upper pod (pod7 above pod10) extends behind pod10's north wall up to its 7px base slab.
+    const expanded7 = podEditableBounds(pod7, MAP_DOC);
+    expect(expanded7.floor).toEqual({ x: 8, y: 40, w: 136, h: 152 });
+    const plantBehindShared = {
+      ...emptyPodDecorDoc(),
+      ground: [{ id: "sp1", object: "plant_small", x: 32, y: 175 }],
+    };
+    expect(
+      validatePodDecor(plantBehindShared, pod7, extractPodBaseProps(pod7, FIXTURES), [], [], MAP_DOC)
+        .ok
+    ).toBe(true);
   });
 
   it("allows wall items across pod8 north door and still enforces north-wall fit", () => {

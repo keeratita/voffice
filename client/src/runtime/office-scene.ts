@@ -122,6 +122,7 @@ import {
 } from "../zoom";
 
 import { rebuildPodDecorGeometry } from "./pod-decor-scene";
+import type { PodDecorSilhouettePatch } from "./pod-decor-layer";
 import {
   applyPodDecorSceneVisual,
   computePodFocus,
@@ -209,6 +210,8 @@ export class OfficeScene {
   private mapCanvas!: HTMLCanvasElement;
   private overviewCanvas: HTMLCanvasElement | null = null;
   private propZ: Float32Array = new Float32Array(0);
+  private podSilhouettes = new Map<string, { canvas: HTMLCanvasElement; sprite: CanvasSprite }>();
+  private activePodSilhouetteRegion: string | null = null;
   private propRevision = 0;
   private avatars = new Map<string, CharacterView>();
   private viewStore = new CharacterViewStore();
@@ -424,6 +427,10 @@ export class OfficeScene {
     return this.fixtures;
   }
 
+  currentMapDoc(): MapDoc | null {
+    return this.doc ?? null;
+  }
+
   currentWorldImages(): WorldBakedImages {
     return this.images;
   }
@@ -470,6 +477,7 @@ export class OfficeScene {
       doc: this.doc ?? null, fixtures: this.fixtures, images: this.images,
       composed: this.composed, mapFrame: this.mapFrame, mapCanvas: this.mapCanvas ?? null,
       propZ: this.propZ, applied: this.appliedPodDecor,
+      onSilhouette: (regionId, patch) => this.updatePodDecorSilhouette(regionId, patch),
       afterPatch: (room) => {
         this.propRevision++; this.wallRowCache.clear(); this.viewStore.invalidateAll();
         this.rebuildEffectivePodGeometry(room);
@@ -478,6 +486,46 @@ export class OfficeScene {
         this.propRevision++; this.viewStore.invalidateAll(); this.rebuildEffectivePodGeometry();
       },
     };
+  }
+
+  private updatePodDecorSilhouette(
+    regionId: string,
+    patch: PodDecorSilhouettePatch | null
+  ): void {
+    const existing = this.podSilhouettes.get(regionId);
+    if (!patch) {
+      if (existing) {
+        existing.sprite.destroy();
+        this.podSilhouettes.delete(regionId);
+      }
+      return;
+    }
+    if (existing) {
+      presentPixelBuffer(existing.canvas, patch.buffer, 1);
+      existing.sprite.setPosition(patch.x, patch.y);
+      existing.sprite.setVisible(
+        !this.overviewMode && this.activePodSilhouetteRegion === regionId
+      );
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    presentPixelBuffer(canvas, patch.buffer, 1);
+    const sprite = this.stage.createSprite({
+      canvas,
+      x: patch.x,
+      y: patch.y,
+      depth: 500,
+    });
+    sprite.setVisible(!this.overviewMode && this.activePodSilhouetteRegion === regionId);
+    this.podSilhouettes.set(regionId, { canvas, sprite });
+  }
+
+  private syncPodSilhouetteVisibility(activeRegionId: string | null, force = false): void {
+    if (!force && activeRegionId === this.activePodSilhouetteRegion) return;
+    this.activePodSilhouetteRegion = activeRegionId;
+    for (const [id, entry] of this.podSilhouettes) {
+      entry.sprite.setVisible(!this.overviewMode && id === activeRegionId);
+    }
   }
 
   private replayAllPodDecor(): void {
@@ -1105,6 +1153,7 @@ export class OfficeScene {
     this.animals?.setOverview(overview);
     this.baristas?.setOverview(overview);
     this.doors?.setOverview(overview);
+    this.syncPodSilhouetteVisibility(this.activePodSilhouetteRegion, true);
     this.overview.setVisible(overview);
     this.tagsLayer.style.display = overview ? "none" : "";
     for (const av of this.avatars.values()) av.sprite.setVisible(!overview);
@@ -1915,6 +1964,7 @@ export class OfficeScene {
     const meId = st.meId;
     if (!meId) return;
     const rg = regionOf(this.regions, st.meX, st.meY);
+    this.syncPodSilhouetteVisibility(rg?.id ?? null);
     const inCall = rg !== null && (st.scopeOf.get(meId)?.size ?? 0) > 0;
     if (rg) {
       const rx = rg.x - 8;
@@ -2105,6 +2155,9 @@ export class OfficeScene {
       view.tag.remove();
     }
     this.avatars.clear();
+    for (const entry of this.podSilhouettes.values()) entry.sprite.destroy();
+    this.podSilhouettes.clear();
+    this.activePodSilhouetteRegion = null;
     this.controller = null;
     this.mapSprite?.destroy();
     this.mapSprite = null;

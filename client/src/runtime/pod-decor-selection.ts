@@ -13,7 +13,7 @@ import { accentForProp } from "../map/stack/compose";
 import { decorVariantAssignments } from "../map/stack/decorCatalog";
 import type { LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
 import { STACK_LIFT } from "../map/stack/volumes";
-import type { Room, Wall } from "../map/types";
+import type { MapDoc, Room, Wall } from "../map/types";
 import {
   baseDeskFacing,
   baseDeskFootprintLocal,
@@ -39,6 +39,7 @@ export interface PodDecorSelectionContext {
   base: PodBaseProps;
   doc: PodDecorDoc;
   fixtures: LayoutFixtures;
+  mapDoc?: MapDoc | null;
   supportCenter(
     doc: PodDecorDoc,
     base: PodBaseProps,
@@ -431,10 +432,11 @@ export function resolvePodDecorSelection(
             tp.dx = rotated.x;
             tp.dy = rotated.y;
           }
-          if (validatePodDecor(next, room, base).ok) return { changed: true };
+          if (validatePodDecor(next, room, base, [], [], ctx.mapDoc ?? null).ok)
+            return { changed: true };
           // A rotated desk is deeper than its default wall-aligned footprint;
           // slide it to the nearest clear grid position instead of refusing rotation.
-          const bounds = podEditableBounds(room);
+          const bounds = podEditableBounds(room, ctx.mapDoc ?? null);
           const size = orientedFootprint(base.desk.object, facing);
           const origin = baseDeskPosLocal(room, base, next) ?? {
             x: base.desk.x - room.x,
@@ -458,7 +460,8 @@ export function resolvePodDecorSelection(
               candidate.x === defaultCenter.x && candidate.y === defaultCenter.y
                 ? null
                 : { x: candidate.x, y: candidate.y };
-            if (validatePodDecor(next, room, base).ok) return { changed: true };
+            if (validatePodDecor(next, room, base, [], [], ctx.mapDoc ?? null).ok)
+              return { changed: true };
           }
           next.baseDeskPos = originalPos;
           return { changed: true };

@@ -12,6 +12,7 @@ import {
   patchPodDecorRoom,
   replayPodDecorRooms,
 } from "./pod-decor-scene";
+import type { PodDecorSilhouettePatch } from "./pod-decor-layer";
 import type { PodDecorGhostState } from "./pod-decor-ghost-state";
 
 export interface PodDecorInputHooks {
@@ -152,6 +153,7 @@ export interface PodDecorSceneContext {
   mapCanvas: HTMLCanvasElement | null;
   propZ: Float32Array;
   applied: Map<string, PodDecorDoc>;
+  onSilhouette?(regionId: string, patch: PodDecorSilhouettePatch | null): void;
   afterPatch(room: Room): void;
   afterReplay(): void;
 }
@@ -167,20 +169,31 @@ export function applyPodDecorSceneVisual(
     ctx.applied.delete(regionId);
   }
   if (!ctx.doc || !ctx.composed || !ctx.mapFrame) return;
-  const room = patchPodDecorRoom(
-    {
-      doc: ctx.doc,
-      fixtures: ctx.fixtures,
-      images: ctx.images,
-      composed: ctx.composed,
-      mapFrame: ctx.mapFrame,
-      mapCanvas: ctx.mapCanvas,
-      propZ: ctx.propZ,
-    },
-    regionId,
-    decor
-  );
-  if (room) ctx.afterPatch(room);
+  const patchCtx = {
+    doc: ctx.doc,
+    fixtures: ctx.fixtures,
+    images: ctx.images,
+    composed: ctx.composed,
+    mapFrame: ctx.mapFrame,
+    mapCanvas: ctx.mapCanvas,
+    propZ: ctx.propZ,
+    onSilhouette: ctx.onSilhouette,
+  };
+  const room = patchPodDecorRoom(patchCtx, regionId, decor);
+  if (room) {
+    ctx.afterPatch(room);
+    // Refresh any stacked pod directly above whose behind-wall silhouette
+    // depth-tests against this room's updated north-wall prop z-buffer.
+    const wt = Math.max(0, Math.round(ctx.doc.wallThickness));
+    for (const above of ctx.doc.rooms) {
+      if (above === room || above.kind !== "pod") continue;
+      const xOverlap = Math.min(above.x + above.w, room.x + room.w) > Math.max(above.x, room.x);
+      if (xOverlap && Math.abs(room.y - (above.y + above.h) - wt) <= 1) {
+        const aboveDecor = ctx.applied.get(above.id);
+        if (aboveDecor) patchPodDecorRoom(patchCtx, above.id, aboveDecor);
+      }
+    }
+  }
 }
 
 export function replayPodDecorScene(ctx: PodDecorSceneContext): void {
@@ -194,6 +207,7 @@ export function replayPodDecorScene(ctx: PodDecorSceneContext): void {
       mapFrame: ctx.mapFrame,
       mapCanvas: ctx.mapCanvas,
       propZ: ctx.propZ,
+      onSilhouette: ctx.onSilhouette,
     },
     ctx.applied
   );

@@ -76,15 +76,36 @@ struct PodBounds {
     wall: Wall,
 }
 
-fn pod_bounds(room: &Room) -> PodBounds {
+fn pod_south_floor_extension(room: &Room, map: &MapDoc) -> f64 {
+    let wt = map.wall_thickness.max(0.0);
+    let inner_north = map
+        .bars
+        .iter()
+        .map(|b| b.y + b.h)
+        .fold(f64::INFINITY, f64::min);
+    let inner_south = if map.bars.is_empty() {
+        f64::INFINITY
+    } else {
+        map.bars
+            .iter()
+            .filter(|b| b.y > inner_north)
+            .map(|b| b.y)
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let (_, r_bottom) = crate::map::walkable_room_region_bounds(room, &map.rooms, wt, inner_south);
+    (r_bottom - (room.y + room.h)).max(0.0).round()
+}
+
+fn pod_bounds(room: &Room, map: &MapDoc) -> PodBounds {
     let nf = MapDoc::north_face_height(room);
     let sw = rules::SIDE_WALL_WIDTH;
+    let south_ext = pod_south_floor_extension(room, map);
     PodBounds {
         floor: Wall {
             x: sw,
             y: nf,
             w: (room.w - 2.0 * sw).max(0.0),
-            h: (room.h - nf).max(0.0),
+            h: (room.h + south_ext - nf).max(0.0),
         },
         wall: Wall {
             x: WALL_BAND_PAD,
@@ -260,6 +281,7 @@ pub(super) struct ValidatedDecor {
 }
 
 pub(super) fn validate_pod_decor(
+    map: &MapDoc,
     room: &Room,
     base: &PodBaseInfo,
     decor: &PodDecorDoc,
@@ -314,7 +336,7 @@ pub(super) fn validate_pod_decor(
         }
     }
 
-    let bounds = pod_bounds(room);
+    let bounds = pod_bounds(room, map);
     if let Some(rug) = &decor.rug {
         if !cat.rug_patterns.contains(&rug.pattern)
             || !cat.floor_themes.contains(&rug.theme)

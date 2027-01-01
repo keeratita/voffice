@@ -1073,10 +1073,10 @@ async fn pod_decor_lifecycle_auth_bounds_collision_seats_and_persistence() {
         .any(|f| f.kind == FrameKind::Error
             && f.extract_str_field("code") == Some("pod_decor_conflict")));
 
-    // Invalid placement: outside room bounds (into south cutaway beyond room.h = 168),
-    // forbidden object (fountain), and NaN.
+    // Invalid placement: past walkable south wall base (beyond room.h + southExt = 208),
+    // forbidden object (fountain), and past east side wall.
     for bad in [
-        serde_json::json!({ "v": 1, "rug": { "pattern": "border", "theme": "coral", "x": 16, "y": 140, "w": 64, "h": 40 } }),
+        serde_json::json!({ "v": 1, "rug": { "pattern": "border", "theme": "coral", "x": 16, "y": 180, "w": 64, "h": 40 } }),
         serde_json::json!({ "v": 1, "ground": [{ "id": "f1", "object": "fountain", "x": 60, "y": 100 }] }),
         serde_json::json!({ "v": 1, "ground": [{ "id": "l2", "object": "floor_lamp", "x": 140, "y": 80 }] }),
     ] {
@@ -1247,6 +1247,33 @@ fn pod8_north_door_allows_wall_items_and_doorway_furniture() {
         .world
         .validate_pod_decor("pod1", &doorway_furniture)
         .is_ok());
+
+    // Floor decor extends behind outward south walls (pod10) and shared lower
+    // north walls (pod7 above pod10) up to the base collision slab (y <= 192).
+    for pod_id in ["pod10", "pod7"] {
+        let south_strip_ok: crate::protocol::PodDecorDoc =
+            serde_json::from_value(serde_json::json!({
+                "v": 1,
+                "ground": [{ "id": "p-south", "object": "plant_small", "x": 32, "y": 175 }]
+            }))
+            .unwrap();
+        assert!(
+            g.world.validate_pod_decor(pod_id, &south_strip_ok).is_ok(),
+            "{pod_id} allows floor decor behind the south wall"
+        );
+        let past_south_wall: crate::protocol::PodDecorDoc =
+            serde_json::from_value(serde_json::json!({
+                "v": 1,
+                "ground": [{ "id": "p-over", "object": "plant_small", "x": 32, "y": 200 }]
+            }))
+            .unwrap();
+        assert!(
+            g.world
+                .validate_pod_decor(pod_id, &past_south_wall)
+                .is_err(),
+            "{pod_id} rejects floor decor past the walkable south wall base"
+        );
+    }
 }
 
 #[test]

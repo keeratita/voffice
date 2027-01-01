@@ -1220,10 +1220,18 @@ fn pod8_north_door_allows_wall_items_and_doorway_furniture() {
     .unwrap();
     assert!(g.world.validate_pod_decor("pod8", &spanning_wall).is_ok());
 
-    // A whiteboard taller than the 26px wall band is still refused for bounds.
-    let tall_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+    // A whiteboard now fits at y=2 inside pod8's 40px wall band, while placing
+    // it past the wall base (y=12, bottom=40) is still refused for bounds.
+    let fit_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
         "v": 1,
         "wall": [{ "id": "wb1", "object": "whiteboard", "variant": "plan", "x": 10, "y": 2 }]
+    }))
+    .unwrap();
+    assert!(g.world.validate_pod_decor("pod8", &fit_doc).is_ok());
+
+    let tall_doc: crate::protocol::PodDecorDoc = serde_json::from_value(serde_json::json!({
+        "v": 1,
+        "wall": [{ "id": "wb2", "object": "whiteboard", "variant": "plan", "x": 10, "y": 12 }]
     }))
     .unwrap();
     assert!(g.world.validate_pod_decor("pod8", &tall_doc).is_err());

@@ -1036,6 +1036,43 @@ function paintWallSegments(
   }
 }
 
+/** Continue a room's interior side-wall band across non-connecting E/W door
+ * openings so the doorway carries the same inner bevel strip as the adjacent
+ * wall while the structural slab holds the slim sliding door. Connecting doors
+ * (such as the café entrance) are skipped so their threshold mat remains clear.
+ * Subtle `wallShade` edge seams mark the doorway bounds. */
+export function paintSideDoorThresholds(
+  buffer: PixelBuffer,
+  doc: MapDoc,
+  fixtures: LayoutFixtures,
+  opts: { onlyRoomId?: string; originX?: number; originY?: number } = {}
+): void {
+  const ox = Math.round(opts.originX ?? 0);
+  const oy = Math.round(opts.originY ?? 0);
+  const shade = packToken("wallShade");
+  for (const door of fixtures.doors) {
+    if (door.connecting) continue;
+    if (door.side !== "west" && door.side !== "east") continue;
+    if (opts.onlyRoomId && door.roomId !== opts.onlyRoomId) continue;
+    const room = doc.rooms.find((r) => r.id === door.roomId);
+    if (!room) continue;
+    const y0 = Math.round(door.gap.y0) - oy;
+    const y1 = Math.round(door.gap.y1) - oy;
+    const h = y1 - y0;
+    if (h <= 0) continue;
+    const x =
+      door.side === "west"
+        ? Math.round(room.x) - ox
+        : Math.round(room.x + room.w) - SIDE_WALL_WIDTH - ox;
+    paintSideWallBand(buffer, x, y0, h, door.side);
+    for (let c = 1; c < SIDE_WALL_WIDTH - 1; c++) {
+      const px = door.side === "west" ? x + c : x + SIDE_WALL_WIDTH - 1 - c;
+      setPixel(buffer, px, y0, shade);
+      setPixel(buffer, px, y1 - 1, shade);
+    }
+  }
+}
+
 export function paintStackBackdrop(
   buffer: PixelBuffer,
   doc: MapDoc,
@@ -1077,6 +1114,7 @@ export function paintStackBackdrop(
       wallThickness: doc.wallThickness,
     });
   }
+  paintSideDoorThresholds(buffer, doc, fixtures);
   paintWallSegments(buffer, doc, images);
 
   for (const prop of fixtures.props) {

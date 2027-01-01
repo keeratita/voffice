@@ -26,5 +26,5 @@ export const CS = 16;
 export const R = 10;
 export const COLLIDER = 10;
 export const SPOT = 32;
-export const NORTH_FACE_HEIGHTS = Object.freeze({ large: 48, coffee: 48, meeting: 40, pod: 30, booth: 40 });
+export const NORTH_FACE_HEIGHTS = Object.freeze({ large: 48, coffee: 48, meeting: 40, pod: 40, booth: 40 });
 export const VOICE_POLICY = Object.freeze({ maxScope: 10, huddleCell: 192, huddleHysteresis: 32, stageSpeakers: 3 });

@@ -18,8 +18,8 @@
       "height": 1640
     },
     "stack-map-1x.png": {
-      "sha256": "35528e5efe939ee4ef321156abf1f935def903ca4511a73df3744752bf8c1469",
-      "bytes": 518127,
+      "sha256": "e1d71449ecd4747fc0f6ad9493c416ddbf5d1b983442d9abb39d50c023971427",
+      "bytes": 519076,
       "width": 2576,
       "height": 1449
     },
@@ -60,8 +60,8 @@
       "height": 700
     },
     "stack-map-large-2x.png": {
-      "sha256": "f5547f59dc347cdd239bc4c0d6a5aa57a9e8ce74969d89fb7d050eb52a768ac5",
-      "bytes": 39782,
+      "sha256": "43314b3b0b3e57a1969de84002e758c146f09decd3db48f4294233899cd0dc1f",
+      "bytes": 39543,
       "width": 1220,
       "height": 776
     },
@@ -78,26 +78,26 @@
       "height": 564
     },
     "stack-map-meetings-core-2x.png": {
-      "sha256": "b1116f7f5de4c40a1a77a723a5a41f821d5f8f6088f83e64fab2f36f9107c973",
-      "bytes": 68710,
+      "sha256": "4895a99451c68a3b1c0a4aad3be954f79c984daf8a1fa58b52f2f8a3d44064de",
+      "bytes": 69076,
       "width": 1300,
       "height": 1028
     },
     "stack-map-north-commons-2x.png": {
-      "sha256": "4750bd82d2f19c557e5cb6f16dc34e4c4cc69e11b7034326373da165f174e625",
-      "bytes": 38193,
+      "sha256": "feb1b0cddd772ff3067ada7415e7a701461ac67573016da158b69389162780f4",
+      "bytes": 38123,
       "width": 1210,
       "height": 700
     },
     "stack-map-office-approach-2x.png": {
-      "sha256": "c9e911eb0c54200f5e8bab0ade201d5bee21ec98ea11c12a5843eb283056fb05",
-      "bytes": 56731,
+      "sha256": "58ec294b2e738bd7250eb60aa0a95317a5b424e4418dde24644b55fa354edc99",
+      "bytes": 59740,
       "width": 1520,
       "height": 720
     },
     "stack-map-office-central-2x.png": {
-      "sha256": "053ee71604e4dd66321211609c4a4838b1035e27fd9521ff65b25f0d82207b9a",
-      "bytes": 52169,
+      "sha256": "ab4dceff784fd9e8b4a847d6aab88be73a18c5a849d55099663d9910534bda7b",
+      "bytes": 50801,
       "width": 1280,
       "height": 720
     },
@@ -114,32 +114,32 @@
       "height": 710
     },
     "stack-map-office-south-street-2x.png": {
-      "sha256": "79b929d8b11798cf1271ddf07be5221c377c77d2b15e2727c62bdcea7f0f3c28",
-      "bytes": 92984,
+      "sha256": "24ee11b8c998daac152d0131a3b81a4fbf6db2d9e0ce5e6ca74ae448832c71f2",
+      "bytes": 93215,
       "width": 2700,
       "height": 800
     },
     "stack-map-pod-3x.png": {
-      "sha256": "8266810029c85c14acd54456a24ac90e24571128c371af9f48a8f330ddd36ecc",
-      "bytes": 15852,
+      "sha256": "e125f7dc89161f8e9339cb968a7762a30b72e8fcaa37aa1e1169b444bbf6ee88",
+      "bytes": 15978,
       "width": 615,
       "height": 585
     },
     "stack-map-pod-bank-east-2x.png": {
-      "sha256": "0826268f1748a56d87b7d0403cf5ff1e0af60be71dccaea63bea8b046e247321",
-      "bytes": 95593,
+      "sha256": "93842df88a11a83b886ef9fb1a97b0ed911e9d455d63b8db7da8c5829b00c1e4",
+      "bytes": 97305,
       "width": 1070,
       "height": 1440
     },
     "stack-map-pod-bank-west-2x.png": {
-      "sha256": "8703c4db8aebaf8f42a0ae411517b9126578c4e9ff70256adb05a404fdeb6e53",
-      "bytes": 95638,
+      "sha256": "737add1d3859044a9961cdef961f39ab0756825b59dac2970c01dae5dbee7809",
+      "bytes": 97178,
       "width": 1070,
       "height": 1440
     },
     "stack-map-pods-2x.png": {
-      "sha256": "86dc12bc91460a2d27bb072ee5d9de117841fc12ce9b7e9cda0938735e1ece90",
-      "bytes": 24981,
+      "sha256": "ec5a6b7db8d1e6fa33eac7a34e2ca7b5a1e6a1d39ace632eaea3d9c992172765",
+      "bytes": 25263,
       "width": 480,
       "height": 740
     }

@@ -4,14 +4,16 @@
 // are unchanged); each room door gets a runtime, palette-locked hard-alpha
 // double glass-sliding-door overlay that slides open when any Character
 // enters its sensor zone and closes again after a short hold. Each frame is a
-// deterministic pair of frameless-hard-pixel frosted-glass leaves drawn with
-// palette tokens that are colour-cap-safe with the composed map.
+// deterministic pair of walnut-framed frosted-glass leaves with brass pull
+// handles and floor trim, drawn with palette tokens that are colour-cap-safe
+// with the composed map. Side-wall (east/west) doors match the structural
+// wall slab thickness (`wallThickness`) exactly, leaving the inner side-wall
+// band cutout as clear floor.
 
 import type { MapDoc } from "../types";
 import {
   DEFAULT_NORTH_FACE_HEIGHT,
   NORTH_FACE_HEIGHTS,
-  SIDE_WALL_WIDTH,
   SOUTH_CUTAWAY_HEIGHT,
 } from "../../contracts/layout-rules.generated";
 import { omittedSouthWallRooms } from "./backdrop";
@@ -32,6 +34,7 @@ export const DOOR_SENSE_PAD = 8;
 /** Palette tokens the sliding-door overlay is allowed to paint. */
 export const SLIDING_DOOR_TOKENS: readonly StackToken[] = [
   "outline",
+  "woodFront",
   "woodDark",
   "glassA",
   "glassB",
@@ -43,14 +46,17 @@ export const SLIDING_DOOR_TOKENS: readonly StackToken[] = [
 
 const COLOR = {
   frame: packToken("outline"),
+  frameBevel: packToken("woodFront"),
   frameShade: packToken("woodDark"),
   paneTop: packToken("glassB"),
   pane: packToken("glassA"),
   glint: packToken("glassHi"),
-  kickHi: packToken("brass"),
-  kick: packToken("brassDark"),
+  kickHi: packToken("brassHi"),
+  kick: packToken("brass"),
+  kickShade: packToken("brassDark"),
   grip: packToken("brassHi"),
   gripShade: packToken("brass"),
+  gripShadow: packToken("brassDark"),
 } as const;
 
 export interface SlidingDoorAnchor {
@@ -187,21 +193,14 @@ function doorAnchor(
       };
       break;
     case "west":
-      // Side-wall doors keep the same slim 8px leaves but align outward to the
-      // 7px structural wall slab: the leaf's outer edge sits on the doorway's
-      // outer boundary and the extra pixel overlaps the wall face by 1px.
+    default:
+      // Side-wall doors match the structural wall slab exactly (`gx0..gx1`,
+      // width `wt`) so the closed leaves stay flush with the corridor wall
+      // while the inward cutout reads as open floor.
       aperture = {
         x: gx0,
         y: gy0,
-        w: SIDE_WALL_WIDTH,
-        h: gy1 - gy0,
-      };
-      break;
-    default:
-      aperture = {
-        x: gx1 - SIDE_WALL_WIDTH,
-        y: gy0,
-        w: SIDE_WALL_WIDTH,
+        w: gx1 - gx0,
         h: gy1 - gy0,
       };
       break;
@@ -259,59 +258,158 @@ function clampStep(step: number): number {
   return Math.max(0, Math.min(DOOR_SLIDE_STEPS, Math.floor(step)));
 }
 
-function paintLeaf(
+function paintHorizontalLeaf(
+  buf: PixelBuffer,
+  lx0: number,
+  ly0: number,
+  lw: number,
+  lh: number,
+  leafIndex: 0 | 1
+): void {
+  if (lw <= 0 || lh <= 0) return;
+  const isLeft = leafIndex === 0;
+  // Top rail: 1px outline, 1px lit bevel, 1px shade.
+  // Bottom rail: 3px brass kickplate, 1px wood shade, 1px outline.
+  // Outer jamb uses a 2px frame; the center seam uses 1px outline so the
+  // closed pair forms a crisp 2px meeting mullion.
+  const topRail = 3;
+  const botRail = 5;
+  const leftB = isLeft ? 2 : 1;
+  const rightB = isLeft ? 1 : 2;
+  const gx0 = leftB;
+  const gx1 = lw - rightB - 1;
+  const gy0 = topRail;
+  const gy1 = lh - botRail - 1;
+  const gw = Math.max(1, gx1 - gx0 + 1);
+  const gh = Math.max(1, gy1 - gy0 + 1);
+  const hLen = Math.min(11, Math.max(7, Math.floor(gh * 0.36)));
+  const hy0 = gy0 + Math.floor((gh - hLen) / 2);
+  const hx0 = isLeft ? gx1 - 3 : gx0 + 2;
+  const toneSplit = Math.floor((gw + gh) * 0.56);
+  const mainGlint = Math.floor((gw + gh) * 0.36);
+  const subGlint = mainGlint + 4;
+
+  for (let y = 0; y < lh; y++) {
+    for (let x = 0; x < lw; x++) {
+      let color: number;
+      if (x === 0 || y === 0 || x === lw - 1 || y === lh - 1) {
+        color = COLOR.frame;
+      } else if (y === 1) {
+        if (x === 1 || x === lw - 2) {
+          color = COLOR.frameShade;
+        } else {
+          color = COLOR.frameBevel;
+        }
+      } else if (y === 2) {
+        color = COLOR.frameShade;
+      } else if ((isLeft && x === 1) || (!isLeft && x === lw - 2)) {
+        color = COLOR.frameShade;
+      } else if (y === lh - 2) {
+        color = COLOR.frameShade;
+      } else if (y === lh - 3) {
+        color = COLOR.kickShade;
+      } else if (y === lh - 4) {
+        color = x === gx0 || x === gx1 ? COLOR.kickShade : COLOR.kick;
+      } else if (y === lh - 5) {
+        color = x === gx0 || x === gx1 ? COLOR.kick : COLOR.kickHi;
+      } else {
+        const gx = x - gx0;
+        const gy = y - gy0;
+        if (gy === 0) {
+          // Recessed shadow row directly under the top frame rail.
+          color = COLOR.pane;
+        } else {
+          color = gx + gy < toneSplit ? COLOR.paneTop : COLOR.pane;
+        }
+        // Paired diagonal glass reflection streaks spanning each pane cleanly.
+        const diag = gx + gy;
+        if (gy >= 1 && gy <= gh - 1) {
+          if (diag === mainGlint || diag === mainGlint + 1 || diag === subGlint) {
+            color = COLOR.glint;
+          }
+        }
+        if (isLeft && gx === 0 && gy > 0 && color === COLOR.paneTop) {
+          color = COLOR.pane;
+        }
+        // Vertical brass pull handle beside the center meeting seam.
+        if (y >= hy0 && y < hy0 + hLen && x >= hx0 && x <= hx0 + 1) {
+          color = x === hx0 ? COLOR.grip : COLOR.gripShade;
+        } else if (y === hy0 + hLen && x >= hx0 && x <= hx0 + 1) {
+          color = COLOR.gripShadow;
+        }
+      }
+      setPixel(buf, lx0 + x, ly0 + y, color);
+    }
+  }
+}
+
+function paintVerticalLeaf(
   buf: PixelBuffer,
   lx0: number,
   ly0: number,
   lw: number,
   lh: number,
   leafIndex: 0 | 1,
-  horizontal: boolean
+  side: "west" | "east"
 ): void {
   if (lw <= 0 || lh <= 0) return;
-  // Slim side-wall leaves (8px wide) use a single-pixel outline frame; the
-  // wider N/S leaves keep the two-pixel bronze frame and shade line.
-  const border = Math.min(2, Math.max(1, Math.floor(lw / 8)));
-  const gw = lw - border * 2;
-  const gh = lh - border * 2;
-  const topBand = Math.floor(gh / 3);
-  const midY = Math.floor(lh / 2);
-  const midX = Math.floor(lw / 2);
-  const hx0 = leafIndex === 0 ? lw - 6 : 3;
-  const hy0 = leafIndex === 0 ? lh - 6 : 3;
+  const isTop = leafIndex === 0;
+  // Logical column `c`: 0 is the outer corridor edge, `lw - 1` is the inner
+  // room edge (matching the structural wall slab width `wt`). Columns mirror
+  // for east doors so the brass floor trim always faces the room interior.
+  const outerB = 2;
+  const seamB = 1;
+  const yStart = isTop ? outerB : seamB;
+  const yEnd = isTop ? lh - seamB - 1 : lh - outerB - 1;
+  const gh = Math.max(1, yEnd - yStart + 1);
+  const hLen = Math.min(6, Math.max(4, Math.floor(gh * 0.20)));
+  const hy0 = isTop ? yEnd - 2 - hLen : yStart + 2;
+  const handleCol = Math.floor(lw / 2);
+  const innerTrimCol = lw - 2;
+  const glintStart = Math.floor(gh * 0.34);
+  const glintSub = glintStart + 4;
+
   for (let y = 0; y < lh; y++) {
-    for (let x = 0; x < lw; x++) {
+    const isEndRail = (isTop && y === 1) || (!isTop && y === lh - 2);
+    const gy = y - yStart;
+    for (let c = 0; c < lw; c++) {
+      const px = side === "west" ? c : lw - 1 - c;
       let color: number;
-      if (x === 0 || y === 0 || x === lw - 1 || y === lh - 1) {
+      if (c === 0 || c === lw - 1 || y === 0 || y === lh - 1) {
         color = COLOR.frame;
-      } else if (
-        border === 2 &&
-        (x === 1 || y === 1 || x === lw - 2 || y === lh - 2)
-      ) {
-        color = COLOR.frameShade;
+      } else if (isEndRail) {
+        color = c === innerTrimCol ? COLOR.kickShade : COLOR.frameShade;
+      } else if (c === 1) {
+        // Outer walnut frame edge matching the N/S door top bevel.
+        color = COLOR.frameBevel;
+      } else if (c === innerTrimCol) {
+        // Room-facing brass floor trim echoing the N/S kickplate, spanning
+        // the same leaf height (`yStart..yEnd`) as the outer walnut rail.
+        color = COLOR.kick;
       } else {
-        const gx = x - border;
-        const gy = y - border;
-        color = gy < topBand ? COLOR.paneTop : COLOR.pane;
-        // Frosted diagonal glints: two-pixel slashes every thirteen columns.
-        const slant = (gx + gy * 2) % 13;
-        if (gy >= border && (slant === 0 || slant === 1) && gx < gw - 1 && gy < gh - 1) {
+        const gx = c - 2;
+        if (gy === 0 || (isTop && y === yEnd)) {
+          color = COLOR.pane;
+        } else {
+          color = c <= handleCol ? COLOR.paneTop : COLOR.pane;
+        }
+        const sweep = gy - gx * 2;
+        if (
+          gy >= 1 &&
+          gy < gh - 1 &&
+          (sweep === glintStart || sweep === glintStart + 1 || sweep === glintSub)
+        ) {
           color = COLOR.glint;
         }
-        if (gy >= gh - 3) {
-          color = gy === gh - 3 ? COLOR.kickHi : COLOR.kick;
-        }
-        // Brass pull bars at the meeting seam (toward the centre, or the
-        // floor end for vertical side-wall doors).
-        if (horizontal) {
-          if (x >= hx0 && x <= hx0 + 1 && y >= midY - 5 && y <= midY + 5) {
-            color = x === hx0 ? COLOR.grip : COLOR.gripShade;
-          }
-        } else if (y >= hy0 && y <= hy0 + 1 && x >= midX - 2 && x <= midX + 2) {
-          color = y === hy0 ? COLOR.grip : COLOR.gripShade;
+        // Slim 1px vertical brass pull handle centered inside the glass core,
+        // keeping one clear glass column from both the wood rim and brass trim.
+        if (c === handleCol && y >= hy0 && y < hy0 + hLen) {
+          color = COLOR.grip;
+        } else if (c === handleCol && y === hy0 + hLen) {
+          color = COLOR.gripShadow;
         }
       }
-      setPixel(buf, lx0 + x, ly0 + y, color);
+      setPixel(buf, lx0 + px, ly0 + y, color);
     }
   }
 }
@@ -331,11 +429,12 @@ export function slidingDoorFrame(anchor: SlidingDoorAnchor, step: number): Pixel
   const maxLeaf = Math.max(firstLen, secondLen);
   const slide = Math.round((stage / DOOR_SLIDE_STEPS) * maxLeaf);
   if (anchor.horizontal) {
-    paintLeaf(buf, -slide, 0, firstLen, anchor.h, 0, true);
-    paintLeaf(buf, firstLen + slide, 0, secondLen, anchor.h, 1, true);
+    paintHorizontalLeaf(buf, -slide, 0, firstLen, anchor.h, 0);
+    paintHorizontalLeaf(buf, firstLen + slide, 0, secondLen, anchor.h, 1);
   } else {
-    paintLeaf(buf, 0, -slide, anchor.w, firstLen, 0, false);
-    paintLeaf(buf, 0, firstLen + slide, anchor.w, secondLen, 1, false);
+    const side = anchor.side === "west" ? "west" : "east";
+    paintVerticalLeaf(buf, 0, -slide, anchor.w, firstLen, 0, side);
+    paintVerticalLeaf(buf, 0, firstLen + slide, anchor.w, secondLen, 1, side);
   }
   return buf;
 }

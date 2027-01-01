@@ -13,6 +13,7 @@ import {
   paintGroundContactShadow,
   paintRoomWalls,
   paintRug,
+  paintSideDoorThresholds,
   paintWallFixture,
 } from "../map/stack/backdrop";
 import { accentForProp } from "../map/stack/compose";
@@ -333,10 +334,15 @@ export function patchPodDecorRect(
     }
   }
 
-  // 3) Interior 3/4 walls + wall art (base unless hidden + custom items).
+  // 3) Interior 3/4 walls + side-door threshold + wall art (base unless hidden + custom items).
   paintRoomWalls(localBuf, localRoom, target.images, {
     omitSouth: true,
     wallThickness: target.doc.wallThickness,
+  });
+  paintSideDoorThresholds(localBuf, target.doc, target.fixtures, {
+    onlyRoomId: regionId,
+    originX: room.x,
+    originY: room.y,
   });
   if (base.wallArt && !decor?.hideBaseWallArt) {
     paintWallFixture(localBuf, target.images, toLocalRoomProp(base.wallArt, room), localRoom);

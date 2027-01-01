@@ -9,7 +9,7 @@
     "mapSchema": "voffice-map/2",
     "fixturesSchema": "voffice-layout-fixtures/2",
     "goldenSchema": "voffice-geometry-golden/2",
-    "sourceHash": "a3ff29644152a9d64bd37bd6258cda85cfc05fa51b36ff21f2242628e974c206"
+    "sourceHash": "b2272137f602d257d3022898c74f012d1faf434390c9a3358d203621012b0a9b"
   },
   "layout": {
     "canvas": {
@@ -813,7 +813,7 @@
   },
   "nav": {
     "components": 1,
-    "freeCells": 10816,
+    "freeCells": 10921,
     "routeStarts": 4,
     "routes": {
       "total": 149,
@@ -833,7 +833,7 @@
     "file": "art/reports/preview-digests.json",
     "schema": "voffice-preview-digests/1",
     "count": 23,
-    "sha256": "c105fee4e5d6a21e0bb5f0ac302d0102539871d22966194c95a520e60a3631f8"
+    "sha256": "11b6801c42e1053f4fb07a632c5e7184ad4316188efbd8161d10efe3d367aafc"
   },
   "goldenTotals": {
     "rooms": 43,
@@ -855,7 +855,7 @@
   "performance": {
     "sourceFile": "art/reports/preview-metrics.json",
     "schema": "voffice-preview-metrics/1",
-    "measuredAt": "2026-12-30T02:26:35.887Z",
+    "measuredAt": "2027-01-01T13:36:29.486Z",
     "environment": {
       "node": "v26.12.1",
       "platform": "darwin"
@@ -881,52 +881,52 @@
     },
     "timingsMs": {
       "backdropPaint": {
-        "cold": 21.9,
+        "cold": 27.5,
         "warm": {
           "runs": [
-            11,
-            11.6,
-            12.7,
-            13.3,
-            14.1
+            11.1,
+            16.3,
+            18.1,
+            21.6,
+            32.8
           ],
-          "median": 12.7,
+          "median": 18.1,
           "range": [
-            11,
-            14.1
+            11.1,
+            32.8
           ]
         }
       },
       "kitRender": {
-        "cold": 27.5,
-        "warm": 1.7
+        "cold": 32,
+        "warm": 1.8
       },
       "compose": {
         "runs": [
-          125.5,
-          13.7,
-          14.3
+          143.1,
+          14.2,
+          24.2
         ],
-        "median": 14.3,
+        "median": 24.2,
         "range": [
-          13.7,
-          125.5
+          14.2,
+          143.1
         ]
       },
       "mapRender": {
-        "cold": 20.5,
+        "cold": 44.7,
         "warm": {
           "runs": [
+            5.4,
+            7.4,
+            13.8,
             6.8,
-            6.5,
-            5.4,
-            5.4,
-            5.6
+            6.3
           ],
-          "median": 5.6,
+          "median": 6.8,
           "range": [
             5.4,
-            6.8
+            13.8
           ]
         }
       }

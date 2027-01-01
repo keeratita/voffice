@@ -22,6 +22,7 @@ import {
   paintPaverFloor,
   paintRoomWalls,
   paintRug,
+  paintSideDoorThresholds,
   paintStackBackdrop,
   paintStructuralSlabs,
   paintTallFaceStrip,
@@ -398,6 +399,53 @@ describe("3/4 wall facades and door gaps", () => {
       const spans = measureZeroRun(buf, xProbe, r.y + 40, r.h - 40, "y");
       expect(spans[0]).toBe(112);
     }
+  });
+
+  test("side-door thresholds continue the inner wall band and skip connecting doors", () => {
+    const { doc, fixtures } = loadMapAndFixtures();
+    const buf = createPixelBuffer(doc.size.w, doc.size.h, 0);
+    paintSideDoorThresholds(buf, doc, fixtures);
+    const westDoor = fixtures.doors.find((d) => d.id === "pod7.west")!;
+    const westRoom = doc.rooms.find((r) => r.id === westDoor.roomId)!;
+    const midY = Math.round((westDoor.gap.y0 + westDoor.gap.y1) / 2);
+    expect(getPixel(buf, Math.round(westRoom.x), midY)).toBe(packToken("ink"));
+    expect(getPixel(buf, Math.round(westRoom.x) + 1, midY)).toBe(packToken("wallHighlight"));
+    expect(getPixel(buf, Math.round(westRoom.x) + SIDE_WALL_WIDTH - 1, midY)).toBe(
+      packToken("wallBase")
+    );
+    expect(getPixel(buf, Math.round(westRoom.x) + 2, Math.round(westDoor.gap.y0))).toBe(
+      packToken("wallShade")
+    );
+    expect(getPixel(buf, Math.round(westRoom.x) + 2, Math.round(westDoor.gap.y1) - 1)).toBe(
+      packToken("wallShade")
+    );
+    const eastDoor = fixtures.doors.find((d) => d.id === "pod1.east")!;
+    const eastRoom = doc.rooms.find((r) => r.id === eastDoor.roomId)!;
+    const eastX = Math.round(eastRoom.x + eastRoom.w) - SIDE_WALL_WIDTH;
+    const eastMidY = Math.round((eastDoor.gap.y0 + eastDoor.gap.y1) / 2);
+    expect(getPixel(buf, eastX, eastMidY)).toBe(packToken("wallBase"));
+    expect(getPixel(buf, eastX + SIDE_WALL_WIDTH - 1, eastMidY)).toBe(packToken("ink"));
+    // Connecting café door stays unpainted so its welcome mat remains unobstructed.
+    const connecting = fixtures.doors.find((d) => d.connecting)!;
+    const coffeeRoom = doc.rooms.find((r) => r.id === connecting.roomId)!;
+    expect(
+      getPixel(
+        buf,
+        Math.round(coffeeRoom.x) + 2,
+        Math.round((connecting.gap.y0 + connecting.gap.y1) / 2)
+      )
+    ).toBe(0);
+    // Single-room local origin mode paints the same band inside a pod-decor buffer.
+    const localBuf = createPixelBuffer(Math.round(westRoom.w), Math.round(westRoom.h), 0);
+    paintSideDoorThresholds(localBuf, doc, fixtures, {
+      onlyRoomId: westRoom.id,
+      originX: westRoom.x,
+      originY: westRoom.y,
+    });
+    expect(getPixel(localBuf, 0, midY - Math.round(westRoom.y))).toBe(packToken("ink"));
+    expect(
+      getPixel(localBuf, SIDE_WALL_WIDTH - 1, midY - Math.round(westRoom.y))
+    ).toBe(packToken("wallBase"));
   });
 
   test("tall strip stretches only the baked central face rows for 40/48px walls", () => {

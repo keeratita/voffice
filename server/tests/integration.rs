@@ -170,9 +170,9 @@ fn settled_scope(frames: &[Frame]) -> Option<std::collections::HashSet<String>> 
 }
 
 // --- hall + pod coordinates (maps/office.json) -----------------------------
-const HALL_A: (f64, f64) = (1250.0, 520.0); // open north hall between large rooms + meeting core
-const HALL_B: (f64, f64) = (1330.0, 520.0); // 80px from A → linked
-const HALL_C: (f64, f64) = (600.0, 520.0); // far from A → no link
+const HALL_A: (f64, f64) = (1250.0, 498.0); // open north hall between large rooms + meeting core
+const HALL_B: (f64, f64) = (1330.0, 498.0); // 80px from A → linked
+const HALL_C: (f64, f64) = (600.0, 498.0); // far from A → no link
 const POD1: (f64, f64) = (230.0, 370.0); // pod1 interior (120..272, 240..408, layout v3 Option C)
 const POD2: (f64, f64) = (250.0, 500.0); // pod2 interior (120..272, 415..583)
 const MEET1: (f64, f64) = (640.0, 864.0); // meeting1 interior (380..680, 664..896)
@@ -1818,19 +1818,19 @@ async fn position_rejection_wall_speed_teleport_and_resync() {
     );
 
     // an accepted in-tolerance move advances the clock for the speed check
-    h.handle_at(200, "p_a", mv(1262.0, 520.0));
+    h.handle_at(200, "p_a", mv(1262.0, 498.0));
     assert!(error_codes(&out(&h, "p_a")).is_empty());
 
     // overspeed: 28px in 10ms ≫ walk 230 / run 400 (tolerance 1.2)
-    h.handle_at(210, "p_a", mv(1290.0, 520.0));
+    h.handle_at(210, "p_a", mv(1290.0, 498.0));
     assert_eq!(error_codes(&out(&h, "p_a")), vec!["invalid_move"]);
 
     // teleport: >120px in one move → refused
-    h.handle_at(400, "p_a", mv(1550.0, 520.0));
+    h.handle_at(400, "p_a", mv(1550.0, 498.0));
     assert_eq!(error_codes(&out(&h, "p_a")), vec!["invalid_move"]);
 
     // in-tolerance move is accepted: 12px over 100ms (120 u/s ≤ walk 230)
-    h.handle_at(500, "p_a", mv(1274.0, 520.0));
+    h.handle_at(500, "p_a", mv(1274.0, 498.0));
     let frames = out(&h, "p_a");
     assert!(
         error_codes(&frames).is_empty(),
@@ -1842,7 +1842,7 @@ async fn position_rejection_wall_speed_teleport_and_resync() {
         .map(|f| f.payload::<protocol::PresencePayload>().unwrap())
         .rfind(|_| true);
     if let Some(p) = accepted {
-        assert_eq!((p.x, p.y), (1274.0, 520.0));
+        assert_eq!((p.x, p.y), (1274.0, 498.0));
     }
 
     // Explicit auto-travel fallback warp may jump directly to a free target
@@ -1943,7 +1943,7 @@ async fn ram_last_position_restores_after_relogin_and_resets_on_fresh_server() {
     h.join_at(&a, 0, HALL_A.0, HALL_A.1).unwrap();
     let _ = out(&h, "p_a");
     // Accepted move becomes Alice's RAM-cached last position.
-    h.handle_at(100, "p_a", mv(1262.0, 520.0));
+    h.handle_at(100, "p_a", mv(1262.0, 498.0));
     assert!(error_codes(&out(&h, "p_a")).is_empty());
     h.leave_at(200, "p_a");
 
@@ -1957,7 +1957,7 @@ async fn ram_last_position_restores_after_relogin_and_resets_on_fresh_server() {
         .filter_map(|f| f.payload::<PresencePayload>().ok())
         .find(|p| p.id == "p_a2")
         .expect("join echoes own authoritative position");
-    assert_eq!((own.x, own.y), (1262.0, 520.0));
+    assert_eq!((own.x, own.y), (1262.0, 498.0));
 
     // A restarted server has no RAM cache and spawns at the requested point.
     let h2 = handle("pos-restore-fresh");
@@ -1985,7 +1985,7 @@ async fn excessive_moves_are_coalesced_silently() {
     // 31 accepted-speed moves inside 300ms → the 31st is dropped, no error
     for i in 0..31 {
         let t = 10 + i as u64 * 10;
-        h.handle_at(t, "p_a", mv(1250.0 + i as f64, 520.0));
+        h.handle_at(t, "p_a", mv(1250.0 + i as f64, 498.0));
     }
     h.step_at(400); // broadcast the settled position
     let frames = out(&h, "p_b");
@@ -1999,7 +1999,7 @@ async fn excessive_moves_are_coalesced_silently() {
         .expect("A presence at observer");
     assert_eq!(presence.x, 1279.0, "30th move applied, 31st coalesced");
     // a later move still works (window has passed)
-    h.handle_at(5000, "p_a", mv(1290.0, 520.0));
+    h.handle_at(5000, "p_a", mv(1290.0, 498.0));
     assert!(error_codes(&out(&h, "p_a")).is_empty());
 }
 
@@ -2022,7 +2022,7 @@ async fn outbox_overflow_triggers_a_full_resync_snapshot() {
     // overflows past the 256 cap
     for i in 0..260u64 {
         let t = 10 + i * 40;
-        h.handle_at(t, "p_a", mv(1250.0 + i as f64, 520.0));
+        h.handle_at(t, "p_a", mv(1250.0 + i as f64, 498.0));
         h.step_at(t + 1);
     }
     // the overflow flagged the resync — the next step pushes the snapshot
@@ -2085,7 +2085,7 @@ async fn resync_skips_a_participant_who_left() {
     // fill B's outbox past the cap → needs_resync flagged
     for i in 0..260u64 {
         let t = 10 + i * 40;
-        h.handle_at(t, "p_a", mv(1250.0 + i as f64, 520.0));
+        h.handle_at(t, "p_a", mv(1250.0 + i as f64, 498.0));
         h.step_at(t + 1);
     }
     // B leaves before the resync lands — the next step must not panic
@@ -2243,7 +2243,7 @@ async fn ban_tears_down_blocks_reconnect_and_releases_claims() {
         "reconnect with the banned account refused"
     );
     // every inbound frame is re-checked — nothing slips
-    h.handle_at(1000, "p_a2", mv(1350.0, 520.0));
+    h.handle_at(1000, "p_a2", mv(1350.0, 498.0));
     // unban restores entry (admin frame, target = banned username)
     h.set_now(1100);
     h.handle_at(
@@ -4034,8 +4034,8 @@ async fn scope_split_emits_the_exact_teardown_list_and_kills_pending_offers() {
 
     // B walks away (2 hops × ≤120px, in-tolerance: 80px / 200ms = 400 u/s):
     // from 1280 to 1440 — 240px from A(1200) ≫ DROP_R 190 → link breaks
-    h.handle_at(500, "p_b", mv(1410.0, 520.0));
-    h.handle_at(700, "p_b", mv(1490.0, 520.0));
+    h.handle_at(500, "p_b", mv(1410.0, 498.0));
+    h.handle_at(700, "p_b", mv(1490.0, 498.0));
     h.step_at(800); // recompute links → A's component loses B
 
     let a_frames = out(&h, "p_a");
@@ -4082,12 +4082,12 @@ async fn idle_phantoms_are_cleaned_up_under_dropped_tcp() {
     h.join_at(&a, 0, HALL_A.0, HALL_A.1).unwrap();
     h.join_at(&b, 0, HALL_B.0, HALL_B.1).unwrap();
     // a heartbeat frame (any inbound) keeps the session alive
-    h.handle_at(30_000, "p_a", mv(1260.0, 520.0));
+    h.handle_at(30_000, "p_a", mv(1260.0, 498.0));
     h.step_at(30_050);
     assert_eq!(h.participant_count(), 2, "both alive mid-window");
 
     // A keeps heartbeating; B stops entirely (dropped TCP)
-    h.handle_at(60_000, "p_a", mv(1270.0, 520.0));
+    h.handle_at(60_000, "p_a", mv(1270.0, 498.0));
     h.step_at(90_051); // past IDLE_MS for B (90_051 ≥ 0+60_000), fresh for A
     assert_eq!(h.participant_count(), 1, "silent session cleaned up");
     assert!(
@@ -4282,7 +4282,7 @@ async fn garbage_and_unknown_frames_never_wedge_the_actor() {
     assert!(error_codes(&out(&h, "p_a")).contains(&"bad_frame".to_string()));
 
     // a valid frame still processes afterwards (the actor was never wedged)
-    h.handle_at(300, "p_a", mv(1260.0, 520.0));
+    h.handle_at(300, "p_a", mv(1260.0, 498.0));
     assert!(error_codes(&out(&h, "p_a")).is_empty());
     assert_eq!(h.participant_count(), 1);
 }
@@ -5297,10 +5297,10 @@ async fn scope_merge_allows_and_caps_multi_presenter_stage() {
     let b2 = sess("p_b2", "Bea", false);
     // Group 1: a1/a2 linked 10px apart in the open north hall; Group 2: b1/b2
     // linked 20px apart 145px away (independent before the merge).
-    h.join_at(&a1, 100, 1230.0, 520.0).unwrap();
-    h.join_at(&a2, 100, 1240.0, 520.0).unwrap();
-    h.join_at(&b1, 100, 1395.0, 520.0).unwrap();
-    h.join_at(&b2, 100, 1415.0, 520.0).unwrap();
+    h.join_at(&a1, 100, 1230.0, 498.0).unwrap();
+    h.join_at(&a2, 100, 1240.0, 498.0).unwrap();
+    h.join_at(&b1, 100, 1395.0, 498.0).unwrap();
+    h.join_at(&b2, 100, 1415.0, 498.0).unwrap();
     h.step_at(150);
     for id in ["p_a1", "p_a2", "p_b1", "p_b2"] {
         let _ = out(&h, id);
@@ -5327,7 +5327,7 @@ async fn scope_merge_allows_and_caps_multi_presenter_stage() {
     assert_eq!(h.sharing_ids(), vec!["p_a1", "p_b1"]);
 
     // a1 walks within 95px of b1 → floor cohorts merge into one voice scope.
-    h.handle_at(1000, "p_a1", mv(1300.0, 520.0));
+    h.handle_at(1000, "p_a1", mv(1300.0, 498.0));
     h.step_at(1050);
     // Single-presenter rule: retain the lexicographically smallest
     // id (p_a1) and clear p_b1 with presenter_taken.

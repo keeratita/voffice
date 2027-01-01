@@ -26,7 +26,7 @@ pub const NORTH_FACE_HEIGHTS: [(&str, f64); 5] = [
     ("large", 48.0),
     ("coffee", 48.0),
     ("meeting", 40.0),
-    ("pod", 30.0),
+    ("pod", 40.0),
     ("booth", 40.0),
 ];
 pub fn north_face_height(kind: &str) -> Option<f64> {

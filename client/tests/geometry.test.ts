@@ -215,6 +215,34 @@ describe("region membership (logical Regions incl. wall-less open areas)", () =>
     expect(blocked(collision, solid.x + solid.w / 2, solid.y + solid.h / 2, 10)).toBe(true);
   });
 
+  test("Characters can walk continuously behind open-north room walls while dividers stay sealed", () => {
+    const doc = loadDoc();
+    const collision = deriveCollision(doc);
+    // pod7..pod9 share north wall face y=524..564 with base slab at y=557..564.
+    for (const y of [540, 547]) {
+      for (let x = 1040; x <= 1570; x++) {
+        expect(blocked(collision, x, y, 10), `(${x}, ${y}) behind pod7-9 north wall`).toBe(false);
+      }
+    }
+    // North base slabs remain solid (doorway on pod8 stays open).
+    expect(blocked(collision, 1148, 560, 10)).toBe(true);
+    expect(blocked(collision, 1307, 560, 10)).toBe(false);
+    expect(blocked(collision, 1466, 560, 10)).toBe(true);
+    // Room dividers stay sealed inside pod7..9 and behind pod10..12's shared north wall.
+    expect(blocked(collision, 1227, 600, 10)).toBe(true);
+    expect(blocked(collision, 1386, 600, 10)).toBe(true);
+    expect(blocked(collision, 1227, 700, 10)).toBe(true);
+    expect(blocked(collision, 1386, 700, 10)).toBe(true);
+    // Other open-north room rows (pod1, meeting1..2, booth1..6) clear their side-wall corners.
+    expect(blocked(collision, 272, 260, 10)).toBe(false);
+    for (const x of [376, 683, 990]) {
+      expect(blocked(collision, x, 680, 10), `meeting1-2 (${x}, 680)`).toBe(false);
+    }
+    for (const x of [716, 875, 1034, 1193, 1352, 1511, 1670]) {
+      expect(blocked(collision, x, 1530, 10), `booth1-6 (${x}, 1530)`).toBe(false);
+    }
+  });
+
   test("overview region display names are compact for walled regions and authored for open ones", () => {
     const doc = loadDoc();
     const byId = new Map(doc.regions!.map((r) => [r.id, r]));

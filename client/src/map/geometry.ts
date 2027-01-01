@@ -148,13 +148,16 @@ export interface RoomWallContext {
 
 /// Room walls (all four door sides): every horizontal wall has a floor-level
 /// collision thickness of `wt` (7px) at its painted base (`y + northFaceHeight
-/// wt.. y + northFaceHeight` for north walls; `y + h + SOUTH_CUTAWAY_HEIGHT
+/// - wt.. y + northFaceHeight` for north walls; `y + h + SOUTH_CUTAWAY_HEIGHT
 /// .. y + h + SOUTH_CUTAWAY_HEIGHT + wt` for outward non-shared south walls;
 /// `y + h.. y + h + wt` for rooms flush against the outer south bar) so
 /// Characters walk behind every 40px tall wall and every room of the same type
-/// keeps identical visible floor size. Shared south walls omit their duplicate
-/// slab (the lower room's north base slab is the shared wall). Outer north
-/// rooms keep a solid `wt + northH` slab so no unreachable dead pocket forms.
+/// keeps identical visible floor size. Side walls start at that north base slab
+/// for open-north rooms so Characters can walk horizontally behind the wall
+/// face, while shared-north rooms keep side walls from `y - wt` to enclose the
+/// room above. Shared south walls omit their duplicate slab (the lower room's
+/// north base slab is the shared wall). Outer north rooms keep a solid
+/// `wt + northH` slab so no unreachable dead pocket forms.
 export function roomWalls(rt: Room, wt: number, ctx: RoomWallContext = {}): Wall[] {
   const { x, y, w, h } = rt;
   const cx = x + w / 2;
@@ -203,7 +206,7 @@ export function roomWalls(rt: Room, wt: number, ctx: RoomWallContext = {}): Wall
       const sy = outwardSouth ? y + h + SOUTH_CUTAWAY_HEIGHT : y + h;
       for (const [a, b] of span(westEdge, eastEdge, sGaps)) push(a, sy, b - a, wt);
     }
-    const sideY = ctx.sharedNorth ? y - wt : y;
+    const sideY = ctx.sharedNorth ? y - wt : ctx.touchesOuterNorth ? y : ny;
     const sideBottom = outwardSouth ? y + h + wt + SOUTH_CUTAWAY_HEIGHT : y + h;
     for (const [a, b] of span(sideY, sideBottom, wGaps)) push(x - wt, a, wt, b - a);
     for (const [a, b] of span(sideY, sideBottom, eGaps)) push(x + w, a, wt, b - a);
@@ -228,7 +231,7 @@ export function roomWalls(rt: Room, wt: number, ctx: RoomWallContext = {}): Wall
       push(x - wt, sy, w + 2 * wt, wt);
     }
   }
-  const sideY = ctx.sharedNorth ? y - wt : y;
+  const sideY = ctx.sharedNorth ? y - wt : touchesOuterNorth ? y : ny;
   const sideBottom = outwardSouth ? y + h + wt + SOUTH_CUTAWAY_HEIGHT : y + h;
   if (rt.door === "west") {
     push(x - wt, sideY, wt, cy - d - sideY);

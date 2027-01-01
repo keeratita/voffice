@@ -235,8 +235,9 @@ impl MapDoc {
     /// Structural room walls for all four centered door sides. Floor-level
     /// horizontal wall collision is `wt` (7px) at the wall's base so Characters
     /// walk behind tall 40px walls on shared walls (e.g. Pod 5 behind Pod 6's
-    /// north wall) as well as non-shared south walls. Rooms flush against the
-    /// outer north bar keep a solid `wt + north_h` north slab.
+    /// north wall), open-north rooms (starting side walls at `ny`), and
+    /// non-shared south walls. Rooms flush against the outer north bar keep a
+    /// solid `wt + north_h` north slab.
     fn room_walls(
         rt: &Room,
         wt: f64,
@@ -315,7 +316,13 @@ impl MapDoc {
                     push(a, sy, b - a, wt);
                 }
             }
-            let side_y = if shared_north { y - wt } else { y };
+            let side_y = if shared_north {
+                y - wt
+            } else if touches_outer_north {
+                y
+            } else {
+                ny
+            };
             let side_bottom = if outward_south {
                 y + h + wt + rules::SOUTH_CUTAWAY_HEIGHT
             } else {
@@ -359,7 +366,13 @@ impl MapDoc {
                 push(x - wt, sy, w + 2.0 * wt, wt);
             }
         }
-        let side_y = if shared_north { y - wt } else { y };
+        let side_y = if shared_north {
+            y - wt
+        } else if touches_outer_north {
+            y
+        } else {
+            ny
+        };
         let side_bottom = if outward_south {
             y + h + wt + rules::SOUTH_CUTAWAY_HEIGHT
         } else {
@@ -1589,6 +1602,40 @@ mod tests {
             2,
             Some(&disconnected)
         ));
+    }
+
+    #[test]
+    fn open_north_room_banks_allow_walking_behind_north_walls_while_keeping_dividers() {
+        let doc = load();
+        let collision = doc.derive_collision();
+        // Continuous horizontal passage behind pod7, pod8, and pod9 north faces (base slab y=557).
+        for y in [540.0, 547.0] {
+            let mut x = 1040.0;
+            while x <= 1570.0 {
+                assert!(
+                    !doc.blocked(&collision, x, y, COLLIDER),
+                    "expected free path behind pod7-9 north wall at ({x}, {y})"
+                );
+                x += 1.0;
+            }
+        }
+        // North wall base slabs stay solid for pod7 and pod9; pod8 north doorway stays passable.
+        assert!(doc.blocked(&collision, 1148.0, 560.0, COLLIDER));
+        assert!(!doc.blocked(&collision, 1307.0, 560.0, COLLIDER));
+        assert!(doc.blocked(&collision, 1466.0, 560.0, COLLIDER));
+        // Room interiors and shared-north upper pockets remain sealed by divider walls.
+        assert!(doc.blocked(&collision, 1227.0, 600.0, COLLIDER));
+        assert!(doc.blocked(&collision, 1386.0, 600.0, COLLIDER));
+        assert!(doc.blocked(&collision, 1227.0, 700.0, COLLIDER));
+        assert!(doc.blocked(&collision, 1386.0, 700.0, COLLIDER));
+        // Other open-north banks (pod1, meeting1-2, booth1-6) are likewise clear across their tops.
+        assert!(!doc.blocked(&collision, 272.0, 260.0, COLLIDER));
+        for x in [376.0, 683.0, 990.0] {
+            assert!(!doc.blocked(&collision, x, 680.0, COLLIDER));
+        }
+        for x in [716.0, 875.0, 1034.0, 1193.0, 1352.0, 1511.0, 1670.0] {
+            assert!(!doc.blocked(&collision, x, 1530.0, COLLIDER));
+        }
     }
 
     #[test]

@@ -214,7 +214,7 @@ test("display theme: Liquid Glass is the sole default and ignores a legacy Paper
       return {
         background: getComputedStyle(caret).backgroundColor,
         icon: getComputedStyle(caret.querySelector(".dock-caret-chevron")!).stroke,
-        dividerOpacity: getComputedStyle(caret, "::before").opacity,
+        dividerOpacity: getComputedStyle(caret.closest(".dock-split")!, "::before").opacity,
         expanded: caret.getAttribute("aria-expanded"),
       };
     });

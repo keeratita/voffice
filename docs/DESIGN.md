@@ -44,8 +44,19 @@ state over decorative noise.
   anchored object popover with style, color, rotation and Reset position controls.
 - **Map Editor** — Keeper-only lazy workspace for the active map: palette-locked editing,
   validate/publish, diagnostics and walktest.
-- **Mini mode** — compact Document Picture-in-Picture presence and voice controls with
-  counts-only unread flags; shows only `Sharing · N watching [Stop]` while presenting.
+- **Mini mode** — compact Document Picture-in-Picture presence and voice panel: slim brand
+  header with Region/occupancy and a voice/stage state chip, two-line availability presence
+  tiles (initial avatar, status dot, name and status), inline tile member actions (Poke,
+  Whisper hand-off, mute-for-you), stage queue controls and a single-row bottom dock for
+  mic, screen share, availability/DND and counts-only unread flags. Collapses to a private
+  sharing card showing `Sharing · N watching`, a privacy note and Stop while presenting.
+- **Media and zoom shortcuts, tooltips** — `Alt+M`/`Alt+S` on Windows and Linux,
+  `Cmd+M`/`Cmd+S` on macOS, toggle the microphone and screen share from the office chrome
+  and Mini mode (sharing opens the privacy confirmation where required); `Alt+Plus`/
+  `Alt+Minus`/`Alt+0` (`Cmd` equivalents on macOS) zoom the office in/out and fit the map
+  to the viewport. Chord copy appears in tooltips and `aria-keyshortcuts` (the zoom dial
+  shows it in its own tooltips). Self-card, Conversation Dock, zoom dial and Mini mode
+  controls expose hover/focus tooltip copy describing their action and state.
 
 ## Domain vocabulary
 

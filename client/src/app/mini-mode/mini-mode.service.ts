@@ -177,7 +177,13 @@ export class MiniModeService {
       if (!api) return;
       let win: Window;
       try {
-        win = await api.requestWindow({ width: MINI_WIDTH, height: MINI_HEIGHT });
+        win = await api.requestWindow({
+          width: MINI_WIDTH,
+          height: MINI_HEIGHT,
+          // Document PiP cannot disable live user resizing; preferring the
+          // initial placement makes every reopen start at the compact footprint.
+          preferInitialWindowPlacement: true,
+        });
       } catch (err) {
         if (epoch !== this.openEpoch) return;
         const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);

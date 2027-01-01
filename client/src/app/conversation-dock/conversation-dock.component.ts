@@ -16,14 +16,20 @@ import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { hasOpenDialog } from "../ui-layers";
+import {
+  matchMediaShortcut,
+  mediaShortcutAriaLabels,
+  mediaShortcutLabels,
+} from "../media-shortcuts";
 import { DOCK_ARIA, DOCK_LABELS } from "./conversation-dock-messages";
 
 type DockPopoverKind = "mic" | "share" | "status" | "presenterQuality" | "presenterAudience";
 
 /**
  * Centered Bottom Conversation Dock: separates live call and presence actions
- * (`Mic ▾` with `M` shortcut, 1-click `Share ▾` with quality caret, 1-click
- * `Status ▾`, `Group`, `Chat`) from personal utilities, plus a unified
+ * (`Mic ▾` with Alt/Cmd+M shortcut, 1-click `Share ▾` with Alt/Cmd+S shortcut
+ * and quality caret, 1-click `Status ▾`, `Group`, `Chat`) from personal
+ * utilities, plus a unified
  * Gather-style floating Presenter Bar and non-hidden hand-over/approval banners
  * above the dock.
  */
@@ -45,6 +51,8 @@ export class ConversationDockComponent {
   readonly statusTextMax = PRESENCE_TEXT_MAX;
   readonly qualityPresets = SHARE_QUALITY_PRESETS;
   readonly statusLabel = presenceStatusLabel;
+  readonly mediaShortcuts = mediaShortcutLabels();
+  readonly shortcutAria = mediaShortcutAriaLabels();
 
   readonly openPopover = signal<DockPopoverKind | null>(null);
   readonly draftStatusText = signal("");
@@ -131,9 +139,18 @@ export class ConversationDockComponent {
     () => this.self.shareAudienceNames().length > 0 || this.shareAudienceSummary().length > 0
   );
   readonly currentStatusLabel = computed(() => presenceStatusLabel(this.status.selfStatus()));
+  readonly statusTooltip = computed(() => DOCK_ARIA.status(this.currentStatusLabel()));
   readonly groupCount = computed(() => (this.voice.active() ? this.voice.otherCount() + 1 : 0));
+  readonly groupTooltip = computed(() => DOCK_ARIA.group(this.groupCount()));
+  readonly micCaretTooltip = DOCK_ARIA.micOptions;
+  readonly shareCaretTooltip = DOCK_ARIA.shareQuality;
   readonly watchingCount = computed(() => this.self.shareAudienceCount() ?? 0);
   readonly chatUnread = computed(() => this.chat.unread());
+  readonly chatTooltip = computed(() => {
+    if (this.chat.ledgerOpen()) return DOCK_ARIA.dockChatClose;
+    const unread = this.chatUnread();
+    return unread > 0 ? DOCK_ARIA.dockChatUnread(unread) : DOCK_ARIA.dockChatOpen;
+  });
   readonly presenterChatLabel = computed(() => {
     if (this.chat.ledgerOpen()) return DOCK_ARIA.chatClose;
     const unread = this.chat.unread();
@@ -151,23 +168,23 @@ export class ConversationDockComponent {
       this.closePopover(true);
       return;
     }
-    // Single-key `M` mute toggle when not typing, repeating, or under a modal.
+    // Platform-modifier media shortcuts (Alt on Windows/Linux, Cmd on macOS)
+    // when not typing, repeating, or under a modal.
+    const shortcut = matchMediaShortcut(event);
+    if (!shortcut) return;
     if (
-      (event.key === "m" || event.key === "M") &&
-      !event.repeat &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
+      isTyping() ||
+      !this.visible() ||
+      hasOpenDialog(typeof document === "undefined" ? null : document)
     ) {
-      if (
-        !isTyping() &&
-        this.visible() &&
-        !hasOpenDialog(typeof document === "undefined" ? null : document)
-      ) {
-        event.preventDefault();
-        this.self.requestMic();
-      }
+      return;
     }
+    event.preventDefault();
+    if (shortcut === "mic") {
+      if (!this.micLocked()) this.self.requestMic();
+      return;
+    }
+    this.onShareShortcut();
   };
 
   private readonly onDocPointerDown = (event: Event): void => {
@@ -236,6 +253,19 @@ export class ConversationDockComponent {
     }
     if (kind === "status") this.draftStatusText.set(this.status.selfStatusText());
     this.openPopover.set(kind);
+  }
+
+  private onShareShortcut(): void {
+    if (this.self.shareLive() || this.self.shareRequestPending()) {
+      this.onShareClick();
+      return;
+    }
+    if (this.self.shareStartPopoverOpen()) {
+      this.self.setShareStartPopoverOpen(false);
+      return;
+    }
+    if (this.micLocked()) return;
+    this.onShareClick();
   }
 
   onShareClick(): void {

@@ -7,7 +7,12 @@ export interface MiniModeHandlers {
 }
 
 export interface DocumentPictureInPictureApi {
-  requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
+  requestWindow(options?: {
+    width?: number;
+    height?: number;
+    /** Ignore any prior remembered bounds and reopen at the requested placement. */
+    preferInitialWindowPlacement?: boolean;
+  }): Promise<Window>;
 }
 
 export interface WindowWithDocumentPip {

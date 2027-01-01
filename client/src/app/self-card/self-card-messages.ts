@@ -1,6 +1,10 @@
 // Centralized user-facing labels, tooltips, and ARIA copy for the self-card
 // and its bridge. Pure and framework-free; zero Angular imports.
 
+import { mediaShortcutLabels } from "../media-shortcuts";
+
+const SHORTCUTS = mediaShortcutLabels();
+
 export const SELF_CARD_LABELS = {
   role: {
     keeper: "you · the keeper",
@@ -74,14 +78,14 @@ export const SELF_CARD_ARIA = {
 } as const;
 
 export const SELF_CARD_TOOLTIPS = {
-  micMute: "Mute microphone — stop broadcasting",
-  micUnmute: "Toggle microphone — unlocks inside a region or a floor group",
-  shareStop: "Stop sharing your screen",
+  micMute: `Mute microphone — ${SHORTCUTS.mic}`,
+  micUnmute: `Unmute microphone — ${SHORTCUTS.mic}`,
+  shareStop: `Stop sharing your screen — ${SHORTCUTS.share}`,
   shareWaitingCancel: (holder: string): string =>
-    `Waiting for ${holder} — click to cancel your request`,
-  shareTurn: "Your turn — click to start sharing before the grant expires",
-  shareAskTakeOver: (holder: string): string => `Ask ${holder} to take over`,
-  shareDefault: "Share your screen",
+    `Waiting for ${holder} — cancel request — ${SHORTCUTS.share}`,
+  shareTurn: `Your turn — start sharing before the grant expires — ${SHORTCUTS.share}`,
+  shareAskTakeOver: (holder: string): string => `Ask ${holder} to take over — ${SHORTCUTS.share}`,
+  shareDefault: `Share your screen — ${SHORTCUTS.share}`,
   homeRun: (label: string): string => `Run home to ${label}`,
   homeUnclaimed: "Run home to your pod — claim a pod first",
 } as const;

@@ -139,8 +139,11 @@ unreachable or blocked routes.
 The Map Editor is a lazy-loaded browser workspace that edits a declarative `LayoutSpec`
 with undo/redo, snapping, diagnostics, walk testing and publishing through the server's
 validate/publish endpoints. Mini mode uses Document Picture-in-Picture for a compact presence
-and voice control window; the presenter stage can pop a viewer-only PiP window. A virtual
-D-pad appears on coarse-pointer touch devices.
+and voice control window with an availability-aware roster, inline member actions, platform
+media chords (`Alt+M`/`Alt+S`, or `Cmd` on macOS) shared with the office chrome, and a
+privacy-first sharing confirmation/card; the office overlay routes the matching platform zoom
+chords (`Alt`/`Cmd` + `Plus`/`Minus`/`0`) through OverlayBridge. The presenter stage can pop a
+viewer-only PiP window. A virtual D-pad appears on coarse-pointer touch devices.
 
 Lazy chunks (`editor`, `pod-decor`, `mini-mode`, `livekitSfu`) keep their message catalogs
 isolated from initial-bundle launchers and bridges so unused copy stays out of the initial

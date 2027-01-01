@@ -6,8 +6,13 @@ import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { STATUS_BRIDGE, StatusBridge } from "../status-bridge";
 import { VOICE_BRIDGE, VoiceBridge } from "../voice-bridge";
+import { mediaShortcutAriaLabels, mediaShortcutLabels, shortcutPlatform } from "../media-shortcuts";
 import { MINI_MODE_BRIDGE, MiniModeBridge } from "./mini-mode-bridge";
 import { MiniModeComponent } from "./mini-mode.component";
+
+const SHORTCUTS = mediaShortcutLabels();
+const SHORTCUT_ARIA = mediaShortcutAriaLabels();
+const MAC_PLATFORM = shortcutPlatform() === "mac";
 
 describe("MiniModeComponent", () => {
   let fixture: ComponentFixture<MiniModeComponent>;
@@ -23,8 +28,12 @@ describe("MiniModeComponent", () => {
     pttUp: number;
     mic: number;
     share: number;
+    shareCancel: number;
     presence: Array<[string, string]>;
     close: number;
+    poke: string[];
+    whisper: string[];
+    peerMuted: Array<[string, boolean]>;
   };
 
   async function settle(): Promise<void> {
@@ -46,6 +55,20 @@ describe("MiniModeComponent", () => {
     return q(`#${id}`) as HTMLButtonElement;
   }
 
+  function shortcut(code: string, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", {
+      code,
+      key: code.startsWith("Key") ? code.slice(3).toLowerCase() : code,
+      altKey: !MAC_PLATFORM,
+      metaKey: MAC_PLATFORM,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    window.dispatchEvent(event);
+    return event;
+  }
+
   beforeEach(async () => {
     mini = new MiniModeBridge();
     mini.setSupported(true);
@@ -61,16 +84,31 @@ describe("MiniModeComponent", () => {
       pttUp: 0,
       mic: 0,
       share: 0,
+      shareCancel: 0,
       presence: [],
       close: 0,
+      poke: [],
+      whisper: [],
+      peerMuted: [],
     };
-    voice.register({ stageAction: (action) => handlers.stage.push(action) });
+    voice.register({
+      stageAction: (action) => handlers.stage.push(action),
+      pokePeer: (id) => handlers.poke.push(id),
+      whisperPeer: (id) => handlers.whisper.push(id),
+      setPeerMuted: (id, muted) => {
+        handlers.peerMuted.push([id, muted]);
+        voice.setPeerPlayback(id, 1, muted);
+      },
+    });
     self.register({
       mic: () => {
         handlers.mic++;
       },
       share: () => {
         handlers.share++;
+      },
+      cancelShareRequest: () => {
+        handlers.shareCancel++;
       },
       pttDown: () => {
         handlers.pttDown++;
@@ -162,14 +200,236 @@ describe("MiniModeComponent", () => {
     expect(q("#miniHereUnread").textContent?.trim()).toBe("Here 3");
     expect(q("#miniMessagesUnread").textContent?.trim()).toBe("Messages 3");
     expect(q("#miniMention").textContent?.trim()).toBe("@mention");
+    expect(q(".mini-chat").getAttribute("title")).toBe(
+      "Chat: 6 unread (Here 3, Messages 3, @mention). Counts only; open Chat in vOffice to read."
+    );
+    expect(q("#miniVoiceChip").getAttribute("title")).toBe("In voice · West Lounge");
     expect(q("#miniStatus").textContent).toContain("Online");
+    expect(q("#miniStatus").getAttribute("title")).toBe(
+      "Availability: Online — change availability status"
+    );
     // Initial focus lands on the mic control (enabled when in voice).
     expect(document.activeElement?.id).toBe("miniMicBtn");
     // No message-body previews exist in mini mode chrome.
     expect(root().querySelector("[data-message-preview]")).toBeNull();
+    expect(q("#miniVoiceHeading").textContent).toContain("In voice · West Lounge");
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("In voice");
+    expect(root().querySelector(".mini-member .mini-avatar-disc")?.textContent?.trim()).toBe("M");
+  });
+
+  it("shows at-a-glance availability for self and nearby voice members", async () => {
+    status.setSelfPresence("away", "Lunch");
+    status.setOnline(
+      2,
+      ["hsl(30,55%,45%)", "hsl(200,55%,45%)"],
+      [
+        {
+          id: "me",
+          name: "Mia",
+          hue: "hsl(30,55%,45%)",
+          isMe: true,
+          where: "West Lounge",
+          status: "away",
+          statusText: "Lunch",
+        },
+        {
+          id: "p2",
+          name: "Ben",
+          hue: "hsl(200,55%,45%)",
+          isMe: false,
+          where: "West Lounge",
+          status: "busy",
+        },
+      ]
+    );
+    await settle();
+    const cards = [...root().querySelectorAll<HTMLButtonElement>(".mini-member")];
+    const me = cards.find((card) => card.dataset["memberId"] === "me")!;
+    const ben = cards.find((card) => card.dataset["memberId"] === "p2")!;
+    expect(me.getAttribute("aria-disabled")).toBe("true");
+    expect(me.getAttribute("tabindex")).toBe("-1");
+    expect(me.getAttribute("data-presence")).toBe("away");
+    expect(ben.getAttribute("data-presence")).toBe("busy");
+    expect(ben.getAttribute("aria-label")).toContain("Busy");
+    expect(ben.getAttribute("aria-label")).toContain("mic on, speaking");
+    expect(ben.getAttribute("aria-expanded")).toBe("false");
+    expect(ben.getAttribute("title")).toBe("Ben — Busy");
+  });
+
+  it("offers Poke, Whisper and Mute for a nearby member without leaving mini controls", async () => {
+    const findBen = (): HTMLButtonElement =>
+      [...root().querySelectorAll<HTMLButtonElement>(".mini-member")].find(
+        (card) => card.dataset["memberId"] === "p2"
+      )!;
+    findBen().click();
+    await settle();
+    expect(findBen().getAttribute("aria-expanded")).toBe("true");
+    expect(findBen().getAttribute("aria-controls")).toBe("miniMemberActions");
+    const actions = q("#miniMemberActions");
+    expect(actions.getAttribute("role")).toBe("group");
+    expect(actions.getAttribute("aria-label")).toBe("Actions for Ben");
+    expect(root().querySelector(".mini-console")).toBeNull();
+    expect(btn("miniMemberPoke").getAttribute("aria-label")).toBe("Poke Ben");
+    expect(btn("miniMemberPoke").getAttribute("title")).toBe("Poke Ben");
+    expect(btn("miniMemberWhisper").getAttribute("aria-label")).toContain(
+      "opens a private chat in the main vOffice window"
+    );
+    expect(btn("miniMemberMute").getAttribute("title")).toBe("Mute Ben for you");
+    expect(document.activeElement?.id).toBe("miniMemberPoke");
+
+    btn("miniMemberMute").click();
+    await settle();
+    expect(handlers.peerMuted.at(-1)).toEqual(["p2", true]);
+    expect(btn("miniMemberMute").getAttribute("aria-pressed")).toBe("true");
+    expect(btn("miniMemberMute").textContent?.trim()).toBe("Unmute");
+    expect(btn("miniMemberMute").getAttribute("title")).toBe("Unmute Ben for you");
+    btn("miniMemberMute").click();
+    await settle();
+    expect(handlers.peerMuted.at(-1)).toEqual(["p2", false]);
+
+    btn("miniMemberPoke").click();
+    await settle();
+    expect(handlers.poke).toEqual(["p2"]);
+    expect(q("#miniLive").textContent).toBe("Poked Ben");
+    expect(root().querySelector("#miniMemberActions")).toBeNull();
+    expect(findBen().getAttribute("aria-expanded")).toBe("false");
+
+    findBen().click();
+    await settle();
+    const keydown = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    q("#miniMemberPoke").dispatchEvent(keydown);
+    await settle();
+    expect(root().querySelector("#miniMemberActions")).toBeNull();
+    expect(document.activeElement).toBe(findBen());
+
+    findBen().click();
+    await settle();
+    btn("miniMemberWhisper").click();
+    await settle();
+    expect(handlers.whisper).toEqual(["p2"]);
+    expect(handlers.close).toBe(1);
+    expect(root().querySelector("#miniMemberActions")).toBeNull();
+  });
+
+  it("shows the platform mic shortcut in the tooltip and toggles the mic when allowed", async () => {
+    expect(btn("miniMicBtn").getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.mic);
+    expect(btn("miniMicBtn").getAttribute("title")).toBe(`Unmute microphone — ${SHORTCUTS.mic}`);
+    const unmute = shortcut("KeyM", { key: "µ" });
+    expect(unmute.defaultPrevented).toBe(true);
+    expect(handlers.mic).toBe(1);
+
+    self.setMediaState(true, true, false);
+    await settle();
+    expect(btn("miniMicBtn").getAttribute("title")).toBe(`Mute microphone — ${SHORTCUTS.mic}`);
+    shortcut("KeyM", { repeat: true });
+    shortcut("KeyM", { altKey: false, metaKey: false });
+    shortcut("KeyM", { ctrlKey: true });
+    shortcut("KeyM", { shiftKey: true });
+    shortcut(
+      "KeyM",
+      MAC_PLATFORM ? { altKey: true, metaKey: false } : { altKey: false, metaKey: true }
+    );
+    expect(handlers.mic).toBe(1);
+    const mute = shortcut("KeyM");
+    expect(mute.defaultPrevented).toBe(true);
+    expect(handlers.mic).toBe(2);
+
+    self.setMediaState(false, false, false);
+    await settle();
+    expect(btn("miniMicBtn").getAttribute("title")).not.toContain(SHORTCUTS.mic);
+    shortcut("KeyM");
+    expect(handlers.mic).toBe(2);
+  });
+
+  it("requires a privacy confirmation to start sharing and toggles sharing by shortcut", async () => {
+    expect(btn("miniShareBtn").getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.share);
+    expect(btn("miniShareBtn").getAttribute("aria-label")).toBe("Share your screen");
+    expect(btn("miniShareBtn").getAttribute("title")).toBe(
+      `Share your screen — ${SHORTCUTS.share}`
+    );
+
+    const open = shortcut("KeyS");
+    expect(open.defaultPrevented).toBe(true);
+    expect(root().querySelector("#miniShareConfirm")).toBeNull();
+    await settle();
+    const confirm = q("#miniShareConfirm");
+    expect(confirm.getAttribute("role")).toBe("dialog");
+    expect(q("#miniShareConfirmTitle").textContent?.trim()).toBe("Share your screen?");
+    expect(confirm.textContent).toContain(
+      "Mini mode is open and may be visible on your shared screen."
+    );
+    expect(root().querySelector("#miniVoiceList")).toBeNull();
+    expect(btn("miniShareConfirmStart").getAttribute("title")).toBe(
+      "Start sharing — then choose a screen or window"
+    );
+    expect(btn("miniShareConfirmCancel").getAttribute("title")).toBe(
+      "Cancel — stay in Mini mode without sharing"
+    );
+    expect(document.activeElement?.id).toBe("miniShareConfirmStart");
+    expect(handlers.share).toBe(0);
+
+    btn("miniShareConfirmStart").click();
+    await settle();
+    expect(handlers.share).toBe(1);
+    expect(root().querySelector("#miniShareConfirm")).toBeNull();
+
+    shortcut("KeyS");
+    await settle();
+    expect(q("#miniShareConfirm")).toBeTruthy();
+    const closeByShortcut = shortcut("KeyS");
+    expect(closeByShortcut.defaultPrevented).toBe(true);
+    await settle();
+    expect(root().querySelector("#miniShareConfirm")).toBeNull();
+    expect(handlers.share).toBe(1);
+    expect(document.activeElement?.id).toBe("miniShareBtn");
+
+    btn("miniShareBtn").click();
+    await settle();
+    expect(q("#miniShareConfirm")).toBeTruthy();
+    q("#miniShareConfirmStart").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+    );
+    await settle();
+    expect(root().querySelector("#miniShareConfirm")).toBeNull();
+    expect(handlers.share).toBe(1);
+    expect(document.activeElement?.id).toBe("miniShareBtn");
+  });
+
+  it("adapts the share control to takeover and pending-request states", async () => {
+    self.setActivePresenterName("Ana");
+    await settle();
+    expect(btn("miniShareBtn").getAttribute("aria-label")).toBe("Ask Ana to take over");
+    expect(btn("miniShareBtn").getAttribute("title")).toBe(
+      `Ask Ana to take over — ${SHORTCUTS.share}`
+    );
+    btn("miniShareBtn").click();
+    await settle();
+    expect(q("#miniShareConfirmTitle").textContent?.trim()).toBe("Ana is sharing their screen");
+    expect(btn("miniShareConfirmStart").textContent?.trim()).toBe("Ask to take over");
+    btn("miniShareConfirmStart").click();
+    await settle();
+    expect(handlers.share).toBe(1);
+
+    self.setShareRequestPending(true);
+    await settle();
+    expect(btn("miniShareBtn").classList.contains("active")).toBe(true);
+    expect(btn("miniShareBtn").getAttribute("aria-label")).toBe("Cancel screen-share request");
+    expect(btn("miniShareBtn").getAttribute("title")).toBe(
+      `Cancel screen-share request — ${SHORTCUTS.share}`
+    );
+    const cancel = shortcut("KeyS");
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(handlers.shareCancel).toBe(1);
   });
 
   it("toggles mic, status and DND through existing bridge handlers", async () => {
+    expect(q(".mini-chat").getAttribute("title")).toBe(
+      "Chat is all caught up — Mini mode shows counts only"
+    );
     btn("miniMicBtn").click();
     expect(handlers.mic).toBe(1);
     self.setMediaState(true, true, false);
@@ -228,6 +488,8 @@ describe("MiniModeComponent", () => {
     expect(btn("miniMicBtn").disabled).toBe(true);
     expect(btn("miniMicBtn").textContent).toContain("Locked");
     expect(q("#miniStageSpeakers").textContent).toContain("Maya");
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("Stage");
+    expect(btn("miniRaiseHand").getAttribute("title")).toBe("Raise your hand to speak on stage");
     btn("miniRaiseHand").click();
     expect(handlers.stage.at(-1)).toBe("raise");
 
@@ -237,12 +499,17 @@ describe("MiniModeComponent", () => {
     );
     await settle();
     expect(q("#miniQueuePos").textContent).toContain("#1 in queue");
+    expect(btn("miniCancelHand").getAttribute("title")).toBe("Cancel your request to speak");
     btn("miniCancelHand").click();
     expect(handlers.stage.at(-1)).toBe("cancel");
 
     voice.ownRole.set("speaker");
     voice.listenOnly.set(false);
     await settle();
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("On stage");
+    expect(btn("miniYield").getAttribute("title")).toBe(
+      "Yield the stage and leave the speaker list"
+    );
     btn("miniYield").click();
     expect(handlers.stage.at(-1)).toBe("yield");
   });
@@ -252,13 +519,23 @@ describe("MiniModeComponent", () => {
     self.setShareAudience(3, "West Lounge", ["Ben", "Ana", "Lee"]);
     await settle();
     expect(q("#miniSharing").textContent).toContain("Sharing · 3 watching");
+    expect(q("#miniSharing").textContent).toContain("Names and chat are hidden while you share");
     expect(q("#miniSharing").textContent).not.toContain("Ben");
     expect(root().querySelector("#miniVoiceList")).toBeNull();
     expect(root().querySelector("#miniUnreadTotal")).toBeNull();
     expect(root().querySelector("#miniStatus")).toBeNull();
     expect(root().textContent).not.toContain("Ana");
+    expect(btn("miniStopShare").getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.share);
+    expect(btn("miniStopShare").getAttribute("title")).toBe(
+      `Stop sharing your screen — ${SHORTCUTS.share}`
+    );
+    shortcut("KeyM");
+    expect(handlers.mic).toBe(1);
     btn("miniStopShare").click();
     expect(handlers.share).toBe(1);
+    const stop = shortcut("KeyS");
+    expect(stop.defaultPrevented).toBe(true);
+    expect(handlers.share).toBe(2);
   });
 
   it("handles outside voice, reconnecting/offline states and reduced controls", async () => {
@@ -275,13 +552,27 @@ describe("MiniModeComponent", () => {
     });
     self.setMediaState(false, false, false);
     await settle();
-    expect(q("#miniOutside").textContent).toBe("Outside voice area");
+    expect(q("#miniOutside").textContent).toContain("Outside voice area");
+    expect(q("#miniOutside").textContent).toContain(
+      "Move near someone in the office to start talking."
+    );
+    expect(q("#miniOutside .mini-empty-title").textContent?.trim()).toBe("Outside voice area");
+    expect(q("#miniVoiceChip").textContent?.trim()).toBe("Outside voice");
     expect(btn("miniMicBtn").disabled).toBe(true);
+    expect(btn("miniShareBtn").disabled).toBe(true);
     expect(root().querySelector("#miniPttHint")).toBeNull();
+    shortcut("KeyM");
+    shortcut("KeyS");
+    expect(handlers.mic).toBe(0);
+    expect(handlers.share).toBe(0);
+    expect(root().querySelector("#miniShareConfirm")).toBeNull();
 
     status.setConnection({ phase: "reconnecting", attempt: 2 });
     await settle();
     expect(q("#miniConnection").textContent).toContain("Reconnecting (2)");
+    expect(q("#miniStatus").getAttribute("title")).toBe(
+      "Reconnecting — availability controls resume when live"
+    );
     for (const el of [btn("miniMicBtn"), q("#miniStatus") as HTMLSelectElement, btn("miniDnd")]) {
       expect(el.disabled).toBe(true);
     }

@@ -3,10 +3,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_BRIDGE, BookingBridge } from "../booking-bridge";
 import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { MINI_MODE_BRIDGE, MiniModeBridge } from "../mini-mode/mini-mode-bridge";
+import { mediaShortcutAriaLabels, mediaShortcutLabels, shortcutPlatform } from "../media-shortcuts";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { STATUS_BRIDGE, StatusBridge } from "../status-bridge";
 import { VOICE_BRIDGE, VoiceBridge } from "../voice-bridge";
 import { ConversationDockComponent } from "./conversation-dock.component";
+
+const SHORTCUTS = mediaShortcutLabels();
+const SHORTCUT_ARIA = mediaShortcutAriaLabels();
+const MAC_PLATFORM = shortcutPlatform() === "mac";
+
+function shortcutChord(code: string, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  return new KeyboardEvent("keydown", {
+    code,
+    key,
+    altKey: !MAC_PLATFORM,
+    metaKey: MAC_PLATFORM,
+    ...init,
+  });
+}
 
 describe("ConversationDockComponent", () => {
   let selfBridge: SelfCardBridge;
@@ -49,18 +64,131 @@ describe("ConversationDockComponent", () => {
     }).compileComponents();
   });
 
-  it("toggles mic on button click and M shortcut outside inputs", async () => {
+  it("toggles mic on button click and platform modifier shortcut outside inputs", async () => {
     const onMic = vi.fn();
     selfBridge.register({ mic: onMic });
     const fixture = TestBed.createComponent(ConversationDockComponent);
     await fixture.whenStable();
 
     const micBtn = fixture.nativeElement.querySelector("#dockMicBtn") as HTMLButtonElement;
+    expect(micBtn.getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.mic);
+    expect(micBtn.getAttribute("title")).toContain(SHORTCUTS.mic);
     micBtn.click();
     expect(onMic).toHaveBeenCalledTimes(1);
 
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m" }));
+    // Bare M is no longer a global shortcut.
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyM", key: "m" }));
+    expect(onMic).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(shortcutChord("KeyM", "µ"));
     expect(onMic).toHaveBeenCalledTimes(2);
+
+    const caret = fixture.nativeElement.querySelector("#dockMicCaret") as HTMLButtonElement;
+    caret.click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector("#dockMicPopover")?.textContent).toContain(
+      SHORTCUTS.mic
+    );
+  });
+
+  it("toggles sharing with the platform shortcut, prompts takeover, and cancels pending requests", async () => {
+    const onShare = vi.fn();
+    const onCancel = vi.fn();
+    selfBridge.register({ share: onShare, cancelShareRequest: onCancel });
+    const fixture = TestBed.createComponent(ConversationDockComponent);
+    await fixture.whenStable();
+    const shareBtn = fixture.nativeElement.querySelector("#dockShareBtn") as HTMLButtonElement;
+    expect(shareBtn.getAttribute("aria-keyshortcuts")).toBe(SHORTCUT_ARIA.share);
+    expect(shareBtn.getAttribute("title")).toContain(SHORTCUTS.share);
+
+    // Idle: the chord starts sharing directly.
+    window.dispatchEvent(shortcutChord("KeyS", "s"));
+    expect(onShare).toHaveBeenCalledTimes(1);
+    expect(selfBridge.shareStartPopoverOpen()).toBe(false);
+
+    // Active share: the chord stops sharing.
+    selfBridge.setMediaState(true, false, true);
+    await fixture.whenStable();
+    window.dispatchEvent(shortcutChord("KeyS", "s"));
+    expect(onShare).toHaveBeenCalledTimes(2);
+
+    // Pending request: the chord withdraws it.
+    selfBridge.setMediaState(true, false, false);
+    selfBridge.setShareRequestPending(true);
+    await fixture.whenStable();
+    window.dispatchEvent(shortcutChord("KeyS", "s"));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // Someone else presenting: the chord opens the takeover confirmation and
+    // toggles it closed without starting a capture.
+    selfBridge.setShareRequestPending(false);
+    selfBridge.setActivePresenterName("Mia");
+    await fixture.whenStable();
+    window.dispatchEvent(shortcutChord("KeyS", "s"));
+    expect(selfBridge.shareStartPopoverOpen()).toBe(true);
+    expect(onShare).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(shortcutChord("KeyS", "s"));
+    expect(selfBridge.shareStartPopoverOpen()).toBe(false);
+
+    // Mini mode open while idle: prompts the privacy confirmation instead of
+    // capturing directly.
+    selfBridge.setActivePresenterName(null);
+    miniBridge.setOpen(true);
+    await fixture.whenStable();
+    window.dispatchEvent(shortcutChord("KeyS", "s"));
+    expect(selfBridge.shareStartPopoverOpen()).toBe(true);
+    expect(onShare).toHaveBeenCalledTimes(2);
+  });
+
+  it("exposes immediate hover/focus tooltips for primary dock controls", async () => {
+    const fixture = TestBed.createComponent(ConversationDockComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const mic = root.querySelector("#dockMicBtn") as HTMLButtonElement;
+    const micCaret = root.querySelector("#dockMicCaret") as HTMLButtonElement;
+    const share = root.querySelector("#dockShareBtn") as HTMLButtonElement;
+    const shareCaret = root.querySelector("#dockShareCaret") as HTMLButtonElement;
+    const status = root.querySelector("#dockStatusBtn") as HTMLButtonElement;
+    const chat = root.querySelector("#dockChatBtn") as HTMLButtonElement;
+
+    expect(mic.getAttribute("data-tooltip")).toBe(mic.getAttribute("title"));
+    expect(mic.getAttribute("data-tooltip")).toContain(SHORTCUTS.mic);
+    expect(micCaret.getAttribute("data-tooltip")).toBe("Microphone and audio options");
+    expect(micCaret.getAttribute("title")).toBe("Microphone and audio options");
+    expect(share.getAttribute("data-tooltip")).toBe(share.getAttribute("title"));
+    expect(share.getAttribute("data-tooltip")).toContain(SHORTCUTS.share);
+    expect(shareCaret.getAttribute("data-tooltip")).toBe("Screen share quality");
+    expect(shareCaret.getAttribute("title")).toBe("Screen share quality");
+    expect(status.getAttribute("data-tooltip")).toBe("Status: Online — set availability and note");
+    expect(status.getAttribute("title")).toBe("Status: Online — set availability and note");
+    expect(chat.getAttribute("data-tooltip")).toBe("Open chat");
+    expect(chat.getAttribute("title")).toBe("Open chat");
+
+    chat.click();
+    await fixture.whenStable();
+    expect(chatBridge.ledgerOpen()).toBe(true);
+    expect(chat.getAttribute("data-tooltip")).toBe("Close chat");
+    chat.click();
+    await fixture.whenStable();
+    chatBridge.bumpUnread("region");
+    await fixture.whenStable();
+    expect(chat.getAttribute("data-tooltip")).toBe("Open chat — 1 unread");
+
+    voiceBridge.setSnapshot({
+      active: true,
+      label: "In voice with 1",
+      space: "West Lounge",
+      otherCount: 1,
+      members: [],
+      speakingIds: [],
+      ownRole: "active",
+      listenOnly: false,
+      stage: null,
+    });
+    await fixture.whenStable();
+    const group = root.querySelector("#dockGroupBtn") as HTMLButtonElement;
+    expect(group.getAttribute("data-tooltip")).toBe("Voice group · 2 — open the voice roster");
+    expect(group.getAttribute("title")).toBe("Voice group · 2 — open the voice roster");
   });
 
   it("starts share directly on 1 click when idle, or prompts takeover if occupied", async () => {
@@ -95,17 +223,25 @@ describe("ConversationDockComponent", () => {
     (banner.querySelector(".primary") as HTMLButtonElement).click();
     expect(respond).toHaveBeenCalledWith("p_2", true);
   });
-  it("guards the M shortcut against repeats, typing/select focus and open modals", async () => {
+  it("guards the mic shortcut against repeats, wrong modifiers, typing/select focus, locks and modals", async () => {
     const onMic = vi.fn();
     selfBridge.register({ mic: onMic });
     const fixture = TestBed.createComponent(ConversationDockComponent);
     await fixture.whenStable();
     const pressM = (init: KeyboardEventInit = {}) =>
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", ...init }));
+      window.dispatchEvent(shortcutChord("KeyM", "m", init));
 
     pressM();
     expect(onMic).toHaveBeenCalledTimes(1);
     pressM({ repeat: true });
+    expect(onMic).toHaveBeenCalledTimes(1);
+    pressM({ altKey: false, metaKey: false });
+    expect(onMic).toHaveBeenCalledTimes(1);
+    pressM(MAC_PLATFORM ? { altKey: true, metaKey: false } : { altKey: false, metaKey: true });
+    expect(onMic).toHaveBeenCalledTimes(1);
+    pressM({ ctrlKey: true });
+    expect(onMic).toHaveBeenCalledTimes(1);
+    pressM({ shiftKey: true });
     expect(onMic).toHaveBeenCalledTimes(1);
 
     const input = document.createElement("input");
@@ -137,6 +273,10 @@ describe("ConversationDockComponent", () => {
       modal.remove();
     }
 
+    pressM();
+    expect(onMic).toHaveBeenCalledTimes(2);
+    selfBridge.setMediaState(false, false, false);
+    await fixture.whenStable();
     pressM();
     expect(onMic).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.visible()).toBe(true);

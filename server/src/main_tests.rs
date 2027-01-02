@@ -351,6 +351,23 @@ fn static_cache_control_marks_hashed_chunks_immutable_and_html_no_cache() {
 }
 
 #[tokio::test]
+async fn verify_email_get_serves_spa_index() {
+    let req = axum::http::Request::builder()
+        .method("GET")
+        .uri("/verify-email?token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let (s, headers, body) = send("verify-spa", req).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    let ct = headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(ct.starts_with("text/html"), "unexpected content-type: {ct}");
+    assert!(body.contains("vOffice"));
+}
+
+#[tokio::test]
 async fn static_index_is_served() {
     let req = axum::http::Request::builder()
         .uri("/")

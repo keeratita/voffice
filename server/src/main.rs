@@ -155,6 +155,16 @@ async fn static_file(_path: Option<axum::extract::Path<String>>) -> impl IntoRes
     (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response()
 }
 
+#[cfg(feature = "embed-assets")]
+async fn static_index() -> impl IntoResponse {
+    static_file(None).await
+}
+
+#[cfg(not(feature = "embed-assets"))]
+async fn static_index() -> impl IntoResponse {
+    (StatusCode::NOT_FOUND, MSG_HTTP_NOT_FOUND).into_response()
+}
+
 /// Any unmatched path (e.g. the Angular builder's root-level hashed
 /// `main-*.js` / `styles-*.css` chunks) is served from the embedded dist.
 async fn static_fallback(uri: axum::http::Uri) -> impl IntoResponse {
@@ -246,7 +256,10 @@ fn app(state: AppState) -> Router {
         .route("/signout", post(auth::signout))
         .route("/signup", post(auth::signup_http))
         .route("/login", post(auth::login_http))
-        .route("/verify-email", post(auth::verify_email_http))
+        .route(
+            "/verify-email",
+            get(static_index).post(auth::verify_email_http),
+        )
         .route("/resend-verification", post(auth::resend_verification_http))
         .route(
             "/guest/{token}",

@@ -128,6 +128,43 @@ describe("ops toolbox static contracts", () => {
     expect(rendered).not.toContain("__VOFFICE_");
   });
 
+  test("nginx example proxies loopback with TLS, spoof-resistant forwarding, auth throttling and security headers", () => {
+    const nginx = text("ops/config/nginx/nginx.conf.example");
+    expect(braceBalanced(nginx)).toBe(true);
+    expect(nginx).not.toContain("__VOFFICE_");
+    expect(nginx).toContain("server 127.0.0.1:8080;");
+    expect(nginx).toContain("proxy_http_version 1.1;");
+    expect(nginx).toContain("ssl_protocols TLSv1.2 TLSv1.3;");
+    expect(nginx).toContain("ssl_session_tickets off;");
+    expect(nginx).toContain("server_tokens off;");
+    expect(nginx).toContain("http2 on;");
+    expect(nginx).toContain("client_max_body_size 4m;");
+    expect(nginx).toContain("location /ws");
+    expect(nginx).toContain('proxy_set_header Connection "upgrade";');
+    expect(nginx).toContain("proxy_buffering off;");
+    expect(nginx).toContain("proxy_read_timeout 3600s;");
+    expect(nginx).toContain("proxy_set_header X-Forwarded-For $remote_addr;");
+    expect(nginx).not.toMatch(/^\s*proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;/m);
+    expect(nginx).toContain("limit_req_zone $voffice_auth_key zone=voffice_auth:10m rate=20r/m;");
+    expect(nginx).toContain("~^POST:/(login|signup|reset-password|forgot-password");
+    expect(nginx).toContain("~^GET:/guest/ $binary_remote_addr;");
+    expect(nginx).toContain("limit_req_status 429;");
+    expect(nginx).toContain("return 444;");
+    expect(nginx).toContain("return 301 https://office.example.com$request_uri;");
+    for (const header of [
+      'Strict-Transport-Security "max-age=31536000; includeSubDomains"',
+      'X-Content-Type-Options "nosniff"',
+      'X-Frame-Options "DENY"',
+      "Content-Security-Policy \"frame-ancestors 'none'\"",
+      'Referrer-Policy "no-referrer"',
+      'Permissions-Policy "camera=(), microphone=(self), display-capture=(self)"',
+    ]) {
+      expect(nginx).toContain(header);
+    }
+    expect(nginx).toContain("proxy_hide_header Permissions-Policy;");
+    expect(nginx).toContain("proxy_hide_header Referrer-Policy;");
+  });
+
   test("coturn template caps relay ports/bandwidth and uses hashed REST auth", () => {
     const turn = text("ops/config/coturn/turnserver.conf.tmpl");
     expect(turn).toContain("use-auth-secret");

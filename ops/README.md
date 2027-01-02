@@ -59,6 +59,16 @@ ops/rollback.sh                 # previous release
 ops/rollback.sh --to <version>  # explicit version
 ```
 
+### Nginx reverse-proxy example
+
+If you prefer nginx instead of Caddy, `ops/config/nginx/nginx.conf.example` is a standalone
+TLS-terminating reverse proxy for the loopback vOffice server. It adds HTTP-to-HTTPS
+redirects, unknown Host/SNI rejection, path-scoped auth rate limiting, overwritten
+`X-Forwarded-For`, WebSocket upgrade and long timeouts, body-size caps, and edge security
+headers. Replace `office.example.com` and the certificate paths, set `VOFFICE_ORIGIN` to
+the same https origin, and validate with `nginx -t`. It does not provision nginx or
+certificates; `ops/bootstrap.sh` continues to install the default Caddy + systemd topology.
+
 `ops/deploy.sh` swaps only the application release tree and service; it does not install
 host configuration. Whenever `ops/config/caddy/Caddyfile` changes (for example the `/maps/*`
 API proxy added for versioned map revisions), rerun `ops/bootstrap.sh` on the host before or

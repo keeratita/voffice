@@ -122,7 +122,8 @@ import {
 } from "../zoom";
 
 import { rebuildPodDecorGeometry } from "./pod-decor-scene";
-import type { PodDecorSilhouettePatch } from "./pod-decor-layer";
+import { PodDecorSilhouetteLayer } from "./pod-decor-silhouettes";
+import { MotionPreference } from "./office-motion-preference";
 import {
   applyPodDecorSceneVisual,
   computePodFocus,
@@ -210,8 +211,7 @@ export class OfficeScene {
   private mapCanvas!: HTMLCanvasElement;
   private overviewCanvas: HTMLCanvasElement | null = null;
   private propZ: Float32Array = new Float32Array(0);
-  private podSilhouettes = new Map<string, { canvas: HTMLCanvasElement; sprite: CanvasSprite }>();
-  private activePodSilhouetteRegion: string | null = null;
+  private readonly podSilhouettes = new PodDecorSilhouetteLayer(this.stage);
   private propRevision = 0;
   private avatars = new Map<string, CharacterView>();
   private viewStore = new CharacterViewStore();
@@ -288,9 +288,7 @@ export class OfficeScene {
   };
   private readonly plaquePlacement = { x: 0, y: 0, viewport: this.overlayViewport };
   private readonly tagPlacement = { x: 0, y: 0, viewport: this.overlayViewport };
-  private reducedMotion = false;
-  private motionMql: MediaQueryList | null = null;
-  private motionListener: ((event: MediaQueryListEvent) => void) | null = null;
+  private readonly motion = new MotionPreference();
   private selfLocator: SelfLocator | null = null;
   private plaques: HTMLElement[] | null = null;
   private mapSprite: CanvasSprite | null = null;
@@ -477,7 +475,7 @@ export class OfficeScene {
       doc: this.doc ?? null, fixtures: this.fixtures, images: this.images,
       composed: this.composed, mapFrame: this.mapFrame, mapCanvas: this.mapCanvas ?? null,
       propZ: this.propZ, applied: this.appliedPodDecor,
-      onSilhouette: (regionId, patch) => this.updatePodDecorSilhouette(regionId, patch),
+      onSilhouette: (regionId, patch) => this.podSilhouettes.update(regionId, patch),
       afterPatch: (room) => {
         this.propRevision++; this.wallRowCache.clear(); this.viewStore.invalidateAll();
         this.rebuildEffectivePodGeometry(room);
@@ -486,46 +484,6 @@ export class OfficeScene {
         this.propRevision++; this.viewStore.invalidateAll(); this.rebuildEffectivePodGeometry();
       },
     };
-  }
-
-  private updatePodDecorSilhouette(
-    regionId: string,
-    patch: PodDecorSilhouettePatch | null
-  ): void {
-    const existing = this.podSilhouettes.get(regionId);
-    if (!patch) {
-      if (existing) {
-        existing.sprite.destroy();
-        this.podSilhouettes.delete(regionId);
-      }
-      return;
-    }
-    if (existing) {
-      presentPixelBuffer(existing.canvas, patch.buffer, 1);
-      existing.sprite.setPosition(patch.x, patch.y);
-      existing.sprite.setVisible(
-        !this.overviewMode && this.activePodSilhouetteRegion === regionId
-      );
-      return;
-    }
-    const canvas = document.createElement("canvas");
-    presentPixelBuffer(canvas, patch.buffer, 1);
-    const sprite = this.stage.createSprite({
-      canvas,
-      x: patch.x,
-      y: patch.y,
-      depth: 500,
-    });
-    sprite.setVisible(!this.overviewMode && this.activePodSilhouetteRegion === regionId);
-    this.podSilhouettes.set(regionId, { canvas, sprite });
-  }
-
-  private syncPodSilhouetteVisibility(activeRegionId: string | null, force = false): void {
-    if (!force && activeRegionId === this.activePodSilhouetteRegion) return;
-    this.activePodSilhouetteRegion = activeRegionId;
-    for (const [id, entry] of this.podSilhouettes) {
-      entry.sprite.setVisible(!this.overviewMode && id === activeRegionId);
-    }
   }
 
   private replayAllPodDecor(): void {
@@ -642,7 +600,7 @@ export class OfficeScene {
           minY: this.minY,
           maxY: this.maxY,
         },
-        { x: st.meX, y: st.meY, reducedMotion: () => this.reducedMotion }
+        { x: st.meX, y: st.meY, reducedMotion: () => this.motion.reduced }
       );
       this.controller = view.controller;
       this.lastNotifiedSeat = null;
@@ -684,6 +642,7 @@ export class OfficeScene {
     if (this.mapCanvas) {
       presentPixelBuffer(this.mapCanvas, frame, 1);
     }
+    this.podSilhouettes.clearSprites();
     this.replayAllPodDecor();
     this.propRevision++;
     this.wallRowCache.clear();
@@ -701,42 +660,11 @@ export class OfficeScene {
     this.propZ.set(stage.zBuf);
   }
 
-  /** Cache the OS reduced-motion preference once; change events keep it current
-   * without calling window.matchMedia on every 60 Hz update. */
-  private initMotionPreference(): void {
-    this.clearMotionPreference();
-    this.reducedMotion = false;
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    try {
-      const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-      this.reducedMotion = mql.matches;
-      this.motionMql = mql;
-      const listener = (event: MediaQueryListEvent) => {
-        this.reducedMotion = event.matches;
-      };
-      this.motionListener = listener;
-      if (typeof mql.addEventListener === "function") mql.addEventListener("change", listener);
-    } catch {
-      this.reducedMotion = false;
-    }
-  }
-
-  private clearMotionPreference(): void {
-    if (this.motionMql && this.motionListener) {
-      try {
-        this.motionMql.removeEventListener("change", this.motionListener);
-      } catch {
-        // detached/unsupported MediaQueryList — nothing to clean
-      }
-    }
-    this.motionMql = null;
-    this.motionListener = null;
-  }
-
   create(parentEl: HTMLElement = document.getElementById("world")!): void {
     this.frameCount = 0;
     this.worldTornDown = false;
-    this.initMotionPreference();
+    this.motion.init();
+    this.podSilhouettes.setOverview(this.overviewMode);
     this.shadowCore = packToken("wallBase");
     this.shadowRim = packToken("shadowDark");
     this.hoverScheduler?.cancel();
@@ -1153,7 +1081,7 @@ export class OfficeScene {
     this.animals?.setOverview(overview);
     this.baristas?.setOverview(overview);
     this.doors?.setOverview(overview);
-    this.syncPodSilhouetteVisibility(this.activePodSilhouetteRegion, true);
+    this.podSilhouettes.setOverview(overview);
     this.overview.setVisible(overview);
     this.tagsLayer.style.display = overview ? "none" : "";
     for (const av of this.avatars.values()) av.sprite.setVisible(!overview);
@@ -1262,7 +1190,7 @@ export class OfficeScene {
         {
           x,
           y,
-          reducedMotion: () => this.reducedMotion,
+          reducedMotion: () => this.motion.reduced,
         }
       );
       this.controller = controller;
@@ -1528,10 +1456,10 @@ export class OfficeScene {
       this
     );
     this.runDust.step(dt);
-    this.animals?.step(this.time.now, this.overviewMode, this.reducedMotion);
+    this.animals?.step(this.time.now, this.overviewMode, this.motion.reduced);
     const baristaDepth = this.baristaDepthContext();
-    if (baristaDepth) this.baristas?.step(this.time.now, this.overviewMode, this.reducedMotion, baristaDepth);
-    this.doors?.step(this.time.now, this.overviewMode, this.reducedMotion, this.avatars.values());
+    if (baristaDepth) this.baristas?.step(this.time.now, this.overviewMode, this.motion.reduced, baristaDepth);
+    this.doors?.step(this.time.now, this.overviewMode, this.motion.reduced, this.avatars.values());
     drawRunDustOverlay(
       this.dustGfx,
       this.overviewMode,
@@ -1549,7 +1477,7 @@ export class OfficeScene {
       this.overviewMode,
       this.time.now,
       this.haloCache,
-      this.reducedMotion
+      this.motion.reduced
     );
     this.drawRegionBorder();
     drawTargetMarkerOverlay(this.markerGfx, this.hoveredSeat, this.controller);
@@ -1612,7 +1540,7 @@ export class OfficeScene {
       if (run) {
         const stepDist = Math.hypot(netX - prevNetX, netY - prevNetY);
         this.runDust.emit(ctrl.x, ctrl.y, dx, dy, dt * 1000, {
-          reducedMotion: this.reducedMotion,
+          reducedMotion: this.motion.reduced,
           distancePx: stepDist,
         });
       } else {
@@ -1681,7 +1609,7 @@ export class OfficeScene {
     }
     if (pick?.kind === "npc" && this.baristas) {
       const baristaDepth = this.baristaDepthContext();
-      const cue = baristaDepth && this.baristas.triggerGreet(pick.id, this.time.now, this.reducedMotion, baristaDepth);
+      const cue = baristaDepth && this.baristas.triggerGreet(pick.id, this.time.now, this.motion.reduced, baristaDepth);
       if (cue) this.hud.characterCue?.(cue);
       return;
     }
@@ -1689,7 +1617,7 @@ export class OfficeScene {
       wx,
       wy,
       this.time.now,
-      this.reducedMotion,
+      this.motion.reduced,
       pick
     );
     if (petCue) {
@@ -1927,7 +1855,7 @@ export class OfficeScene {
       const jogDx = r.x - prevX;
       const jogDy = r.y - prevY;
       this.runDust.emit(r.x, r.y, jogDx, jogDy, dt * 1000, {
-        reducedMotion: this.reducedMotion,
+        reducedMotion: this.motion.reduced,
         distancePx: Math.hypot(jogDx, jogDy),
       });
     } else {
@@ -1964,7 +1892,7 @@ export class OfficeScene {
     const meId = st.meId;
     if (!meId) return;
     const rg = regionOf(this.regions, st.meX, st.meY);
-    this.syncPodSilhouetteVisibility(rg?.id ?? null);
+    this.podSilhouettes.setActiveRegion(rg?.id ?? null);
     const inCall = rg !== null && (st.scopeOf.get(meId)?.size ?? 0) > 0;
     if (rg) {
       const rx = rg.x - 8;
@@ -1981,7 +1909,7 @@ export class OfficeScene {
         if (rightX < this.mapW) g.fillRect(rightX, ry, this.mapW - rightX, rh);
       }
       const t = this.stage.now() / 1000;
-      const breath = 0.5 + (this.reducedMotion ? 0 : (Math.sin(t * 2) + 1) * 0.25);
+      const breath = 0.5 + (this.motion.reduced ? 0 : (Math.sin(t * 2) + 1) * 0.25);
       g.lineStyle(2, 0x7c9a6d, inCall ? breath : 0.45);
       g.strokeRect(rx, ry, rw, rh);
     }
@@ -2129,7 +2057,7 @@ export class OfficeScene {
     this.baristas = null;
     this.doors?.destroy();
     this.doors = null;
-    this.clearMotionPreference();
+    this.motion.clear();
     this.selfLocator?.destroy();
     this.selfLocator = null;
     this.overlayPool.clear();
@@ -2155,9 +2083,7 @@ export class OfficeScene {
       view.tag.remove();
     }
     this.avatars.clear();
-    for (const entry of this.podSilhouettes.values()) entry.sprite.destroy();
     this.podSilhouettes.clear();
-    this.activePodSilhouetteRegion = null;
     this.controller = null;
     this.mapSprite?.destroy();
     this.mapSprite = null;

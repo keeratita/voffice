@@ -109,20 +109,20 @@ async function shortcutKeys(page: import("@playwright/test").Page): Promise<Shor
     const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
     const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent || "";
     const mac = /mac|iphone|ipad|ipod/i.test(platform);
-    const modifier = mac ? "Cmd" : "Alt";
-    const ariaModifier = mac ? "Meta" : "Alt";
+    const zoomModifier = mac ? "Cmd" : "Alt";
+    const ariaZoomModifier = mac ? "Meta" : "Alt";
     return {
       mac,
-      mic: `${modifier}+M`,
-      share: `${modifier}+S`,
-      zoomIn: `${modifier}+Plus`,
-      zoomOut: `${modifier}+Minus`,
-      zoomFit: `${modifier}+0`,
-      ariaMic: `${ariaModifier}+M`,
-      ariaShare: `${ariaModifier}+S`,
-      ariaZoomIn: `${ariaModifier}+=`,
-      ariaZoomOut: `${ariaModifier}+-`,
-      ariaZoomFit: `${ariaModifier}+0`,
+      mic: mac ? "Option+M" : "Alt+M",
+      share: mac ? "Option+S" : "Alt+S",
+      zoomIn: `${zoomModifier}+Plus`,
+      zoomOut: `${zoomModifier}+Minus`,
+      zoomFit: `${zoomModifier}+0`,
+      ariaMic: "Alt+M",
+      ariaShare: "Alt+S",
+      ariaZoomIn: `${ariaZoomModifier}+=`,
+      ariaZoomOut: `${ariaZoomModifier}+-`,
+      ariaZoomFit: `${ariaZoomModifier}+0`,
     };
   });
 }
@@ -137,15 +137,12 @@ async function dispatchPipShortcut(
       const doc = (window as unknown as { documentPictureInPicture: { window: Window } })
         .documentPictureInPicture.window.document;
       const root = doc.querySelector(".mini-mode-root") as HTMLElement | null;
-      const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-      const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent || "";
-      const mac = /mac|iphone|ipad|ipod/i.test(platform);
       root?.dispatchEvent(
         new KeyboardEvent("keydown", {
           code,
           key,
-          altKey: !mac,
-          metaKey: mac,
+          altKey: true,
+          metaKey: false,
           bubbles: true,
           cancelable: true,
         })
@@ -272,7 +269,7 @@ test("Mini mode opens a real Document PiP window, drives controls and returns", 
   });
   await expect.poll(async () => (await pipSnapshot(page))?.micPressed).toBe("false");
 
-  // The platform media shortcut (Cmd+M on macOS, Alt+M elsewhere) toggles the
+  // The media shortcut (Alt/Option+M) toggles the
   // mic from anywhere in the PiP window.
   await dispatchPipShortcut(page, "KeyM", "m");
   await expect
@@ -372,7 +369,7 @@ test("Mini mode opens a real Document PiP window, drives controls and returns", 
   await expect.poll(async () => (await pipSnapshot(page))?.dndPressed).toBe("false");
 
   // 1-click Share from the dock still shows the Mini mode privacy warning,
-  // starts capture through the existing flow, and lets Alt+S stop it from the
+  // starts capture through the existing flow, and lets Alt/Option+S stop it from the
   // PiP window.
   await page.click("#dockShareBtn");
   await expect(page.locator("#shareStartPopover")).toBeVisible();
@@ -597,7 +594,7 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
   // trusted keyboard chords.
   await page.locator("#selfCard").click({ position: { x: 4, y: 4 } });
 
-  const micChord = keys.mac ? "Meta+m" : "Alt+m";
+  const micChord = "Alt+m";
   await page.keyboard.press(micChord);
   await expect
     .poll(() =>
@@ -624,7 +621,7 @@ test("Main office tooltips and shortcuts use the platform media chord", async ({
     )
     .toBe(false);
 
-  const shareChord = keys.mac ? "Meta+s" : "Alt+s";
+  const shareChord = "Alt+s";
   await page.keyboard.press(shareChord);
   await expect
     .poll(() =>

@@ -1,25 +1,26 @@
-// Shared keyboard chords for office media controls, Mini mode and map zoom:
-// Alt+M / Alt+S and Alt+Plus/Minus/0 on Windows and Linux; Cmd equivalents on
-// macOS. Matching uses KeyboardEvent.code so transformed Option/layout key
-// values still resolve to the physical key; callers guard focus/typing/modals
-// before invoking their actions.
+// Shared keyboard chords for office media controls, Mini mode and map zoom.
+// One descriptor table drives matching, visible labels and aria-keyshortcuts so
+// copy cannot drift from behaviour. Media chords use Alt/Option on every
+// platform (never the reserved macOS Cmd+M/Cmd+S window/page chords); zoom
+// chords use Cmd on macOS and Alt elsewhere. Matching uses KeyboardEvent.code
+// so Option/layout-transformed key values still resolve to the physical key.
 
 export type ShortcutPlatform = "mac" | "other";
 
-export const MEDIA_SHORTCUTS = {
-  mic: { code: "KeyM", letter: "M" },
-  share: { code: "KeyS", letter: "S" },
-} as const;
+export type ShortcutAction = "mic" | "share" | "zoomIn" | "zoomOut" | "zoomFit";
+export type ShortcutGroup = "media" | "zoom";
 
-export type MediaShortcut = keyof typeof MEDIA_SHORTCUTS;
+export type ShortcutLabels = Record<ShortcutAction, string>;
 
-export type ZoomShortcut = "in" | "out" | "fit";
+export interface ShortcutPresentation {
+  labels: ShortcutLabels;
+  aria: ShortcutLabels;
+}
 
-export const ZOOM_SHORTCUT_KEYS = {
-  in: { label: "Plus" },
-  out: { label: "Minus" },
-  fit: { label: "0" },
-} as const;
+export interface MediaShortcutLabels {
+  mic: string;
+  share: string;
+}
 
 export interface MediaShortcutEvent {
   altKey: boolean;
@@ -33,6 +34,78 @@ export interface MediaShortcutEvent {
   key?: string;
 }
 
+type ModifierScheme = "alt" | "primary";
+
+interface ShortcutDefinition {
+  group: ShortcutGroup;
+  modifier: ModifierScheme;
+  /** Physical keys (KeyboardEvent.code) accepted for this chord. */
+  codes: readonly string[];
+  /** Layout-independent key labels for fallback when `code` is absent. */
+  keys: readonly string[];
+  /** Also match `keys` when `code` is a different physical key (e.g. non-US +/-). */
+  matchKeyWithCode?: boolean;
+  /** Visible key label on platforms without a printable single key. */
+  displayKey: string;
+  /** Visible key label on all platforms when printable. */
+  letter?: string;
+  /** WAI-ARIA `aria-keyshortcuts` key token. */
+  ariaKey: string;
+  /** Shift is accepted for keys whose shifted glyph is the same chord (+). */
+  allowShift?: boolean;
+}
+
+const DEFINITIONS: Record<ShortcutAction, ShortcutDefinition> = {
+  mic: {
+    group: "media",
+    modifier: "alt",
+    codes: ["KeyM"],
+    keys: ["m"],
+    letter: "M",
+    displayKey: "M",
+    ariaKey: "M",
+  },
+  share: {
+    group: "media",
+    modifier: "alt",
+    codes: ["KeyS"],
+    keys: ["s"],
+    letter: "S",
+    displayKey: "S",
+    ariaKey: "S",
+  },
+  zoomIn: {
+    group: "zoom",
+    modifier: "primary",
+    codes: ["Equal", "NumpadAdd"],
+    keys: ["+", "="],
+    matchKeyWithCode: true,
+    displayKey: "Plus",
+    ariaKey: "=",
+    allowShift: true,
+  },
+  zoomOut: {
+    group: "zoom",
+    modifier: "primary",
+    codes: ["Minus", "NumpadSubtract"],
+    keys: ["-"],
+    matchKeyWithCode: true,
+    displayKey: "Minus",
+    ariaKey: "-",
+  },
+  zoomFit: {
+    group: "zoom",
+    modifier: "primary",
+    codes: ["Digit0", "Numpad0"],
+    keys: ["0"],
+    matchKeyWithCode: true,
+    displayKey: "0",
+    ariaKey: "0",
+  },
+};
+
+const ACTIONS = Object.keys(DEFINITIONS) as ShortcutAction[];
+
 function currentPlatform(): string {
   if (typeof navigator === "undefined") return "";
   const data = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
@@ -45,98 +118,68 @@ export function shortcutPlatform(platform?: string | null): ShortcutPlatform {
   return /mac|iphone|ipad|ipod/i.test(value) ? "mac" : "other";
 }
 
-export function mediaShortcutLabel(
-  shortcut: MediaShortcut,
+function displayModifier(modifier: ModifierScheme, platform: ShortcutPlatform): string {
+  if (modifier === "alt") return platform === "mac" ? "Option" : "Alt";
+  return platform === "mac" ? "Cmd" : "Alt";
+}
+
+function ariaModifier(modifier: ModifierScheme, platform: ShortcutPlatform): string {
+  if (modifier === "alt") return "Alt";
+  return platform === "mac" ? "Meta" : "Alt";
+}
+
+function labelFor(def: ShortcutDefinition, platform: ShortcutPlatform): string {
+  return `${displayModifier(def.modifier, platform)}+${def.letter ?? def.displayKey}`;
+}
+
+function ariaFor(def: ShortcutDefinition, platform: ShortcutPlatform): string {
+  return `${ariaModifier(def.modifier, platform)}+${def.ariaKey}`;
+}
+
+/** Visible labels and aria-keyshortcuts tokens derived from the same table. */
+export function shortcutCopy(
   platform: ShortcutPlatform = shortcutPlatform()
-): string {
-  const modifier = platform === "mac" ? "Cmd" : "Alt";
-  return `${modifier}+${MEDIA_SHORTCUTS[shortcut].letter}`;
+): ShortcutPresentation {
+  const labels = {} as ShortcutLabels;
+  const aria = {} as ShortcutLabels;
+  for (const action of ACTIONS) {
+    const def = DEFINITIONS[action];
+    labels[action] = labelFor(def, platform);
+    aria[action] = ariaFor(def, platform);
+  }
+  return { labels, aria };
 }
 
-export function mediaShortcutLabels(platform: ShortcutPlatform = shortcutPlatform()): {
-  mic: string;
-  share: string;
-} {
-  return {
-    mic: mediaShortcutLabel("mic", platform),
-    share: mediaShortcutLabel("share", platform),
-  };
-}
-
-/** WAI-ARIA aria-keyshortcuts syntax uses Meta for macOS Command. */
-export function mediaShortcutAriaLabels(platform: ShortcutPlatform = shortcutPlatform()): {
-  mic: string;
-  share: string;
-} {
-  const modifier = platform === "mac" ? "Meta" : "Alt";
-  return {
-    mic: `${modifier}+${MEDIA_SHORTCUTS.mic.letter}`,
-    share: `${modifier}+${MEDIA_SHORTCUTS.share.letter}`,
-  };
-}
-
-export function zoomShortcutLabels(platform: ShortcutPlatform = shortcutPlatform()): {
-  in: string;
-  out: string;
-  fit: string;
-} {
-  const modifier = platform === "mac" ? "Cmd" : "Alt";
-  return {
-    in: `${modifier}+${ZOOM_SHORTCUT_KEYS.in.label}`,
-    out: `${modifier}+${ZOOM_SHORTCUT_KEYS.out.label}`,
-    fit: `${modifier}+${ZOOM_SHORTCUT_KEYS.fit.label}`,
-  };
-}
-
-export function zoomShortcutAriaLabels(platform: ShortcutPlatform = shortcutPlatform()): {
-  in: string;
-  out: string;
-  fit: string;
-} {
-  const modifier = platform === "mac" ? "Meta" : "Alt";
-  return {
-    in: `${modifier}+=`,
-    out: `${modifier}+-`,
-    fit: `${modifier}+0`,
-  };
-}
-
-/** Resolve an allowlisted platform modifier chord, ignoring repeats and extra modifiers. */
-export function matchMediaShortcut(
+function modifierMatches(
   event: MediaShortcutEvent,
+  modifier: ModifierScheme,
+  platform: ShortcutPlatform
+): boolean {
+  if (event.ctrlKey) return false;
+  if (modifier === "alt") return event.altKey && !event.metaKey;
+  if (platform === "mac") return event.metaKey && !event.altKey;
+  return event.altKey && !event.metaKey;
+}
+
+/**
+ * Resolve an allowlisted platform-modifier chord for a shortcut group,
+ * ignoring repeats, composing input, extra modifiers and default-prevented
+ * events. Callers remain responsible for focus/modal/visibility guards.
+ */
+export function matchShortcut(
+  event: MediaShortcutEvent,
+  group: ShortcutGroup,
   platform: ShortcutPlatform = shortcutPlatform()
-): MediaShortcut | null {
+): ShortcutAction | null {
   if (event.defaultPrevented || event.isComposing || event.repeat) return null;
-  if (event.ctrlKey || event.shiftKey) return null;
-  if (platform === "mac") {
-    if (!event.metaKey || event.altKey) return null;
-  } else {
-    if (!event.altKey || event.metaKey) return null;
+  const key = (event.key ?? "").toLowerCase();
+  for (const action of ACTIONS) {
+    const def = DEFINITIONS[action];
+    if (def.group !== group) continue;
+    if (event.shiftKey && !def.allowShift) continue;
+    if (!modifierMatches(event, def.modifier, platform)) continue;
+    if (event.code && def.codes.includes(event.code)) return action;
+    if ((!event.code || def.matchKeyWithCode) && key && def.keys.includes(key)) return action;
   }
-  const code =
-    event.code || (event.key && /^[a-z]$/i.test(event.key) ? `Key${event.key.toUpperCase()}` : "");
-  if (code === MEDIA_SHORTCUTS.mic.code) return "mic";
-  if (code === MEDIA_SHORTCUTS.share.code) return "share";
-  return null;
-}
-
-/** Match platform-modifier zoom chords: +/= in, - out, 0 fit. */
-export function matchZoomShortcut(
-  event: MediaShortcutEvent,
-  platform: ShortcutPlatform = shortcutPlatform()
-): ZoomShortcut | null {
-  if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey) return null;
-  if (platform === "mac") {
-    if (!event.metaKey || event.altKey) return null;
-  } else {
-    if (!event.altKey || event.metaKey) return null;
-  }
-  const code = event.code ?? "";
-  const key = event.key ?? "";
-  // Top-row '=' with Shift maps to '+' on most layouts; accept either chord.
-  if (code === "Equal" || code === "NumpadAdd" || key === "+" || key === "=") return "in";
-  if (event.shiftKey) return null;
-  if (code === "Minus" || code === "NumpadSubtract" || key === "-") return "out";
-  if (code === "Digit0" || code === "Numpad0" || key === "0") return "fit";
   return null;
 }

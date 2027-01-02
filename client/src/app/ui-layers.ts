@@ -27,7 +27,7 @@ const ESCAPE_RANK: Record<EscapeLayer, number> = {
 
 const SURFACE_SELECTORS: Record<EscapeLayer, string> = {
   modal:
-    "#editorWorkspace, .modal:not(.is-hidden), .av-menu:not(.is-hidden), #bootFallback:not(.is-hidden)",
+    "#editorWorkspace, .modal:not(.is-hidden), .mini-share-confirm, .av-menu:not(.is-hidden), #bootFallback:not(.is-hidden)",
   ledgerInline:
     "#chatSearchBar, .note-edit-form, .reaction-picker, #noteDeleteConfirm, #mentionPalette",
   sharePopover: "#shareStartPopover",

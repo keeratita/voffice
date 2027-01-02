@@ -58,15 +58,10 @@ import {
 import type { WallOcclusionMap } from "../map/stack/wallOcclusion";
 import { wallOccludedPixel } from "./office-avatar-paint";
 import type { PodDecorDoc } from "../wire";
+import type { PodDecorSilhouettePatch } from "./pod-decor-silhouettes";
 
 export const POD_EMPTY_Z = -1e9;
 const POD_EMPTY_Z_LIMIT = -1e8;
-
-export interface PodDecorSilhouettePatch {
-  x: number;
-  y: number;
-  buffer: PixelBuffer;
-}
 
 export interface PodDecorPatchResult {
   patched: boolean;
@@ -81,7 +76,7 @@ export interface PodPatchTarget {
   mapFrame: PixelBuffer;
   mapCanvas: HTMLCanvasElement | null;
   propZ: Float32Array;
-  wallOcclusion?: WallOcclusionMap;
+  wallOcclusion: WallOcclusionMap;
 }
 
 function buildFloorBase(
@@ -510,7 +505,7 @@ export function patchPodDecorRectWithSilhouette(
       for (let lx = Math.max(0, doorGapStart); lx < Math.min(rw, doorGapEnd); lx++) {
         const gx = rx + lx;
         if (gx < 0 || gx >= mapW) continue;
-        if (wallOcc && wallOcc.faceAt[gRow + gx] !== 0) continue;
+        if (wallOcc.faceAt[gRow + gx] !== 0) continue;
         const px = doorBuf.data[sy * rw + lx];
         if (px >>> 24 !== 0) {
           target.mapFrame.data[gRow + gx] = px;
@@ -521,10 +516,6 @@ export function patchPodDecorRectWithSilhouette(
   }
 
   if (hasSouthDecor) {
-    const propsScene = createStackScene(rw, extH, { shadows: false });
-    populatePodSceneProps(propsScene, room, regionId, base, decor, target);
-    const propsRendered = propsScene.renderFrame(createPixelBuffer(rw, extH, 0));
-    const propsZ = propsScene.stage.zBuf;
     let rugBuf: PixelBuffer | null = null;
     if (decor?.rug && decor.rug.y + decor.rug.h > rh && target.images.rugMotifs) {
       rugBuf = createPixelBuffer(rw, extH, 0);
@@ -549,19 +540,19 @@ export function patchPodDecorRectWithSilhouette(
       const gRow = gy * mapW;
       const lRow = ly * rw;
       const sRow = (ly - rh) * rw;
-      const rugDepth = propsScene.cameraDepthOf((ly - extH / 2) / STACK_SQUASH, 0) + deltaZ;
+      const rugDepth = localScene.cameraDepthOf((ly - extH / 2) / STACK_SQUASH, 0) + deltaZ;
       for (let lx = 0; lx < rw; lx++) {
         const gx = rx + lx;
         if (gx < 0 || gx >= mapW) continue;
         const gIdx = gRow + gx;
-        const propPx = propsRendered.data[lRow + lx] >>> 0;
+        const propPx = rendered.data[lRow + lx] >>> 0;
         const propAlpha = propPx >>> 24;
         const rugPx = rugBuf ? rugBuf.data[lRow + lx] >>> 0 : 0;
-        const faceId = wallOcc ? wallOcc.faceAt[gIdx] : 0;
+        const faceId = wallOcc.faceAt[gIdx];
         if (faceId === 0) {
           if (propAlpha !== 0) {
             target.mapFrame.data[gIdx] = propPx;
-            const z = propsZ[lRow + lx];
+            const z = localZ[lRow + lx];
             if (z > POD_EMPTY_Z_LIMIT) target.propZ[gIdx] = z + deltaZ;
           } else if (rugPx >>> 24 !== 0) {
             target.mapFrame.data[gIdx] = rugPx;
@@ -570,7 +561,7 @@ export function patchPodDecorRectWithSilhouette(
         }
         const fgPx = propAlpha !== 0 ? propPx : rugPx;
         if (fgPx >>> 24 === 0) continue;
-        const fgDepth = propAlpha !== 0 ? propsZ[lRow + lx] + deltaZ : rugDepth;
+        const fgDepth = propAlpha !== 0 ? localZ[lRow + lx] + deltaZ : rugDepth;
         if (fgDepth > target.propZ[gIdx]) {
           silBuf.data[sRow + lx] = wallOccludedPixel(fgPx);
           silPixels++;
@@ -601,14 +592,6 @@ export function patchPodDecorRectWithSilhouette(
     }
   }
   return { patched: true, silhouette };
-}
-
-export function patchPodDecorRect(
-  target: PodPatchTarget,
-  regionId: string,
-  decor: PodDecorDoc | null
-): boolean {
-  return patchPodDecorRectWithSilhouette(target, regionId, decor).patched;
 }
 
 function cropRowData(

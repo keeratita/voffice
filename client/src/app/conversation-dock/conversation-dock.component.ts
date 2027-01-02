@@ -6,7 +6,6 @@ import {
   presenceStatusLabel,
   sanitizeStatusText,
 } from "../../presence";
-import { isTyping } from "../../dom";
 import { mediaLockReason, mediaLockTooltip, type MediaLockReason } from "../media-lock";
 import { SHARE_QUALITY_PRESETS, sharePreset, type ShareQualityId } from "../../sharePrefs";
 import { BOOKING_BRIDGE } from "../booking-bridge";
@@ -15,19 +14,15 @@ import { MINI_MODE_BRIDGE } from "../mini-mode/mini-mode-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
-import { hasOpenDialog } from "../ui-layers";
-import {
-  matchMediaShortcut,
-  mediaShortcutAriaLabels,
-  mediaShortcutLabels,
-} from "../media-shortcuts";
-import { DOCK_ARIA, DOCK_LABELS } from "./conversation-dock-messages";
+import { matchShortcut, shortcutCopy } from "../media-shortcuts";
+import { shortcutContextAllows } from "../shortcut-guard";
+import { buildDockAria, DOCK_LABELS } from "./conversation-dock-messages";
 
 type DockPopoverKind = "mic" | "share" | "status" | "presenterQuality" | "presenterAudience";
 
 /**
  * Centered Bottom Conversation Dock: separates live call and presence actions
- * (`Mic ▾` with Alt/Cmd+M shortcut, 1-click `Share ▾` with Alt/Cmd+S shortcut
+ * (`Mic ▾` with Alt/Option+M shortcut, 1-click `Share ▾` with Alt/Option+S shortcut
  * and quality caret, 1-click `Status ▾`, `Group`, `Chat`) from personal
  * utilities, plus a unified
  * Gather-style floating Presenter Bar and non-hidden hand-over/approval banners
@@ -36,7 +31,7 @@ type DockPopoverKind = "mic" | "share" | "status" | "presenterQuality" | "presen
 @Component({
   selector: "app-conversation-dock",
   templateUrl: "./conversation-dock.component.html",
-  styleUrl: "./conversation-dock.component.css",
+  styleUrls: ["./conversation-dock.component.css", "../tooltip-glass.css"],
 })
 export class ConversationDockComponent {
   readonly self = inject(SELF_CARD_BRIDGE);
@@ -51,8 +46,10 @@ export class ConversationDockComponent {
   readonly statusTextMax = PRESENCE_TEXT_MAX;
   readonly qualityPresets = SHARE_QUALITY_PRESETS;
   readonly statusLabel = presenceStatusLabel;
-  readonly mediaShortcuts = mediaShortcutLabels();
-  readonly shortcutAria = mediaShortcutAriaLabels();
+  readonly shortcuts = shortcutCopy();
+  readonly mediaShortcuts = this.shortcuts.labels;
+  readonly shortcutAria = this.shortcuts.aria;
+  private readonly dockAria = buildDockAria(this.shortcuts.labels);
 
   readonly openPopover = signal<DockPopoverKind | null>(null);
   readonly draftStatusText = signal("");
@@ -80,7 +77,7 @@ export class ConversationDockComponent {
   readonly micAria = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason);
-    return this.self.micLive() ? DOCK_ARIA.micMute : DOCK_ARIA.micUnmute;
+    return this.self.micLive() ? this.dockAria.micMute : this.dockAria.micUnmute;
   });
   readonly shareHolderName = computed(
     () => this.self.activePresenterName() || DOCK_LABELS.presenterFallback
@@ -96,19 +93,19 @@ export class ConversationDockComponent {
   readonly shareAria = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason, "share");
-    if (this.self.shareLive()) return DOCK_ARIA.shareStop;
+    if (this.self.shareLive()) return this.dockAria.shareStop;
     if (this.self.shareRequestPending()) {
-      return DOCK_ARIA.shareCancelRequest(this.shareHolderName());
+      return this.dockAria.shareCancelRequest(this.shareHolderName());
     }
     if (this.self.shareRequestApproved()) {
       const clock = this.shareGrantClock();
-      return clock ? DOCK_ARIA.shareStartNowClock(clock) : DOCK_ARIA.shareStartNow;
+      return clock ? this.dockAria.shareStartNowClock(clock) : this.dockAria.shareStartNow;
     }
     const presenter = this.self.activePresenterName();
     if (presenter) {
-      return DOCK_ARIA.shareTakeOver(presenter);
+      return this.dockAria.shareTakeOver(presenter);
     }
-    return DOCK_ARIA.shareDefault;
+    return this.dockAria.shareDefault;
   });
   readonly shareBtnLabel = computed(() => {
     if (this.self.shareLive()) return DOCK_LABELS.shareSharing;
@@ -124,8 +121,10 @@ export class ConversationDockComponent {
     return this.self.shareAudioMuted() ? DOCK_LABELS.shareAudioMuted : DOCK_LABELS.shareAudioOn;
   });
   readonly shareAudioAria = computed(() => {
-    if (!this.self.shareHasAudio()) return DOCK_ARIA.shareAudioNone;
-    return this.self.shareAudioMuted() ? DOCK_ARIA.shareAudioUnmute : DOCK_ARIA.shareAudioMute;
+    if (!this.self.shareHasAudio()) return this.dockAria.shareAudioNone;
+    return this.self.shareAudioMuted()
+      ? this.dockAria.shareAudioUnmute
+      : this.dockAria.shareAudioMute;
   });
   readonly shareAudienceSummary = computed(() => {
     const detail = this.self.shareAudienceDetail();
@@ -139,22 +138,22 @@ export class ConversationDockComponent {
     () => this.self.shareAudienceNames().length > 0 || this.shareAudienceSummary().length > 0
   );
   readonly currentStatusLabel = computed(() => presenceStatusLabel(this.status.selfStatus()));
-  readonly statusTooltip = computed(() => DOCK_ARIA.status(this.currentStatusLabel()));
+  readonly statusTooltip = computed(() => this.dockAria.status(this.currentStatusLabel()));
   readonly groupCount = computed(() => (this.voice.active() ? this.voice.otherCount() + 1 : 0));
-  readonly groupTooltip = computed(() => DOCK_ARIA.group(this.groupCount()));
-  readonly micCaretTooltip = DOCK_ARIA.micOptions;
-  readonly shareCaretTooltip = DOCK_ARIA.shareQuality;
+  readonly groupTooltip = computed(() => this.dockAria.group(this.groupCount()));
+  readonly micCaretTooltip = this.dockAria.micOptions;
+  readonly shareCaretTooltip = this.dockAria.shareQuality;
   readonly watchingCount = computed(() => this.self.shareAudienceCount() ?? 0);
   readonly chatUnread = computed(() => this.chat.unread());
   readonly chatTooltip = computed(() => {
-    if (this.chat.ledgerOpen()) return DOCK_ARIA.dockChatClose;
+    if (this.chat.ledgerOpen()) return this.dockAria.dockChatClose;
     const unread = this.chatUnread();
-    return unread > 0 ? DOCK_ARIA.dockChatUnread(unread) : DOCK_ARIA.dockChatOpen;
+    return unread > 0 ? this.dockAria.dockChatUnread(unread) : this.dockAria.dockChatOpen;
   });
   readonly presenterChatLabel = computed(() => {
-    if (this.chat.ledgerOpen()) return DOCK_ARIA.chatClose;
+    if (this.chat.ledgerOpen()) return this.dockAria.chatClose;
     const unread = this.chat.unread();
-    return unread > 0 ? DOCK_ARIA.chatUnread(unread) : DOCK_ARIA.chatOpen;
+    return unread > 0 ? this.dockAria.chatUnread(unread) : this.dockAria.chatOpen;
   });
   readonly presenterChatBadge = computed(() => {
     const unread = this.chat.unread();
@@ -168,17 +167,11 @@ export class ConversationDockComponent {
       this.closePopover(true);
       return;
     }
-    // Platform-modifier media shortcuts (Alt on Windows/Linux, Cmd on macOS)
-    // when not typing, repeating, or under a modal.
-    const shortcut = matchMediaShortcut(event);
+    // Media shortcuts use Alt/Option on all platforms when not typing,
+    // repeating, or under a modal.
+    const shortcut = matchShortcut(event, "media");
     if (!shortcut) return;
-    if (
-      isTyping() ||
-      !this.visible() ||
-      hasOpenDialog(typeof document === "undefined" ? null : document)
-    ) {
-      return;
-    }
+    if (!shortcutContextAllows(this.visible())) return;
     event.preventDefault();
     if (shortcut === "mic") {
       if (!this.micLocked()) this.self.requestMic();

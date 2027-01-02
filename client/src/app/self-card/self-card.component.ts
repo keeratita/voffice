@@ -17,10 +17,10 @@ import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { VOICE_BRIDGE } from "../voice-bridge";
 import { SHARE_QUALITY_PRESETS, type ShareQualityId } from "../../sharePrefs";
 import { isTyping } from "../../dom";
-import { mediaShortcutAriaLabels } from "../media-shortcuts";
+import { shortcutCopy } from "../media-shortcuts";
 import { mediaLockReason, mediaLockTooltip } from "../media-lock";
 import { hasOpenDialog, hasOpenLayerAbove } from "../ui-layers";
-import { SELF_CARD_ARIA, SELF_CARD_LABELS, SELF_CARD_TOOLTIPS } from "./self-card-messages";
+import { SELF_CARD_ARIA, SELF_CARD_LABELS, selfCardTooltips } from "./self-card-messages";
 
 /**
  * Angular standalone self-card: owns the
@@ -33,7 +33,7 @@ import { SELF_CARD_ARIA, SELF_CARD_LABELS, SELF_CARD_TOOLTIPS } from "./self-car
 @Component({
   selector: "app-self-card",
   templateUrl: "./self-card.component.html",
-  styleUrl: "./self-card.component.css",
+  styleUrls: ["./self-card.component.css", "../tooltip-glass.css"],
 })
 export class SelfCardComponent {
   readonly bridge = inject(SELF_CARD_BRIDGE);
@@ -43,7 +43,9 @@ export class SelfCardComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   readonly shareQualityPresets = SHARE_QUALITY_PRESETS;
-  readonly shortcutAria = mediaShortcutAriaLabels();
+  readonly shortcuts = shortcutCopy();
+  readonly shortcutAria = this.shortcuts.aria;
+  private readonly tooltips = selfCardTooltips(this.shortcuts.labels);
 
   private readonly shareButton = viewChild<ElementRef<HTMLButtonElement>>("shareButton");
   private readonly previewEnlargeButton =
@@ -173,7 +175,7 @@ export class SelfCardComponent {
   readonly micTooltip = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason);
-    return this.bridge.micLive() ? SELF_CARD_TOOLTIPS.micMute : SELF_CARD_TOOLTIPS.micUnmute;
+    return this.bridge.micLive() ? this.tooltips.micMute : this.tooltips.micUnmute;
   });
   readonly shareGrantClock = computed(() => {
     const seconds = this.bridge.shareGrantSecondsLeft();
@@ -208,17 +210,17 @@ export class SelfCardComponent {
   readonly shareTooltip = computed(() => {
     const reason = this.lockReason();
     if (reason) return mediaLockTooltip(reason, "share");
-    if (this.bridge.shareLive()) return SELF_CARD_TOOLTIPS.shareStop;
+    if (this.bridge.shareLive()) return this.tooltips.shareStop;
     if (this.bridge.shareRequestPending()) {
-      return SELF_CARD_TOOLTIPS.shareWaitingCancel(this.shareHolderName());
+      return this.tooltips.shareWaitingCancel(this.shareHolderName());
     }
     if (this.bridge.shareRequestApproved()) {
-      return SELF_CARD_TOOLTIPS.shareTurn;
+      return this.tooltips.shareTurn;
     }
     if (this.bridge.activePresenterName()) {
-      return SELF_CARD_TOOLTIPS.shareAskTakeOver(this.shareHolderName());
+      return this.tooltips.shareAskTakeOver(this.shareHolderName());
     }
-    return SELF_CARD_TOOLTIPS.shareDefault;
+    return this.tooltips.shareDefault;
   });
   readonly primaryShareLabel = computed(() =>
     this.bridge.activePresenterName()
@@ -261,8 +263,8 @@ export class SelfCardComponent {
   );
   readonly homeTooltip = computed(() =>
     this.bridge.hasHome()
-      ? SELF_CARD_TOOLTIPS.homeRun(this.bridge.homeLabel() || SELF_CARD_LABELS.podFallback)
-      : SELF_CARD_TOOLTIPS.homeUnclaimed
+      ? this.tooltips.homeRun(this.bridge.homeLabel() || SELF_CARD_LABELS.podFallback)
+      : this.tooltips.homeUnclaimed
   );
   readonly namesLabel = computed(() =>
     this.bridge.namesPressed() ? SELF_CARD_ARIA.namesHide : SELF_CARD_ARIA.namesShow

@@ -3,22 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_BRIDGE, BookingBridge } from "../booking-bridge";
 import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { MINI_MODE_BRIDGE, MiniModeBridge } from "../mini-mode/mini-mode-bridge";
-import { mediaShortcutAriaLabels, mediaShortcutLabels, shortcutPlatform } from "../media-shortcuts";
+import { shortcutCopy } from "../media-shortcuts";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { STATUS_BRIDGE, StatusBridge } from "../status-bridge";
 import { VOICE_BRIDGE, VoiceBridge } from "../voice-bridge";
 import { ConversationDockComponent } from "./conversation-dock.component";
 
-const SHORTCUTS = mediaShortcutLabels();
-const SHORTCUT_ARIA = mediaShortcutAriaLabels();
-const MAC_PLATFORM = shortcutPlatform() === "mac";
+const SHORTCUTS = shortcutCopy().labels;
+const SHORTCUT_ARIA = shortcutCopy().aria;
 
 function shortcutChord(code: string, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   return new KeyboardEvent("keydown", {
     code,
     key,
-    altKey: !MAC_PLATFORM,
-    metaKey: MAC_PLATFORM,
+    altKey: true,
+    metaKey: false,
     ...init,
   });
 }
@@ -237,7 +236,7 @@ describe("ConversationDockComponent", () => {
     expect(onMic).toHaveBeenCalledTimes(1);
     pressM({ altKey: false, metaKey: false });
     expect(onMic).toHaveBeenCalledTimes(1);
-    pressM(MAC_PLATFORM ? { altKey: true, metaKey: false } : { altKey: false, metaKey: true });
+    pressM({ metaKey: true });
     expect(onMic).toHaveBeenCalledTimes(1);
     pressM({ ctrlKey: true });
     expect(onMic).toHaveBeenCalledTimes(1);

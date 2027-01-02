@@ -31,8 +31,8 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 /// zoom, future shortcuts) must yield while the user is typing — the one
 /// policy that keeps window-level canvas listeners out of the lobby and chat
 /// inputs (`isTyping` guard).
-export function isTyping(): boolean {
-  const el = document.activeElement;
+export function isTyping(doc: Document | null = typeof document === "undefined" ? null : document): boolean {
+  const el = doc?.activeElement;
   return (
     !!el &&
     (el.tagName === "INPUT" ||

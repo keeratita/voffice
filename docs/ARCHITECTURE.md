@@ -140,7 +140,7 @@ The Map Editor is a lazy-loaded browser workspace that edits a declarative `Layo
 with undo/redo, snapping, diagnostics, walk testing and publishing through the server's
 validate/publish endpoints. Mini mode uses Document Picture-in-Picture for a compact presence
 and voice control window with an availability-aware roster, inline member actions, platform
-media chords (`Alt+M`/`Alt+S`, or `Cmd` on macOS) shared with the office chrome, and a
+media chords (`Alt+M`/`Alt+S`, shown as `Option` on macOS) shared with the office chrome, and a
 privacy-first sharing confirmation/card; the office overlay routes the matching platform zoom
 chords (`Alt`/`Cmd` + `Plus`/`Minus`/`0`) through OverlayBridge. The presenter stage can pop a
 viewer-only PiP window. A virtual D-pad appears on coarse-pointer touch devices.
@@ -209,7 +209,9 @@ message bodies, invitation codes and raw frame payloads.
   compiles the shared `maps/office.json`, geometry golden, client fixtures and floorplan
   preview. The client, Rust server and the independent `audit-map` tool consume those shared
   facts; editor-generated layouts use the same TypeScript/Rust compiler with matching
-  invariants.
+  invariants. Client room walls and walkable bounds share one rule module
+  (`client/src/map/roomRules.ts`); Rust remains an independent adapter pinned by the same
+  golden fixture.
 - **Art pipeline** — layered RGBA8 masters under `art/masters/<family>/` are baked by
   `scripts/bake_art.mjs` to palette-locked, hard-alpha runtime assets under
   `client/src/assets/baked/` plus previews and metrics. `scripts/author_character_masters.mjs`

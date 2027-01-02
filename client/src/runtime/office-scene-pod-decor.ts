@@ -12,7 +12,7 @@ import {
   patchPodDecorRoom,
   replayPodDecorRooms,
 } from "./pod-decor-scene";
-import type { PodDecorSilhouettePatch } from "./pod-decor-layer";
+import type { PodDecorSilhouettePatch } from "./pod-decor-silhouettes";
 import type { PodDecorGhostState } from "./pod-decor-ghost-state";
 
 export interface PodDecorInputHooks {

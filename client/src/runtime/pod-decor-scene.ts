@@ -21,10 +21,8 @@ import {
 import type { PodDecorDoc } from "../wire";
 import type { CanvasGraphics } from "./canvas-graphics";
 import type { PodDecorGhostState } from "./pod-decor-ghost-state";
-import {
-  patchPodDecorRectWithSilhouette,
-  type PodDecorSilhouettePatch,
-} from "./pod-decor-layer";
+import { patchPodDecorRectWithSilhouette } from "./pod-decor-layer";
+import type { PodDecorSilhouettePatch } from "./pod-decor-silhouettes";
 
 export interface PodDecorPatchContext {
   doc: MapDoc;

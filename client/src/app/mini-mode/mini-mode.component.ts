@@ -26,8 +26,9 @@ import { MINI_MODE_BRIDGE } from "./mini-mode-bridge";
 import { SELF_CARD_BRIDGE } from "../self-card-bridge";
 import { STATUS_BRIDGE } from "../status-bridge";
 import { VOICE_BRIDGE, type VoiceMemberView } from "../voice-bridge";
-import { matchMediaShortcut, mediaShortcutAriaLabels } from "../media-shortcuts";
-import { MINI_MODE_HINTS, MINI_MODE_LABELS, MINI_MODE_STATUS } from "./mini-mode-messages";
+import { matchShortcut, shortcutCopy } from "../media-shortcuts";
+import { shortcutContextAllows } from "../shortcut-guard";
+import { miniModeHints, MINI_MODE_LABELS, MINI_MODE_STATUS } from "./mini-mode-messages";
 
 interface MiniRosterMember extends VoiceMemberView {
   presence: PresenceStatus;
@@ -59,6 +60,7 @@ export class MiniModeComponent {
   private readonly host = inject(ElementRef) as ElementRef<HTMLElement>;
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ownerDocument = this.host.nativeElement.ownerDocument;
 
   private readonly micButton = viewChild<ElementRef<HTMLButtonElement>>("micButton");
   private readonly shareButton = viewChild<ElementRef<HTMLButtonElement>>("shareButton");
@@ -68,7 +70,9 @@ export class MiniModeComponent {
     viewChild<ElementRef<HTMLButtonElement>>("memberActionFirst");
   readonly presenceStatuses = PRESENCE_STATUSES;
   readonly pttKeyLabel = PUSH_TO_TALK_KEY_LABEL;
-  readonly shortcutAria = mediaShortcutAriaLabels();
+  readonly shortcuts = shortcutCopy();
+  readonly shortcutAria = this.shortcuts.aria;
+  private readonly hints = miniModeHints(this.shortcuts.labels);
   readonly outsideHint = MINI_MODE_STATUS.outsideVoiceHint;
   readonly sharingPrivacy = MINI_MODE_STATUS.sharingPrivacy;
 
@@ -116,7 +120,7 @@ export class MiniModeComponent {
   readonly micTooltip = computed(() => {
     const reason = this.micLockReason();
     if (reason) return mediaLockTooltip(reason);
-    return this.self.micLive() ? MINI_MODE_HINTS.muteMic : MINI_MODE_HINTS.toggleMic;
+    return this.self.micLive() ? this.hints.muteMic : this.hints.toggleMic;
   });
   readonly shareConfirmOpen = signal(false);
   readonly shareConfirmTitle = computed(() => {
@@ -131,25 +135,25 @@ export class MiniModeComponent {
       : MINI_MODE_LABELS.share.confirmStart
   );
   readonly shareConfirmCancelLabel = MINI_MODE_LABELS.share.cancel;
-  readonly shareConfirmWarning = MINI_MODE_HINTS.shareConfirm;
-  readonly confirmStartTooltip = MINI_MODE_HINTS.confirmStart;
-  readonly confirmCancelTooltip = MINI_MODE_HINTS.confirmCancel;
-  readonly stopShareTooltip = MINI_MODE_HINTS.shareStop;
-  readonly raiseHandTooltip = MINI_MODE_HINTS.raiseHand;
-  readonly cancelHandTooltip = MINI_MODE_HINTS.cancelHand;
-  readonly yieldStageTooltip = MINI_MODE_HINTS.yieldStage;
+  readonly shareConfirmWarning = this.hints.shareConfirm;
+  readonly confirmStartTooltip = this.hints.confirmStart;
+  readonly confirmCancelTooltip = this.hints.confirmCancel;
+  readonly stopShareTooltip = this.hints.shareStop;
+  readonly raiseHandTooltip = this.hints.raiseHand;
+  readonly cancelHandTooltip = this.hints.cancelHand;
+  readonly yieldStageTooltip = this.hints.yieldStage;
   readonly availabilityTooltip = computed(() => {
-    if (!this.live()) return MINI_MODE_HINTS.availabilityPaused;
-    return MINI_MODE_HINTS.availability(presenceStatusLabel(this.statusValue()));
+    if (!this.live()) return this.hints.availabilityPaused;
+    return this.hints.availability(presenceStatusLabel(this.statusValue()));
   });
   readonly chatTooltip = computed(() => {
     const total = this.chatUnread();
-    if (total === 0) return MINI_MODE_HINTS.chatEmpty;
+    if (total === 0) return this.hints.chatEmpty;
     const parts: string[] = [];
     if (this.hereUnread() > 0) parts.push(`Here ${this.hereUnread()}`);
     if (this.messagesUnread() > 0) parts.push(`Messages ${this.messagesUnread()}`);
     if (this.mentionFlag()) parts.push("@mention");
-    return MINI_MODE_HINTS.chatSummary(total, parts.join(", "));
+    return this.hints.chatSummary(total, parts.join(", "));
   });
   readonly shareButtonLabel = computed(() => {
     if (this.self.shareRequestPending()) return MINI_MODE_LABELS.share.pending;
@@ -160,12 +164,12 @@ export class MiniModeComponent {
     return presenter ? MINI_MODE_LABELS.share.takeOver(presenter) : MINI_MODE_LABELS.share.start;
   });
   readonly shareButtonTooltip = computed(() => {
-    if (this.self.shareRequestPending()) return MINI_MODE_HINTS.sharePending;
+    if (this.self.shareRequestPending()) return this.hints.sharePending;
     const reason = this.micLockReason();
     if (reason) return mediaLockTooltip(reason, "share");
-    if (this.self.shareRequestApproved()) return MINI_MODE_HINTS.shareReady;
+    if (this.self.shareRequestApproved()) return this.hints.shareReady;
     const presenter = this.self.activePresenterName();
-    return presenter ? MINI_MODE_HINTS.shareTakeOver(presenter) : MINI_MODE_HINTS.shareStart;
+    return presenter ? this.hints.shareTakeOver(presenter) : this.hints.shareStart;
   });
   readonly pttEnabled = computed(() => this.audio.pttEnabled());
   readonly regionLabel = computed(() => this.status.regionName() || MINI_MODE_LABELS.openFloor);
@@ -253,8 +257,9 @@ export class MiniModeComponent {
   private prevMention = false;
 
   private readonly onShortcutKeyDown = (event: KeyboardEvent): void => {
-    const shortcut = matchMediaShortcut(event);
+    const shortcut = matchShortcut(event, "media");
     if (!shortcut) return;
+    if (!shortcutContextAllows(true, this.ownerDocument)) return;
     event.preventDefault();
     event.stopPropagation();
     if (shortcut === "mic") this.toggleMicShortcut();
@@ -262,7 +267,7 @@ export class MiniModeComponent {
   };
 
   constructor() {
-    const view = (this.host.nativeElement.ownerDocument?.defaultView ?? null) as Window | null;
+    const view = (this.ownerDocument?.defaultView ?? null) as Window | null;
     if (view) {
       view.addEventListener("keydown", this.onShortcutKeyDown);
       this.destroyRef.onDestroy(() => {
@@ -340,10 +345,6 @@ export class MiniModeComponent {
     }
     if (this.self.shareRequestPending()) {
       this.self.requestCancelShareRequest();
-      return;
-    }
-    if (this.shareConfirmOpen()) {
-      this.cancelShareConfirm(true);
       return;
     }
     if (this.micLocked()) return;

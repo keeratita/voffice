@@ -449,15 +449,16 @@ export class MeshTransport implements MediaTransport {
     };
     pc.oniceconnectionstatechange = () => {
       if (pc!.iceConnectionState === "failed") {
-        this.teardown([id]);
+        this.disposePeer(id, true);
         // ICE can fail transiently under load (9-browser headless) — if the
         // peer is still in scope, re-open the mesh with backoff instead of
         // leaving the pair silent (the smoke's cap checks read the mesh)
         const n = (this.dialRetries.get(id) ?? 0) + 1;
         this.dialRetries.set(id, n);
         if (n <= 4) {
-          setTimeout(
+          const timer = setTimeout(
             () => {
+              this.dialTimers.delete(id);
               if (this.conn.state.scopeOf.get(this.conn.state.meId ?? "")?.has(id)) {
                 void this.dial(id).catch(() => {
                   this.teardown([id]);
@@ -469,6 +470,7 @@ export class MeshTransport implements MediaTransport {
             },
             1000 * Math.pow(2, n - 1)
           );
+          this.dialTimers.set(id, timer);
         } else {
           this.dialRetries.delete(id);
         }
@@ -526,6 +528,7 @@ export class MeshTransport implements MediaTransport {
 
   private renegRetries = new Map<string, number>(); // failed-renewal retry count
   private dialRetries = new Map<string, number>(); // failed-ICE re-dial backoff count
+  private dialTimers = new Map<string, ReturnType<typeof setTimeout>>(); // pending ICE re-dial timers
 
   /** Re-negotiate an established peer: new offer when the state is stable.
  Used for new track KINDS (screen share → video); mic changes ride the
@@ -779,22 +782,36 @@ export class MeshTransport implements MediaTransport {
     }
   }
 
+  private clearDialTimer(id: string): void {
+    const timer = this.dialTimers.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.dialTimers.delete(id);
+    }
+  }
+
+  private disposePeer(id: string, preserveDialRetries: boolean): void {
+    this.clearDialTimer(id);
+    if (!preserveDialRetries) this.dialRetries.delete(id);
+    const pc = this.peers.get(id);
+    this.peers.delete(id);
+    this.audioAdded.delete(id);
+    this.audioTx.delete(id);
+    this.ignoreNegotiation.delete(id);
+    this.handshakeDone.delete(id);
+    this.pendingRenegotiate.delete(id);
+    this.negotiating.delete(id);
+    this.renegRetries.delete(id);
+    this.shareAudioTx.delete(id);
+    pc?.close();
+    this.presenter.removeRemote(id);
+    this.clearRemoteAudio(id);
+  }
+
   /** Server-directed teardown (scope split, convo-teardown, leave). */
   teardown(peerIds: string[]): void {
     for (const id of peerIds) {
-      const pc = this.peers.get(id);
-      this.peers.delete(id);
-      this.audioAdded.delete(id);
-      this.audioTx.delete(id);
-      this.ignoreNegotiation.delete(id);
-      this.handshakeDone.delete(id);
-      this.pendingRenegotiate.delete(id);
-      this.negotiating.delete(id);
-      this.renegRetries.delete(id);
-      this.shareAudioTx.delete(id);
-      pc?.close();
-      this.presenter.removeRemote(id);
-      this.clearRemoteAudio(id);
+      this.disposePeer(id, false);
     }
   }
 
@@ -831,11 +848,9 @@ export class MeshTransport implements MediaTransport {
     this.presenter.removeRemote(peerId);
   }
 
-  /** Participant removed from presence: detach remote audio + presenter. */
+  /** Participant removed from presence: tear down any peer state, timers, remote audio + presenter. */
   remotePeerGone(peerId: string): void {
-    this.presenter.removeRemote(peerId);
-    this.shareAudioTx.delete(peerId);
-    this.clearRemoteAudio(peerId);
+    this.teardown([peerId]);
   }
 
   /** Per-peer playback preferences (volume 0..1 / independent mute). */
@@ -929,6 +944,8 @@ export class MeshTransport implements MediaTransport {
   }
 
   closeAll(): void {
+    for (const timer of this.dialTimers.values()) clearTimeout(timer);
+    this.dialTimers.clear();
     for (const pc of this.peers.values()) pc.close();
     this.peers.clear();
     this.audioAdded.clear();

@@ -36,6 +36,26 @@ struct OfflineWhisper {
     /// Group metadata (empty for single-target whispers).
     group_id: String,
     members: Vec<String>,
+    reply_to: String,
+    attachment: Option<AttachmentWire>,
+}
+
+struct DmDispatch {
+    sender_id: String,
+    sender_username: String,
+    name: String,
+    hue: String,
+    client_msg_id: String,
+    reply_to: String,
+    attachment_id: String,
+    text: String,
+    thread_key: String,
+    group_id: String,
+    members: Vec<String>,
+    online_targets: Vec<String>,
+    offline_targets: Vec<String>,
+    now: u64,
+    label: &'static str,
 }
 
 impl SpaceInner {
@@ -170,179 +190,24 @@ impl SpaceInner {
                     },
                 ));
             }
-            let ts = wall_ms();
-            let offline_any = !offline_targets.is_empty();
             let thread_key = canonical_group_thread_key(&w.group_id);
-            let row_id = if w.id.is_empty() {
-                format!("dm_{}", crate::session::new_id())
-            } else {
-                w.id.clone()
-            };
-            // A durable duplicate retry may carry an attachment already bound
-            // to that stored row; recover the ack before validating unbound
-            // attachment state so image retries are idempotent too.
-            if !w.id.is_empty() {
-                match self.recover_duplicate_dm(
-                    &id,
-                    &w.id,
-                    &thread_key,
-                    &row_id,
-                    &sender_username,
-                    offline_any,
-                ) {
-                    Ok(true) => return Ok(()),
-                    Ok(false) => {}
-                    Err(e) => {
-                        tracing::warn!(err = %e, "group dm duplicate lookup failed");
-                        return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
-                    }
-                }
-            }
-            let attachment_meta = if w.attachment.is_empty() {
-                None
-            } else {
-                let check_now = ts.min(i64::MAX as u64) as i64;
-                match self
-                    .db
-                    .validate_attachment(&w.attachment, &sender_username, check_now)
-                {
-                    Ok(Some(meta)) => Some(meta),
-                    Ok(None) => {
-                        if !w.id.is_empty()
-                            && self
-                                .recover_duplicate_dm(
-                                    &id,
-                                    &w.id,
-                                    &thread_key,
-                                    &row_id,
-                                    &sender_username,
-                                    offline_any,
-                                )
-                                .unwrap_or(false)
-                        {
-                            return Ok(());
-                        }
-                        return Err(err(ERR_ATTACHMENT_INVALID, MSG_ATTACHMENT_INVALID_MISSING));
-                    }
-                    Err(e) => {
-                        tracing::warn!(err = %e, "attachment validation failed");
-                        return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
-                    }
-                }
-            };
-            if w.text.trim().is_empty() && attachment_meta.is_none() {
-                return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_EMPTY_CHAT_MESSAGE));
-            }
-            let allowed = self
-                .db
-                .ensure_dm_thread(&thread_key, &members, &sender_username, ts as i64)
-                .map_err(|e| {
-                    tracing::warn!(err = %e, "ensure group dm thread failed");
-                    err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT)
-                })?;
-            if !allowed {
-                return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_NOT_MEMBER));
-            }
-            let attachment_wire = attachment_meta.as_ref().map(|a| AttachmentWire {
-                id: a.id.clone(),
-                mime: a.mime.clone(),
-                width: a.width,
-                height: a.height,
+            return self.persist_and_deliver_dm(DmDispatch {
+                sender_id: id,
+                sender_username,
+                name,
+                hue,
+                client_msg_id: w.id,
+                reply_to: w.reply_to,
+                attachment_id: w.attachment,
+                text: w.text,
+                thread_key,
+                group_id: w.group_id,
+                members,
+                online_targets: online_targets.into_iter().map(|(pid, _)| pid).collect(),
+                offline_targets,
+                now,
+                label: "group dm",
             });
-            match self.db.append_chat_history(
-                ChatHistoryRow {
-                    seq: 0,
-                    channel: "dm".into(),
-                    room: thread_key.clone(),
-                    message_id: row_id.clone(),
-                    ts: ts as i64,
-                    name: name.clone(),
-                    hue: hue.clone(),
-                    text: w.text.clone(),
-                    username: sender_username.clone(),
-                    edited_ts: 0,
-                    attachment: attachment_meta,
-                    reply_to: w.reply_to.clone(),
-                },
-                ts as i64,
-            ) {
-                Ok(true) => {}
-                Ok(false) => {
-                    match self.recover_duplicate_dm(
-                        &id,
-                        &w.id,
-                        &thread_key,
-                        &row_id,
-                        &sender_username,
-                        offline_any,
-                    ) {
-                        Ok(true) => return Ok(()),
-                        Ok(false) => {
-                            tracing::warn!("group dm persist rejected without matching duplicate");
-                            return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
-                        }
-                        Err(e) => {
-                            tracing::warn!(err = %e, "group dm duplicate lookup failed");
-                            return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
-                        }
-                    }
-                }
-                Err(e) => {
-                    tracing::warn!(err = %e, "group dm persist failed");
-                    return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
-                }
-            }
-            for (target_id, _) in online_targets {
-                let out = WhisperOutPayload {
-                    from: id.clone(),
-                    name: name.clone(),
-                    hue: hue.clone(),
-                    text: w.text.clone(),
-                    id: row_id.clone(),
-                    ts,
-                    group_id: w.group_id.clone(),
-                    members: members.clone(),
-                    username: sender_username.clone(),
-                    thread_key: thread_key.clone(),
-                    reply_to: w.reply_to.clone(),
-                    edited_ts: 0,
-                    reactions: Vec::new(),
-                    attachment: attachment_wire.clone(),
-                };
-                if let Some(p) = self.participants.get_mut(&target_id) {
-                    p.frame(FrameKind::Whisper, &out);
-                }
-            }
-            for username in offline_targets {
-                self.queue_offline_whisper(
-                    username,
-                    OfflineWhisper {
-                        id: row_id.clone(),
-                        from_username: sender_username.clone(),
-                        from_name: name.clone(),
-                        from_hue: hue.clone(),
-                        text: w.text.clone(),
-                        sent_at: now,
-                        ts,
-                        group_id: w.group_id.clone(),
-                        members: members.clone(),
-                    },
-                );
-            }
-            if let Some(p) = self.participants.get_mut(&id) {
-                if !w.id.is_empty() {
-                    push_recent_message(p, &w.id, ts, offline_any);
-                    p.frame(
-                        FrameKind::ChatAck,
-                        &ChatAckPayload {
-                            id: w.id,
-                            ts,
-                            offline: offline_any,
-                        },
-                    );
-                }
-            }
-            return Ok(());
         }
         let normalized_target = normalize_username(&w.target).ok();
         if w.target == id
@@ -384,50 +249,79 @@ impl SpaceInner {
             }
             username
         };
-        let ts = wall_ms();
-        let offline = online_target.is_none();
         let thread_key = canonical_dm_thread_key(&sender_username, &recipient_username);
-        let row_id = if w.id.is_empty() {
+        let mut members = vec![sender_username.clone(), recipient_username.clone()];
+        members.sort();
+        let (online_targets, offline_targets) = match online_target {
+            Some(tid) => (vec![tid], Vec::new()),
+            None => (Vec::new(), vec![recipient_username]),
+        };
+        self.persist_and_deliver_dm(DmDispatch {
+            sender_id: id,
+            sender_username,
+            name,
+            hue,
+            client_msg_id: w.id,
+            reply_to: w.reply_to,
+            attachment_id: w.attachment,
+            text: w.text,
+            thread_key,
+            group_id: String::new(),
+            members,
+            online_targets,
+            offline_targets,
+            now,
+            label: "dm",
+        })
+    }
+
+    fn persist_and_deliver_dm(&mut self, d: DmDispatch) -> Result<(), ErrorPayload> {
+        let ts = wall_ms();
+        let offline_any = !d.offline_targets.is_empty();
+        let row_id = if d.client_msg_id.is_empty() {
             format!("dm_{}", crate::session::new_id())
         } else {
-            w.id.clone()
+            d.client_msg_id.clone()
         };
-        if !w.id.is_empty() {
+        // A durable duplicate retry may carry an attachment already bound
+        // to that stored row; recover the ack before validating unbound
+        // attachment state so image retries are idempotent too.
+        if !d.client_msg_id.is_empty() {
             match self.recover_duplicate_dm(
-                &id,
-                &w.id,
-                &thread_key,
+                &d.sender_id,
+                &d.client_msg_id,
+                &d.thread_key,
                 &row_id,
-                &sender_username,
-                offline,
+                &d.sender_username,
+                offline_any,
             ) {
                 Ok(true) => return Ok(()),
                 Ok(false) => {}
                 Err(e) => {
-                    tracing::warn!(err = %e, "dm duplicate lookup failed");
+                    tracing::warn!(err = %e, kind = d.label, "duplicate lookup failed");
                     return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
                 }
             }
         }
-        let attachment_meta = if w.attachment.is_empty() {
+        let attachment_meta = if d.attachment_id.is_empty() {
             None
         } else {
             let check_now = ts.min(i64::MAX as u64) as i64;
             match self
                 .db
-                .validate_attachment(&w.attachment, &sender_username, check_now)
+                .validate_attachment(&d.attachment_id, &d.sender_username, check_now)
             {
                 Ok(Some(meta)) => Some(meta),
                 Ok(None) => {
-                    if !w.id.is_empty()
+                    if !d.client_msg_id.is_empty()
                         && self
                             .recover_duplicate_dm(
-                                &id,
-                                &w.id,
-                                &thread_key,
+                                &d.sender_id,
+                                &d.client_msg_id,
+                                &d.thread_key,
                                 &row_id,
-                                &sender_username,
-                                offline,
+                                &d.sender_username,
+                                offline_any,
                             )
                             .unwrap_or(false)
                     {
@@ -441,16 +335,14 @@ impl SpaceInner {
                 }
             }
         };
-        if w.text.trim().is_empty() && attachment_meta.is_none() {
+        if d.text.trim().is_empty() && attachment_meta.is_none() {
             return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_EMPTY_CHAT_MESSAGE));
         }
-        let mut members = vec![sender_username.clone(), recipient_username.clone()];
-        members.sort();
         let allowed = self
             .db
-            .ensure_dm_thread(&thread_key, &members, &sender_username, ts as i64)
+            .ensure_dm_thread(&d.thread_key, &d.members, &d.sender_username, ts as i64)
             .map_err(|e| {
-                tracing::warn!(err = %e, "ensure dm thread failed");
+                tracing::warn!(err = %e, kind = d.label, "ensure thread failed");
                 err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT)
             })?;
         if !allowed {
@@ -466,104 +358,103 @@ impl SpaceInner {
             ChatHistoryRow {
                 seq: 0,
                 channel: "dm".into(),
-                room: thread_key.clone(),
+                room: d.thread_key.clone(),
                 message_id: row_id.clone(),
                 ts: ts as i64,
-                name: name.clone(),
-                hue: hue.clone(),
-                text: w.text.clone(),
-                username: sender_username.clone(),
+                name: d.name.clone(),
+                hue: d.hue.clone(),
+                text: d.text.clone(),
+                username: d.sender_username.clone(),
                 edited_ts: 0,
                 attachment: attachment_meta,
-                reply_to: w.reply_to.clone(),
+                reply_to: d.reply_to.clone(),
             },
             ts as i64,
         ) {
             Ok(true) => {}
             Ok(false) => {
                 match self.recover_duplicate_dm(
-                    &id,
-                    &w.id,
-                    &thread_key,
+                    &d.sender_id,
+                    &d.client_msg_id,
+                    &d.thread_key,
                     &row_id,
-                    &sender_username,
-                    offline,
+                    &d.sender_username,
+                    offline_any,
                 ) {
                     Ok(true) => return Ok(()),
                     Ok(false) => {
-                        tracing::warn!("dm persist rejected without matching duplicate");
+                        tracing::warn!(
+                            kind = d.label,
+                            "persist rejected without matching duplicate"
+                        );
                         return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
                     }
                     Err(e) => {
-                        tracing::warn!(err = %e, "dm duplicate lookup failed");
+                        tracing::warn!(err = %e, kind = d.label, "duplicate lookup failed");
                         return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
                     }
                 }
             }
             Err(e) => {
-                tracing::warn!(err = %e, "dm persist failed");
+                tracing::warn!(err = %e, kind = d.label, "persist failed");
                 return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_CHAT));
             }
         }
-        if let Some(target_id) = online_target {
+        if !d.online_targets.is_empty() {
             let out = WhisperOutPayload {
-                from: id.clone(),
-                name,
-                hue,
-                text: w.text,
-                id: row_id,
+                from: d.sender_id.clone(),
+                name: d.name.clone(),
+                hue: d.hue.clone(),
+                text: d.text.clone(),
+                id: row_id.clone(),
                 ts,
-                group_id: String::new(),
-                members,
-                username: sender_username,
-                thread_key,
-                reply_to: w.reply_to,
+                group_id: d.group_id.clone(),
+                members: d.members.clone(),
+                username: d.sender_username.clone(),
+                thread_key: d.thread_key.clone(),
+                reply_to: d.reply_to.clone(),
                 edited_ts: 0,
                 reactions: Vec::new(),
-                attachment: attachment_wire,
+                attachment: attachment_wire.clone(),
             };
-            if let Some(p) = self.participants.get_mut(&target_id) {
-                p.frame(FrameKind::Whisper, &out);
-            }
-            if let Some(p) = self.participants.get_mut(&id) {
-                if !w.id.is_empty() {
-                    push_recent_message(p, &w.id, ts, false);
-                    p.frame(
-                        FrameKind::ChatAck,
-                        &ChatAckPayload {
-                            id: w.id,
-                            ts,
-                            offline: false,
-                        },
-                    );
+            for target_id in d.online_targets {
+                if let Some(p) = self.participants.get_mut(&target_id) {
+                    p.frame(FrameKind::Whisper, &out);
                 }
             }
-            return Ok(());
         }
-        // Offline copy still lands in RAM queue for legacy reconnect parity.
-        self.queue_offline_whisper(
-            recipient_username,
-            OfflineWhisper {
-                id: row_id,
-                from_username: sender_username,
-                from_name: name,
-                from_hue: hue,
-                text: w.text,
-                sent_at: now,
-                ts,
-                group_id: String::new(),
-                members: Vec::new(),
-            },
-        );
-        if let Some(p) = self.participants.get_mut(&id) {
-            if !w.id.is_empty() {
-                push_recent_message(p, &w.id, ts, true);
+        let offline_members = if d.group_id.is_empty() {
+            Vec::new()
+        } else {
+            d.members
+        };
+        for username in d.offline_targets {
+            self.queue_offline_whisper(
+                username,
+                OfflineWhisper {
+                    id: row_id.clone(),
+                    from_username: d.sender_username.clone(),
+                    from_name: d.name.clone(),
+                    from_hue: d.hue.clone(),
+                    text: d.text.clone(),
+                    sent_at: d.now,
+                    ts,
+                    group_id: d.group_id.clone(),
+                    members: offline_members.clone(),
+                    reply_to: d.reply_to.clone(),
+                    attachment: attachment_wire.clone(),
+                },
+            );
+        }
+        if let Some(p) = self.participants.get_mut(&d.sender_id) {
+            if !d.client_msg_id.is_empty() {
+                push_recent_message(p, &d.client_msg_id, ts, offline_any);
                 p.frame(
                     FrameKind::ChatAck,
                     &ChatAckPayload {
-                        id: w.id,
+                        id: d.client_msg_id,
                         ts,
-                        offline: true,
+                        offline: offline_any,
                     },
                 );
             }
@@ -767,6 +658,8 @@ impl SpaceInner {
             ts: msg.ts,
             group_id: msg.group_id,
             members: msg.members,
+            reply_to: msg.reply_to,
+            attachment: msg.attachment,
         };
         if self
             .offline_whispers
@@ -814,10 +707,10 @@ impl SpaceInner {
                     members: msg.members,
                     username: msg.from_username,
                     thread_key,
-                    reply_to: String::new(),
+                    reply_to: msg.reply_to,
                     edited_ts: 0,
                     reactions: Vec::new(),
-                    attachment: None,
+                    attachment: msg.attachment,
                 }
             })
             .collect();

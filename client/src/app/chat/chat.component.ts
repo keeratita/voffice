@@ -789,6 +789,9 @@ export class ChatComponent {
     if (!input || !range) return;
     const next = applyMention(input.value, range, member.username);
     input.value = next.value;
+    const key = this.draftKeyFor();
+    if (key !== null) this.drafts.set(key, input.value);
+    if (input.value.trim().length > 0) this.bridge.notifyTyping(true);
     input.setSelectionRange(next.caret, next.caret);
     input.focus();
     this.closeMentions();

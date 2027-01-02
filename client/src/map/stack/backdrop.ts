@@ -674,12 +674,6 @@ export function structuralWallRects(doc: MapDoc): Rect[] {
       for (const [gy, gh] of splitSpanMany(y, h, roomGaps(rt, "east", y, h))) {
         push(x + w, gy, wt, gh);
       }
-      for (const [sy, sh] of splitSpanMany(y + northFaceHeight(rt.kind, rt.northFace), h - northFaceHeight(rt.kind, rt.northFace), roomGaps(rt, "west", y, h))) {
-        push(x - wt, sy, wt, sh);
-      }
-      for (const [sy, sh] of splitSpanMany(y + northFaceHeight(rt.kind, rt.northFace), h - northFaceHeight(rt.kind, rt.northFace), roomGaps(rt, "east", y, h))) {
-        push(x + w, sy, wt, sh);
-      }
     } else {
       if (rt.door === "north") {
         push(x - wt, y - wt, cx - d - (x - wt), wt);
@@ -1004,6 +998,17 @@ function paintSouthDoorThresholds(
 
 /** Paint layout-v3 free-standing partition walls (horizontal tall face + base
  * slab, or vertical wall band). Hard-pixel, palette-locked, door gaps cut. */
+function segmentDoorGaps(
+  seg: NonNullable<MapDoc["wallSegments"]>[number],
+  start: number,
+  len: number
+): Array<{ start: number; end: number }> {
+  return (seg.doors ?? []).map((d) => ({
+    start: start + len / 2 + d.offset - d.width / 2,
+    end: start + len / 2 + d.offset + d.width / 2,
+  }));
+}
+
 function paintWallSegments(
   buffer: PixelBuffer,
   doc: MapDoc,
@@ -1017,22 +1022,14 @@ function paintWallSegments(
     if (w <= 0 || h <= 0) continue;
     if (w >= h) {
       const faceH = Math.max(1, Math.min(h, seg.northFace ?? h));
-      const gaps = (seg.doors ?? []).map((d) => ({
-        start: x + w / 2 + d.offset - d.width / 2,
-        end: x + w / 2 + d.offset + d.width / 2,
-      }));
-      for (const [sx, sw] of splitSpanMany(x, w, gaps)) {
+      for (const [sx, sw] of splitSpanMany(x, w, segmentDoorGaps(seg, x, w))) {
         paintTallFaceStrip(buffer, images, sx, y, sw, faceH);
       }
     } else {
       const ink = packToken("ink");
       const shade = packToken("wallShade");
       const face = packToken("wallFace");
-      const gaps = (seg.doors ?? []).map((d) => ({
-        start: y + h / 2 + d.offset - d.width / 2,
-        end: y + h / 2 + d.offset + d.width / 2,
-      }));
-      for (const [sy, sh] of splitSpanMany(y, h, gaps)) {
+      for (const [sy, sh] of splitSpanMany(y, h, segmentDoorGaps(seg, y, h))) {
         fillRect(buffer, x, sy, Math.min(w, 1), sh, ink);
         fillRect(buffer, x + Math.min(w, 1), sy, Math.max(0, w - 2), sh, shade);
         if (w > 2) fillRect(buffer, x + w - Math.min(w, 1), sy, Math.min(w, 1), sh, ink);
@@ -1209,7 +1206,7 @@ export function wallOccluderFaces(doc: MapDoc): WallOccluderFace[] {
       const northSpans = multiNorth
         ? // Split full padded width with room-door gaps (legacy anchors stay
           // byte-identical for v2 rooms).
-          splitSpanMany(x, w, roomGaps(room, "north", x, w)).map(([sx, sw]) => [sx, sw] as [number, number])
+          splitSpanMany(fullX, fullW, roomGaps(room, "north", x, w))
         : splitSpan(fullX, fullW, northGap);
       for (const [sx, sw] of northSpans) {
         if (sw > 0) {
@@ -1229,7 +1226,7 @@ export function wallOccluderFaces(doc: MapDoc): WallOccluderFace[] {
     const southGap = side === "south" ? centredGap(x, w, room.doorW) : undefined;
     if (southH > 0) {
       for (const [sx, sw] of multiNorth
-        ? splitSpanMany(x, w, roomGaps(room, "south", x, w))
+        ? splitSpanMany(fullX, fullW, roomGaps(room, "south", x, w))
         : splitSpan(fullX, fullW, southGap)) {
         if (sw > 0) {
           faces.push({
@@ -1252,15 +1249,19 @@ export function wallOccluderFaces(doc: MapDoc): WallOccluderFace[] {
     const h = Math.round(seg.h);
     if (w < h || w <= 0) continue;
     const faceH = Math.max(1, Math.min(h, seg.northFace ?? h));
-    faces.push({
-      x,
-      y: y - faceH,
-      w,
-      h: faceH,
-      baseY: y,
-      kind: "room-north",
-      roomId: seg.id,
-    });
+    for (const [sx, sw] of splitSpanMany(x, w, segmentDoorGaps(seg, x, w))) {
+      if (sw > 0) {
+        faces.push({
+          x: sx,
+          y: y - faceH,
+          w: sw,
+          h: faceH,
+          baseY: y,
+          kind: "room-north",
+          roomId: seg.id,
+        });
+      }
+    }
   }
   return faces;
 }

@@ -135,7 +135,7 @@ pub async fn signup_http(
 
 async fn signup_core(state: AppState, body: SignupBody, ip: Option<String>) -> Response {
     if let Some(ip) = &ip {
-        if !state.login_limiter.allow(&format!("signup:{ip}")) {
+        if !state.login_limiter.allow_ip(&format!("signup:{ip}")) {
             tracing::warn!(
                 ip = %mask_name(&state.cfg.session_secret, ip),
                 "signup: IP throttled"
@@ -570,6 +570,9 @@ pub async fn me_password(
     // cookies on other devices) and drops *all* live participants for the
     // account before minting a fresh rotated session for the current caller.
     revoke_user_everywhere(&state, &session.username);
+    if state.space.is_banned(&account.username) {
+        return json_error(StatusCode::FORBIDDEN, ERR_BANNED, None);
+    }
     let new_id = match state.sessions.create(
         &account.username,
         &account.display_name,
@@ -1105,7 +1108,7 @@ mod tests {
         let _h = harness();
         let st = _h.state;
         let ip = "198.51.100.88";
-        for _ in 0..crate::limits::LOGIN_MAX_ATTEMPTS {
+        for _ in 0..crate::limits::LOGIN_IP_MAX_ATTEMPTS {
             let resp = signup_http(
                 State(st.clone()),
                 headers_with_ip(ip),
@@ -1228,5 +1231,91 @@ mod tests {
         )
         .await;
         assert_eq!(resp.status(), axum::http::StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn signup_uses_ip_cap_and_password_change_refuses_banned_rotation() {
+        let _h = harness();
+        let st = _h.state;
+        let ip = "198.51.100.88";
+        let now = crate::limits::now_ms();
+        // Exceed per-account cap (10) while staying under per-IP cap (40): signup still runs.
+        for _ in 0..crate::limits::LOGIN_MAX_ATTEMPTS {
+            assert!(st.login_limiter.allow_ip_at(&format!("signup:{ip}"), now));
+        }
+        let resp = signup_http(
+            State(st.clone()),
+            headers_with_ip(ip),
+            Json(SignupBody {
+                invite: "wrong".into(),
+                username: "newuser".into(),
+                password: "pw-123456".into(),
+                display_name: "New User".into(),
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), axum::http::StatusCode::FORBIDDEN);
+
+        // Once the per-IP signup bucket hits 40, signup is throttled with 429.
+        for _ in (crate::limits::LOGIN_MAX_ATTEMPTS + 1)..crate::limits::LOGIN_IP_MAX_ATTEMPTS {
+            assert!(st.login_limiter.allow_ip_at(&format!("signup:{ip}"), now));
+        }
+        let throttled = signup_http(
+            State(st.clone()),
+            headers_with_ip(ip),
+            Json(SignupBody {
+                invite: "wrong".into(),
+                username: "newuser2".into(),
+                password: "pw-123456".into(),
+                display_name: "New User 2".into(),
+            }),
+        )
+        .await;
+        assert_eq!(
+            throttled.status(),
+            axum::http::StatusCode::TOO_MANY_REQUESTS
+        );
+
+        // Banned user attempting password rotation gets revoked + 401 without a new cookie.
+        let ok_signup = signup(
+            State(st.clone()),
+            Json(SignupBody {
+                invite: "test-invite".into(),
+                username: "banneduser".into(),
+                password: "pw-123456".into(),
+                display_name: "Banned".into(),
+            }),
+        )
+        .await;
+        let sc = ok_signup
+            .headers()
+            .get("set-cookie")
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let sid = sc
+            .split(';')
+            .next()
+            .unwrap()
+            .trim_start_matches("vo_session=")
+            .to_string();
+        let mut h = axum::http::HeaderMap::new();
+        h.insert("cookie", format!("vo_session={sid}").parse().unwrap());
+        st.space.seed_ban("banneduser");
+        let rotated = me_password(
+            State(st.clone()),
+            h,
+            Json(PasswordBody {
+                old_password: "pw-123456".into(),
+                new_password: "pw-new-123456".into(),
+            }),
+        )
+        .await;
+        // `session_from_headers` revokes an already-banned cookie with 401 before
+        // password verification runs; the post-`revoke_user_everywhere` check guards
+        // bans that land mid-request during Argon2/DB work.
+        assert_eq!(rotated.status(), axum::http::StatusCode::UNAUTHORIZED);
+        assert!(rotated.headers().get("set-cookie").is_none());
+        assert!(st.sessions.get(&sid).is_none());
     }
 }

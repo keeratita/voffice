@@ -1054,7 +1054,7 @@ pub enum ChatKind {
 /// Image attachment metadata. Bytes are uploaded via POST /attachments
 /// (authenticated, bounded); chat notes reference the opaque id and readers
 /// fetch GET /attachments/{id}.
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AttachmentWire {
     pub id: String,
     pub mime: String,

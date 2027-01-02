@@ -582,8 +582,15 @@ impl SessionCache {
 /// process. Entries are pruned beyond the 7-day session lifetime.
 #[derive(Default)]
 struct RevocationGuard {
+    seq: u64,
     hashes: HashMap<String, SystemTime>,
-    users: HashMap<String, SystemTime>,
+    /// Username → (revocation cutoff, monotonic guard sequence at revoke time).
+    users: HashMap<String, (SystemTime, u64)>,
+    /// Sessions created in-process after a user revocation whose whole-second
+    /// persisted `created` timestamp would otherwise be truncated to `<= cutoff`
+    /// on cache eviction or Redis reload. Invalidated automatically whenever
+    /// `users[username].1` advances or `hashes` records the cookie hash.
+    allowed_after: HashMap<String, (SystemTime, u64)>,
 }
 
 impl RevocationGuard {
@@ -594,12 +601,41 @@ impl RevocationGuard {
             return;
         };
         self.hashes.retain(|_, at| *at >= horizon);
-        self.users.retain(|_, at| *at >= horizon);
-        if self.hashes.len() > Self::MAX_ENTRIES {
+        self.users.retain(|_, (at, _)| *at >= horizon);
+        self.allowed_after.retain(|_, (at, _)| *at >= horizon);
+        while self.hashes.len() > Self::MAX_ENTRIES {
             evict_oldest_by(&mut self.hashes, |at| *at);
         }
-        if self.users.len() > Self::MAX_ENTRIES {
-            evict_oldest_by(&mut self.users, |at| *at);
+        while self.users.len() > Self::MAX_ENTRIES {
+            evict_oldest_by(&mut self.users, |&(at, _)| at);
+        }
+        while self.allowed_after.len() > Self::MAX_ENTRIES {
+            evict_oldest_by(&mut self.allowed_after, |&(at, _)| at);
+        }
+    }
+
+    fn user_seq(&self, username: &str) -> Option<u64> {
+        self.users.get(username).map(|&(_, seq)| seq)
+    }
+
+    fn record_created(
+        &mut self,
+        hash: &str,
+        username: &str,
+        now: SystemTime,
+        pre_seq: Option<u64>,
+    ) {
+        let Some(&(cutoff, rev_seq)) = self.users.get(username) else {
+            return;
+        };
+        if pre_seq != Some(rev_seq) || self.hashes.contains_key(hash) {
+            return;
+        }
+        // Only track sessions whose persisted whole-second timestamp could collide
+        // with the revocation cutoff (which also covers exact same-instant clocks).
+        if from_epoch_secs(epoch_secs(now)) <= cutoff {
+            self.prune(now);
+            self.allowed_after.insert(hash.to_string(), (now, rev_seq));
         }
     }
 
@@ -607,22 +643,35 @@ impl RevocationGuard {
         let now = SystemTime::now();
         self.prune(now);
         self.hashes.insert(hash.to_string(), now);
+        self.allowed_after.remove(hash);
     }
 
     fn revoke_user(&mut self, username: &str) {
         let now = SystemTime::now();
         self.prune(now);
-        self.users.insert(username.to_string(), now);
+        self.seq = self.seq.wrapping_add(1);
+        self.users.insert(username.to_string(), (now, self.seq));
     }
 
     fn denies_hash(&self, hash: &str) -> bool {
         self.hashes.contains_key(hash)
     }
 
-    fn denies_session(&self, username: &str, created: SystemTime) -> bool {
-        self.users
-            .get(username)
-            .is_some_and(|cutoff| created <= *cutoff)
+    fn denies_session(&self, hash: &str, username: &str, created: SystemTime) -> bool {
+        if self.hashes.contains_key(hash) {
+            return true;
+        }
+        let Some(&(cutoff, rev_seq)) = self.users.get(username) else {
+            return false;
+        };
+        if self
+            .allowed_after
+            .get(hash)
+            .is_some_and(|&(_, seq)| seq == rev_seq)
+        {
+            return false;
+        }
+        created <= cutoff
     }
 }
 
@@ -685,11 +734,31 @@ impl Store {
             .denies_hash(hash)
     }
 
-    fn guard_denies_session(&self, session: &Session) -> bool {
+    fn guard_denies_session(&self, hash: &str, session: &Session) -> bool {
         self.1
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .denies_session(&session.username, session.created)
+            .denies_session(hash, &session.username, session.created)
+    }
+
+    fn guard_user_seq(&self, username: &str) -> Option<u64> {
+        self.1
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .user_seq(username)
+    }
+
+    fn guard_record_created(
+        &self,
+        hash: &str,
+        username: &str,
+        now: SystemTime,
+        pre_seq: Option<u64>,
+    ) {
+        self.1
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .record_created(hash, username, now, pre_seq);
     }
 
     fn guard_revoke_hash(&self, hash: &str) {
@@ -716,12 +785,14 @@ impl Store {
         is_admin: bool,
     ) -> Result<String, StoreError> {
         let id = new_id();
+        let hash = hash_token(&id);
+        let pre_revoke_seq = self.guard_user_seq(username);
         let now = SystemTime::now();
         let expires = now + SESSION_TTL;
         match &self.0 {
             StoreInner::Memory(map) => {
                 let session = Session {
-                    id: public_session_id(&hash_token(&id)),
+                    id: public_session_id(&hash),
                     username: username.to_string(),
                     name: name.to_string(),
                     hue: hue.to_string(),
@@ -737,9 +808,9 @@ impl Store {
                 while map.len() > MAX_SESSIONS {
                     evict_oldest_by(&mut map, |s| s.created);
                 }
+                self.guard_record_created(&hash, username, now, pre_revoke_seq);
             }
             StoreInner::Db { db, cache } => {
-                let hash = hash_token(&id);
                 // Read revocation epochs *before* inserting so a concurrent
                 // revoke/rename that runs after this point invalidates any
                 // cache entry we sign under the old epochs.
@@ -756,6 +827,7 @@ impl Store {
                     tracing::error!(err = %e, "session persist failed");
                     return Err(e);
                 }
+                self.guard_record_created(&hash, username, now, pre_revoke_seq);
                 cache.insert(
                     &hash,
                     &CachedSession {
@@ -783,10 +855,8 @@ impl Store {
             StoreInner::Memory(map) => {
                 let mut map = map.lock().unwrap();
                 match map.get(id) {
-                    Some(s) if s.alive() && !self.guard_denies_session(s) => Some(s.clone()),
-                    Some(s) if s.alive() => {
-                        map.remove(id);
-                        None
+                    Some(s) if s.alive() && !self.guard_denies_session(&lookup_hash, s) => {
+                        Some(s.clone())
                     }
                     Some(_) => {
                         map.remove(id);
@@ -810,7 +880,7 @@ impl Store {
                         created: hit.created,
                         expires: hit.expires,
                     };
-                    if session.alive() && !self.guard_denies_session(&session) {
+                    if session.alive() && !self.guard_denies_session(&hash, &session) {
                         return Some(session);
                     }
                     if session.alive() {
@@ -875,7 +945,7 @@ impl Store {
                     created: created_t,
                     expires: expires_t,
                 };
-                if session.alive() && !self.guard_denies_session(&session) {
+                if session.alive() && !self.guard_denies_session(&hash, &session) {
                     cache.insert(
                         &hash,
                         &CachedSession {
@@ -1133,6 +1203,44 @@ mod tests {
             store.get(&new_id).is_some(),
             "session minted after the cutoff remains valid"
         );
+        // Simulate cache eviction (or Redis whole-second reload): the reloaded
+        // DB row truncates `created` to whole seconds, which must still honor
+        // the post-revocation session while continuing to deny `old_id`.
+        if let StoreInner::Db { cache, .. } = &store.0 {
+            if let SessionCache::Memory(mem) = cache.as_ref() {
+                mem.lock().unwrap().entries.clear();
+            }
+        }
+        assert!(
+            store.get(&old_id).is_none(),
+            "old session remains denied after DB reload"
+        );
+        assert!(
+            store.get(&new_id).is_some(),
+            "same-second post-revocation session survives DB reload"
+        );
+        // A subsequent user revocation invalidates the previously allowed hash.
+        store.guard_revoke_user("bob");
+        assert!(
+            store.get(&new_id).is_none(),
+            "subsequent user revocation denies previously allowed session"
+        );
+    }
+
+    #[test]
+    fn revocation_guard_prune_loops_down_to_cap() {
+        let mut guard = RevocationGuard::default();
+        let now = SystemTime::now();
+        for i in 0..(RevocationGuard::MAX_ENTRIES + 5) {
+            let at = now - Duration::from_secs(i as u64);
+            guard.hashes.insert(format!("h{i}"), at);
+            guard.users.insert(format!("u{i}"), (at, i as u64));
+            guard.allowed_after.insert(format!("a{i}"), (at, i as u64));
+        }
+        guard.prune(now);
+        assert_eq!(guard.hashes.len(), RevocationGuard::MAX_ENTRIES);
+        assert_eq!(guard.users.len(), RevocationGuard::MAX_ENTRIES);
+        assert_eq!(guard.allowed_after.len(), RevocationGuard::MAX_ENTRIES);
     }
 
     #[test]

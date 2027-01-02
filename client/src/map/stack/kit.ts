@@ -1961,7 +1961,10 @@ export const KIT = {
  * Variants reuse the same palette tokens as the base kit and keep identical
  * dimensions/footprints, so accents change decoration only, never collision. */
 export type AccentKey = "coral" | "blue" | "mint" | "sage" | "amber" | "cream";
+/** Five-entry deterministic hash cycle kept fixed so base map composition hashes stay stable. */
 export const ACCENT_KEYS: readonly AccentKey[] = ["coral", "blue", "mint", "sage", "amber"];
+/** Complete palette of accent keys matching `AccentKey` and `ACCENT_RAMPS`. */
+export const ALL_ACCENT_KEYS: readonly AccentKey[] = [...ACCENT_KEYS, "cream"];
 export const ACCENT_RAMPS: Record<AccentKey, Ramp> = {
   coral: CORAL,
   blue: BLUE,

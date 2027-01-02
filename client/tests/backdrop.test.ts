@@ -823,4 +823,62 @@ describe("full layout-v2 backdrop paint", () => {
     }
     expect(diff).toBeGreaterThan(30);
   });
+
+  test("multi-door structural walls do not overlap and wall segments carve occluder door gaps", () => {
+    const doc: MapDoc = {
+      size: { w: 400, h: 300 },
+      wallThickness: 8,
+      bars: [],
+      rooms: [
+        {
+          id: "multi",
+          kind: "meeting",
+          x: 60,
+          y: 80,
+          w: 200,
+          h: 120,
+          cap: 4,
+          door: "north",
+          doorW: 48,
+          doors: [
+            { side: "north", width: 48, offset: -40 },
+            { side: "north", width: 48, offset: 40 },
+            { side: "west", width: 48, offset: 0 },
+            { side: "east", width: 48, offset: 0 },
+          ],
+          northFace: 20,
+        },
+      ],
+      wallSegments: [
+        {
+          id: "partition",
+          x: 60,
+          y: 250,
+          w: 200,
+          h: 12,
+          doors: [{ offset: 0, width: 48 }],
+        },
+      ],
+    };
+    const rects = structuralWallRects(doc);
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i];
+        const b = rects[j];
+        const overlap =
+          a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        expect(overlap, `rects[${i}] overlaps rects[${j}]`).toBe(false);
+      }
+    }
+    const faces = wallOccluderFaces(doc);
+    const northFaces = faces.filter((f) => f.kind === "room-north" && f.roomId === "multi");
+    // Padded span covers [x - wt .. x + w + wt] = [52 .. 268] minus two 48px door gaps.
+    expect(northFaces[0]?.x).toBe(52);
+    const lastNorth = northFaces[northFaces.length - 1]!;
+    expect(lastNorth.x + lastNorth.w).toBe(268);
+    const segFaces = faces.filter((f) => f.roomId === "partition");
+    expect(segFaces).toHaveLength(2);
+    expect(segFaces[0]!.x + segFaces[0]!.w).toBe(136);
+    expect(segFaces[1]!.x).toBe(184);
+  });
 });

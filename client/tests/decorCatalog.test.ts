@@ -32,6 +32,13 @@ import {
   variantFamilyForObject,
 } from "../src/map/stack";
 import { PLANT_LIMITS, plantVolume } from "../src/map/stack/decorModels";
+import * as decorModels from "../src/map/stack/decorModels";
+import {
+  resolveExpandedGroundVolume,
+  resolveExpandedTabletopVolume,
+} from "../src/map/stack/podDecorExpandedModels";
+import { PLY2D } from "../src/map/stack/vendor/ply2d";
+import { POD_DECOR_CATALOG } from "../src/contracts/pod-decor.generated";
 import { readBakedWorldMetaForTest } from "./helpers/bakedWorld";
 import type { LayoutFixtures, PropFixture } from "../src/map/stack/layoutFixtures";
 import { readFileSync } from "node:fs";
@@ -312,5 +319,43 @@ describe("wall-life and board content atlases", () => {
     expect(resolveWallArt("menu_board")).toEqual({ image: "menuBoard" });
     expect(resolveWallArt("window")).toEqual({ image: "window" });
     expect(resolveWallArt("unknown_object")).toBeNull();
+  });
+
+  test("voxel models stay within their declared volume bounds without fillBox clamping", () => {
+    const origCreateVolume = PLY2D.createVolume;
+    const oob: string[] = [];
+    let label = "";
+    PLY2D.createVolume = function (w: number, l: number, h: number) {
+      const vol = origCreateVolume.call(this, w, l, h);
+      const origFillBox = vol.fillBox.bind(vol);
+      vol.fillBox = (x0, y0, z0, x1, y1, z1, ...rest) => {
+        const loX = Math.min(x0, x1);
+        const hiX = Math.max(x0, x1);
+        const loY = Math.min(y0, y1);
+        const hiY = Math.max(y0, y1);
+        const loZ = Math.min(z0, z1);
+        const hiZ = Math.max(z0, z1);
+        if (loX < 0 || loY < 0 || loZ < 0 || hiX >= w || hiY >= l || hiZ >= h) {
+          oob.push(`${label}: (${w},${l},${h}) box(${x0},${y0},${z0},${x1},${y1},${z1})`);
+        }
+        return origFillBox(x0, y0, z0, x1, y1, z1, ...rest);
+      };
+      return vol;
+    };
+    try {
+      for (const [id, def] of Object.entries(POD_DECOR_CATALOG.objects)) {
+        label = id;
+        if (def.surface === "ground") {
+          resolveExpandedGroundVolume(id);
+        } else if (def.surface === "tabletop") {
+          resolveExpandedTabletopVolume(id);
+        }
+      }
+      label = "parcelStackVolume";
+      decorModels.parcelStackVolume();
+    } finally {
+      PLY2D.createVolume = origCreateVolume;
+    }
+    expect(oob).toEqual([]);
   });
 });

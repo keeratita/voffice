@@ -176,4 +176,49 @@ describe("Map Editor tools & inspectorState", () => {
     deleteSelectedEntity(store, { kind: "prop", id: "studio_desk" });
     expect(selectionExists(store.spec, { kind: "prop", id: "studio_desk" })).toBe(false);
   });
+
+  test("hitTestSpec selects the matching door index when multiple doors share a side", () => {
+    const spec = newBlankMapSpec(1);
+    spec.rooms.push({
+      id: "hall",
+      kind: "meeting",
+      x: 100,
+      y: 100,
+      w: 300,
+      h: 160,
+      cap: 6,
+      doors: [
+        { side: "south", width: 48, offset: -80 },
+        { side: "south", width: 48, offset: 80 },
+      ],
+    });
+    const fixtures = {
+      props: [],
+      actors: [],
+      doors: [
+        {
+          id: "hall.south.1",
+          roomId: "hall",
+          side: "south",
+          gap: { x0: 146, y0: 260, x1: 194, y1: 268 },
+        },
+        {
+          id: "hall.south.2",
+          roomId: "hall",
+          side: "south",
+          gap: { x0: 306, y0: 260, x1: 354, y1: 268 },
+        },
+      ],
+    } as unknown as Parameters<typeof hitTestSpec>[1];
+    expect(hitTestSpec(spec, fixtures, { x: 170, y: 264 })).toEqual({
+      kind: "door",
+      roomId: "hall",
+      index: 0,
+    });
+    expect(hitTestSpec(spec, fixtures, { x: 330, y: 264 })).toEqual({
+      kind: "door",
+      roomId: "hall",
+      index: 1,
+    });
+  });
 });

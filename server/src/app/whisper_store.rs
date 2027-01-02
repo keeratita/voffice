@@ -291,6 +291,8 @@ mod tests {
             ts: sent_at,
             group_id: String::new(),
             members: Vec::new(),
+            reply_to: String::new(),
+            attachment: None,
         }
     }
 

@@ -157,8 +157,28 @@ export function hitTestSpec(
     });
     if (door) {
       const room = spec.rooms.find((r) => r.id === door.roomId);
-      const idx = room?.doors?.findIndex((d) => d.side === door.side) ?? -1;
-      if (room && idx >= 0) return { kind: "door", roomId: room.id, index: idx };
+      const doors = room?.doors;
+      if (room && doors && doors.length > 0) {
+        const horiz = door.side === "north" || door.side === "south";
+        const doorCenter = horiz
+          ? (door.gap.x0 + door.gap.x1) / 2
+          : (door.gap.y0 + door.gap.y1) / 2;
+        let idx = -1;
+        let bestDist = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < doors.length; i++) {
+          const d = doors[i];
+          if (d.side !== door.side) continue;
+          const expected = horiz
+            ? room.x + room.w / 2 + (d.offset ?? 0)
+            : room.y + room.h / 2 + (d.offset ?? 0);
+          const dist = Math.abs(expected - doorCenter);
+          if (dist < bestDist) {
+            bestDist = dist;
+            idx = i;
+          }
+        }
+        if (idx >= 0) return { kind: "door", roomId: room.id, index: idx };
+      }
     }
   }
   for (let i = spec.rooms.length - 1; i >= 0; i--) {

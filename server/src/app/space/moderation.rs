@@ -674,17 +674,13 @@ impl SpaceInner {
     }
 
     /// Moderation actions: staff mute/timeout, end share, or host/staff room timeout.
-    pub(super) fn handle_mod_action(
+    fn authorize_mod_op(
         &mut self,
-        id: String,
-        frame: Frame,
+        id: &str,
         now: u64,
-    ) -> Result<(), ErrorPayload> {
-        let m: ModActionPayload = frame
-            .payload()
-            .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOD_ACTION))?;
+    ) -> Result<(String, String, String, u8), ErrorPayload> {
         let (actor_name, actor_hue, actor_username, actor_rank) = {
-            let Some(me) = self.participants.get(&id) else {
+            let Some(me) = self.participants.get(id) else {
                 return Err(err(ERR_UNKNOWN_SESSION, MSG_JOIN_FIRST));
             };
             (
@@ -695,14 +691,28 @@ impl SpaceInner {
             )
         };
         {
-            let me = self.participants.get_mut(&id).unwrap();
+            let me = self.participants.get_mut(id).unwrap();
             if !Self::rate_ok(now, MOD_OPS_WINDOW_MS, MOD_OPS_RATE, &mut me.mod_ops) {
                 return Err(err(ERR_RATE_LIMITED, MSG_RATE_LIMITED_MODERATION));
             }
         }
-        if let Some(e) = self.timeout_error(&id, now) {
+        if let Some(e) = self.timeout_error(id, now) {
             return Err(e);
         }
+        Ok((actor_name, actor_hue, actor_username, actor_rank))
+    }
+
+    pub(super) fn handle_mod_action(
+        &mut self,
+        id: String,
+        frame: Frame,
+        now: u64,
+    ) -> Result<(), ErrorPayload> {
+        let m: ModActionPayload = frame
+            .payload()
+            .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOD_ACTION))?;
+        let (actor_name, actor_hue, actor_username, actor_rank) =
+            self.authorize_mod_op(&id, now)?;
         match m.action {
             ModerationAction::Mute
             | ModerationAction::Unmute
@@ -722,7 +732,12 @@ impl SpaceInner {
     /// kick/ban target a live participant id; unban targets the banned
     /// username (a banned identity is by definition not connected — bans
     /// bind to accounts).
-    pub(super) fn handle_mod(&mut self, id: String, frame: Frame) -> Result<(), ErrorPayload> {
+    pub(super) fn handle_mod(
+        &mut self,
+        id: String,
+        frame: Frame,
+        now: u64,
+    ) -> Result<(), ErrorPayload> {
         let m: crate::protocol::ModPayload = frame
             .payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOD))?;
@@ -736,11 +751,12 @@ impl SpaceInner {
             }
             (p.name.clone(), p.username.clone(), self.participant_rank(p))
         };
+        let _ = self.authorize_mod_op(&id, now)?;
         let actor_ref = mask_name(&self.pepper, &actor_username);
         if frame.kind == FrameKind::Unban {
             // The unban target is the durable account username (never the
             // mutable display label) so display name != username works.
-            let username = m.target;
+            let username = m.target.trim().to_ascii_lowercase();
             if !self.bans.contains_key(&username) {
                 return Err(err(ERR_UNKNOWN_TARGET, MSG_UNKNOWN_TARGET_NOT_BANNED));
             }

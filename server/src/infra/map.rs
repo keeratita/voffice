@@ -1217,7 +1217,11 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
         if !rt.doors.is_empty() {
             for (di, dr) in rt.doors.iter().enumerate() {
                 let crossing = door_crossing_cells_at(doc, rt, dr, nx, ny, &cells);
-                let want = if rt.kind == "coffee" { 2 } else { 1 };
+                let want = if rt.kind == "coffee" || dr.connecting {
+                    2
+                } else {
+                    1
+                };
                 check(
                     &format!("door_nav_{}_{di}", rt.id),
                     crossing >= want,

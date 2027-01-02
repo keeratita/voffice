@@ -474,7 +474,7 @@ export class ChatChannel {
     if (!note.id) note.id = newMessageId(note.kind === "whisper" ? "w" : "m");
     if (!Number.isFinite(note.ts) || note.ts <= 0) note.ts = Date.now();
     if (!note.status) note.status = "sent";
-    if (note.kind === "region") {
+    if (note.kind === "region" && !note.room) {
       note.room = this.host.regionAt(st.meX, st.meY)?.id ?? "";
     }
     if (note.attachment) {

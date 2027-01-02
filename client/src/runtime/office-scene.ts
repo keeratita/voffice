@@ -24,7 +24,8 @@ import { createSceneInput, type SceneInputController } from "./office-scene-inpu
 import type { MapDoc, Region, Room, Wall } from "../map";
 import { activeRegions, deriveCollision, innerBounds, regionOf, paintOverview } from "../map";
 import { Nav } from "../nav";
-import { planRunHome, stepRunHome, homeSpot } from "../runhome";
+import { OfficeCameraController } from "./office-camera";
+import { RunHomeController } from "./office-run-home";
 import { settleDue } from "../app";
 import { isTyping } from "../dom";
 import { overlayBridge } from "../app/overlay-bridge";
@@ -64,7 +65,6 @@ import {
 } from "../map/stack/characterCompositor";
 import { RunDustSystem } from "../map/stack/runDust";
 import {
-  CHARACTER_WARP_TIMEOUT_MS,
   CharacterController,
   chooseCharacterDirection,
   wireFacingForCharacter,
@@ -108,18 +108,7 @@ import {
   type AvatarRenderHost,
 } from "./office-avatar-paint";
 
-import {
-  ZOOM_DEFAULT,
-  ZOOM_MAX,
-  isOverviewZoom,
-  nearestZoomLevel,
-  overviewCenterScroll,
-  stepZoomLevel,
-  zoomAtMax,
-  zoomAtMin,
-  zoomFloor,
-  zoomLadder,
-} from "../zoom";
+import { ZOOM_DEFAULT, ZOOM_MAX, zoomLadder } from "../zoom";
 
 import { rebuildPodDecorGeometry } from "./pod-decor-scene";
 import { PodDecorSilhouetteLayer } from "./pod-decor-silhouettes";
@@ -155,7 +144,6 @@ import {
   ICON_MIC_OFF,
   ICON_SHARE,
   SETTLE_MS,
-  ZOOM_SNAP_MS,
   type CharacterView,
   type RemoteState,
   type OfficeHooks,
@@ -235,6 +223,7 @@ export class OfficeScene {
   private shadowRim = 0;
   private worldTornDown = false;
   private tagsLayer!: HTMLDivElement;
+  private worldEl: HTMLElement | null = null;
   private runDust = new RunDustSystem();
   private dustGfx!: CanvasGraphics;
   private animals: OfficeAnimals | null = null;
@@ -244,13 +233,10 @@ export class OfficeScene {
   private borderGfx!: CanvasGraphics;
   private markerGfx!: CanvasGraphics;
   private hud: OfficeHooks;
-  private following = false;
-  private runningHome = false;
-  private jogWp = 0;
-  private jogStuck = 0;
-  private jogPlan: ReturnType<typeof planRunHome> | null = null;
-  private jogElapsedMs = 0;
-  private jogTarget: { x: number; y: number } | null = null;
+  private readonly runHome = new RunHomeController();
+  private get runningHome(): boolean {
+    return this.runHome.isRunning;
+  }
   private localWasMoving = false;
   /** Accidental share-exit guard — movement pauses while pinned. */
   private movementPinned = false;
@@ -258,9 +244,52 @@ export class OfficeScene {
   private virtualDx = 0;
   private virtualDy = 0;
   private virtualRun = false;
-  private camX = 0;
-  private camY = 0;
-  private zoomSettle = 0;
+  private readonly camera = new OfficeCameraController(
+    this.cam,
+    () => ({ w: this.mapW, h: this.mapH }),
+    () => this.stage.now(),
+    {
+      onZoomLimits: (inDisabled, outDisabled) => {
+        overlayBridge.setZoomDisabled("in", inDisabled);
+        overlayBridge.setZoomDisabled("out", outDisabled);
+      },
+      onOverviewChanged: (overview) => this.applyOverviewVisibility(overview),
+      onPanningChanged: (panning) => {
+        this.panning = panning;
+        if (!panning) this.canvas?.classList.remove("panning");
+      },
+      onPanTargetChanged: (target) => {
+        this.panTarget = target;
+      },
+    }
+  );
+  private get following(): boolean {
+    return this.camera.following;
+  }
+  private set following(value: boolean) {
+    this.camera.following = value;
+  }
+  private get camX(): number {
+    return this.camera.camX;
+  }
+  private set camX(value: number) {
+    this.camera.camX = value;
+  }
+  private get camY(): number {
+    return this.camera.camY;
+  }
+  private set camY(value: number) {
+    this.camera.camY = value;
+  }
+  private get zoomSettle(): number {
+    return this.camera.zoomSettle;
+  }
+  private set zoomSettle(value: number) {
+    this.camera.zoomSettle = value;
+  }
+  private get overviewMode(): boolean {
+    return this.camera.overviewMode;
+  }
   private readonly haloCache: ConversationHaloCache = makeConversationHaloCache();
   private readonly dustScratch: OverlayScratch = makeOverlayScratch();
   private readonly overlayViewport = { width: 0, height: 0, margin: 96 };
@@ -293,7 +322,6 @@ export class OfficeScene {
   private plaques: HTMLElement[] | null = null;
   private mapSprite: CanvasSprite | null = null;
   private overview!: OverviewLayer;
-  private overviewMode = false;
   private minX = 110;
   private maxX = 3073;
   private minY = 110;
@@ -518,8 +546,6 @@ export class OfficeScene {
   }
 
   applyMapPackage(doc: MapDoc, fixtures: LayoutFixtures): void {
-    const base = this.overviewMode ? null : 1;
-    void base;
     this.doc = doc;
     this.fixtures = fixtures;
     this.propsById = new Map(
@@ -547,61 +573,18 @@ export class OfficeScene {
     this.overviewCanvas = paintOverview(this.doc);
     if (this.overviewMode && this.mapSprite) this.mapSprite.setCanvas(this.overviewCanvas);
 
-    // Rebuild animated layers tied to fixtures/props/doors.
-    this.animals?.destroy();
-    this.animals = new OfficeAnimals(this.stage, this.fixtures);
-    this.baristas?.destroy();
-    this.baristas = this.compositor
-      ? new OfficeBaristaLayer(
-          this.stage,
-          this.compositor,
-          this.baristaDepthContext()!,
-          baristaSpecsFromFixtures(this.fixtures)
-        )
-      : null;
-    this.doors?.destroy();
-    this.doors = new OfficeDoorLayer(this.stage, this.doc, this.fixtures);
-
-    // Rebuild the regional overview with the new logical Regions.
-    this.overview?.destroy();
-    this.plaques = null;
-    this.overview = new OverviewLayer(document.getElementById("world") as HTMLDivElement, {
-      state: this.hud.state,
-      regions: this.regions,
-      worldToScreen: (wx, wy, out) => this.worldToScreen(wx, wy, out),
-      zoom: () => this.cam.zoom,
-      onCircleClick: (id) => this.hud.openAvMenu(id),
-      onWheel: (deltaY, clientX, clientY) => {
-        if (isTyping() || !this.canvas) return;
-        const rect = this.canvas.getBoundingClientRect();
-        const px = (clientX - rect.left) * (this.cam.width / rect.width);
-        const py = (clientY - rect.top) * (this.cam.height / rect.height);
-        this.wheelZoom(Math.exp(-deltaY * 0.0018), px, py);
-      },
-    });
+    this.rebuildFixtureLayers();
+    this.rebuildOverviewLayer(this.worldEl ?? (document.getElementById("world") as HTMLDivElement));
     this.overview.setVisible(this.overviewMode);
-    this.animals.setOverview(this.overviewMode);
-    this.doors.setOverview(this.overviewMode);
+    this.animals?.setOverview(this.overviewMode);
+    this.doors?.setOverview(this.overviewMode);
     this.baristas?.setOverview(this.overviewMode);
 
     // Rebuild the local CharacterController against the new walls/nav/seats.
     const st = this.hud.state;
     for (const view of this.avatars.values()) {
       if (!view.controller) continue;
-      view.controller = new CharacterController(
-        {
-          walls: this.walls,
-          nav: this.nav,
-          seats: this.seats,
-          mapWidth: this.mapW,
-          mapHeight: this.mapH,
-          minX: this.minX,
-          maxX: this.maxX,
-          minY: this.minY,
-          maxY: this.maxY,
-        },
-        { x: st.meX, y: st.meY, reducedMotion: () => this.motion.reduced }
-      );
+      view.controller = this.createLocalController(st.meX, st.meY);
       this.controller = view.controller;
       this.lastNotifiedSeat = null;
       view.pose.moving = false;
@@ -660,9 +643,62 @@ export class OfficeScene {
     this.propZ.set(stage.zBuf);
   }
 
+  private rebuildFixtureLayers(): void {
+    this.animals?.destroy();
+    this.animals = new OfficeAnimals(this.stage, this.fixtures);
+    this.baristas?.destroy();
+    this.baristas = this.compositor
+      ? new OfficeBaristaLayer(
+          this.stage,
+          this.compositor,
+          this.baristaDepthContext()!,
+          baristaSpecsFromFixtures(this.fixtures)
+        )
+      : null;
+    this.doors?.destroy();
+    this.doors = new OfficeDoorLayer(this.stage, this.doc, this.fixtures);
+  }
+
+  private rebuildOverviewLayer(worldEl: HTMLElement): void {
+    this.overview?.destroy();
+    this.plaques = null;
+    this.overview = new OverviewLayer(worldEl as HTMLDivElement, {
+      state: this.hud.state,
+      regions: this.regions,
+      worldToScreen: (wx, wy, out) => this.worldToScreen(wx, wy, out),
+      zoom: () => this.cam.zoom,
+      onCircleClick: (id) => this.hud.openAvMenu(id),
+      onWheel: (deltaY, clientX, clientY) => {
+        if (isTyping() || !this.canvas) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const px = (clientX - rect.left) * (this.cam.width / rect.width);
+        const py = (clientY - rect.top) * (this.cam.height / rect.height);
+        this.wheelZoom(Math.exp(-deltaY * 0.0018), px, py);
+      },
+    });
+  }
+
+  private createLocalController(x: number, y: number): CharacterController {
+    return new CharacterController(
+      {
+        walls: this.walls,
+        nav: this.nav,
+        seats: this.seats,
+        mapWidth: this.mapW,
+        mapHeight: this.mapH,
+        minX: this.minX,
+        maxX: this.maxX,
+        minY: this.minY,
+        maxY: this.maxY,
+      },
+      { x, y, reducedMotion: () => this.motion.reduced }
+    );
+  }
+
   create(parentEl: HTMLElement = document.getElementById("world")!): void {
     this.frameCount = 0;
     this.worldTornDown = false;
+    this.worldEl = parentEl;
     this.motion.init();
     this.podSilhouettes.setOverview(this.overviewMode);
     this.shadowCore = packToken("wallBase");
@@ -702,19 +738,7 @@ export class OfficeScene {
       y: 0,
       depth: 0,
     });
-    this.animals?.destroy();
-    this.animals = new OfficeAnimals(this.stage, this.fixtures);
-    this.baristas?.destroy();
-    this.baristas = this.compositor
-      ? new OfficeBaristaLayer(
-          this.stage,
-          this.compositor,
-          this.baristaDepthContext()!,
-          baristaSpecsFromFixtures(this.fixtures)
-        )
-      : null;
-    this.doors?.destroy();
-    this.doors = new OfficeDoorLayer(this.stage, this.doc, this.fixtures);
+    this.rebuildFixtureLayers();
 
     const worldEl = parentEl;
     this.selfLocator?.destroy();
@@ -726,20 +750,7 @@ export class OfficeScene {
       worldEl.appendChild(this.tagsLayer);
     }
 
-    this.overview = new OverviewLayer(worldEl as HTMLDivElement, {
-      state: this.hud.state,
-      regions: this.regions,
-      worldToScreen: (wx, wy, out) => this.worldToScreen(wx, wy, out),
-      zoom: () => this.cam.zoom,
-      onCircleClick: (id) => this.hud.openAvMenu(id),
-      onWheel: (deltaY, clientX, clientY) => {
-        if (isTyping() || !this.canvas) return;
-        const rect = this.canvas.getBoundingClientRect();
-        const px = (clientX - rect.left) * (this.cam.width / rect.width);
-        const py = (clientY - rect.top) * (this.cam.height / rect.height);
-        this.wheelZoom(Math.exp(-deltaY * 0.0018), px, py);
-      },
-    });
+    this.rebuildOverviewLayer(worldEl);
     this.overview.setVisible(false);
 
     this.linkGfx = this.stage.createGraphics(2);
@@ -907,71 +918,24 @@ export class OfficeScene {
 
   /** Boot framing: 1× default detail zoom, centred on the local Character once present. */
   private applyDefaultCamera(): void {
-    const cam = this.cameras.main;
-    const floor = zoomFloor(this.fitScale());
-    const zoom = Math.min(ZOOM_MAX, Math.max(floor, ZOOM_DEFAULT));
-    this.zoomSettle = 0;
-    this.panTarget = null;
-    this.panning = false;
-    cam.zoom = zoom;
-    this.following = true;
-    this.centerCameraOn(this.controller?.x ?? this.mapW / 2, this.controller?.y ?? this.mapH / 2);
-    this.syncOverviewMode();
-    this.updateZoomUi();
+    this.camera.applyDefault(
+      this.controller?.x ?? this.mapW / 2,
+      this.controller?.y ?? this.mapH / 2
+    );
     this.canvas?.classList.add("pannable");
   }
 
   private centerCameraOn(wx: number, wy: number): void {
-    const cam = this.cameras.main;
-    cam.centerOn(wx, wy);
-    this.clampCameraScroll(cam);
-    this.camX = cam.scrollX;
-    this.camY = cam.scrollY;
+    this.camera.centerOn(wx, wy);
   }
 
-  /**
-   * Viewport resize keeps the chosen zoom level and the world point at the
-   * viewport centre; only reclamp against the new overview floor when needed.
-   */
   private preserveCameraOnResize(previousWidth: number, previousHeight: number): void {
-    const cam = this.cam;
-    const prevW =
-      Number.isFinite(previousWidth) && previousWidth > 0 ? previousWidth : cam.width;
-    const prevH =
-      Number.isFinite(previousHeight) && previousHeight > 0 ? previousHeight : cam.height;
-    const centreX = cam.scrollX + prevW / 2;
-    const centreY = cam.scrollY + prevH / 2;
-    const floor = zoomFloor(this.fitScale());
-    cam.zoom = Math.min(ZOOM_MAX, Math.max(floor, cam.zoom));
-    this.zoomSettle = 0;
-    this.panTarget = null;
-    this.panning = false;
-    this.syncOverviewMode();
-    if (this.overviewMode) {
-      cam.removeBounds();
-    } else {
-      cam.setBounds(0, 0, this.mapW, this.mapH);
-    }
-    cam.scrollX = centreX - cam.width / 2;
-    cam.scrollY = centreY - cam.height / 2;
-    this.clampCameraScroll(cam);
-    this.camX = cam.scrollX;
-    this.camY = cam.scrollY;
-    this.updateZoomUi();
+    this.camera.preserveOnResize(previousWidth, previousHeight);
     this.canvas?.classList.add("pannable");
   }
 
   zoomFit(): void {
-    this.following = true;
-    this.zoomSettle = 0;
-    this.panTarget = null;
-    this.panning = false;
-    this.cameras.main.zoom = Math.min(ZOOM_MAX, this.fitScale());
-    this.cameras.main.centerOn(this.mapW / 2, this.mapH / 2);
-    this.camX = this.cameras.main.scrollX;
-    this.camY = this.cameras.main.scrollY;
-    this.syncOverviewMode();
-    this.updateZoomUi();
+    this.camera.zoomFit();
   }
 
   /** Google-Maps-style “my position”: recenter on the local Character (same zoom). */
@@ -980,8 +944,6 @@ export class OfficeScene {
     const x = controller?.x ?? this.hud.state.meX;
     const y = controller?.y ?? this.hud.state.meY;
     this.following = true;
-    // Keep any in-flight wheel snap running: the zoom-at-centre snap preserves
-    // the Character-centred view instead of freezing mid-ladder.
     this.panTarget = null;
     this.panning = false;
     this.inputCtrl?.clearGesture();
@@ -999,84 +961,38 @@ export class OfficeScene {
   }
 
   private zoomStep(dir: 1 | -1): void {
-    const target = stepZoomLevel(this.cam.zoom, dir, zoomLadder(this.fitScale()));
-    const z = this.cam.zoom;
-    if (Math.abs(target - z) < 0.001) return;
-    this.zoomSettle = 0;
-    this.zoomAt(target / z, this.cam.width / 2, this.cam.height / 2, true);
+    this.camera.zoomStep(dir);
   }
 
   private wheelZoom(factor: number, px: number, py: number): void {
-    this.zoomAt(factor, px, py, false);
-    this.zoomSettle = this.stage.now() + ZOOM_SNAP_MS;
+    this.camera.wheelZoom(factor, px, py);
   }
 
   private zoomAt(factor: number, cx: number, cy: number, follow: boolean): void {
-    const cam = this.cameras.main;
-    const fit = this.fitScale();
-    const z = Math.max(zoomFloor(fit), Math.min(ZOOM_MAX, cam.zoom * factor));
-    if (z === cam.zoom) return;
-    const before = this.screenToWorld(cx, cy);
-    cam.zoom = z;
-    const after = this.screenToWorld(cx, cy);
-    cam.scrollX -= after.x - before.x;
-    cam.scrollY -= after.y - before.y;
-    this.clampCameraScroll(cam);
-    this.camX = cam.scrollX;
-    this.camY = cam.scrollY;
-    this.following = follow;
-    this.updateZoomUi();
+    this.camera.zoomAt(factor, cx, cy, follow);
   }
 
   private stepZoomSnap(): void {
-    if (this.zoomSettle === 0) return;
-    if (this.time.now < this.zoomSettle) return;
-    const cam = this.cameras.main;
-    const target = nearestZoomLevel(cam.zoom, zoomLadder(this.fitScale()));
-    if (Math.abs(target - cam.zoom) < 0.004) {
-      // Lock exactly on the ladder stop (overview floor, fit or integer level) without drifting.
-      if (Math.abs(target - cam.zoom) > 0.0001) {
-        const follow = this.following;
-        this.zoomAt(target / cam.zoom, this.cam.width / 2, this.cam.height / 2, follow);
-      }
-      this.zoomSettle = 0;
-      this.updateZoomUi();
-      return;
-    }
-    cam.zoom += (target - cam.zoom) * 0.35;
-    // Zooming out widens the scroll range; keep scroll/camX/camY clamped now so
-    // DOM overlays see the same camera state the Canvas2D transform will draw.
-    this.clampCameraScroll(cam);
-    this.camX = cam.scrollX;
-    this.camY = cam.scrollY;
-    this.updateZoomUi();
-    if (Math.abs(target - cam.zoom) < 0.003) {
-      const follow = this.following;
-      this.zoomAt(target / cam.zoom, this.cam.width / 2, this.cam.height / 2, follow);
-      this.zoomSettle = 0;
-    }
+    this.camera.stepZoomSnap();
   }
 
-  /** Reflect zoom limits on the Angular dial: gray/disabled +, and gray/disabled −. */
   private updateZoomUi(): void {
-    const zoom = this.cam.zoom;
-    const fit = this.fitScale();
-    overlayBridge.setZoomDisabled("in", zoomAtMax(zoom));
-    overlayBridge.setZoomDisabled("out", zoomAtMin(zoom, fit));
+    this.camera.publishZoomUi();
   }
 
   private fitScale(): number {
-    return Math.min(this.cam.width / this.mapW, this.cam.height / this.mapH);
+    return this.camera.fitScale();
   }
 
   private syncOverviewMode(): void {
-    // Any zoom below the 1× default renders as the schematic overview.
-    const overview = isOverviewZoom(this.cam.zoom);
-    if (overview === this.overviewMode) return;
-    this.overviewMode = overview;
-    const cam = this.cam;
+    this.camera.syncOverviewMode();
+  }
+
+  private applyOverviewVisibility(overview: boolean): void {
     if (this.mapSprite) {
-      this.mapSprite.setCanvas(overview && this.overviewCanvas ? this.overviewCanvas : this.mapCanvas);
+      this.mapSprite.setCanvas(
+        overview && this.overviewCanvas ? this.overviewCanvas : this.mapCanvas
+      );
     }
     this.animals?.setOverview(overview);
     this.baristas?.setOverview(overview);
@@ -1085,23 +1001,7 @@ export class OfficeScene {
     this.overview.setVisible(overview);
     this.tagsLayer.style.display = overview ? "none" : "";
     for (const av of this.avatars.values()) av.sprite.setVisible(!overview);
-    if (overview) {
-      cam.removeBounds();
-      // Glide to a centred whole-map view on entry; dragging cancels this by
-      // replacing panTarget in the pointer handler.
-      this.panTarget = overviewCenterScroll(this.cam.width, this.cam.height, this.mapW, this.mapH);
-      this.panning = false;
-      this.canvas?.classList.remove("panning");
-      this.clearPointerHover();
-    } else {
-      cam.setBounds(0, 0, this.mapW, this.mapH);
-      this.panTarget = null;
-      this.following = true;
-      this.canvas?.classList.remove("panning");
-      this.clampCameraScroll(cam);
-    }
-    this.camX = cam.scrollX;
-    this.camY = cam.scrollY;
+    if (overview) this.clearPointerHover();
     this.canvas?.classList.add("pannable");
   }
 
@@ -1175,24 +1075,7 @@ export class OfficeScene {
     }
     let controller: CharacterController | null = null;
     if (isLocal) {
-      controller = new CharacterController(
-        {
-          walls: this.walls,
-          nav: this.nav,
-          seats: this.seats,
-          mapWidth: this.mapW,
-          mapHeight: this.mapH,
-          minX: this.minX,
-          maxX: this.maxX,
-          minY: this.minY,
-          maxY: this.maxY,
-        },
-        {
-          x,
-          y,
-          reducedMotion: () => this.motion.reduced,
-        }
-      );
+      controller = this.createLocalController(x, y);
       this.controller = controller;
       this.lastNotifiedSeat = null;
       this.following = true;
@@ -1581,19 +1464,7 @@ export class OfficeScene {
     this.notifyLocalSeat();
 
     // Camera follows the local Character (visual position, seated included).
-    if (this.following && !this.overviewMode) {
-      const cam = this.cameras.main;
-      const targetX = ctrl.x;
-      const targetY = ctrl.y;
-      const wantX = targetX - this.cam.width / 2;
-      const wantY = targetY - this.cam.height / 2;
-      const f = res.warped ? 1 : 1 - Math.exp(-dt * (res.moving ? 14 : 6));
-      cam.scrollX += (wantX - cam.scrollX) * f;
-      cam.scrollY += (wantY - cam.scrollY) * f;
-      this.clampCameraScroll(cam);
-      this.camX = cam.scrollX;
-      this.camY = cam.scrollY;
-    }
+    this.camera.followTarget(ctrl.x, ctrl.y, dt, res.moving ? 14 : 6, res.warped);
   }
 
   // Click-to-walk, seating, pick and tooltip.
@@ -1635,10 +1506,9 @@ export class OfficeScene {
       else if (this.controller.isSeated)
         this.hud.characterCue?.(OFFICE_STATUS.sittingOn(seat.label));
     } else {
-      const ok = this.controller.clickFloor(wx, wy);
+      this.controller.clickFloor(wx, wy);
       if (wasSeated) {
-        if (ok) this.hud.characterCue?.(OFFICE_STATUS.standingUp);
-        else this.hud.characterCue?.(OFFICE_STATUS.standingUp);
+        this.hud.characterCue?.(OFFICE_STATUS.standingUp);
       }
     }
     this.syncLocalStateFromController();
@@ -1764,18 +1634,12 @@ export class OfficeScene {
 
   // Run-home.
   runHomeTo(rt: Room): boolean {
-    const spot = homeSpot(this.walls, rt);
+    const spot = this.runHome.targetForRoom(this.walls, rt);
     return this.startRunHome(spot.x, spot.y);
   }
 
   private cancelRunHome(): void {
-    if (!this.runningHome) return;
-    this.runningHome = false;
-    this.jogPlan = null;
-    this.jogTarget = null;
-    this.jogWp = 0;
-    this.jogStuck = 0;
-    this.jogElapsedMs = 0;
+    if (!this.runHome.cancel()) return;
     this.localWasMoving = false;
     this.runDust.resetCadence();
     this.hud.onRunHomeEnd();
@@ -1783,106 +1647,64 @@ export class OfficeScene {
 
   startRunHome(toX: number, toY: number): boolean {
     const st = this.hud.state;
-    if (this.runningHome || this.movementPinned) return false;
+    if (this.runHome.isRunning || this.movementPinned) return false;
     if (this.controller) {
       if (this.controller.isSeated) this.controller.standUp();
       this.controller.cancelMovement();
       this.syncLocalStateFromController();
       this.notifyLocalSeat();
     }
-    const plan = planRunHome(this.nav, this.walls, st.meX, st.meY, toX, toY);
-    this.runningHome = true;
-    this.jogPlan = plan;
-    this.jogWp = 0;
-    this.jogStuck = 0;
-    this.jogElapsedMs = 0;
-    this.jogTarget = { x: toX, y: toY };
+    if (!this.runHome.start(this.nav, this.walls, st.meX, st.meY, toX, toY)) return false;
     this.localWasMoving = true;
     this.hud.onRunHomeStart();
     return true;
   }
 
-  /** Server-authoritative fallback teleport for a blocked/overdue run home. */
-  private warpRunHome(): void {
-    const target = this.jogTarget;
-    if (!target) { this.cancelRunHome(); return; }
-    const st = this.hud.state;
-    const dir: WireFacing = target.x >= st.meX ? "right" : "left";
-    st.meX = target.x; st.meY = target.y; st.meFacing = dir; st.meRun = false;
-    this.runningHome = false; this.jogPlan = null; this.jogTarget = null;
-    this.jogWp = 0; this.jogStuck = 0; this.jogElapsedMs = 0; this.localWasMoving = false;
-    this.runDust.resetCadence();
-    this.controller?.driveKinematic(target.x, target.y, "S", false, false, 0);
-    this.hud.onWarp?.(target.x, target.y, dir);
-    this.hud.regionSign?.();
-    this.hud.onRunHomeEnd();
-    this.following = true; this.panTarget = null;
-    if (!this.overviewMode) {
-      const cam = this.cameras.main;
-      cam.scrollX = target.x - cam.width / 2; cam.scrollY = target.y - cam.height / 2;
-      this.clampCameraScroll(cam);
-      this.camX = cam.scrollX; this.camY = cam.scrollY;
-    }
-  }
-
   private stepJog(dt: number): void {
     const st = this.hud.state;
-    const plan = this.jogPlan;
-    this.jogElapsedMs += dt * 1000;
-    if (!plan) {
-      // No route to the pod (e.g. doorway decor blocked it): wait for the
-      // 10-second fallback window, then warp home.
-      if (this.jogElapsedMs >= CHARACTER_WARP_TIMEOUT_MS) this.warpRunHome();
+    const outcome = this.runHome.step(this.walls, st.meX, st.meY, st.meFacing, dt);
+    if (outcome.kind === "idle" || outcome.kind === "waiting") return;
+    if (outcome.kind === "warp") {
+      st.meX = outcome.x;
+      st.meY = outcome.y;
+      st.meFacing = outcome.dir;
+      st.meRun = false;
+      this.localWasMoving = false;
+      this.runDust.resetCadence();
+      this.controller?.driveKinematic(outcome.x, outcome.y, "S", false, false, 0);
+      this.hud.onWarp?.(outcome.x, outcome.y, outcome.dir);
+      this.hud.regionSign?.();
+      this.hud.onRunHomeEnd();
+      this.following = true;
+      this.panTarget = null;
+      this.camera.followTarget(outcome.x, outcome.y, dt, 14, true);
       return;
     }
-    const prevX = st.meX;
-    const prevY = st.meY;
-    const r = stepRunHome(this.walls, plan, st.meX, st.meY, this.jogWp, this.jogStuck, dt);
-    if (!r.done && this.jogElapsedMs >= CHARACTER_WARP_TIMEOUT_MS) { this.warpRunHome(); return; }
-    st.meX = r.x;
-    st.meY = r.y;
-    this.jogWp = r.wp;
-    this.jogStuck = r.stuck;
-    const dir: WireFacing = r.dir ?? st.meFacing;
+    st.meX = outcome.x;
+    st.meY = outcome.y;
+    st.meFacing = outcome.dir;
     const cdir: CharacterDir =
-      dir === "left" ? "W" : dir === "right" ? "E" : this.controller?.dir ?? "S";
-    if (!r.done) {
-      st.meFacing = dir;
+      outcome.dir === "left" ? "W" : outcome.dir === "right" ? "E" : (this.controller?.dir ?? "S");
+    if (outcome.kind === "move") {
       st.meRun = true;
-      this.controller?.driveKinematic(r.x, r.y, cdir, true, true, dt * 1000);
-      this.hud.onMove(st.meX, st.meY, dir, true);
+      this.controller?.driveKinematic(outcome.x, outcome.y, cdir, true, true, dt * 1000);
+      this.hud.onMove(st.meX, st.meY, outcome.dir, true);
       this.hud.regionSign?.();
-      const jogDx = r.x - prevX;
-      const jogDy = r.y - prevY;
-      this.runDust.emit(r.x, r.y, jogDx, jogDy, dt * 1000, {
+      this.runDust.emit(outcome.x, outcome.y, outcome.dx, outcome.dy, dt * 1000, {
         reducedMotion: this.motion.reduced,
-        distancePx: Math.hypot(jogDx, jogDy),
+        distancePx: outcome.distancePx,
       });
     } else {
       st.meRun = false;
-      st.meFacing = dir;
-      this.runningHome = false;
-      this.jogPlan = null;
       this.runDust.resetCadence();
-      this.controller?.driveKinematic(r.x, r.y, "S", false, false, dt * 1000);
-      this.hud.onMove(st.meX, st.meY, dir, false);
+      this.controller?.driveKinematic(outcome.x, outcome.y, "S", false, false, dt * 1000);
+      this.hud.onMove(st.meX, st.meY, outcome.dir, false);
       this.hud.onRunHomeEnd();
       this.localWasMoving = false;
     }
     this.following = true;
     this.panTarget = null;
-    // Follow the jogging local Character.
-    if (this.following && !this.overviewMode) {
-      const cam = this.cam;
-      const wantX = st.meX - cam.width / 2;
-      const wantY = st.meY - cam.height / 2;
-      const f = 1 - Math.exp(-dt * 14);
-      cam.scrollX += (wantX - cam.scrollX) * f;
-      cam.scrollY += (wantY - cam.scrollY) * f;
-      this.clampCameraScroll(cam);
-      this.camX = cam.scrollX;
-      this.camY = cam.scrollY;
-    }
+    this.camera.followTarget(st.meX, st.meY, dt, 14);
   }
 
   private drawRegionBorder(): void {

@@ -1,4 +1,4 @@
-//! Dialect-aware schema migrations: versions 1–12 map 1:1 across
+//! Dialect-aware schema migrations: versions 1–13 map 1:1 across
 //! SQLite, PostgreSQL and MySQL. The original SQLite DDL is preserved verbatim
 //! so existing embedded databases upgrade identically; PostgreSQL/MySQL use
 //! their native key/index types while keeping the same logical schema.

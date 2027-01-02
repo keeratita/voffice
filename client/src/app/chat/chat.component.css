@@ -299,8 +299,8 @@
 }
 
 .quick-chat-close {
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 32px;
+  min-height: 32px;
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
@@ -1493,10 +1493,6 @@
   width: 32px;
   height: 32px;
   flex-basis: 32px;
-}
-.quick-chat-close {
-  min-width: 32px;
-  min-height: 32px;
 }
 @media (pointer: coarse) {
   #chatLedger button,

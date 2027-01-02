@@ -38,13 +38,7 @@ export class MeshTransport implements MediaTransport {
   private iceLoaded = false;
   private iceLoading: Promise<void> | null = null;
 
-  constructor(
-    conn: Connection,
-    events: MediaEvents,
-    _onMicChanged?: (on: boolean) => void,
-    _onShareChanged?: (on: boolean) => void,
-    sinks: MediaSinksOptions = {}
-  ) {
+  constructor(conn: Connection, events: MediaEvents, sinks: MediaSinksOptions = {}) {
     this.conn = conn;
     this.events = events;
     this.audioSinks = sinks.audioSinks ?? new AudioSinks();
@@ -159,16 +153,31 @@ export class MeshTransport implements MediaTransport {
     stream: MediaStream,
     initial: boolean
   ): Promise<boolean> {
+    const result = await this.bindShareAudioSender(id, pc, track, stream, {
+      renegotiateOnNewTx: !initial,
+      fallThroughOnReplaceFail: true,
+    });
+    return result.renegotiate;
+  }
+
+  private async bindShareAudioSender(
+    id: string,
+    pc: RTCPeerConnection,
+    track: MediaStreamTrack,
+    stream: MediaStream,
+    options: { renegotiateOnNewTx: boolean; fallThroughOnReplaceFail: boolean }
+  ): Promise<{ renegotiate: boolean; failed: boolean }> {
     const tx = this.shareAudioTx.get(id);
     if (tx?.sender) {
-      if (tx.sender.track === track) return false;
-      const swap = tx.sender.replaceTrack;
-      if (typeof swap === "function") {
+      if (tx.sender.track === track) return { renegotiate: false, failed: false };
+      if (typeof tx.sender.replaceTrack === "function") {
         try {
-          await swap.call(tx.sender, track);
-          return false;
+          await tx.sender.replaceTrack(track);
+          return { renegotiate: false, failed: false };
         } catch {
-          // fall through to addTrack fallback
+          if (!options.fallThroughOnReplaceFail) {
+            return { renegotiate: false, failed: true };
+          }
         }
       }
     } else if (!tx) {
@@ -188,14 +197,14 @@ export class MeshTransport implements MediaTransport {
       }
       if (created) {
         this.shareAudioTx.set(id, created);
-        return !initial;
+        return { renegotiate: options.renegotiateOnNewTx, failed: false };
       }
     }
     if (!pc.getSenders().some((s) => s.track === track)) {
       pc.addTrack(track, stream);
-      return !initial;
+      return { renegotiate: options.renegotiateOnNewTx, failed: false };
     }
-    return false;
+    return { renegotiate: false, failed: false };
   }
 
   private async attachShareTracks(
@@ -298,43 +307,12 @@ export class MeshTransport implements MediaTransport {
         }
       }
       if (newAudio && !sentAudio) {
-        const tx = this.shareAudioTx.get(id);
-        if (tx?.sender) {
-          if (tx.sender.track !== newAudio) {
-            if (typeof tx.sender.replaceTrack === "function") {
-              try {
-                await tx.sender.replaceTrack(newAudio);
-              } catch {
-                failed = true;
-              }
-            } else if (!p.getSenders().some((s) => s.track === newAudio)) {
-              p.addTrack(newAudio, newStream);
-              renegPeers.add(id);
-            }
-          }
-        } else {
-          const addTx = p.addTransceiver as unknown as
-            | ((
-                track?: MediaStreamTrack,
-                init?: RTCRtpTransceiverInit
-              ) => RTCRtpTransceiver | undefined)
-            | undefined;
-          let created: RTCRtpTransceiver | undefined;
-          if (typeof addTx === "function") {
-            try {
-              created = addTx.call(p, newAudio, { direction: "sendonly", streams: [newStream] });
-            } catch {
-              created = undefined;
-            }
-          }
-          if (created) {
-            this.shareAudioTx.set(id, created);
-            renegPeers.add(id);
-          } else if (!p.getSenders().some((s) => s.track === newAudio)) {
-            p.addTrack(newAudio, newStream);
-            renegPeers.add(id);
-          }
-        }
+        const result = await this.bindShareAudioSender(id, p, newAudio, newStream, {
+          renegotiateOnNewTx: true,
+          fallThroughOnReplaceFail: false,
+        });
+        if (result.failed) failed = true;
+        if (result.renegotiate) renegPeers.add(id);
       }
     }
     if (failed) return false;

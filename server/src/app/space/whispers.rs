@@ -22,10 +22,6 @@ use crate::protocol::{
     WhisperOutPayload, WhisperPayload,
 };
 
-#[allow(dead_code)]
-const OFFLINE_WHISPER_PER_USER: usize = 25;
-#[allow(dead_code)]
-const OFFLINE_WHISPER_TOTAL: usize = 500;
 const OFFLINE_WHISPER_TTL_MS: u64 = 24 * 60 * 60 * 1000;
 
 #[derive(Debug, Clone)]

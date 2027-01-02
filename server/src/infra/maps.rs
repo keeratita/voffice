@@ -199,11 +199,26 @@ pub struct MapResponseCache {
 }
 
 impl MapResponseCache {
-    pub fn clear(&self) {
-        let mut state = self
-            .inner
+    fn read_inner(&self) -> std::sync::RwLockReadGuard<'_, MapCacheState> {
+        self.inner
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn write_inner(&self) -> std::sync::RwLockWriteGuard<'_, MapCacheState> {
+        self.inner
             .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn lock_fill(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.fill_lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn clear(&self) {
+        let mut state = self.write_inner();
         state.generation = state.generation.wrapping_add(1);
         state.active_office = None;
         state.active_fixtures = None;
@@ -212,20 +227,14 @@ impl MapResponseCache {
     }
 
     fn is_missing(&self, map_id: &str, rev: i64, kind: &'static str) -> bool {
-        let state = self
-            .inner
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = self.read_inner();
         state.missing_revisions.iter().any(|(id, r, k, at)| {
             id == map_id && *r == rev && *k == kind && at.elapsed() < MISSING_REVISION_TTL
         })
     }
 
     fn mark_missing(&self, map_id: &str, rev: i64, kind: &'static str) {
-        let mut state = self
-            .inner
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = self.write_inner();
         if state.missing_revisions.len() >= MAX_MISSING_REVISIONS {
             state
                 .missing_revisions
@@ -240,17 +249,11 @@ impl MapResponseCache {
     }
 
     fn generation(&self) -> u64 {
-        self.inner
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .generation
+        self.read_inner().generation
     }
 
     fn active_body(&self, kind: &str) -> Option<Arc<CachedMapBody>> {
-        let state = self
-            .inner
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = self.read_inner();
         match kind {
             "office" => state.active_office.clone(),
             "fixtures" => state.active_fixtures.clone(),
@@ -264,10 +267,7 @@ impl MapResponseCache {
     }
 
     fn set_active(&self, generation: u64, kind: &str, body: Arc<CachedMapBody>) {
-        let mut state = self
-            .inner
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = self.write_inner();
         if state.generation != generation {
             return; // invalidated while this miss was being assembled
         }
@@ -296,10 +296,7 @@ impl MapResponseCache {
         rev: i64,
         kind: &'static str,
     ) -> Option<Arc<CachedMapBody>> {
-        let state = self
-            .inner
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = self.read_inner();
         state
             .revisions
             .get(&(map_id.to_string(), rev, kind))
@@ -307,10 +304,7 @@ impl MapResponseCache {
     }
 
     fn set_revision(&self, map_id: &str, rev: i64, kind: &'static str, body: Arc<CachedMapBody>) {
-        let mut state = self
-            .inner
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = self.write_inner();
         if state.revisions.len() >= 16 {
             state.revisions.clear();
         }
@@ -325,10 +319,7 @@ fn cached_active_alias(
     db: &Db,
     kind: &str,
 ) -> Result<Option<Arc<CachedMapBody>>, ()> {
-    let _fill = cache
-        .fill_lock
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _fill = cache.lock_fill();
     if let Some(cached) = cache.get_active(kind) {
         return Ok(Some(cached));
     }
@@ -636,7 +627,7 @@ fn extract_spec(body: &Bytes) -> ApiResult<serde_json::Value> {
             Json(json!({
                 "ok": false,
                 "error": ERR_SPEC_TOO_LARGE,
-                "diagnostics": [Diagnostic { severity: "error".into(), code: ERR_SPEC_TOO_LARGE.into(), message: layout_spec_too_large_message(MAX_SPEC_BYTES), focus_rect: None, entity_id: None }],
+                "diagnostics": [Diagnostic::error(ERR_SPEC_TOO_LARGE, layout_spec_too_large_message(MAX_SPEC_BYTES), None, None)],
             })),
         )
             .into_response()));
@@ -668,7 +659,7 @@ fn extract_spec(body: &Bytes) -> ApiResult<serde_json::Value> {
             Json(json!({
                 "ok": false,
                 "error": ERR_BAD_SPEC,
-                "diagnostics": [Diagnostic { severity: "error".into(), code: "spec_invalid_shape".into(), message: MSG_LAYOUT_SPEC_INVALID_SHAPE.into(), focus_rect: None, entity_id: None }],
+                "diagnostics": [Diagnostic::error("spec_invalid_shape", MSG_LAYOUT_SPEC_INVALID_SHAPE, None, None)],
             })),
         )
             .into_response()));
@@ -685,7 +676,7 @@ fn compile_body(body: &Bytes) -> ApiResult<crate::infra::map_compiler::CompiledM
             Json(json!({
                 "ok": false,
                 "error": ERR_SPEC_TOO_LARGE,
-                "diagnostics": [Diagnostic { severity: "error".into(), code: ERR_SPEC_TOO_LARGE.into(), message: layout_spec_too_large_message(MAX_SPEC_BYTES), focus_rect: None, entity_id: None }],
+                "diagnostics": [Diagnostic::error(ERR_SPEC_TOO_LARGE, layout_spec_too_large_message(MAX_SPEC_BYTES), None, None)],
             })),
         )
             .into_response()));

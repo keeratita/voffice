@@ -6,7 +6,6 @@
 //! actor-initiated teardown (kick/ban) or socket death.
 
 use crate::messages::*;
-use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,11 +25,8 @@ use crate::space::{JoinCapabilities, JoinClaimError, OutEvent, PING_MS};
 use crate::wire_codec::{deflate_json_frame, inflate_json_bounded, InflateError, InflateOutcome};
 
 /// First-frame (join) deadline: a pre-join connection must not park a socket
-/// indefinitely. Together with `MAX_WS_CONNECTIONS` this bounds pre-join DoS.
+/// indefinitely. Together with `ScaleLimits::max_ws_connections` this bounds pre-join DoS.
 const JOIN_TIMEOUT: Duration = Duration::from_secs(5);
-/// Default single-VM cap (overridable via `VOFFICE_MAX_WS_CONNECTIONS`).
-#[allow(dead_code)]
-const MAX_WS_CONNECTIONS: u64 = 256;
 /// Per-connection inbound frame budget: generous for gameplay/relay but
 /// bounded so a single socket cannot monopolize the actor lock/CPU or spawn
 /// persistence work per frame.
@@ -224,6 +220,132 @@ async fn close_socket(ws: &mut WebSocket, close_info: Option<(u16, &'static str)
     }
 }
 
+async fn negotiate_join(
+    ws: &mut WebSocket,
+    state: &AppState,
+    session: &Session,
+    session_lease: &crate::space::WsSocketLease,
+    sid: &str,
+) -> Option<(crate::space::WsAttachment, bool)> {
+    let space = &state.space;
+    let first = match tokio::time::timeout(JOIN_TIMEOUT, ws.next()).await {
+        Ok(frame) => frame,
+        Err(_) => {
+            Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
+            tracing::warn!("ws join timed out before the first frame");
+            if !close_socket(ws, None).await {
+                record_ws_write_error(space, sid, "close-join-timeout");
+            }
+            return None;
+        }
+    };
+    let text = match first {
+        Some(Ok(Message::Text(text))) if text.len() <= protocol::MAX_FRAME_BYTES => text,
+        Some(Ok(Message::Text(_))) => {
+            if !send_error_frame(
+                ws,
+                space,
+                ERR_BAD_FRAME,
+                MSG_BAD_FRAME_FRAME_TOO_LARGE,
+                false,
+            )
+            .await
+            {
+                record_ws_write_error(space, sid, "error-frame");
+            }
+            let _ = close_socket(ws, None).await;
+            return None;
+        }
+        _ => {
+            if !close_socket(ws, None).await {
+                record_ws_write_error(space, sid, "close");
+            }
+            return None;
+        }
+    };
+    let frame = match protocol::Frame::parse(text.as_bytes()) {
+        Ok(frame) if frame.kind == FrameKind::Join => frame,
+        Err(protocol::FrameError::UnknownVersion(_)) => {
+            if !send_error_frame(ws, space, ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION, false).await {
+                record_ws_write_error(space, sid, "error-frame");
+            }
+            let _ = close_socket(ws, None).await;
+            return None;
+        }
+        _ => {
+            if !send_error_frame(ws, space, ERR_JOIN_REQUIRED, MSG_JOIN_REQUIRED, false).await {
+                record_ws_write_error(space, sid, "error-frame");
+            }
+            let _ = close_socket(ws, None).await;
+            return None;
+        }
+    };
+    let Ok(j) = frame.payload::<JoinPayload>() else {
+        if !send_error_frame(ws, space, ERR_BAD_FRAME, MSG_BAD_FRAME_JOIN, false).await {
+            record_ws_write_error(space, sid, "error-frame");
+        }
+        let _ = close_socket(ws, None).await;
+        return None;
+    };
+    let pose_batch = j
+        .capabilities
+        .iter()
+        .any(|cap| cap == protocol::POSE_BATCH_CAPABILITY);
+    let caps = JoinCapabilities {
+        pose_batch,
+        pose_bin: pose_batch
+            && j.capabilities
+                .iter()
+                .any(|cap| cap == protocol::POSE_BIN_CAPABILITY),
+        roster_snapshot: j
+            .capabilities
+            .iter()
+            .any(|cap| cap == protocol::ROSTER_SNAPSHOT_CAPABILITY),
+    };
+    let supports_ws_deflate = j
+        .capabilities
+        .iter()
+        .any(|cap| cap == protocol::WS_DEFLATE_CAPABILITY);
+    // RAII candidate claim: previous owner is signalled only on success, and
+    // any error path clears the candidate automatically on drop.
+    let claim = session_lease.claim_join();
+    match claim.join_with_caps(session, j.x, j.y, caps) {
+        Ok((attachment, _)) => Some((attachment, supports_ws_deflate)),
+        Err(JoinClaimError::Superseded) => {
+            if !close_socket(ws, Some((protocol::WS_CLOSE_REPLACED, "replaced"))).await {
+                record_ws_write_error(space, sid, "close-replaced");
+            }
+            None
+        }
+        Err(JoinClaimError::Refused(code)) => {
+            tracing::warn!(
+                name = %crate::session::mask_name(&state.cfg.session_secret, &session.name),
+                %code,
+                MSG_JOIN_REFUSED
+            );
+            if send_with_timeout(ws, Message::Text(err_frame(&code, MSG_JOIN_REFUSED).into()))
+                .await
+                .is_err()
+            {
+                record_ws_write_error(space, sid, "join-refused");
+            }
+            let _ = close_socket(ws, None).await;
+            None
+        }
+    }
+}
+
+fn dispatch_inbound_raw(
+    ctrl_tx: &tokio::sync::mpsc::Sender<WriterControl>,
+    space: &crate::space::SpaceHandle,
+    attachment: &crate::space::WsAttachment,
+    raw: &[u8],
+    last_control_touch: &mut Instant,
+) -> bool {
+    handle_hb_fast(ctrl_tx, space, attachment, raw, last_control_touch)
+        || handle_inbound_json_split(ctrl_tx, space, attachment, raw, last_control_touch)
+}
+
 async fn handle_socket(
     state: AppState,
     session: Session,
@@ -237,147 +359,9 @@ async fn handle_socket(
     // is retained solely for periodic `Store::get` revalidation below.
     let sid = session.id.clone();
 
-    // The first frame must be `join`, bounded by a pre-join timeout so idle
-    // sockets cannot exhaust connection caps.
-    let first = match tokio::time::timeout(JOIN_TIMEOUT, ws.next()).await {
-        Ok(frame) => frame,
-        Err(_) => {
-            Metrics::bump(&space.metrics, &MetricsKey::WsErrors);
-            tracing::warn!("ws join timed out before the first frame");
-            if !close_socket(&mut ws, None).await {
-                record_ws_write_error(&space, &sid, "close-join-timeout");
-            }
-            return;
-        }
-    };
-    let mut supports_ws_deflate = false;
-    let attachment = match first {
-        Some(Ok(Message::Text(text))) if text.len() <= protocol::MAX_FRAME_BYTES => {
-            match protocol::Frame::parse(text.as_bytes()) {
-                Ok(frame) if frame.kind == FrameKind::Join => {
-                    match frame.payload::<JoinPayload>() {
-                        Ok(j) => {
-                            let pose_batch = j
-                                .capabilities
-                                .iter()
-                                .any(|cap| cap == protocol::POSE_BATCH_CAPABILITY);
-                            let caps = JoinCapabilities {
-                                pose_batch,
-                                pose_bin: pose_batch
-                                    && j.capabilities
-                                        .iter()
-                                        .any(|cap| cap == protocol::POSE_BIN_CAPABILITY),
-                                roster_snapshot: j
-                                    .capabilities
-                                    .iter()
-                                    .any(|cap| cap == protocol::ROSTER_SNAPSHOT_CAPABILITY),
-                            };
-                            supports_ws_deflate = j
-                                .capabilities
-                                .iter()
-                                .any(|cap| cap == protocol::WS_DEFLATE_CAPABILITY);
-                            // RAII candidate claim: previous owner is signalled
-                            // only on success, and any error path clears the
-                            // candidate automatically on drop.
-                            let claim = session_lease.claim_join();
-                            match claim.join_with_caps(&session, j.x, j.y, caps) {
-                                Ok((attachment, _)) => Some(attachment),
-                                Err(JoinClaimError::Superseded) => {
-                                    if !close_socket(
-                                        &mut ws,
-                                        Some((protocol::WS_CLOSE_REPLACED, "replaced")),
-                                    )
-                                    .await
-                                    {
-                                        record_ws_write_error(&space, &sid, "close-replaced");
-                                    }
-                                    return;
-                                }
-                                Err(JoinClaimError::Refused(code)) => {
-                                    tracing::warn!(
-                                        name = %crate::session::mask_name(&state.cfg.session_secret, &session.name),
-                                        %code,
-                                        MSG_JOIN_REFUSED
-                                    );
-                                    if send_with_timeout(
-                                        &mut ws,
-                                        Message::Text(err_frame(&code, MSG_JOIN_REFUSED).into()),
-                                    )
-                                    .await
-                                    .is_err()
-                                    {
-                                        record_ws_write_error(&space, &sid, "join-refused");
-                                    }
-                                    None
-                                }
-                            }
-                        }
-                        Err(_) => {
-                            if !send_error_frame(
-                                &mut ws,
-                                &space,
-                                ERR_BAD_FRAME,
-                                MSG_BAD_FRAME_JOIN,
-                                false,
-                            )
-                            .await
-                            {
-                                record_ws_write_error(&space, &sid, "error-frame");
-                            }
-                            None
-                        }
-                    }
-                }
-                Err(protocol::FrameError::UnknownVersion(_)) => {
-                    if !send_error_frame(
-                        &mut ws,
-                        &space,
-                        ERR_UNKNOWN_VERSION,
-                        MSG_UNKNOWN_VERSION,
-                        false,
-                    )
-                    .await
-                    {
-                        record_ws_write_error(&space, &sid, "error-frame");
-                    }
-                    None
-                }
-                _ => {
-                    if !send_error_frame(
-                        &mut ws,
-                        &space,
-                        ERR_JOIN_REQUIRED,
-                        MSG_JOIN_REQUIRED,
-                        false,
-                    )
-                    .await
-                    {
-                        record_ws_write_error(&space, &sid, "error-frame");
-                    }
-                    None
-                }
-            }
-        }
-        Some(Ok(Message::Text(_))) => {
-            if !send_error_frame(
-                &mut ws,
-                &space,
-                ERR_BAD_FRAME,
-                MSG_BAD_FRAME_FRAME_TOO_LARGE,
-                false,
-            )
-            .await
-            {
-                record_ws_write_error(&space, &sid, "error-frame");
-            }
-            None
-        }
-        _ => None,
-    };
-    let Some(mut attachment) = attachment else {
-        if !close_socket(&mut ws, None).await {
-            record_ws_write_error(&space, &sid, "close");
-        }
+    let Some((mut attachment, supports_ws_deflate)) =
+        negotiate_join(&mut ws, &state, &session, &session_lease, &sid).await
+    else {
         return;
     };
     Metrics::bump(&space.metrics, &MetricsKey::WsOpens);
@@ -598,10 +582,7 @@ async fn handle_socket(
                             Metrics::bump(&space.metrics, &MetricsKey::RateLimited);
                             continue;
                         }
-                        if handle_hb_fast(&ctrl_tx, &space, &attachment, text.as_bytes(), &mut last_control_touch) {
-                            continue;
-                        }
-                        if !handle_inbound_json_split(
+                        if !dispatch_inbound_raw(
                             &ctrl_tx,
                             &space,
                             &attachment,
@@ -632,10 +613,7 @@ async fn handle_socket(
                             match outcome.data {
                                 Some(raw) => {
                                     Metrics::bump(&space.metrics, &MetricsKey::WsInflateFramesIn);
-                                    if handle_hb_fast(&ctrl_tx, &space, &attachment, &raw, &mut last_control_touch) {
-                                        continue;
-                                    }
-                                    if !handle_inbound_json_split(
+                                    if !dispatch_inbound_raw(
                                         &ctrl_tx,
                                         &space,
                                         &attachment,
@@ -746,24 +724,31 @@ struct TokenBucket {
 
 impl TokenBucket {
     fn new(capacity: f64, window: Duration) -> Self {
+        Self::new_at(capacity, window, Instant::now())
+    }
+
+    fn new_at(capacity: f64, window: Duration, now: Instant) -> Self {
         let secs = window.as_secs_f64().max(0.001);
         Self {
             capacity,
             tokens: capacity,
             refill_per_sec: capacity / secs,
-            last: Instant::now(),
+            last: now,
         }
     }
 
-    fn refill(&mut self) {
-        let now = Instant::now();
+    fn refill_at(&mut self, now: Instant) {
         let dt = now.duration_since(self.last).as_secs_f64();
         self.last = now;
         self.tokens = (self.tokens + dt * self.refill_per_sec).min(self.capacity);
     }
 
     fn try_take(&mut self, cost: f64) -> bool {
-        self.refill();
+        self.try_take_at(cost, Instant::now())
+    }
+
+    fn try_take_at(&mut self, cost: f64, now: Instant) -> bool {
+        self.refill_at(now);
         if self.tokens >= cost {
             self.tokens -= cost;
             true
@@ -784,26 +769,38 @@ struct InflateBudget {
 
 impl InflateBudget {
     fn new(capacity: usize, window: Duration) -> Self {
+        Self::new_at(capacity, window, Instant::now())
+    }
+
+    fn new_at(capacity: usize, window: Duration, now: Instant) -> Self {
         Self {
-            bucket: TokenBucket::new(capacity as f64, window),
+            bucket: TokenBucket::new_at(capacity as f64, window, now),
             window,
             exhausted_until: None,
         }
     }
 
     fn available(&mut self) -> usize {
+        self.available_at(Instant::now())
+    }
+
+    fn available_at(&mut self, now: Instant) -> usize {
         if let Some(until) = self.exhausted_until {
-            if Instant::now() < until {
+            if now < until {
                 return 0;
             }
             self.exhausted_until = None;
         }
-        self.bucket.refill();
+        self.bucket.refill_at(now);
         self.bucket.tokens.max(0.0).floor() as usize
     }
 
     fn consume(&mut self, amount: usize, exhausted: bool) {
-        self.bucket.refill();
+        self.consume_at(amount, exhausted, Instant::now());
+    }
+
+    fn consume_at(&mut self, amount: usize, exhausted: bool, now: Instant) {
+        self.bucket.refill_at(now);
         self.bucket.tokens = if exhausted {
             0.0
         } else {
@@ -811,7 +808,7 @@ impl InflateBudget {
         };
         if self.bucket.tokens < 1.0 {
             self.bucket.tokens = 0.0;
-            self.exhausted_until = Some(Instant::now() + self.window);
+            self.exhausted_until = Some(now + self.window);
         }
     }
 }
@@ -979,85 +976,10 @@ async fn flush_sink(
     Ok(())
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
-fn allow_inbound_frame(frame_times: &mut VecDeque<Instant>, metrics: &Arc<Metrics>) -> bool {
-    let now = Instant::now();
-    while frame_times
-        .front()
-        .is_some_and(|t| now.duration_since(*t) >= FRAME_WINDOW)
-    {
-        frame_times.pop_front();
-    }
-    if frame_times.len() >= FRAME_BURST {
-        Metrics::bump(metrics, &MetricsKey::RateLimited);
-        return false;
-    }
-    frame_times.push_back(now);
-    true
-}
-
-#[cfg_attr(not(test), allow(dead_code))]
-fn inflate_budget_remaining(window: &mut VecDeque<(Instant, usize)>) -> usize {
-    let now = Instant::now();
-    while window
-        .front()
-        .is_some_and(|(t, _)| now.duration_since(*t) >= INFLATE_BYTE_WINDOW)
-    {
-        window.pop_front();
-    }
-    let used: usize = window.iter().map(|(_, bytes)| *bytes).sum();
-    INFLATE_BYTE_BURST.saturating_sub(used)
-}
-
-#[cfg_attr(not(test), allow(dead_code))]
-fn record_inflated_work(window: &mut VecDeque<(Instant, usize)>, produced: usize) {
-    if produced > 0 {
-        window.push_back((Instant::now(), produced));
-    }
-}
-
 fn touch_throttled(attachment: &crate::space::WsAttachment, last_touch: &mut Instant) {
     if last_touch.elapsed() >= CONTROL_TOUCH_INTERVAL {
         attachment.touch();
         *last_touch = Instant::now();
-    }
-}
-
-/// Handle one JSON frame through the contract crate's zero-DOM fast decoder.
-/// Returns `false` when a response write failed or timed out so the pump can
-/// tear the socket down promptly.
-#[allow(dead_code)]
-async fn handle_inbound_json(
-    ws: &mut WebSocket,
-    space: &crate::space::SpaceHandle,
-    attachment: &crate::space::WsAttachment,
-    raw: &[u8],
-    last_control_touch: &mut Instant,
-) -> bool {
-    match protocol::Frame::parse_inbound_fast(raw) {
-        Ok(inbound) => {
-            attachment.handle_inbound(inbound);
-            true
-        }
-        Err(protocol::FrameError::TooLarge) => {
-            touch_throttled(attachment, last_control_touch);
-            send_error_frame(
-                ws,
-                space,
-                ERR_BAD_FRAME,
-                MSG_BAD_FRAME_FRAME_TOO_LARGE,
-                false,
-            )
-            .await
-        }
-        Err(protocol::FrameError::UnknownVersion(_)) => {
-            touch_throttled(attachment, last_control_touch);
-            send_error_frame(ws, space, ERR_UNKNOWN_VERSION, MSG_UNKNOWN_VERSION, false).await
-        }
-        Err(protocol::FrameError::BadFrame) => {
-            touch_throttled(attachment, last_control_touch);
-            send_error_frame(ws, space, ERR_BAD_FRAME, MSG_BAD_FRAME_GARBAGE_FRAME, false).await
-        }
     }
 }
 
@@ -1095,66 +1017,6 @@ async fn send_error_frame(
 enum FlushError {
     Closed,
     Write(&'static str),
-}
-
-/// Drain the actor's outbox for this session with batched `feed` + single
-/// `flush` and zero-copy `Bytes::from_owner` handoff; compresses eligible
-/// UTF-8 frames outside the Space actor lock when the client negotiated
-/// `ws-deflate`. Fan-out frames share one lazy compressed payload across all
-/// capable recipients.
-#[allow(dead_code)]
-async fn flush(
-    ws: &mut WebSocket,
-    space: &crate::space::SpaceHandle,
-    attachment: &crate::space::WsAttachment,
-    supports_ws_deflate: bool,
-) -> Result<(), FlushError> {
-    let Some(events) = attachment.drain_outbox() else {
-        return Err(FlushError::Closed);
-    };
-    if events.is_empty() {
-        return Ok(());
-    }
-    let mut bytes_out = 0u64;
-    for ev in events {
-        match ev {
-            OutEvent::Frame(text) => {
-                if supports_ws_deflate && text.len() >= protocol::WS_DEFLATE_MIN_BYTES {
-                    if let Some(compressed) = text.deflated_with(deflate_json_frame) {
-                        Metrics::bump(&space.metrics, &MetricsKey::WsDeflateFramesOut);
-                        bytes_out += compressed.len() as u64;
-                        let bytes = axum::body::Bytes::from_owner(compressed);
-                        if ws.feed(Message::Binary(bytes)).await.is_err() {
-                            return Err(FlushError::Write("feed-deflated"));
-                        }
-                        continue;
-                    }
-                }
-                bytes_out += text.len() as u64;
-                let utf8 =
-                    axum::extract::ws::Utf8Bytes::try_from(axum::body::Bytes::from_owner(text))
-                        .expect("serialized frame JSON is valid UTF-8");
-                if ws.feed(Message::Text(utf8)).await.is_err() {
-                    return Err(FlushError::Write("feed-text"));
-                }
-            }
-            OutEvent::Binary(data) => {
-                bytes_out += data.len() as u64;
-                let bytes = axum::body::Bytes::from_owner(data);
-                if ws.feed(Message::Binary(bytes)).await.is_err() {
-                    return Err(FlushError::Write("feed-binary"));
-                }
-            }
-        }
-    }
-    if ws.flush().await.is_err() {
-        return Err(FlushError::Write("flush"));
-    }
-    space
-        .metrics
-        .ws_bytes_out
-        .fetch_add(bytes_out, Ordering::Relaxed);
-    Ok(())
 }
 
 #[cfg(test)]
@@ -1206,33 +1068,32 @@ mod tests {
     }
 
     #[test]
-    fn inbound_frame_budget_blocks_burst_and_counts_rate_limit() {
-        let metrics = Arc::new(Metrics::default());
-        let mut window = VecDeque::new();
+    fn token_bucket_blocks_burst_and_refills_over_window() {
+        let start = Instant::now();
+        let mut bucket = TokenBucket::new_at(FRAME_BURST as f64, FRAME_WINDOW, start);
         for _ in 0..FRAME_BURST {
-            assert!(allow_inbound_frame(&mut window, &metrics));
+            assert!(bucket.try_take_at(1.0, start));
         }
-        assert!(!allow_inbound_frame(&mut window, &metrics));
-        assert_eq!(metrics.rate_limited.load(Ordering::Relaxed), 1);
+        assert!(!bucket.try_take_at(1.0, start));
+        assert!(bucket.try_take_at(1.0, start + FRAME_WINDOW));
     }
 
     #[test]
-    fn inflate_byte_budget_tracks_output_and_expires_old_work() {
-        let mut window = VecDeque::new();
-        assert_eq!(inflate_budget_remaining(&mut window), INFLATE_BYTE_BURST);
-        record_inflated_work(&mut window, 300_000);
+    fn inflate_budget_holds_exhausted_window_then_refills() {
+        let start = Instant::now();
+        let window = Duration::from_secs(1);
+        let mut budget = InflateBudget::new_at(INFLATE_BYTE_BURST, window, start);
+        assert_eq!(budget.available_at(start), INFLATE_BYTE_BURST);
+        budget.consume_at(300_000, false, start);
+        assert_eq!(budget.available_at(start), INFLATE_BYTE_BURST - 300_000);
+        budget.consume_at(INFLATE_BYTE_BURST, false, start);
+        assert_eq!(budget.available_at(start), 0);
+        // Full exhaustion holds at zero until the entire window elapses.
+        assert_eq!(budget.available_at(start + Duration::from_millis(500)), 0);
         assert_eq!(
-            inflate_budget_remaining(&mut window),
-            INFLATE_BYTE_BURST - 300_000
+            budget.available_at(start + window + Duration::from_millis(1)),
+            INFLATE_BYTE_BURST
         );
-        record_inflated_work(&mut window, INFLATE_BYTE_BURST);
-        assert_eq!(inflate_budget_remaining(&mut window), 0);
-
-        let mut expired = VecDeque::from([(
-            Instant::now() - INFLATE_BYTE_WINDOW - Duration::from_millis(1),
-            INFLATE_BYTE_BURST,
-        )]);
-        assert_eq!(inflate_budget_remaining(&mut expired), INFLATE_BYTE_BURST);
     }
 
     #[test]
@@ -1309,61 +1170,18 @@ mod tests {
         ));
     }
 
-    fn ws_test_state(tag: &str) -> crate::auth::AppState {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .to_path_buf();
-        let dir = tempfile::Builder::new()
-            .prefix(&format!("voffice-ws-{tag}-"))
-            .tempdir()
-            .unwrap()
-            .keep();
-        let cfg = Arc::new(crate::config::Config {
-            port: 0,
-            data_dir: dir,
-            map_file: root.join("maps/office.json"),
-            session_secret: "ws-test".into(),
-            invite: "the-invite".into(),
-            admin_user: None,
-            admin_password: None,
-            origin: "http://localhost:8080".parse().unwrap(),
-            turn: crate::config::TurnSettings::default(),
-            limits: crate::config::ScaleLimits::default(),
-        });
-        let db = crate::db::Db::open(&cfg.data_dir).unwrap();
-        let sessions = crate::session::Store::from_db(db.clone());
-        let map = Arc::new(crate::map::load_and_audit(&cfg.map_file).unwrap());
-        let space = Arc::new(crate::space::SpaceHandle::with_db(
-            cfg.clone(),
-            map,
-            sessions.clone(),
-            vec![],
-            vec![],
-            db.clone(),
-        ));
-        let (drain, _) = tokio::sync::watch::channel(false);
-        crate::auth::AppState {
-            cfg: cfg.clone(),
-            space_id: space.space_id.clone(),
-            sessions,
-            accounts: crate::accounts::AccountStore::from_db(db),
-            ready: crate::auth::ReadyFlag::new(true),
-            blobs: Arc::new(crate::blob::LocalFsBlobStore::new(&cfg.data_dir)),
-            ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
-            bus: space.event_bus(),
-            drain,
-            space,
-            map_cache: Arc::new(crate::maps::MapResponseCache::default()),
-            uptime: std::time::Instant::now(),
-            auth_workers: crate::limits::AuthWorkers::default(),
-            login_limiter: crate::limits::LoginLimiter::new(),
-        }
+    fn ws_test_harness(tag: &str) -> crate::infra::test_support::TestHarness {
+        crate::infra::test_support::persistent_harness(
+            &format!("voffice-ws-{tag}-"),
+            "ws-test",
+            "the-invite",
+        )
     }
 
     #[test]
     fn ws_write_error_records_transport_and_write_counters() {
-        let state = ws_test_state("write-error");
+        let harness = ws_test_harness("write-error");
+        let state = harness.state;
         record_ws_write_error(&state.space, "opaque-session-id", "flush");
         let metrics = &state.space.metrics;
         assert_eq!(metrics.ws_errors.load(Ordering::Relaxed), 0);
@@ -1380,7 +1198,8 @@ mod tests {
         use axum::Router;
         use tower::ServiceExt;
 
-        let state = ws_test_state("guard");
+        let harness = ws_test_harness("guard");
+        let state = harness.state;
         let cookie = state.sessions.create("alice", "Alice", "h", false).unwrap();
         let session = state.sessions.get(&cookie).expect("session created");
         assert_ne!(session.id, cookie, "public participant id is derived");
@@ -1427,7 +1246,8 @@ mod tests {
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
         use tokio_tungstenite::tungstenite::Message as WireMessage;
 
-        let state = ws_test_state("live-ping");
+        let harness = ws_test_harness("live-ping");
+        let state = harness.state;
         let cookie = state.sessions.create("alice", "Alice", "h", false).unwrap();
         let session = state.sessions.get(&cookie).expect("session created");
         assert_ne!(session.id, cookie);
@@ -1500,7 +1320,8 @@ mod tests {
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
         use tokio_tungstenite::tungstenite::Message as WireMessage;
 
-        let state = ws_test_state("ws-deflate-in");
+        let harness = ws_test_harness("ws-deflate-in");
+        let state = harness.state;
         // Admin so a processed `bans` request returns an observable `bans`
         // response, proving valid compressed frames are applied.
         let cookie = state.sessions.create("alice", "Alice", "h", true).unwrap();
@@ -1625,7 +1446,8 @@ mod tests {
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
         use tokio_tungstenite::tungstenite::Message as WireMessage;
 
-        let state = ws_test_state("ws-deflate-budget");
+        let harness = ws_test_harness("ws-deflate-budget");
+        let state = harness.state;
         let cookie = state.sessions.create("alice", "Alice", "h", true).unwrap();
         let (addr, server) = spawn_ws_server(state.clone()).await;
         let mut request = format!("ws://{addr}/ws").into_client_request().unwrap();
@@ -1743,7 +1565,8 @@ mod tests {
     async fn ws_handler_enforces_per_session_cap_and_releases_leases() {
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
-        let state = ws_test_state("ws-caps");
+        let harness = ws_test_harness("ws-caps");
+        let state = harness.state;
         let cookie = state.sessions.create("alice", "Alice", "h", true).unwrap();
         let (addr, server) = spawn_ws_server(state.clone()).await;
         let make_request = || {
@@ -1911,7 +1734,8 @@ mod tests {
     async fn ws_outbound_deflate_compresses_large_chat_and_counts_it() {
         use tokio_tungstenite::tungstenite::Message as WireMessage;
 
-        let state = ws_test_state("outbound-deflate");
+        let harness = ws_test_harness("outbound-deflate");
+        let state = harness.state;
         let cookie_a = state.sessions.create("alice", "Alice", "h", false).unwrap();
         let cookie_b = state.sessions.create("bob", "Bob", "h", false).unwrap();
         let sender_id = state.sessions.get(&cookie_a).expect("session").id;
@@ -1971,7 +1795,8 @@ mod tests {
 
     #[tokio::test]
     async fn ws_replaced_across_sessions_sends_replaced_close_code() {
-        let state = ws_test_state("replace-cross-session");
+        let harness = ws_test_harness("replace-cross-session");
+        let state = harness.state;
         let cookie1 = state.sessions.create("alice", "Alice", "h", false).unwrap();
         let cookie2 = state.sessions.create("alice", "Alice", "h", false).unwrap();
         assert_ne!(cookie1, cookie2);
@@ -2001,7 +1826,8 @@ mod tests {
 
     #[tokio::test]
     async fn ws_replaced_same_cookie_sends_close_code_and_preserves_outbox() {
-        let state = ws_test_state("replace-same-cookie");
+        let harness = ws_test_harness("replace-same-cookie");
+        let state = harness.state;
         let cookie = state.sessions.create("alice", "Alice", "h", false).unwrap();
         let session = state.sessions.get(&cookie).expect("session created");
         let (addr, server) = spawn_ws_server(state.clone()).await;

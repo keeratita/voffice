@@ -22,12 +22,7 @@ import { toastBridge } from "../app/toast-bridge";
 import { lobbyBridge } from "../app/lobby-bridge";
 import { resetAppSession, setAppOfficeVisible } from "../app/session-bridges";
 import { overlayBridge } from "../app/overlay-bridge";
-import {
-  voiceBridge,
-  type VoiceMemberView,
-  type VoiceStagePerson,
-  type VoiceStageView,
-} from "../app/voice-bridge";
+import { voiceBridge } from "../app/voice-bridge";
 import { sendBrowserNotification } from "../notifications";
 import { presenterBridge } from "../app/presenter-bridge";
 import { chatChime } from "../audio";
@@ -51,7 +46,10 @@ import {
   type PresenceStatus,
 } from "../presence";
 import { SpeakingTracker } from "../speaking";
-import { newMessageId, friendlyChatError, CHAT_ERRORS, CHAT_ERROR_REASONS } from "../messages";
+import { newMessageId } from "../messages";
+import { resolvePersonLabel } from "./chat-dm-store";
+import { routeServerError } from "./office-error-router";
+import { buildVoiceSnapshot, voiceScopeIds as collectVoiceScopeIds } from "./office-voice-ui";
 import {
   buildPlaqueViews,
   buildReachCounts,
@@ -758,10 +756,7 @@ export class OfficeUiController {
       return;
     }
     const here = this.regionAt(this.state.meX, this.state.meY);
-    const prevTab = chatBridge.activeTab();
-    chatBridge.activeTab.set(here ? "region" : "nearby");
-    this.chatChannel.send(text);
-    chatBridge.activeTab.set(prevTab);
+    this.chatChannel.send(text, undefined, "", here ? "region" : "nearby");
     this.chatChannel.refresh();
   }
 
@@ -800,114 +795,33 @@ export class OfficeUiController {
       }
     }
     this.chatChannel.onError(err.code, err.message);
-    if (err.code === "undeliverable") {
-      if (err.message === CHAT_ERROR_REASONS.cannotWhisperYourself) {
-        this.toast(OFFICE_ERRORS.cannotWhisperYourself, PALETTE.brass);
-      } else if (err.message === CHAT_ERROR_REASONS.addresseeNotConnected) {
-        this.toast(OFFICE_ERRORS.noColleagueWithHandle, PALETTE.brass);
-      } else {
-        this.toast(OFFICE_ERRORS.whisperUndeliverable, PALETTE.brass);
-      }
-    } else if (err.code === "unknown_target" && err.message === "not banned") {
-      this.toast(OFFICE_ERRORS.accountNotBanned, PALETTE.brass);
-    } else if (
-      err.code === "unknown_target" &&
-      err.message === CHAT_ERROR_REASONS.messageNotFound
-    ) {
-      this.toast(CHAT_ERRORS.noteNotFound, PALETTE.brass);
-    } else if (err.code === "unknown_target") {
-      this.toast(OFFICE_ERRORS.personSteppedOutRetry, PALETTE.brass);
-    } else if (err.code === "forbidden" && err.message.includes(CHAT_ERROR_REASONS.authorToken)) {
-      this.toast(CHAT_ERRORS.authorOnly, PALETTE.brass);
-    } else if (
-      err.code === "attachment_unavailable" ||
-      err.code === "attachment_invalid" ||
-      err.code === "attachment_too_large" ||
-      err.code === "attachment_storage_full" ||
-      err.code === "reaction_limit" ||
-      err.code === "not_on_open_floor" ||
-      err.code === "no_one_nearby" ||
-      err.code === "world_chat_disabled"
-    ) {
-      this.toast(friendlyChatError(err.code, err.message), PALETTE.brass);
-    } else if (
-      err.code === "rate_limited" &&
-      (err.message === "edit" || err.message === "reaction" || err.message === "search")
-    ) {
-      this.toast(CHAT_ERRORS.rateLimited, PALETTE.brass);
-    } else if (
-      err.code === "bad_frame" &&
-      (err.message === "reaction" ||
-        err.message === "chat-edit" ||
-        err.message === "chat-delete" ||
-        err.message === "chat-search" ||
-        err.message === "search query" ||
-        err.message === "empty chat edit")
-    ) {
-      this.toast(friendlyChatError(err.code, err.message), PALETTE.brass);
-    } else if (err.code === "invalid_move") {
-      // Server position resyncs can arrive in bursts while the client
-      // reconciles; keep one "move rejected" notice instead of stacking rows.
-      toastBridge.showIfAbsent(err.message || OFFICE_ERRORS.moveRejected, PALETTE.brass);
-    } else if (err.code === "not_in_scope") {
-      // Listen-only demotion / scope move error path: stop local capture and
-      // clear cards even when the scope delta alone did not trip forceMute
-      // (e.g. inside a >10 large room where the client is still "in region").
-      this.media.forceMute?.();
-      this.forceMute();
-      if (err.message) this.toast(err.message, PALETTE.brass);
-    } else if (err.code === "presenter_taken" || err.code === "presenter_limit") {
-      this.shareController.handlePresenterRefusal(err.code);
-    } else if (err.code === "no_presenter") {
-      this.toast(OFFICE_ERRORS.noPresenter, PALETTE.brass);
-    } else if (err.code === "share_request_full") {
-      this.toast(OFFICE_ERRORS.shareRequestFull, PALETTE.brass);
-    } else if (err.code === "timed_out") {
-      chatBridge.setModerationBlocked(true, OFFICE_ERRORS.chatTimedOutLocked);
-      this.toast(OFFICE_ERRORS.timedOutWait, PALETTE.brass);
-    } else if (err.code === "muted") {
-      this.toast(OFFICE_ERRORS.serverMuted, PALETTE.brass);
-    } else if (err.code === "room_timeout") {
-      this.toast(POD_MESSAGES.roomTimeout, PALETTE.brass);
-    } else if (err.code === "invalid_seat") {
-      this.toast(OFFICE_ERRORS.invalidSeat, PALETTE.brass);
-    } else if (err.code === "pod_locked") {
-      this.toast(POD_MESSAGES.locked, PALETTE.brass);
-    } else if (err.code === "pod_not_owned") {
-      this.toast(POD_MESSAGES.notOwned, PALETTE.brass);
-    } else if (err.code === "pod_unlocked") {
-      this.podController.clearKnockPending();
-      this.toast(POD_MESSAGES.unlocked, PALETTE.brass);
-    } else if (err.code === "not_near_pod") {
-      this.podController.clearKnockPending();
-      this.toast(POD_MESSAGES.notNearPod, PALETTE.brass);
-    } else if (err.code === "owner_offline") {
-      this.podController.clearKnockPending();
-      this.toast(POD_MESSAGES.ownerOffline, PALETTE.brass);
-    } else if (err.code === "already_allowed") {
-      this.podController.clearKnockPending();
-      this.toast(POD_MESSAGES.alreadyAllowed, PALETTE.brass);
-    } else if (err.code === "pod_evicted") {
-      this.toast(POD_MESSAGES.evicted, PALETTE.brass);
-    } else if (err.code === "pod_guest_limit") {
-      this.toast(POD_MESSAGES.guestLimit, PALETTE.brass);
-    } else if (
-      err.code === "pod_decor_invalid" ||
-      err.code === "pod_decor_conflict" ||
-      err.code === "pod_decor_occupied"
-    ) {
-      this.podDecorController.onServerError(err.code, err.message);
-    } else if (err.code === "rate_limited" && err.message === "pod-decor") {
-      this.podDecorController.onServerError(err.code, CHAT_ERRORS.rateLimited);
-    } else if (err.code === "rate_limited" && err.message === "knock") {
-      this.podController.clearKnockPending();
-      this.toast(POD_MESSAGES.knockRateLimited, PALETTE.brass);
-    } else if (err.code === "rate_limited" && (err.message === "pod" || err.message === "claim")) {
-      this.toast(CHAT_ERRORS.rateLimited, PALETTE.brass);
-    } else if (err.code === "forbidden") {
-      this.toast(OFFICE_ERRORS.adminActionRefused, PALETTE.brass);
-    } else {
-      this.toast(err.message, PALETTE.brass);
+    const action = routeServerError(err);
+    switch (action.kind) {
+      case "toast":
+        this.toast(action.message, PALETTE.brass);
+        break;
+      case "toastIfAbsent":
+        toastBridge.showIfAbsent(action.message, PALETTE.brass);
+        break;
+      case "notInScope":
+        this.media.forceMute?.();
+        this.forceMute();
+        if (action.message) this.toast(action.message, PALETTE.brass);
+        break;
+      case "presenterRefusal":
+        this.shareController.handlePresenterRefusal(action.code);
+        break;
+      case "timedOut":
+        chatBridge.setModerationBlocked(true, action.reason);
+        this.toast(action.message, PALETTE.brass);
+        break;
+      case "clearKnockAndToast":
+        this.podController.clearKnockPending();
+        this.toast(action.message, PALETTE.brass);
+        break;
+      case "podDecorError":
+        this.podDecorController.onServerError(action.code, action.message);
+        break;
     }
   }
 
@@ -1325,17 +1239,7 @@ export class OfficeUiController {
 
   /** Participant ids currently in my voice scope (self first, unique). */
   private voiceScopeIds(): string[] {
-    const st = this.state;
-    const meId = st.meId;
-    if (!meId) return [];
-    const me = st.participantById(meId);
-    const active = (st.scopeOf.get(meId)?.size ?? 0) > 0 || me?.scopeRegion != null;
-    if (!active) return [];
-    const ids: string[] = [meId];
-    for (const id of st.scopeOf.get(meId) ?? []) {
-      if (id !== meId && st.participants.has(id) && !ids.includes(id)) ids.push(id);
-    }
-    return ids;
+    return collectVoiceScopeIds(this.state);
   }
 
   private tickSpeaking(): void {
@@ -1376,122 +1280,18 @@ export class OfficeUiController {
     this.refreshVoiceState();
   }
 
-  private buildVoiceStage(
-    st: ClientState,
-    meId: string,
-    regionId: string | null,
-    active: boolean
-  ): VoiceStageView | null {
-    const raw = st.stage;
-    if (!active || !raw || !raw.active || raw.region !== regionId) return null;
-    const person = (id: string): VoiceStagePerson | null => {
-      const p = st.participantById(id);
-      if (!p) return null;
-      return {
-        id,
-        name: p.name,
-        hue: p.hue,
-        isMe: id === meId,
-        micLive: id === meId ? st.micLive : p.mic,
-        speaking: this.voiceSpeaking.has(id),
-      };
-    };
-    const speakers = raw.speakers.map(person).filter((p): p is VoiceStagePerson => !!p);
-    const queue = raw.queue.map(person).filter((p): p is VoiceStagePerson => !!p);
-    let occupants = 0;
-    for (const p of st.participants.values()) {
-      const pos = p.id === meId ? { x: st.meX, y: st.meY } : p;
-      if (this.regionAt(pos.x, pos.y)?.id === raw.region) occupants++;
-    }
-    const listeningCount = Math.max(0, occupants - speakers.length);
-    return {
-      active: true,
-      region: raw.region,
-      speakers,
-      queue,
-      maxSpeakers: raw.maxSpeakers,
-      listeningCount,
-    };
-  }
-
   private refreshVoiceState(): void {
     const st = this.state;
-    const meId = st.meId;
-    const inScope = meId ? (st.scopeOf.get(meId)?.size ?? 0) > 0 : false;
-    const me = meId ? st.participantById(meId) : undefined;
-    const regionId = me?.scopeRegion ?? null;
-    const active = !!meId && (inScope || regionId !== null);
-    let space = "";
-    if (active) {
-      if (regionId) {
-        const region = this.regionById(regionId);
-        space = region ? regionName(region) : regionId;
-      } else {
-        space = OFFICE_LABELS.nearby;
-      }
-    }
-    const ids = active ? this.voiceScopeIds() : [];
-    const members: VoiceMemberView[] = [];
-    for (const id of ids) {
-      const p = st.participantById(id);
-      if (!p) continue;
-      members.push({
-        id,
-        name: p.name,
-        hue: p.hue,
-        isMe: id === meId,
-        micLive: id === meId ? st.micLive : p.mic,
-        speaking: this.voiceSpeaking.has(id),
-      });
-    }
-    members.sort((a, b) => (a.isMe === b.isMe ? a.name.localeCompare(b.name) : a.isMe ? -1 : 1));
-    const others = Math.max(0, members.length - 1);
-    const ownRole = st.meVoiceRole;
-    const listenOnly = st.meListenOnly;
-    const stage = meId ? this.buildVoiceStage(st, meId, regionId, active) : null;
-    const label = !active
-      ? OFFICE_STATUS.outsideVoiceArea
-      : stage
-        ? ownRole === "speaker"
-          ? OFFICE_STATUS.onStage
-          : OFFICE_STATUS.listeningToStage
-        : others > 0
-          ? OFFICE_STATUS.inVoiceWith(others)
-          : OFFICE_STATUS.inVoice;
-    const speakingIds = members
-      .filter((m) => m.speaking)
-      .map((m) => m.id)
-      .sort();
-    const stageFp = stage
-      ? `${stage.region}:${stage.maxSpeakers}:${stage.listeningCount}|` +
-        stage.speakers
-          .map(
-            (p) =>
-              `s:${p.id}:${p.micLive ? "1" : "0"}:${p.speaking ? "1" : "0"}:${p.isMe ? "1" : "0"}`
-          )
-          .join(",") +
-        "|" +
-        stage.queue.map((p) => `q:${p.id}:${p.isMe ? "1" : "0"}`).join(",")
-      : "";
-    const fp = `${active}|${ownRole}|${listenOnly ? "1" : "0"}|${stageFp}|${space}|${label}|${members
-      .map(
-        (m) =>
-          `${m.id}:${m.name}:${m.hue}:${m.isMe ? "1" : "0"}:${m.micLive ? "1" : "0"}:${m.speaking ? "1" : "0"}`
-      )
-      .join(",")}`;
-    if (fp === this.voiceFp) return;
-    this.voiceFp = fp;
-    voiceBridge.setSnapshot({
-      active,
-      label,
-      space,
-      otherCount: others,
-      members,
-      speakingIds,
-      ownRole,
-      listenOnly,
-      stage,
-    });
+    const { snapshot, fingerprint } = buildVoiceSnapshot(
+      st,
+      this.voiceSpeaking,
+      (id) => this.regionById(id),
+      (x, y) => this.regionAt(x, y)
+    );
+    if (fingerprint === this.voiceFp) return;
+    this.voiceFp = fingerprint;
+    voiceBridge.setSnapshot(snapshot);
+    const { active, space, otherCount: others, members, ownRole, stage } = snapshot;
     const prefs = this.media.preferences;
     if (prefs) {
       for (const m of members) {
@@ -1506,9 +1306,6 @@ export class OfficeUiController {
     if (!stage) this.lastStageNoticeKey = "";
     if (this.officeActive && !stage && active && others > 0 && !this.voiceJoinAnnounced) {
       this.voiceJoinAnnounced = true;
-      // Join-muted default: joining a conversation never arms the mic
-      // implicitly. (Solo in a region has no one to hear yet, so skip the
-      // notice until someone actually shares the voice scope.)
       this.toast(OFFICE_TOASTS.voiceJoinedMuted(space, others), st.meHue);
     }
     if (
@@ -1840,13 +1637,13 @@ export class OfficeUiController {
       st.whisperTargets = [...others];
       st.whisperGroupId = groupId;
       const members: WhisperGroupMember[] = others.map((username) => {
-        const dir = chatBridge.directory().find((u) => u.username === username);
-        const live = [...st.participants.values()].find((p) => p.username === username);
-        return {
+        const label = resolvePersonLabel(
           username,
-          name: dir?.name ?? live?.name ?? `@${username}`,
-          hue: dir?.hue ?? live?.hue ?? st.meHue,
-        };
+          chatBridge.directory(),
+          st.participants.values(),
+          st.meHue
+        );
+        return { username: label.username, name: label.name, hue: label.hue };
       });
       chatBridge.setWhisperGroup(members, groupId);
     } else {
@@ -1931,13 +1728,13 @@ export class OfficeUiController {
       return;
     }
     const members: WhisperGroupMember[] = handles.map((username) => {
-      const member = chatBridge.directory().find((u) => u.username === username);
-      const peer = [...st.participants.values()].find((p) => p.username === username);
-      return {
+      const label = resolvePersonLabel(
         username,
-        name: member?.name ?? peer?.name ?? `@${username}`,
-        hue: member?.hue ?? peer?.hue ?? st.meHue,
-      };
+        chatBridge.directory(),
+        st.participants.values(),
+        st.meHue
+      );
+      return { username: label.username, name: label.name, hue: label.hue };
     });
     const id = groupId || newMessageId("g");
     const threadKey = `group:${id}`;

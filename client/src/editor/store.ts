@@ -97,6 +97,14 @@ export class EditorStore {
     this.commit(label, cloneSpec(next));
   }
 
+  /** Update the published revision metadata without adding an undo entry. */
+  setMetaRevision(revision: number): void {
+    if (!this.specValue.meta) return;
+    const next = cloneSpec(this.specValue);
+    if (next.meta) next.meta.revision = revision;
+    this.specValue = next;
+  }
+
   batch(label: string, mutate: (draft: LayoutSpecV3) => void): void {
     const draft = cloneSpec(this.specValue);
     mutate(draft);

@@ -2116,16 +2116,6 @@ fn build_snapshot(g: &SpaceInner) -> SpaceSnapshot {
     }
 }
 
-#[allow(dead_code)]
-fn snapshot_claims(g: &SpaceInner) -> Vec<ClaimRow> {
-    g.claims.values().cloned().collect()
-}
-
-#[allow(dead_code)]
-fn snapshot_bans(g: &SpaceInner) -> Vec<BanRow> {
-    g.bans.values().cloned().collect()
-}
-
 #[cfg(test)]
 #[path = "space_tests.rs"]
 mod tests;

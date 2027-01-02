@@ -10,30 +10,29 @@ import {
   DestroyRef,
   viewChild,
 } from "@angular/core";
-import { senderLabelColor } from "../../colors";
 import {
   applyMention,
   formatMessageTime,
   type MentionRange,
   mentionCandidates,
   mentionQueryAt,
-  messageIsoTime,
-  parseRichSegments,
-  type RichSegment,
 } from "../../messages";
 import { attachmentUrl as chatAttachmentUrl } from "../../chat-images";
 import { isTyping } from "../../dom";
 import { REACTION_EMOJIS, type AttachmentWire, type ChatReactionWire } from "../../wire";
-import {
-  CHAT_BRIDGE,
-  type ChatDirectoryUser,
-  type ChatNoteView,
-  type ChatTab,
-  normalizeMemberHandle,
-} from "../chat-bridge";
+import { CHAT_BRIDGE, type ChatDirectoryUser, type ChatTab } from "../chat-bridge";
 import { initialOf as initialOfName } from "../people-directory";
 import { hasOpenDialog, hasOpenLayerAbove } from "../ui-layers";
 import { CHAT_ARIA, CHAT_ERRORS, CHAT_LABELS } from "./chat-messages";
+import {
+  decorateNote,
+  filterDirectoryMembers,
+  filterDmThreads,
+  findManualHandle,
+  isImeComposing,
+  resolvePickerEnterTarget,
+  type LabeledNote,
+} from "./chat-view-model";
 
 const TAB_IDS: Record<ChatTab, string> = {
   everyone: "ltab-everyone",
@@ -42,17 +41,11 @@ const TAB_IDS: Record<ChatTab, string> = {
   whisper: "ltab-whisper",
 };
 
-interface LabeledNote extends ChatNoteView {
-  label: string;
-  color: string;
-  time: string;
-  isoTime: string;
-  errorLabel: string;
-  richSegments: RichSegment[];
-  reactions: ChatReactionWire[];
-  editedLabel: string;
-  editedTitle: string;
-}
+type RowAction =
+  | { kind: "edit"; id: string; text: string }
+  | { kind: "react"; id: string }
+  | { kind: "delete"; id: string }
+  | { kind: "menu"; id: string };
 
 /**
  * Angular standalone chat ledger: owns the collapsed bubble/unread
@@ -80,12 +73,28 @@ export class ChatComponent {
   /** Active @mention autocomplete trigger + highlighted suggestion. */
   readonly mentionQuery = signal<MentionRange | null>(null);
   readonly mentionActiveIndex = signal(0);
-  /** Inline edit, reaction picker, delete confirm, pinned pill & image state. */
-  readonly editingId = signal<string | null>(null);
-  readonly editingText = signal("");
-  readonly reactionPickerFor = signal<string | null>(null);
-  readonly confirmDeleteId = signal<string | null>(null);
-  readonly openMenuFor = signal<string | null>(null);
+  /** Mutually exclusive inline row action (edit, reaction picker, delete confirm, or menu). */
+  private readonly rowAction = signal<RowAction | null>(null);
+  readonly editingId = computed(() => {
+    const action = this.rowAction();
+    return action?.kind === "edit" ? action.id : null;
+  });
+  readonly editingText = computed(() => {
+    const action = this.rowAction();
+    return action?.kind === "edit" ? action.text : "";
+  });
+  readonly reactionPickerFor = computed(() => {
+    const action = this.rowAction();
+    return action?.kind === "react" ? action.id : null;
+  });
+  readonly confirmDeleteId = computed(() => {
+    const action = this.rowAction();
+    return action?.kind === "delete" ? action.id : null;
+  });
+  readonly openMenuFor = computed(() => {
+    const action = this.rowAction();
+    return action?.kind === "menu" ? action.id : null;
+  });
   readonly hiddenNewCount = signal(0);
   readonly reactionEmojis = REACTION_EMOJIS;
   private readonly drafts = new Map<string, string>();
@@ -264,17 +273,9 @@ export class ChatComponent {
     if (names.length === 2) return CHAT_LABELS.typingTwo(names[0], names[1]);
     return CHAT_LABELS.typingMany(names[0], names.length - 1);
   });
-  readonly filteredThreads = computed(() => {
-    const q = this.inboxQuery().trim().toLowerCase();
-    const list = this.bridge.dmThreads();
-    if (!q) return list;
-    return list.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.lastText.toLowerCase().includes(q) ||
-        t.members.some((m) => m.toLowerCase().includes(q))
-    );
-  });
+  readonly filteredThreads = computed(() =>
+    filterDmThreads(this.bridge.dmThreads(), this.inboxQuery())
+  );
 
   /** Friendly empty-feed copy (the open-floor region notice uses `.note`). */
   readonly emptyCopy = computed<{ who: string; text: string } | null>(() => {
@@ -313,30 +314,10 @@ export class ChatComponent {
     }
     return snippets;
   });
-  readonly labeledNotes = computed<LabeledNote[]>(() =>
-    this.bridge.notes().map((note) => this.decorateNote(note))
-  );
+  readonly labeledNotes = computed<LabeledNote[]>(() => this.bridge.notes().map(decorateNote));
   readonly visibleNotes = computed<LabeledNote[]>(() =>
-    this.searchMode()
-      ? this.bridge.searchResults().map((note) => this.decorateNote(note))
-      : this.labeledNotes()
+    this.searchMode() ? this.bridge.searchResults().map(decorateNote) : this.labeledNotes()
   );
-
-  private decorateNote(note: ChatNoteView): LabeledNote {
-    const editedTs = note.editedTs && note.editedTs > 0 ? note.editedTs : 0;
-    return {
-      ...note,
-      label: note.me ? (note.to ? CHAT_LABELS.youTo(note.to) : CHAT_LABELS.you) : note.who,
-      color: note.me ? "var(--brass-deep)" : senderLabelColor(note.hue),
-      time: formatMessageTime(note.ts),
-      isoTime: messageIsoTime(note.ts),
-      errorLabel: note.error ?? CHAT_ERRORS.notSent,
-      richSegments: parseRichSegments(note.text),
-      reactions: (note.reactions ?? []).map((r) => ({ ...r })),
-      editedLabel: editedTs ? CHAT_LABELS.edited : "",
-      editedTitle: editedTs ? CHAT_LABELS.editedAt(formatMessageTime(editedTs)) : "",
-    };
-  }
 
   /** Show the colleague picker while creating a new DM from Messages. */
   readonly whisperPickerVisible = computed(
@@ -345,25 +326,13 @@ export class ChatComponent {
   readonly normalizedQuery = computed(() =>
     this.pickerQuery().trim().replace(/^@/, "").toLowerCase()
   );
-  readonly filteredMembers = computed<ChatDirectoryUser[]>(() => {
-    const q = this.normalizedQuery();
-    const list = this.bridge.directory();
-    const filtered = q
-      ? list.filter((m) => m.name.toLowerCase().includes(q) || m.username.toLowerCase().includes(q))
-      : [...list];
-    return filtered.sort(
-      (a, b) =>
-        Number(b.online) - Number(a.online) ||
-        a.name.localeCompare(b.name) ||
-        a.username.localeCompare(b.username)
-    );
-  });
+  readonly filteredMembers = computed<ChatDirectoryUser[]>(() =>
+    filterDirectoryMembers(this.bridge.directory(), this.normalizedQuery())
+  );
   /** A valid @handle typed by hand that is not in the loaded directory. */
-  readonly manualHandle = computed<string | null>(() => {
-    const handle = normalizeMemberHandle(this.pickerQuery());
-    if (!handle) return null;
-    return this.bridge.directory().some((m) => m.username === handle) ? null : handle;
-  });
+  readonly manualHandle = computed<string | null>(() =>
+    findManualHandle(this.pickerQuery(), this.bridge.directory())
+  );
   readonly selectedGroupMembers = computed<ChatDirectoryUser[]>(() => {
     const directory = this.bridge.directory();
     return this.groupSelected().map((username) => {
@@ -579,10 +548,7 @@ export class ChatComponent {
 
   private resetNoteTransients(): void {
     this.closeMentions();
-    this.cancelEdit();
-    this.reactionPickerFor.set(null);
-    this.confirmDeleteId.set(null);
-    this.openMenuFor.set(null);
+    this.clearRowAction();
     this.cancelSearchTimer();
     this.bridge.closeSearch();
   }
@@ -662,6 +628,19 @@ export class ChatComponent {
     );
   }
 
+  private clearRowAction(kind?: RowAction["kind"]): void {
+    this.rowAction.update((cur) => (!kind || cur?.kind === kind ? null : cur));
+  }
+
+  private switchToTab(tab: ChatTab): void {
+    this.resetTabTransients();
+    this.bridge.selectTab(tab);
+    if (tab === "whisper") {
+      this.bridge.requestDirectoryRefresh();
+      this.bridge.requestDmThreadsRefresh();
+    }
+  }
+
   onTabClick(tab: ChatTab): void {
     if (tab === this.bridge.activeTab()) {
       if (tab === "whisper") {
@@ -672,14 +651,10 @@ export class ChatComponent {
       this.chatInput()?.nativeElement.focus();
       return;
     }
-    this.resetTabTransients();
-    this.bridge.selectTab(tab);
-    if (tab === "whisper") {
-      this.bridge.requestDirectoryRefresh();
-      this.bridge.requestDmThreadsRefresh();
-      return;
+    this.switchToTab(tab);
+    if (tab !== "whisper") {
+      this.chatInput()?.nativeElement.focus();
     }
-    this.chatInput()?.nativeElement.focus();
   }
 
   onTabKeydown(event: KeyboardEvent, tab: ChatTab): void {
@@ -700,12 +675,7 @@ export class ChatComponent {
     event.preventDefault();
     const next = tabs[nextIndex];
     if (!next || next === tab) return;
-    this.resetTabTransients();
-    this.bridge.selectTab(next);
-    if (next === "whisper") {
-      this.bridge.requestDirectoryRefresh();
-      this.bridge.requestDmThreadsRefresh();
-    }
+    this.switchToTab(next);
     this.tablist()
       ?.nativeElement.querySelector<HTMLButtonElement>(`.ltab[data-tab="${next}"]`)
       ?.focus();
@@ -726,7 +696,7 @@ export class ChatComponent {
     }
     if (this.reactionPickerFor()) {
       event.preventDefault();
-      this.reactionPickerFor.set(null);
+      this.clearRowAction("react");
       return;
     }
     if (this.bridge.searchOpen()) {
@@ -751,9 +721,7 @@ export class ChatComponent {
   }
 
   onComposerKeydown(event: KeyboardEvent): void {
-    // IME candidate-confirm Enter carries isComposing (or keyCode 229 on
-    // older engines); never send a half-composed Thai/CJK message.
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (this.mentionPaletteVisible()) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -874,8 +842,7 @@ export class ChatComponent {
       this.onCloseSearch();
       return;
     }
-    this.cancelEdit();
-    this.reactionPickerFor.set(null);
+    this.clearRowAction();
     this.cancelSearchTimer();
     this.bridge.openSearch();
     afterNextRender(
@@ -927,7 +894,7 @@ export class ChatComponent {
   }
 
   onLedgerSearchKeydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
       this.onLedgerSearchSubmit();
@@ -941,10 +908,7 @@ export class ChatComponent {
   // Note edit / delete / reactions.
   beginEdit(note: LabeledNote): void {
     if (!note.me || note.status !== "sent") return;
-    this.reactionPickerFor.set(null);
-    this.confirmDeleteId.set(null);
-    this.editingId.set(note.id);
-    this.editingText.set(note.text);
+    this.rowAction.set({ kind: "edit", id: note.id, text: note.text });
     afterNextRender(
       () => {
         const el = this.editInput()?.nativeElement;
@@ -959,11 +923,12 @@ export class ChatComponent {
   }
 
   onEditInput(event: Event): void {
-    this.editingText.set((event.target as HTMLInputElement | null)?.value ?? "");
+    const text = (event.target as HTMLInputElement | null)?.value ?? "";
+    this.rowAction.update((cur) => (cur?.kind === "edit" ? { ...cur, text } : cur));
   }
 
   onEditKeydown(event: KeyboardEvent, _note: LabeledNote): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -973,8 +938,7 @@ export class ChatComponent {
   }
 
   cancelEdit(): void {
-    this.editingId.set(null);
-    this.editingText.set("");
+    this.clearRowAction("edit");
   }
 
   cancelEditAndFocus(): void {
@@ -994,9 +958,7 @@ export class ChatComponent {
 
   onDeleteNote(note: LabeledNote): void {
     if (!note.me || note.status !== "sent") return;
-    if (this.editingId() === note.id) this.cancelEdit();
-    if (this.reactionPickerFor() === note.id) this.reactionPickerFor.set(null);
-    this.confirmDeleteId.set(note.id);
+    this.rowAction.set({ kind: "delete", id: note.id });
     afterNextRender(
       () => {
         const feed = this.feed()?.nativeElement;
@@ -1012,7 +974,7 @@ export class ChatComponent {
 
   onConfirmDelete(note: LabeledNote): void {
     if (this.confirmDeleteId() !== note.id) return;
-    this.confirmDeleteId.set(null);
+    this.clearRowAction("delete");
     this.bridge.requestDeleteMessage(note.id);
     this.focusComposer();
   }
@@ -1034,7 +996,7 @@ export class ChatComponent {
   onCancelDelete(): void {
     const id = this.confirmDeleteId();
     if (!id) return;
-    this.confirmDeleteId.set(null);
+    this.clearRowAction("delete");
     this.focusNoteControl(id, ".note-delete-btn");
   }
 
@@ -1053,16 +1015,15 @@ export class ChatComponent {
   }
 
   onToggleReactionPicker(id: string): void {
-    this.confirmDeleteId.set(null);
     const closing = this.reactionPickerFor() === id;
-    this.reactionPickerFor.update((cur) => (cur === id ? null : id));
+    this.rowAction.set(closing ? null : { kind: "react", id });
     if (closing) this.focusNoteControl(id, ".reaction-add");
   }
 
   onToggleReaction(note: LabeledNote, emoji: string, add: boolean): void {
     if (note.status !== "sent") return;
     this.bridge.requestReaction(note.id, emoji, add);
-    this.reactionPickerFor.set(null);
+    this.clearRowAction("react");
     this.focusNoteControl(note.id, ".reaction-add");
   }
 
@@ -1104,7 +1065,7 @@ export class ChatComponent {
   }
 
   onQuoteReply(note: LabeledNote): void {
-    this.openMenuFor.set(null);
+    this.clearRowAction("menu");
     this.bridge.setReplyingTo({
       id: note.id,
       who: note.who,
@@ -1123,7 +1084,8 @@ export class ChatComponent {
   }
 
   onToggleNoteMenu(id: string): void {
-    this.openMenuFor.update((cur) => (cur === id ? null : id));
+    const closing = this.openMenuFor() === id;
+    this.rowAction.set(closing ? null : { kind: "menu", id });
   }
 
   formatThreadTime(ts: number): string {
@@ -1131,7 +1093,7 @@ export class ChatComponent {
   }
 
   onQuickChatKeydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -1223,10 +1185,7 @@ export class ChatComponent {
   }
 
   onClearWhisper(): void {
-    this.resetTabTransients();
-    this.bridge.backToInbox();
-    this.bridge.requestDmThreadsRefresh();
-    this.focusInboxOnRender();
+    this.onBackToInbox();
   }
 
   // Whisper recipient picker.
@@ -1236,39 +1195,25 @@ export class ChatComponent {
   }
 
   onSearchKeydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
-    if (event.key !== "Enter") return;
+    if (isImeComposing(event) || event.key !== "Enter") return;
     event.preventDefault();
-    const q = this.normalizedQuery();
-    if (!q) return;
-    const exact = this.filteredMembers().find((m) => m.username === q);
-    const peers = this.filteredMembers();
-    const only = peers.length === 1 ? peers[0] : undefined;
+    const target = resolvePickerEnterTarget(
+      this.normalizedQuery(),
+      this.filteredMembers(),
+      this.manualHandle()
+    );
+    if (!target) return;
     if (this.groupMode()) {
-      if (exact) {
-        this.onToggleGroupMember(exact);
+      if (target.kind === "member") {
+        this.onToggleGroupMember(target.member);
         this.pickerQuery.set("");
-        return;
+      } else {
+        this.onPickHandle(target.handle);
       }
-      if (only) {
-        this.onToggleGroupMember(only);
-        this.pickerQuery.set("");
-        return;
-      }
-      const handle = this.manualHandle();
-      if (handle) this.onPickHandle(handle);
       return;
     }
-    if (exact) {
-      this.onPickMember(exact);
-      return;
-    }
-    if (only) {
-      this.onPickMember(only);
-      return;
-    }
-    const handle = this.manualHandle();
-    if (handle) this.onPickHandle(handle);
+    if (target.kind === "member") this.onPickMember(target.member);
+    else this.onPickHandle(target.handle);
   }
 
   onToggleGroupMode(): void {

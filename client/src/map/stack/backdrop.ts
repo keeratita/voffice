@@ -107,16 +107,7 @@ function roundRect(rect: Rect): Rect {
 }
 
 function splitSpan(start: number, length: number, gap?: { start: number; end: number }): Array<[number, number]> {
-  if (length <= 0) return [];
-  const end = start + length;
-  if (!gap) return [[start, length]];
-  const g0 = Math.max(start, Math.round(gap.start));
-  const g1 = Math.min(end, Math.round(gap.end));
-  if (g1 <= g0) return [[start, length]];
-  const spans: Array<[number, number]> = [];
-  if (g0 > start) spans.push([start, g0 - start]);
-  if (g1 < end) spans.push([g1, end - g1]);
-  return spans;
+  return splitSpanMany(start, length, gap ? [gap] : []);
 }
 
 function centredGap(origin: number, span: number, doorW: number): { start: number; end: number } {

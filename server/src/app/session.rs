@@ -260,6 +260,20 @@ enum SessionCache {
     },
 }
 
+fn evict_oldest_by<K, V, T>(map: &mut HashMap<K, V>, timestamp: impl Fn(&V) -> T)
+where
+    K: Eq + std::hash::Hash + Clone,
+    T: Ord,
+{
+    if let Some(oldest) = map
+        .iter()
+        .min_by_key(|(_, v)| timestamp(v))
+        .map(|(k, _)| k.clone())
+    {
+        map.remove(&oldest);
+    }
+}
+
 impl SessionCache {
     fn memory() -> Self {
         Self::Memory(Arc::new(Mutex::new(MemoryCache::default())))
@@ -435,14 +449,7 @@ impl SessionCache {
             if c.negative.len() >= MAX_SESSION_CACHE && !c.negative.contains_key(hash) {
                 c.negative.retain(|_, at| at.elapsed() < SESSION_CACHE_TTL);
                 if c.negative.len() >= MAX_SESSION_CACHE {
-                    let oldest = c
-                        .negative
-                        .iter()
-                        .min_by_key(|(_, at)| **at)
-                        .map(|(k, _)| k.clone());
-                    if let Some(k) = oldest {
-                        c.negative.remove(&k);
-                    }
+                    evict_oldest_by(&mut c.negative, |at| *at);
                 }
             }
             c.negative.insert(hash.to_string(), Instant::now());
@@ -465,14 +472,7 @@ impl SessionCache {
                     c.entries
                         .retain(|_, v| v.cached_at.elapsed() < SESSION_CACHE_TTL);
                     if c.entries.len() >= MAX_SESSION_CACHE {
-                        let oldest = c
-                            .entries
-                            .iter()
-                            .min_by_key(|(_, v)| v.cached_at)
-                            .map(|(k, _)| k.clone());
-                        if let Some(k) = oldest {
-                            c.entries.remove(&k);
-                        }
+                        evict_oldest_by(&mut c.entries, |v| v.cached_at);
                     }
                 }
                 c.entries.insert(hash.to_string(), entry.clone());
@@ -596,24 +596,10 @@ impl RevocationGuard {
         self.hashes.retain(|_, at| *at >= horizon);
         self.users.retain(|_, at| *at >= horizon);
         if self.hashes.len() > Self::MAX_ENTRIES {
-            if let Some(oldest) = self
-                .hashes
-                .iter()
-                .min_by_key(|(_, at)| **at)
-                .map(|(k, _)| k.clone())
-            {
-                self.hashes.remove(&oldest);
-            }
+            evict_oldest_by(&mut self.hashes, |at| *at);
         }
         if self.users.len() > Self::MAX_ENTRIES {
-            if let Some(oldest) = self
-                .users
-                .iter()
-                .min_by_key(|(_, at)| **at)
-                .map(|(k, _)| k.clone())
-            {
-                self.users.remove(&oldest);
-            }
+            evict_oldest_by(&mut self.users, |at| *at);
         }
     }
 
@@ -749,15 +735,7 @@ impl Store {
                 }
                 map.insert(id.clone(), session);
                 while map.len() > MAX_SESSIONS {
-                    let oldest = map
-                        .iter()
-                        .min_by_key(|(_, s)| s.created)
-                        .map(|(k, _)| k.clone());
-                    if let Some(k) = oldest {
-                        map.remove(&k);
-                    } else {
-                        break;
-                    }
+                    evict_oldest_by(&mut map, |s| s.created);
                 }
             }
             StoreInner::Db { db, cache } => {
@@ -818,7 +796,7 @@ impl Store {
                 }
             }
             StoreInner::Db { db, cache } => {
-                let hash = hash_token(id);
+                let hash = lookup_hash;
                 if cache.is_negative(&hash) {
                     return None;
                 }

@@ -6,9 +6,8 @@
 //! claims, and admin powers bind to it, so renaming no longer evades them
 //! and typing an admin's name grants nothing (admin = the account flag).
 
-use std::sync::Arc;
-
 use axum::extract::State;
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use cookie::time as cookie_time;
@@ -16,48 +15,12 @@ use cookie::{Cookie, SameSite};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::accounts::{normalize_username, validate_password, AccountStore};
-use crate::config::{Config, SESSION_COOKIE, SESSION_TTL};
-use crate::limits::{AuthWorkers, LoginLimiter};
+use crate::accounts::{normalize_username, validate_password};
+use crate::config::{SESSION_COOKIE, SESSION_TTL};
+use crate::infra::state::{json_error, no_referrer_json};
+pub use crate::infra::state::{AppState, ReadyFlag};
 use crate::messages::*;
-use crate::session::{mask_name, Session, Store};
-use crate::space::SpaceHandle;
-
-/// The single axum app state (multi-state extraction is not a thing in axum).
-#[derive(Clone)]
-pub struct AppState {
-    pub cfg: Arc<Config>,
-    pub space_id: crate::app::ports::SpaceId,
-    pub sessions: Store,
-    pub accounts: AccountStore,
-    pub ready: ReadyFlag,
-    pub space: Arc<SpaceHandle>,
-    pub blobs: Arc<dyn crate::app::ports::BlobStore>,
-    pub ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore,
-    pub bus: Arc<dyn crate::app::ports::EventBus>,
-    /// Broadcasts graceful shutdown drain so WS tasks emit `draining` + `1012`.
-    pub drain: tokio::sync::watch::Sender<bool>,
-    /// Infra-owned HTTP map response cache (kept out of the Space actor).
-    pub map_cache: Arc<crate::maps::MapResponseCache>,
-    pub uptime: std::time::Instant,
-    pub auth_workers: AuthWorkers,
-    pub login_limiter: LoginLimiter,
-}
-
-#[derive(Clone, Default)]
-pub struct ReadyFlag(pub Arc<std::sync::atomic::AtomicBool>);
-
-impl ReadyFlag {
-    pub fn new(ok: bool) -> Self {
-        ReadyFlag(Arc::new(std::sync::atomic::AtomicBool::new(ok)))
-    }
-    pub fn set(&self, ok: bool) {
-        self.0.store(ok, std::sync::atomic::Ordering::Relaxed);
-    }
-    pub fn ok(&self) -> bool {
-        self.0.load(std::sync::atomic::Ordering::Relaxed)
-    }
-}
+use crate::session::{mask_name, Session};
 
 pub fn session_cookie(
     id: &str,
@@ -474,34 +437,25 @@ pub struct RenameBody {
     pub name: String,
 }
 
+fn revoke_user_everywhere(state: &AppState, username: &str) {
+    state.sessions.revoke_all(username);
+    state.space.drop_user_participants(username);
+}
+
 pub async fn me_name(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(body): Json<RenameBody>,
 ) -> Response {
     let Some(session) = session_from_headers(&state, &headers) else {
-        return (
-            axum::http::StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": ERR_AUTH_REQUIRED })),
-        )
-            .into_response();
+        return json_error(StatusCode::UNAUTHORIZED, ERR_AUTH_REQUIRED, None);
     };
     let name = match normalize_display_name(&body.name) {
         Ok(n) => n,
-        Err(e) => {
-            return (
-                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
-                Json(json!({ "error": ERR_BAD_NAME, "message": e })),
-            )
-                .into_response()
-        }
+        Err(e) => return json_error(StatusCode::UNPROCESSABLE_ENTITY, ERR_BAD_NAME, Some(e)),
     };
     let Some(account) = state.accounts.rename(&session.username, &name) else {
-        return (
-            axum::http::StatusCode::NOT_FOUND,
-            Json(json!({ "error": ERR_NO_ACCOUNT })),
-        )
-            .into_response();
+        return json_error(StatusCode::NOT_FOUND, ERR_NO_ACCOUNT, None);
     };
     // propagate: live sessions + any live participant/claim rows by account
     // username (works even when this tab is not the connected participant)
@@ -512,17 +466,12 @@ pub async fn me_name(
         name = %mask_name(&state.cfg.session_secret, &name),
         "display name changed"
     );
-    (
-        axum::http::StatusCode::OK,
-        [("referrer-policy", "no-referrer".to_string())],
-        Json(json!({
-            "ok": true,
-            "name": account.display_name,
-            "hue": account.hue,
-            "isAdmin": account.is_admin,
-        })),
-    )
-        .into_response()
+    no_referrer_json(json!({
+        "ok": true,
+        "name": account.display_name,
+        "hue": account.hue,
+        "isAdmin": account.is_admin,
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -609,29 +558,18 @@ pub async fn me_password(
             // The DB outcome may be indeterminate after a timeout (the update
             // can still commit); fail closed by revoking cached/SQL sessions
             // and dropping all live participants for the account.
-            state.sessions.revoke_all(&session.username);
-            state.space.drop_user_participants(&session.username);
-            return (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "error": ERR_UNAVAILABLE })),
-            )
-                .into_response();
+            revoke_user_everywhere(&state, &session.username);
+            return json_error(StatusCode::INTERNAL_SERVER_ERROR, ERR_UNAVAILABLE, None);
         }
         None => {
-            state.sessions.revoke_all(&session.username);
-            state.space.drop_user_participants(&session.username);
-            return (
-                axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                Json(json!({ "error": ERR_UNAVAILABLE })),
-            )
-                .into_response();
+            revoke_user_everywhere(&state, &session.username);
+            return json_error(StatusCode::SERVICE_UNAVAILABLE, ERR_UNAVAILABLE, None);
         }
     }
     // Credential rotation revokes every existing session (including stolen
     // cookies on other devices) and drops *all* live participants for the
     // account before minting a fresh rotated session for the current caller.
-    state.sessions.revoke_all(&session.username);
-    state.space.drop_user_participants(&session.username);
+    revoke_user_everywhere(&state, &session.username);
     let new_id = match state.sessions.create(
         &account.username,
         &account.display_name,
@@ -667,70 +605,15 @@ pub async fn me_password(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::accounts::AccountStore;
-    use crate::session::Store;
-    use std::sync::Arc;
 
-    fn cfg() -> Arc<Config> {
-        Arc::new(Config {
-            port: 8080,
-            data_dir: tempfile::Builder::new()
-                .prefix("voffice-auth-test-")
-                .tempdir()
-                .unwrap()
-                .keep(),
-            map_file: "maps/office.json".into(),
-            session_secret: "test-pepper".into(),
-            invite: "test-invite".into(),
-            admin_user: None,
-            admin_password: None,
-            origin: "http://localhost:8080".parse().unwrap(),
-            turn: crate::config::TurnSettings::default(),
-            limits: crate::config::ScaleLimits::default(),
-        })
-    }
-
-    fn space(cfg: &Arc<Config>) -> Arc<SpaceHandle> {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .to_path_buf();
-        let map =
-            Arc::new(crate::map::MapDoc::load(&root.join("maps/office.json")).expect("map loads"));
-        Arc::new(SpaceHandle::new(
-            cfg.clone(),
-            map,
-            Store::new(),
-            vec![],
-            vec![],
-        ))
-    }
-
-    fn state() -> AppState {
-        let cfg = cfg();
-        let space = space(&cfg);
-        space.seed_ban("gone");
-        let (drain, _) = tokio::sync::watch::channel(false);
-        AppState {
-            cfg: cfg.clone(),
-            space_id: space.space_id.clone(),
-            sessions: Store::new(),
-            accounts: {
-                let accounts = AccountStore::load(&cfg.data_dir).unwrap();
-                accounts.ensure_env_invite("test-invite").unwrap();
-                accounts
-            },
-            ready: ReadyFlag::new(true),
-            blobs: Arc::new(crate::blob::LocalFsBlobStore::new(&cfg.data_dir)),
-            ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
-            bus: space.event_bus(),
-            drain,
-            space,
-            map_cache: Arc::new(crate::maps::MapResponseCache::default()),
-            uptime: std::time::Instant::now(),
-            auth_workers: AuthWorkers::new(),
-            login_limiter: LoginLimiter::new(),
-        }
+    fn harness() -> crate::infra::test_support::TestHarness {
+        let h = crate::infra::test_support::memory_harness(
+            "voffice-auth-test-",
+            "test-pepper",
+            "test-invite",
+        );
+        h.state.space.seed_ban("gone");
+        h
     }
 
     #[test]
@@ -747,7 +630,8 @@ mod tests {
 
     #[tokio::test]
     async fn signout_revokes_session_and_drops_live_participant() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let resp = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -803,7 +687,8 @@ mod tests {
 
     #[tokio::test]
     async fn me_restores_a_valid_session_and_rejects_missing_or_revoked() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let anonymous = me(State(st.clone()), axum::http::HeaderMap::new()).await;
         assert_eq!(anonymous.status(), axum::http::StatusCode::UNAUTHORIZED);
         let resp = signup(
@@ -850,7 +735,7 @@ mod tests {
     #[tokio::test]
     async fn signup_creates_account_and_session() {
         let resp = signup(
-            State(state()),
+            State(harness().state),
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
@@ -868,7 +753,7 @@ mod tests {
     #[tokio::test]
     async fn signup_rejects_wrong_invite() {
         let resp = signup(
-            State(state()),
+            State(harness().state),
             Json(SignupBody {
                 invite: "wrong".into(),
                 username: "maya".into(),
@@ -882,7 +767,8 @@ mod tests {
 
     #[tokio::test]
     async fn signup_rejects_duplicate_username() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -917,7 +803,8 @@ mod tests {
 
     #[tokio::test]
     async fn login_is_throttled_after_ten_attempts_per_account() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -959,7 +846,8 @@ mod tests {
 
     #[tokio::test]
     async fn signup_rejects_bad_inputs() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let resp = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -997,7 +885,8 @@ mod tests {
 
     #[tokio::test]
     async fn login_accepts_credentials() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -1021,7 +910,8 @@ mod tests {
 
     #[tokio::test]
     async fn login_rejects_wrong_password() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -1046,7 +936,7 @@ mod tests {
     #[tokio::test]
     async fn login_rejects_unknown_user() {
         let resp = login(
-            State(state()),
+            State(harness().state),
             Json(LoginBody {
                 username: "nobody".into(),
                 password: "pw-123456".into(),
@@ -1058,7 +948,8 @@ mod tests {
 
     #[tokio::test]
     async fn login_rejects_banned_account() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -1083,7 +974,7 @@ mod tests {
     #[tokio::test]
     async fn me_name_requires_session() {
         let resp = me_name(
-            State(state()),
+            State(harness().state),
             axum::http::HeaderMap::new(),
             Json(RenameBody {
                 name: "Maya".into(),
@@ -1095,7 +986,8 @@ mod tests {
 
     #[tokio::test]
     async fn me_name_renames_and_propagates() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -1134,7 +1026,8 @@ mod tests {
 
     #[tokio::test]
     async fn me_password_requires_old_password() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
@@ -1209,7 +1102,8 @@ mod tests {
 
     #[tokio::test]
     async fn signup_http_is_throttled_per_source_ip_before_invite_hashing() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let ip = "198.51.100.88";
         for _ in 0..crate::limits::LOGIN_MAX_ATTEMPTS {
             let resp = signup_http(
@@ -1257,44 +1151,20 @@ mod tests {
 
     #[tokio::test]
     async fn session_create_failure_returns_503_without_setting_a_cookie() {
-        let cfg = cfg();
-        let db = crate::db::Db::open(&cfg.data_dir).unwrap();
-        let accounts = AccountStore::from_db(db.clone());
-        accounts.ensure_env_invite("test-invite").unwrap();
-        accounts.create("maya", "pw-123456", "Maya", false).unwrap();
-        // Break the sessions table so Store:create fails at persistence.
-        db.test_execute_sql("DROP TABLE sessions").unwrap();
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
+        let h = crate::infra::test_support::persistent_harness(
+            "voffice-auth-test-",
+            "test-pepper",
+            "test-invite",
+        );
+        let st = h.state;
+        st.accounts
+            .create("maya", "pw-123456", "Maya", false)
+            .unwrap();
+        // Break the sessions table so Store::create fails at persistence.
+        h.db.as_ref()
             .unwrap()
-            .to_path_buf();
-        let map = Arc::new(crate::map::MapDoc::load(&root.join("maps/office.json")).unwrap());
-        let sessions = Store::from_db(db.clone());
-        let space = Arc::new(SpaceHandle::with_db(
-            cfg.clone(),
-            map,
-            sessions.clone(),
-            vec![],
-            vec![],
-            db,
-        ));
-        let (drain, _) = tokio::sync::watch::channel(false);
-        let st = AppState {
-            cfg: cfg.clone(),
-            space_id: space.space_id.clone(),
-            sessions,
-            accounts,
-            ready: ReadyFlag::new(true),
-            blobs: Arc::new(crate::blob::LocalFsBlobStore::new(&cfg.data_dir)),
-            ephemeral: crate::app::ephemeral_store::EphemeralAttachmentStore::new(),
-            bus: space.event_bus(),
-            drain,
-            space,
-            map_cache: Arc::new(crate::maps::MapResponseCache::default()),
-            uptime: std::time::Instant::now(),
-            auth_workers: AuthWorkers::new(),
-            login_limiter: LoginLimiter::new(),
-        };
+            .test_execute_sql("DROP TABLE sessions")
+            .unwrap();
         let resp = login(
             State(st),
             Json(LoginBody {
@@ -1329,7 +1199,8 @@ mod tests {
 
     #[tokio::test]
     async fn login_is_throttled_per_ip_across_many_accounts_independently() {
-        let st = state();
+        let _h = harness();
+        let st = _h.state;
         let ip = "198.51.100.77";
         let now = crate::limits::now_ms();
         for _ in 0..crate::limits::LOGIN_IP_MAX_ATTEMPTS {

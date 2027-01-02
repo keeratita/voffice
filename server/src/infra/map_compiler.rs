@@ -39,7 +39,7 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    fn error(
+    pub(crate) fn error(
         code: &str,
         message: impl Into<String>,
         entity: Option<String>,
@@ -368,9 +368,6 @@ fn room_door_specs(rs: &RoomSpec) -> Vec<DoorSpec> {
             connecting: d.connecting || rs.kind == "coffee",
         }];
     }
-    if rs.door_w > 0.0 && !rs.kind.is_empty() && rs.door.is_none() {
-        // Rooms may omit `door` for zero-door layouts.
-    }
     Vec::new()
 }
 
@@ -516,7 +513,7 @@ fn door_geometry(rt: &Room, wt: f64, dr: &RoomDoor, existing_ids: &HashSet<Strin
 
 pub fn compile_spec_json(spec_json: &str) -> Result<CompiledMap, Vec<Diagnostic>> {
     let mut diags: Vec<Diagnostic> = Vec::new();
-    if spec_json.len() > 2 * 1024 * 1024 {
+    if spec_json.len() > crate::infra::maps::MAX_SPEC_BYTES {
         push_err(
             &mut diags,
             "spec_too_large",
@@ -795,11 +792,9 @@ fn compile_spec(
             continue;
         }
         let (ry, r_bottom) = walkable_room_region_bounds(rt, &rooms, spec.wall_thickness, inner_s);
-        let rspec = spec
-            .rooms
-            .iter()
-            .find(|r| r.id == rt.id)
-            .and_then(|r| r.region.clone())
+        let rspec = spec.rooms[room_index[&rt.id]]
+            .region
+            .clone()
             .unwrap_or_default();
         let name = rspec.name.clone().unwrap_or_else(|| rt.id.clone());
         let plaque = rspec.plaque.clone().unwrap_or_else(|| rt.id.to_uppercase());
@@ -920,7 +915,6 @@ fn compile_spec(
     let catalog = prop_catalog();
     let allowed_accents = &pod_decor_catalog().accent_keys;
     let mut props: Vec<PropOut> = Vec::new();
-    let mut prop_rects: HashMap<String, [f64; 4]> = HashMap::new();
     let mut prop_by_id: HashMap<String, PropOut> = HashMap::new();
     let mut solids_rects: Vec<Wall> = Vec::new();
     let mut solid_values: Vec<Value> = Vec::new();
@@ -1227,7 +1221,6 @@ fn compile_spec(
                     json!({"propId": p.id, "x": rect[0], "y": rect[1], "w": rect[2], "h": rect[3]}),
                 );
             }
-            prop_rects.insert(prop.id.clone(), rect);
             prop_by_id.insert(prop.id.clone(), prop.clone());
             props.push(prop);
         } else if surface == "tabletop" {
@@ -1318,7 +1311,6 @@ fn compile_spec(
                 variant: p.variant.clone().filter(|s| !s.is_empty()),
                 accent: p.accent.clone(),
             };
-            prop_rects.insert(prop.id.clone(), rect);
             prop_by_id.insert(prop.id.clone(), prop.clone());
             props.push(prop);
         } else if surface == "wall" {

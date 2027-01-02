@@ -385,7 +385,295 @@ impl SpaceInner {
         Ok((username, target_id, rank))
     }
 
-    /// Moderation actions: staff mute/timeout, or host/staff room timeout.
+    fn record_mod_audit(
+        &mut self,
+        actor_username: &str,
+        actor_name: &str,
+        action: &str,
+        target_username: &str,
+        detail: String,
+        region: Option<&str>,
+    ) {
+        let actor_ref = mask_name(&self.pepper, actor_username);
+        let target_ref = mask_name(&self.pepper, target_username);
+        self.pending_audit
+            .push((actor_ref, action.into(), target_ref, detail));
+        Metrics::bump(&self.metrics, &MetricsKey::AuditMods);
+        if let Some(region) = region {
+            tracing::info!(
+                region = %region,
+                actor = %mask_name(&self.pepper, actor_name),
+                target = %mask_name(&self.pepper, target_username),
+                action,
+                "room moderation action"
+            );
+        } else {
+            tracing::info!(
+                actor = %mask_name(&self.pepper, actor_name),
+                target = %mask_name(&self.pepper, target_username),
+                action,
+                "moderation action"
+            );
+        }
+    }
+
+    fn handle_global_sanction(
+        &mut self,
+        actor_username: &str,
+        actor_name: &str,
+        actor_rank: u8,
+        m: &ModActionPayload,
+        now: u64,
+    ) -> Result<(), ErrorPayload> {
+        if actor_rank == 0 {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_NOT_MOD));
+        }
+        if m.target.trim().to_ascii_lowercase() == actor_username {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_SELF));
+        }
+        if matches!(m.action, ModerationAction::Timeout)
+            && !(MOD_TIMEOUT_MIN_S..=MOD_TIMEOUT_MAX_S).contains(&m.duration_s)
+        {
+            return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_TIMEOUT_DURATION));
+        }
+        let (username, target_id, target_rank) = self.resolve_mod_target(&m.target)?;
+        if target_rank >= actor_rank {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
+        }
+        if !self.restrictions.contains_key(&username) {
+            self.restrictions.retain(|_, row| !row.is_empty());
+            if self.restrictions.len() >= MODERATION_ROW_MAX {
+                return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_RESTRICTIONS));
+            }
+        }
+        let audit_action = match m.action {
+            ModerationAction::Mute => {
+                let row = self.restrictions.entry(username.clone()).or_default();
+                if !row.muted {
+                    row.muted = true;
+                    self.suspend_online_media(&username, now);
+                } else if let Some(p) = target_id
+                    .as_ref()
+                    .and_then(|tid| self.participants.get_mut(tid))
+                {
+                    p.dirty = true;
+                }
+                "mute"
+            }
+            ModerationAction::Unmute => {
+                if let Some(row) = self.restrictions.get_mut(&username) {
+                    if row.muted {
+                        row.muted = false;
+                        if row.is_empty() {
+                            self.restrictions.remove(&username);
+                        }
+                        self.refresh_moderation(&username, now);
+                    }
+                } else if let Some(p) = target_id
+                    .as_ref()
+                    .and_then(|tid| self.participants.get_mut(tid))
+                {
+                    p.dirty = true;
+                }
+                "unmute"
+            }
+            ModerationAction::Timeout => {
+                let until = now.saturating_add(m.duration_s.saturating_mul(1000));
+                let row = self.restrictions.entry(username.clone()).or_default();
+                row.timeout_until = until;
+                self.suspend_online_media(&username, now);
+                "timeout"
+            }
+            ModerationAction::Untimeout => {
+                if let Some(row) = self.restrictions.get_mut(&username) {
+                    if row.timeout_until != 0 {
+                        row.timeout_until = 0;
+                        if row.is_empty() {
+                            self.restrictions.remove(&username);
+                        }
+                        self.refresh_moderation(&username, now);
+                    }
+                } else if let Some(p) = target_id
+                    .as_ref()
+                    .and_then(|tid| self.participants.get_mut(tid))
+                {
+                    p.dirty = true;
+                }
+                "untimeout"
+            }
+            _ => unreachable!(),
+        };
+        let detail = if m.duration_s > 0 {
+            format!("{}s", m.duration_s)
+        } else {
+            String::new()
+        };
+        self.record_mod_audit(
+            actor_username,
+            actor_name,
+            audit_action,
+            &username,
+            detail,
+            None,
+        );
+        Ok(())
+    }
+
+    fn handle_end_share(
+        &mut self,
+        actor_username: &str,
+        actor_name: &str,
+        actor_hue: &str,
+        actor_rank: u8,
+        m: &ModActionPayload,
+    ) -> Result<(), ErrorPayload> {
+        if actor_rank == 0 {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_NOT_MOD));
+        }
+        if m.target.trim().to_ascii_lowercase() == actor_username {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_SELF));
+        }
+        let (username, _target_id, target_rank) = self.resolve_mod_target(&m.target)?;
+        if target_rank >= actor_rank {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
+        }
+        let stopped: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| p.username == username && p.share)
+            .map(|(pid, _)| pid.clone())
+            .collect();
+        if stopped.is_empty() {
+            return Err(err(ERR_NO_PRESENTER, MSG_NO_PRESENTER));
+        }
+        for pid in &stopped {
+            if let Some(p) = self.participants.get_mut(pid) {
+                p.share = false;
+                p.dirty = true;
+            }
+            self.share_grants.remove(pid);
+        }
+        // Any pending approval grant issued by the stopped presenter is
+        // stale; pending requests are pruned with denials/closed notices.
+        self.share_grants
+            .retain(|_, grant| !stopped.contains(&grant.approver));
+        self.prune_share_requests();
+        for pid in &stopped {
+            let ev = ShareEventPayload {
+                kind: ShareEventKind::Ended,
+                requester: pid.clone(),
+                name: actor_name.to_string(),
+                hue: actor_hue.to_string(),
+            };
+            self.send_share_event(pid, &ev);
+        }
+        self.record_mod_audit(
+            actor_username,
+            actor_name,
+            "end_share",
+            &username,
+            String::new(),
+            None,
+        );
+        Ok(())
+    }
+
+    fn handle_room_sanction(
+        &mut self,
+        actor_username: &str,
+        actor_name: &str,
+        actor_rank: u8,
+        m: &ModActionPayload,
+        now: u64,
+    ) -> Result<(), ErrorPayload> {
+        let region = m.region.trim().to_string();
+        if self.world.kind_of(&region) != Some("pod") || self.world.region(&region).is_none() {
+            return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
+        }
+        let Some(claim) = self.claims.get(&region).cloned() else {
+            return Err(err(ERR_CLAIM_OWNED, MSG_CLAIM_OWNED_NOT_CLAIMED));
+        };
+        let host = claim.username == actor_username;
+        if !host && actor_rank == 0 {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_ROOM_MOD));
+        }
+        if matches!(m.action, ModerationAction::RoomTimeout)
+            && !(MOD_TIMEOUT_MIN_S..=MOD_TIMEOUT_MAX_S).contains(&m.duration_s)
+        {
+            return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_TIMEOUT_DURATION));
+        }
+        let (username, target_id, target_rank) = self.resolve_mod_target(&m.target)?;
+        if username == actor_username || username == claim.username {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_ROOM_MOD_SELF));
+        }
+        let host_can_act = host && target_rank == 0;
+        if target_rank >= actor_rank && !host_can_act {
+            return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
+        }
+        let audit_action = match m.action {
+            ModerationAction::RoomTimeout => {
+                let until = now.saturating_add(m.duration_s.saturating_mul(1000));
+                let row = self.restrictions.entry(username.clone()).or_default();
+                row.room_timeouts.insert(region.clone(), until);
+                if let Some(tid) = target_id.as_ref() {
+                    let inside = self
+                        .participants
+                        .get(tid)
+                        .map(|p| {
+                            self.world.region_of(p.x, p.y).map(|r| r.id.as_str())
+                                == Some(region.as_str())
+                        })
+                        .unwrap_or(false);
+                    if inside {
+                        if let Some(p) = self.participants.get_mut(tid) {
+                            p.frame(
+                                FrameKind::Error,
+                                &err(ERR_ROOM_TIMEOUT, MSG_ROOM_TIMEOUT_REMOVED),
+                            );
+                        }
+                        self.eject_from_region(tid, &region, now);
+                    }
+                    if let Some(p) = self.participants.get_mut(tid) {
+                        p.dirty = true;
+                    }
+                }
+                self.send_moderation_state(&username, now);
+                "room_timeout"
+            }
+            ModerationAction::RoomClear => {
+                if let Some(row) = self.restrictions.get_mut(&username) {
+                    if row.room_timeouts.remove(&region).is_some() {
+                        if row.is_empty() {
+                            self.restrictions.remove(&username);
+                        }
+                        self.refresh_moderation(&username, now);
+                    }
+                }
+                "room_clear"
+            }
+            _ => unreachable!(),
+        };
+        let detail = format!(
+            "{}{}",
+            region,
+            if m.duration_s > 0 {
+                format!(" {}s", m.duration_s)
+            } else {
+                String::new()
+            }
+        );
+        self.record_mod_audit(
+            actor_username,
+            actor_name,
+            audit_action,
+            &username,
+            detail,
+            Some(&region),
+        );
+        Ok(())
+    }
+
+    /// Moderation actions: staff mute/timeout, end share, or host/staff room timeout.
     pub(super) fn handle_mod_action(
         &mut self,
         id: String,
@@ -395,7 +683,7 @@ impl SpaceInner {
         let m: ModActionPayload = frame
             .payload()
             .map_err(|_| err(ERR_BAD_FRAME, MSG_BAD_FRAME_MOD_ACTION))?;
-        let (actor_name, actor_hue, actor_username, actor_admin, actor_mod) = {
+        let (actor_name, actor_hue, actor_username, actor_rank) = {
             let Some(me) = self.participants.get(&id) else {
                 return Err(err(ERR_UNKNOWN_SESSION, MSG_JOIN_FIRST));
             };
@@ -403,16 +691,8 @@ impl SpaceInner {
                 me.name.clone(),
                 me.hue.clone(),
                 me.username.clone(),
-                me.is_admin,
-                me.is_moderator,
+                self.participant_rank(me),
             )
-        };
-        let actor_rank = if actor_admin {
-            2
-        } else if actor_mod || self.moderators.contains(&actor_username) {
-            1
-        } else {
-            0
         };
         {
             let me = self.participants.get_mut(&id).unwrap();
@@ -428,265 +708,13 @@ impl SpaceInner {
             | ModerationAction::Unmute
             | ModerationAction::Timeout
             | ModerationAction::Untimeout => {
-                if actor_rank == 0 {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_NOT_MOD));
-                }
-                let target_label = m.target.clone();
-                if target_label.trim().to_ascii_lowercase() == actor_username {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_SELF));
-                }
-                if matches!(m.action, ModerationAction::Timeout)
-                    && !(MOD_TIMEOUT_MIN_S..=MOD_TIMEOUT_MAX_S).contains(&m.duration_s)
-                {
-                    return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_TIMEOUT_DURATION));
-                }
-                let (username, target_id, target_rank) = self.resolve_mod_target(&m.target)?;
-                if target_rank >= actor_rank {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
-                }
-                let is_new = !self.restrictions.contains_key(&username);
-                if is_new {
-                    self.restrictions.retain(|_, row| !row.is_empty());
-                    if self.restrictions.len() >= MODERATION_ROW_MAX {
-                        return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_RESTRICTIONS));
-                    }
-                }
-                let target_ref = mask_name(&self.pepper, &username);
-                let actor_ref = mask_name(&self.pepper, &actor_username);
-                let audit_action = match m.action {
-                    ModerationAction::Mute => "mute",
-                    ModerationAction::Unmute => "unmute",
-                    ModerationAction::Timeout => "timeout",
-                    ModerationAction::Untimeout => "untimeout",
-                    _ => unreachable!(),
-                };
-                match m.action {
-                    ModerationAction::Mute => {
-                        let row = self.restrictions.entry(username.clone()).or_default();
-                        if !row.muted {
-                            row.muted = true;
-                            self.suspend_online_media(&username, now);
-                        } else if let Some(tid) = target_id {
-                            if let Some(p) = self.participants.get_mut(&tid) {
-                                p.dirty = true;
-                            }
-                        }
-                    }
-                    ModerationAction::Unmute => {
-                        if let Some(row) = self.restrictions.get_mut(&username) {
-                            if row.muted {
-                                row.muted = false;
-                                if row.is_empty() {
-                                    self.restrictions.remove(&username);
-                                }
-                                self.refresh_moderation(&username, now);
-                            }
-                        } else if let Some(p) = target_id
-                            .as_ref()
-                            .and_then(|tid| self.participants.get_mut(tid))
-                        {
-                            p.dirty = true;
-                        }
-                    }
-                    ModerationAction::Timeout => {
-                        let until = now.saturating_add(m.duration_s.saturating_mul(1000));
-                        let row = self.restrictions.entry(username.clone()).or_default();
-                        row.timeout_until = until;
-                        self.suspend_online_media(&username, now);
-                    }
-                    ModerationAction::Untimeout => {
-                        if let Some(row) = self.restrictions.get_mut(&username) {
-                            if row.timeout_until != 0 {
-                                row.timeout_until = 0;
-                                if row.is_empty() {
-                                    self.restrictions.remove(&username);
-                                }
-                                self.refresh_moderation(&username, now);
-                            }
-                        } else if let Some(p) = target_id
-                            .as_ref()
-                            .and_then(|tid| self.participants.get_mut(tid))
-                        {
-                            p.dirty = true;
-                        }
-                    }
-                    _ => unreachable!(),
-                }
-                self.pending_audit.push((
-                    actor_ref,
-                    audit_action.into(),
-                    target_ref,
-                    if m.duration_s > 0 {
-                        format!("{}s", m.duration_s)
-                    } else {
-                        String::new()
-                    },
-                ));
-                Metrics::bump(&self.metrics, &MetricsKey::AuditMods);
-                tracing::info!(
-                    actor = %mask_name(&self.pepper, &actor_name),
-                    target = %mask_name(&self.pepper, &username),
-                    action = audit_action,
-                    "moderation action"
-                );
-                Ok(())
+                self.handle_global_sanction(&actor_username, &actor_name, actor_rank, &m, now)
             }
             ModerationAction::EndShare => {
-                if actor_rank == 0 {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_NOT_MOD));
-                }
-                if m.target.trim().to_ascii_lowercase() == actor_username {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_SELF));
-                }
-                let (username, _target_id, target_rank) = self.resolve_mod_target(&m.target)?;
-                if target_rank >= actor_rank {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
-                }
-                let stopped: Vec<String> = self
-                    .participants
-                    .iter()
-                    .filter(|(_, p)| p.username == username && p.share)
-                    .map(|(pid, _)| pid.clone())
-                    .collect();
-                if stopped.is_empty() {
-                    return Err(err(ERR_NO_PRESENTER, MSG_NO_PRESENTER));
-                }
-                let target_ref = mask_name(&self.pepper, &username);
-                let actor_ref = mask_name(&self.pepper, &actor_username);
-                for pid in &stopped {
-                    if let Some(p) = self.participants.get_mut(pid) {
-                        p.share = false;
-                        p.dirty = true;
-                    }
-                    self.share_grants.remove(pid);
-                }
-                // Any pending approval grant issued by the stopped presenter is
-                // stale; pending requests are pruned with denials/closed notices.
-                self.share_grants
-                    .retain(|_, grant| !stopped.contains(&grant.approver));
-                self.prune_share_requests();
-                for pid in &stopped {
-                    let ev = ShareEventPayload {
-                        kind: ShareEventKind::Ended,
-                        requester: pid.clone(),
-                        name: actor_name.clone(),
-                        hue: actor_hue.clone(),
-                    };
-                    self.send_share_event(pid, &ev);
-                }
-                self.pending_audit
-                    .push((actor_ref, "end_share".into(), target_ref, String::new()));
-                Metrics::bump(&self.metrics, &MetricsKey::AuditMods);
-                tracing::info!(
-                    actor = %mask_name(&self.pepper, &actor_name),
-                    target = %mask_name(&self.pepper, &username),
-                    action = "end_share",
-                    "moderation action"
-                );
-                Ok(())
+                self.handle_end_share(&actor_username, &actor_name, &actor_hue, actor_rank, &m)
             }
             ModerationAction::RoomTimeout | ModerationAction::RoomClear => {
-                let region = m.region.trim().to_string();
-                if self.world.kind_of(&region) != Some("pod") {
-                    return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
-                }
-                if self.world.region(&region).is_none() {
-                    return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_NOT_A_POD));
-                }
-                let Some(claim) = self.claims.get(&region).cloned() else {
-                    return Err(err(ERR_CLAIM_OWNED, MSG_CLAIM_OWNED_NOT_CLAIMED));
-                };
-                let host = claim.username == actor_username;
-                if !host && actor_rank == 0 {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_ROOM_MOD));
-                }
-                if matches!(m.action, ModerationAction::RoomTimeout)
-                    && !(MOD_TIMEOUT_MIN_S..=MOD_TIMEOUT_MAX_S).contains(&m.duration_s)
-                {
-                    return Err(err(ERR_BAD_FRAME, MSG_BAD_FRAME_TIMEOUT_DURATION));
-                }
-                let (username, target_id, target_rank) = self.resolve_mod_target(&m.target)?;
-                if username == actor_username || username == claim.username {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_ROOM_MOD_SELF));
-                }
-                let host_can_act = host && target_rank == 0;
-                if target_rank >= actor_rank && !host_can_act {
-                    return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
-                }
-                let target_ref = mask_name(&self.pepper, &username);
-                let actor_ref = mask_name(&self.pepper, &actor_username);
-                let audit_action = match m.action {
-                    ModerationAction::RoomTimeout => "room_timeout",
-                    ModerationAction::RoomClear => "room_clear",
-                    _ => unreachable!(),
-                };
-                match m.action {
-                    ModerationAction::RoomTimeout => {
-                        let until = now.saturating_add(m.duration_s.saturating_mul(1000));
-                        let row = self.restrictions.entry(username.clone()).or_default();
-                        row.room_timeouts.insert(region.clone(), until);
-                        if let Some(tid) = target_id.as_ref() {
-                            let inside = self
-                                .participants
-                                .get(tid)
-                                .map(|p| {
-                                    self.world.region_of(p.x, p.y).map(|r| r.id.as_str())
-                                        == Some(region.as_str())
-                                })
-                                .unwrap_or(false);
-                            if inside {
-                                if let Some(p) = self.participants.get_mut(tid) {
-                                    p.frame(
-                                        FrameKind::Error,
-                                        &err(ERR_ROOM_TIMEOUT, MSG_ROOM_TIMEOUT_REMOVED),
-                                    );
-                                }
-                                self.eject_from_region(tid, &region, now);
-                            }
-                            if let Some(p) = self.participants.get_mut(tid) {
-                                p.dirty = true;
-                            }
-                            self.send_moderation_state(&username, now);
-                        } else {
-                            self.send_moderation_state(&username, now);
-                        }
-                    }
-                    ModerationAction::RoomClear => {
-                        if let Some(row) = self.restrictions.get_mut(&username) {
-                            if row.room_timeouts.remove(&region).is_some() {
-                                let empty = row.is_empty();
-                                if empty {
-                                    self.restrictions.remove(&username);
-                                }
-                                self.refresh_moderation(&username, now);
-                            }
-                        }
-                    }
-                    _ => unreachable!(),
-                }
-                self.pending_audit.push((
-                    actor_ref,
-                    audit_action.into(),
-                    target_ref,
-                    format!(
-                        "{}{}",
-                        region,
-                        if m.duration_s > 0 {
-                            format!(" {}s", m.duration_s)
-                        } else {
-                            String::new()
-                        }
-                    ),
-                ));
-                Metrics::bump(&self.metrics, &MetricsKey::AuditMods);
-                tracing::info!(
-                    region = %region,
-                    actor = %mask_name(&self.pepper, &actor_name),
-                    target = %mask_name(&self.pepper, &username),
-                    action = audit_action,
-                    "room moderation action"
-                );
-                Ok(())
+                self.handle_room_sanction(&actor_username, &actor_name, actor_rank, &m, now)
             }
         }
     }

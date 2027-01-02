@@ -5,7 +5,6 @@
 // respecting `isTyping()`.
 
 import { POD_DECOR_CATALOG } from "../contracts/pod-decor.generated";
-import { PROP_CATALOG } from "../contracts/prop-catalog.generated";
 import {
   podDecorBridge,
   type PodDecorBaseItemMeta,
@@ -19,20 +18,31 @@ import type { MapDoc, Room, Wall } from "../map/types";
 import { accentForProp } from "../map/stack/compose";
 import { decorVariantAssignments } from "../map/stack/decorCatalog";
 import type { LayoutFixtures, PropFixture } from "../map/stack/layoutFixtures";
-import { STACK_LIFT, STACK_SQUASH } from "../map/stack/volumes";
 import type { WorldBakedImages } from "../map/stack/worldAssets";
-import { resolveGroundVolume, resolveTabletopVolume } from "./pod-decor-layer";
 import { createPodDecorThumbProvider } from "./pod-decor-thumbs";
 import {
-  baseDeskFacing,
-  baseDeskFootprintLocal,
-  baseDeskPosLocal,
+  nextFacing,
+  priorPodSolids,
+  supportBoundsRect as computeSupportBoundsRect,
+  supportCenterInDoc as computeSupportCenterInDoc,
+  supportHeightInDoc as computeSupportHeightInDoc,
+  visualRectGround as computeVisualRectGround,
+  visualRectTabletop as computeVisualRectTabletop,
+} from "./pod-decor-geometry";
+import {
+  applyFloorTheme,
+  applyRestoreHiddenBaseProp,
+  applyRugPattern,
+  applyRugTheme,
+  applyToggleRug,
+} from "./pod-decor-mutations";
+import { PodDecorSyncState } from "./pod-decor-sync";
+import {
   clonePodDecorDoc,
   computePodDecorCapacity,
   emptyPodDecorDoc,
   extractPodBaseProps,
   isPodDecorCustomized,
-  orientedFootprint,
   podDecorCapacityBlockReason,
   podEditableBounds,
   podSouthFloorExtension,
@@ -51,10 +61,7 @@ import {
   type PodDecorViewportInsets,
 } from "./pod-decor-ghost-state";
 
-const UNDO_CAP = 50;
 const DRAG_THRESHOLD_PX = 4;
-const FACING_ORDER = ["south", "west", "north", "east"] as const;
-const DEFAULT_RUG_RECT = { x: 24, y: 68, w: 80, h: 52 } as const;
 
 export interface PodDecorHost {
   state: ClientState;
@@ -87,13 +94,10 @@ export class PodDecorController {
   private activeRegion: string | null = null;
   private activeTool: PodDecorPlacementTool | null = null;
   private selection: PodDecorSelection | null = null;
-  private draftDoc: PodDecorDoc | null = null;
-  private confirmedDoc: PodDecorDoc | null = null;
-  private baseRev = 0;
-  private inFlight = false;
-  private pendingDoc: PodDecorDoc | null = null;
-  private undoStack: PodDecorDoc[] = [];
-  private redoStack: PodDecorDoc[] = [];
+  private readonly sync = new PodDecorSyncState();
+  private get draftDoc(): PodDecorDoc | null {
+    return this.sync.draftDoc;
+  }
   private pointerX = 0;
   private pointerY = 0;
   private dragState: ActiveDragState | null = null;
@@ -262,13 +266,7 @@ export class PodDecorController {
     this.catalogOverWorld = false;
     this.lastScreenProj = null;
     const entry = this.host.state.podDecor.get(region);
-    this.baseRev = entry?.rev ?? 0;
-    this.confirmedDoc = entry ? clonePodDecorDoc(entry.decor) : emptyPodDecorDoc();
-    this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
-    this.inFlight = false;
-    this.pendingDoc = null;
-    this.undoStack = [];
-    this.redoStack = [];
+    this.sync.open(entry?.rev ?? 0, entry?.decor ?? null);
     this.syncBridgeMeta(room);
     this.syncThumbs();
     podDecorBridge.tab.set("room");
@@ -296,7 +294,7 @@ export class PodDecorController {
     this.dragState = null;
     this.catalogDragging = false;
     this.catalogOverWorld = false;
-    this.pendingDoc = null;
+    this.sync.close();
     this.lastScreenProj = null;
     this.host.setGhostOverlay(null);
     podDecorBridge.activeTool.set(null);
@@ -467,36 +465,19 @@ export class PodDecorController {
   }
 
   setFloorTheme(theme: string | null): boolean {
-    return this.mutateDraft((doc) => {
-      doc.floorTheme = theme;
-    });
+    return this.mutateDraft((doc) => applyFloorTheme(doc, theme));
   }
 
   toggleRug(pattern: string): boolean {
-    return this.mutateDraft((doc) => {
-      if (doc.rug && doc.rug.pattern === pattern) {
-        doc.rug = null;
-        return;
-      }
-      const theme = doc.rug?.theme ?? doc.floorTheme ?? "coral";
-      doc.rug = doc.rug ? { ...doc.rug, pattern } : { pattern, theme, ...DEFAULT_RUG_RECT };
-    });
+    return this.mutateDraft((doc) => applyToggleRug(doc, pattern));
   }
 
   setRugPattern(pattern: string): boolean {
-    return this.mutateDraft((doc) => {
-      if (!doc.rug) return false;
-      doc.rug = { ...doc.rug, pattern };
-      return true;
-    });
+    return this.mutateDraft((doc) => applyRugPattern(doc, pattern));
   }
 
   setRugTheme(theme: string): boolean {
-    return this.mutateDraft((doc) => {
-      if (!doc.rug) return false;
-      doc.rug = { ...doc.rug, theme };
-      return true;
-    });
+    return this.mutateDraft((doc) => applyRugTheme(doc, theme));
   }
 
   setBaseChairAccent(accent: string | null): boolean {
@@ -532,12 +513,7 @@ export class PodDecorController {
   }
 
   restoreHiddenBaseProp(id: string): boolean {
-    return this.mutateDraft((doc) => {
-      const prev = doc.hiddenBaseProps ?? [];
-      if (!prev.includes(id)) return false;
-      doc.hiddenBaseProps = prev.filter((item) => item !== id);
-      return true;
-    });
+    return this.mutateDraft((doc) => applyRestoreHiddenBaseProp(doc, id));
   }
 
   // Resolve reads against draftDoc and mutate a clone so commitDoc pushes the
@@ -724,31 +700,7 @@ export class PodDecorController {
     base: PodBaseProps,
     supportId: string
   ): number {
-    const fixtures = this.host.fixtures();
-    if (base.desk && base.desk.id === supportId) {
-      return (
-        resolveGroundVolume(
-          base.desk.object,
-          base.desk.variant,
-          base.desk.accent,
-          fixtures,
-          base.desk.id,
-          room.id
-        )?.h ?? 0
-      );
-    }
-    const g = doc?.ground?.find((item) => item.id === supportId);
-    if (!g) return 0;
-    return (
-      resolveGroundVolume(
-        g.object,
-        g.variant ?? undefined,
-        g.accent ?? undefined,
-        fixtures,
-        `pd_${room.id}_${g.id}`,
-        room.id
-      )?.h ?? 0
-    );
+    return computeSupportHeightInDoc(doc, room, base, supportId, this.host.fixtures());
   }
 
   private supportHeight(room: Room, base: PodBaseProps, supportId: string): number {
@@ -756,43 +708,7 @@ export class PodDecorController {
   }
 
   private supportBoundsRect(room: Room, base: PodBaseProps, supportId: string): Wall | null {
-    const fixtures = this.host.fixtures();
-    if (base.desk && base.desk.id === supportId) {
-      // Shift by h * STACK_LIFT with STACK_SQUASH height so tabletop drops and
-      // hit tests track a moved/rotated desk's rendered top face instead of its floor box.
-      const pos = baseDeskPosLocal(room, base, this.draftDoc) ?? {
-        x: base.desk.x - room.x,
-        y: base.desk.y - room.y,
-      };
-      const h = this.supportHeight(room, base, supportId);
-      const lift = h * STACK_LIFT;
-      const size = orientedFootprint(base.desk.object, baseDeskFacing(base, this.draftDoc));
-      return {
-        x: room.x + pos.x - size.w / 2,
-        y: room.y + pos.y - lift - (size.h * STACK_SQUASH) / 2,
-        w: size.w,
-        h: size.h * STACK_SQUASH,
-      };
-    }
-    const g = this.draftDoc?.ground?.find((item) => item.id === supportId);
-    if (!g) return null;
-    const fp = orientedFootprint(g.object, g.facing);
-    const h =
-      resolveGroundVolume(
-        g.object,
-        g.variant ?? undefined,
-        g.accent ?? undefined,
-        fixtures,
-        `pd_${room.id}_${g.id}`,
-        room.id
-      )?.h ?? 0;
-    const lift = h * STACK_LIFT;
-    return {
-      x: room.x + g.x - fp.w / 2,
-      y: room.y + g.y - lift - (fp.h * STACK_SQUASH) / 2,
-      w: fp.w,
-      h: fp.h * STACK_SQUASH,
-    };
+    return computeSupportBoundsRect(this.draftDoc, room, base, supportId, this.host.fixtures());
   }
 
   private visualRectGround(
@@ -805,13 +721,17 @@ export class PodDecorController {
     lx: number,
     ly: number
   ): Wall {
-    const fp = orientedFootprint(object, facing);
-    const volH =
-      resolveGroundVolume(object, variant, accent, this.host.fixtures(), propId, room.id)?.h ?? 0;
-    const halfVisH = (fp.h * STACK_SQUASH) / 2;
-    const top = ly - halfVisH - volH * STACK_LIFT;
-    const bottom = ly + halfVisH;
-    return { x: room.x + lx - fp.w / 2, y: room.y + top, w: fp.w, h: bottom - top };
+    return computeVisualRectGround(
+      room,
+      this.host.fixtures(),
+      object,
+      variant,
+      accent,
+      propId,
+      facing,
+      lx,
+      ly
+    );
   }
 
   private visualRectTabletop(
@@ -823,14 +743,16 @@ export class PodDecorController {
     sy: number,
     supportH: number
   ): Wall {
-    const fp = PROP_CATALOG[object]?.footprint ?? { w: 10, h: 10 };
-    const volH =
-      resolveTabletopVolume(object, variant, this.host.fixtures(), propId, room.id)?.h ?? 0;
-    const baseScreenY = sy - supportH * STACK_LIFT;
-    const halfVisH = (fp.h * STACK_SQUASH) / 2;
-    const top = baseScreenY - halfVisH - volH * STACK_LIFT;
-    const bottom = baseScreenY + halfVisH;
-    return { x: room.x + sx - fp.w / 2, y: room.y + top, w: fp.w, h: bottom - top };
+    return computeVisualRectTabletop(
+      room,
+      this.host.fixtures(),
+      object,
+      variant,
+      propId,
+      sx,
+      sy,
+      supportH
+    );
   }
 
   private baseItemMeta(prop: PropFixture, fallbackLabel?: string): PodDecorBaseItemMeta {
@@ -867,9 +789,9 @@ export class PodDecorController {
     }
     podDecorBridge.supports.set(supports);
     podDecorBridge.doc.set(this.draftDoc ? clonePodDecorDoc(this.draftDoc) : null);
-    podDecorBridge.canUndo.set(this.undoStack.length > 0);
-    podDecorBridge.canRedo.set(this.redoStack.length > 0);
-    podDecorBridge.saving.set(this.inFlight);
+    podDecorBridge.canUndo.set(this.sync.undoStack.length > 0);
+    podDecorBridge.canRedo.set(this.sync.redoStack.length > 0);
+    podDecorBridge.saving.set(this.sync.inFlight);
   }
 
   private participantsInPod(room: Room): Array<{ x: number; y: number }> {
@@ -884,28 +806,7 @@ export class PodDecorController {
   }
 
   private priorSolids(room: Room): Wall[] {
-    const prev = this.confirmedDoc;
-    if (!prev) return [];
-    const out: Wall[] = [];
-    if (prev.baseDeskPos || prev.baseDeskFacing) {
-      const base = extractPodBaseProps(room, this.host.fixtures());
-      const local = baseDeskFootprintLocal(room, base, prev);
-      if (local) {
-        out.push({
-          x: room.x + local.x,
-          y: room.y + local.y,
-          w: local.w,
-          h: local.h,
-        });
-      }
-    }
-    for (const g of prev.ground ?? []) {
-      const meta = PROP_CATALOG[g.object];
-      if (!meta?.solid) continue;
-      const fp = orientedFootprint(g.object, g.facing);
-      out.push({ x: room.x + g.x - fp.w / 2, y: room.y + g.y - fp.h / 2, w: fp.w, h: fp.h });
-    }
-    return out;
+    return priorPodSolids(room, this.sync.confirmedDoc, this.host.fixtures());
   }
 
   private commitDoc(next: PodDecorDoc, pushUndo = true): boolean {
@@ -924,30 +825,23 @@ export class PodDecorController {
       this.reportInvalid(verdict.reason || POD_DECOR_ERRORS.cantPlaceThere);
       return false;
     }
-    if (pushUndo) {
-      this.undoStack.push(clonePodDecorDoc(this.draftDoc));
-      if (this.undoStack.length > UNDO_CAP) this.undoStack.shift();
-      this.redoStack = [];
-    }
+    this.sync.applyCommit(next, pushUndo);
     this.clearInvalidFeedback();
-    this.draftDoc = clonePodDecorDoc(next);
     this.host.applyPodDecorVisual(room.id, this.draftDoc);
     this.syncBridgeMeta(room);
     this.refreshGhost();
-    this.enqueueLiveSend(room.id, this.draftDoc);
+    if (this.draftDoc) this.enqueueLiveSend(room.id, this.draftDoc);
     return true;
   }
 
   private enqueueLiveSend(region: string, doc: PodDecorDoc): void {
-    if (typeof this.host.conn.sendPodDecorSet !== "function") return;
-    if (this.inFlight) {
-      this.pendingDoc = clonePodDecorDoc(doc);
-      podDecorBridge.saving.set(true);
-      return;
-    }
-    this.inFlight = true;
+    const canSend = typeof this.host.conn.sendPodDecorSet === "function";
+    if (!canSend) return;
+    const payload = this.sync.queueSend(doc, canSend);
     podDecorBridge.saving.set(true);
-    this.host.conn.sendPodDecorSet(region, this.baseRev, clonePodDecorDoc(doc));
+    if (payload) {
+      this.host.conn.sendPodDecorSet(region, this.sync.baseRev, payload);
+    }
   }
 
   onServerPodDecorSync(pods: Array<{ region: string; rev: number; decor: PodDecorDoc }>): void {
@@ -961,10 +855,8 @@ export class PodDecorController {
     }
     if (this.activeRegion) {
       const current = this.host.state.podDecor.get(this.activeRegion);
-      this.baseRev = current?.rev ?? 0;
-      this.confirmedDoc = current ? clonePodDecorDoc(current.decor) : emptyPodDecorDoc();
-      if (!this.inFlight) {
-        this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
+      const { refreshedDraft } = this.sync.onSync(current?.rev ?? 0, current?.decor ?? null);
+      if (refreshedDraft) {
         this.reconcileSelection();
         const room = this.currentRoom();
         if (room) this.syncBridgeMeta(room);
@@ -980,18 +872,12 @@ export class PodDecorController {
     }
     this.host.applyPodDecorVisual(region, decor);
     if (this.activeRegion !== region) return;
-    this.baseRev = rev;
-    this.confirmedDoc = decor ? clonePodDecorDoc(decor) : emptyPodDecorDoc();
-    if (this.pendingDoc) {
-      const queued = this.pendingDoc;
-      this.pendingDoc = null;
-      this.inFlight = true;
+    const { nextToSend } = this.sync.onAck(rev, decor);
+    if (nextToSend) {
       podDecorBridge.saving.set(true);
-      this.host.conn.sendPodDecorSet?.(region, this.baseRev, queued);
+      this.host.conn.sendPodDecorSet?.(region, this.sync.baseRev, nextToSend);
       return;
     }
-    this.inFlight = false;
-    this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
     this.reconcileSelection();
     const room = this.currentRoom();
     if (room) this.syncBridgeMeta(room);
@@ -1005,12 +891,8 @@ export class PodDecorController {
       this.host.toast(message, PALETTE.brass);
       return;
     }
-    this.pendingDoc = null;
-    this.inFlight = false;
     const entry = this.host.state.podDecor.get(this.activeRegion);
-    this.baseRev = entry?.rev ?? this.baseRev;
-    this.confirmedDoc = entry ? clonePodDecorDoc(entry.decor) : emptyPodDecorDoc();
-    this.draftDoc = clonePodDecorDoc(this.confirmedDoc);
+    this.sync.rollback(entry?.rev, entry?.decor ?? null);
     this.host.applyPodDecorVisual(this.activeRegion, entry?.decor ?? null);
     this.reconcileSelection();
     const room = this.currentRoom();
@@ -1021,17 +903,13 @@ export class PodDecorController {
   }
 
   undo(): void {
-    if (!this.draftDoc || this.undoStack.length === 0) return;
-    const prev = this.undoStack.pop()!;
-    this.redoStack.push(clonePodDecorDoc(this.draftDoc));
-    if (this.commitDoc(prev, false)) this.reconcileSelection();
+    const prev = this.sync.popUndo();
+    if (prev && this.commitDoc(prev, false)) this.reconcileSelection();
   }
 
   redo(): void {
-    if (!this.draftDoc || this.redoStack.length === 0) return;
-    const next = this.redoStack.pop()!;
-    this.undoStack.push(clonePodDecorDoc(this.draftDoc));
-    if (this.commitDoc(next, false)) this.reconcileSelection();
+    const next = this.sync.popRedo();
+    if (next && this.commitDoc(next, false)) this.reconcileSelection();
   }
 
   /** Safe, undoable reset that commits an empty decor document via `pod-decor-set`. */
@@ -1056,12 +934,7 @@ export class PodDecorController {
     if (!this.activeTool) return;
     const meta = POD_DECOR_CATALOG.objects[this.activeTool.object];
     if (!meta?.allowsFacing) return;
-    const idx = FACING_ORDER.indexOf(
-      (this.activeTool.facing ?? "south") as (typeof FACING_ORDER)[number]
-    );
-    this.updateActiveTool({
-      facing: FACING_ORDER[(idx + 1) % FACING_ORDER.length],
-    });
+    this.updateActiveTool({ facing: nextFacing(this.activeTool.facing) });
   }
 
   rotateSelected(): void {
@@ -1079,15 +952,16 @@ export class PodDecorController {
   }
 
   private evaluateDrag(
+    drag: ActiveDragState,
     room: Room,
     base: PodBaseProps,
     wx: number,
     wy: number
   ): DragEvaluation | null {
-    if (!this.dragState || !this.draftDoc) return null;
-    const targetLx = wx - this.dragState.grabOffsetX - room.x;
-    const targetLy = wy - this.dragState.grabOffsetY - room.y;
-    const sel: PodDecorSelection = { kind: this.dragState.kind, id: this.dragState.id };
+    if (!this.draftDoc) return null;
+    const targetLx = wx - drag.grabOffsetX - room.x;
+    const targetLy = wy - drag.grabOffsetY - room.y;
+    const sel: PodDecorSelection = { kind: drag.kind, id: drag.id };
     const adapter = this.resolveSelection(room, base, this.draftDoc, sel);
     if (!adapter.moveTo) return null;
     const cand = clonePodDecorDoc(this.draftDoc);
@@ -1170,7 +1044,7 @@ export class PodDecorController {
         podDecorBridge.draggingItem.set(true);
       }
       const base = extractPodBaseProps(room, this.host.fixtures());
-      this.dragState.eval = this.evaluateDrag(room, base, wx, wy);
+      this.dragState.eval = this.evaluateDrag(this.dragState, room, base, wx, wy);
       this.refreshGhost();
       return true;
     }
@@ -1191,10 +1065,7 @@ export class PodDecorController {
       return true;
     }
     const base = extractPodBaseProps(room, this.host.fixtures());
-    // Temporarily restore dragState so the final drop uses the original grabOffset.
-    this.dragState = { ...drag };
-    const finalEval = this.evaluateDrag(room, base, wx, wy) ?? drag.eval;
-    this.dragState = null;
+    const finalEval = this.evaluateDrag(drag, room, base, wx, wy) ?? drag.eval;
     if (!finalEval) {
       this.refreshGhost();
       return true;
@@ -1307,11 +1178,7 @@ export class PodDecorController {
     base: PodBaseProps,
     supportId: string
   ): { x: number; y: number } | null {
-    if (base.desk && base.desk.id === supportId) {
-      return baseDeskPosLocal(room, base, doc);
-    }
-    const g = doc?.ground?.find((item) => item.id === supportId);
-    return g ? { x: g.x, y: g.y } : null;
+    return computeSupportCenterInDoc(doc, room, base, supportId);
   }
 
   private supportCenter(

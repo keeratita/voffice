@@ -25,7 +25,7 @@ import { SelfCardComponent } from "./self-card/self-card.component";
 import { SessionService } from "./services/session.service";
 import { ToastsComponent } from "./toasts/toasts.component";
 import { VirtualDpadComponent } from "./virtual-dpad/virtual-dpad.component";
-import { resetTokenFromLocation } from "./reset-link";
+import { resetTokenFromLocation, verificationTokenFromLocation } from "./reset-link";
 import { SHELL_ERRORS } from "./shell-messages";
 import { WorldHostComponent } from "./world-host/world-host.component";
 
@@ -133,9 +133,14 @@ export class App {
             return;
           }
           loading.beginSession();
-          if (lobby.resetRequested() || resetTokenFromLocation()) {
-            // A Keeper-minted /reset?token=… link opens the reset form even
-            // if this browser still has a session; don't auto-enter the office.
+          if (
+            lobby.resetRequested() ||
+            resetTokenFromLocation() ||
+            lobby.verifyRequested() ||
+            verificationTokenFromLocation()
+          ) {
+            // A /reset?token=… or /verify-email?token=… link opens the lobby
+            // flow even if this browser still has a session; don't auto-enter.
             loading.stop();
             lobby.show();
             booted.set(true);
@@ -180,6 +185,11 @@ export class App {
             isAdmin: profile.isAdmin,
             username: profile.username,
             isGuest: profile.isGuest,
+            ...(profile.email !== undefined ? { email: profile.email } : {}),
+            ...(profile.emailVerified !== undefined
+              ? { emailVerified: profile.emailVerified }
+              : {}),
+            ...(profile.pendingEmail !== undefined ? { pendingEmail: profile.pendingEmail } : {}),
           });
         } catch (err) {
           console.error("[boot] lobby restore failed", err);

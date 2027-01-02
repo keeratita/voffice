@@ -13,6 +13,8 @@ use crate::redis::RedisClient;
 
 pub const LOGIN_WINDOW_MS: u64 = 10_000;
 pub const LOGIN_MAX_ATTEMPTS: usize = 10;
+pub const RESEND_WINDOW_MS: u64 = 60_000;
+pub const RESEND_MAX_ATTEMPTS: usize = 3;
 /// Aggregate throttle per source IP across accounts (Caddy supplies the
 /// first X-Forwarded-For hop; direct loopback uses one shared "direct" key).
 pub const LOGIN_IP_MAX_ATTEMPTS: usize = 40;
@@ -70,13 +72,23 @@ impl LoginLimiter {
     }
 
     pub fn allow_at_with_cap(&self, key: &str, now: u64, cap: usize) -> bool {
+        self.allow_at_with_window_and_cap(key, now, LOGIN_WINDOW_MS, cap)
+    }
+
+    pub fn allow_at_with_window_and_cap(
+        &self,
+        key: &str,
+        now: u64,
+        window_ms: u64,
+        cap: usize,
+    ) -> bool {
         if let Some(redis) = &self.redis {
             let redis_key = redis.client.key(&format!("ratelimit:{key}"));
             let step = redis.seq.fetch_add(1, Ordering::Relaxed);
             let member = format!("{}:{now}:{step}", redis.nonce);
             match redis
                 .client
-                .sliding_window_allow(&redis_key, now, LOGIN_WINDOW_MS, cap, &member)
+                .sliding_window_allow(&redis_key, now, window_ms, cap, &member)
             {
                 Ok(allowed) => return allowed,
                 Err(err) => {
@@ -90,16 +102,22 @@ impl LoginLimiter {
                 }
             }
         }
-        self.allow_memory_at_with_cap(key, now, cap)
+        self.allow_memory_at_with_window_and_cap(key, now, window_ms, cap)
     }
 
-    fn allow_memory_at_with_cap(&self, key: &str, now: u64, cap: usize) -> bool {
+    fn allow_memory_at_with_window_and_cap(
+        &self,
+        key: &str,
+        now: u64,
+        window_ms: u64,
+        cap: usize,
+    ) -> bool {
         let mut map = self.buckets.lock().unwrap();
         // Opportunistically expire stale keys before inserting a new one.
         if !map.contains_key(key) {
             if map.len() >= LOGIN_MAX_KEYS {
                 map.retain(|_, bucket| {
-                    prune(bucket, now);
+                    prune_with_window(bucket, now, window_ms);
                     !bucket.is_empty()
                 });
                 if map.len() >= LOGIN_MAX_KEYS {
@@ -122,7 +140,7 @@ impl LoginLimiter {
             map.insert(key.to_string(), VecDeque::new());
         }
         let bucket = map.get_mut(key).expect("bucket inserted");
-        prune(bucket, now);
+        prune_with_window(bucket, now, window_ms);
         if bucket.len() >= cap {
             return false;
         }
@@ -132,6 +150,10 @@ impl LoginLimiter {
 
     pub fn allow(&self, key: &str) -> bool {
         self.allow_at(key, now_ms())
+    }
+
+    pub fn allow_window(&self, key: &str, window_ms: u64, cap: usize) -> bool {
+        self.allow_at_with_window_and_cap(key, now_ms(), window_ms, cap)
     }
 
     pub fn allow_ip_at(&self, ip: &str, now: u64) -> bool {
@@ -148,8 +170,8 @@ pub fn login_ip_key(ip: &str) -> String {
     format!("ip:{ip}")
 }
 
-fn prune(bucket: &mut VecDeque<u64>, now: u64) {
-    crate::domain::rate::prune_window(bucket, now, LOGIN_WINDOW_MS);
+fn prune_with_window(bucket: &mut VecDeque<u64>, now: u64, window_ms: u64) {
+    crate::domain::rate::prune_window(bucket, now, window_ms);
 }
 
 /// Bounded Argon2 executor: acquires one of the permits and runs the sync

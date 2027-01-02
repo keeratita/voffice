@@ -15,7 +15,7 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::accounts::{hash_password, normalize_username, validate_password};
+use crate::accounts::{hash_password, normalize_email, normalize_username, validate_password};
 use crate::auth::{client_ip, AppState};
 use crate::invites::admin_session;
 use crate::messages::*;
@@ -166,12 +166,16 @@ pub fn revoke_account_access(state: &AppState, username: &str) {
 pub struct ForgotPasswordBody {
     #[serde(default)]
     pub username: String,
+    #[serde(default)]
+    pub email: String,
+    #[serde(default)]
+    pub identifier: String,
 }
 
-/// Optional unattended self-service reset: returns one enumeration-safe
-/// response for existing, missing, invalid and never-existing usernames. Only
-/// configured deployments (webhook or operator SMTP mailbox) accept the
-/// request; per-IP and per-username buckets cap abuse independently.
+/// Optional unattended self-service reset: accepts username or email and
+/// returns one enumeration-safe response for existing, unverified, missing,
+/// invalid and never-existing accounts. Sends only when the account has a
+/// verified email address.
 pub async fn forgot_password(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -195,8 +199,23 @@ pub async fn forgot_password(
         )
             .into_response();
     }
-    let normalized = normalize_username(body.username.trim()).ok();
-    let bucket = normalized.clone().unwrap_or_else(|| "invalid".to_string());
+    let raw = [
+        body.identifier.trim(),
+        body.email.trim(),
+        body.username.trim(),
+    ]
+    .into_iter()
+    .find(|s| !s.is_empty())
+    .unwrap_or("");
+    let parsed_lookup = if raw.contains('@') {
+        normalize_email(raw).ok().map(|e| (e, true))
+    } else {
+        normalize_username(raw).ok().map(|u| (u, false))
+    };
+    let bucket = parsed_lookup
+        .as_ref()
+        .map(|(v, _)| v.as_str())
+        .unwrap_or("invalid");
     if !state.login_limiter.allow(&format!("forgot-user:{bucket}")) {
         return (
             axum::http::StatusCode::TOO_MANY_REQUESTS,
@@ -204,26 +223,29 @@ pub async fn forgot_password(
         )
             .into_response();
     }
-    // Always perform the same hashed-token DB transaction, whether or not the
-    // account exists, so missing accounts do not return conspicuously faster.
-    let lookup = normalized.clone().unwrap_or_else(|| "invalid".to_string());
-    let lookup_for_db = lookup.clone();
+    let verified_target = parsed_lookup.and_then(|(value, is_email)| {
+        let account = if is_email {
+            state.accounts.get_by_email(&value)
+        } else {
+            state.accounts.get(&value)
+        }?;
+        if !account.is_email_verified() {
+            return None;
+        }
+        account.email.map(|email| (account.username, email))
+    });
+    // Always perform the same hashed-token DB transaction, whether or not a
+    // verified account exists, so missing/unverified accounts match timing.
+    let lookup_for_db = verified_target
+        .as_ref()
+        .map(|(u, _)| u.clone())
+        .unwrap_or_else(|| "invalid".to_string());
     let db = state.accounts.db().clone();
     let minted = tokio::task::spawn_blocking(move || {
         db.create_reset_token(&lookup_for_db, "self-service", RESET_TOKEN_TTL_SECS)
     })
     .await;
-    let minted = match minted {
-        Ok(Ok(token)) => {
-            if normalized.is_some() && state.accounts.get(&lookup).is_some() {
-                token
-            } else {
-                None
-            }
-        }
-        _ => None,
-    };
-    if let (Some(username), Some(minted)) = (normalized, minted) {
+    if let (Some((username, email)), Ok(Ok(Some(minted)))) = (verified_target, minted) {
         let base = reset_delivery::public_base(&state.cfg.origin);
         let url = reset_delivery::reset_link(&base, &minted.token);
         tracing::info!(
@@ -231,9 +253,11 @@ pub async fn forgot_password(
             "self-service password reset link requested"
         );
         // Deliver off the request path so response latency is identical for
-        // existing and nonexistent usernames (no timing enumeration oracle).
+        // existing, unverified and nonexistent accounts.
         tokio::spawn(async move {
-            if let Err(err) = reset_delivery::deliver(&username, &url, minted.expires_at).await {
+            if let Err(err) =
+                reset_delivery::deliver(&username, Some(&email), &url, minted.expires_at).await
+            {
                 tracing::warn!(%err, "self-service reset delivery failed");
             }
         });

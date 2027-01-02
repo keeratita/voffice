@@ -21,6 +21,8 @@ fn account(user: &str) -> AccountRow {
         look_version: 1,
         look_json: "{}".into(),
         created_at: 100,
+        email: None,
+        email_verified_at: None,
     }
 }
 
@@ -85,12 +87,78 @@ fn migrations_and_settings_are_durable() {
             rows.into_iter().map(|row| row.i64(0)).collect()
         })
         .unwrap();
-    assert_eq!(versions, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    assert_eq!(
+        versions,
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    );
     db.audit("root", "ban", "alice", "reason").unwrap();
     let audit = db.recent_audit(10).unwrap();
     assert_eq!(audit.len(), 1);
     assert_eq!(audit[0].action, "ban");
     assert_eq!(audit[0].target, "alice");
+}
+
+#[test]
+fn migration_fourteen_supports_nullable_unique_email_and_single_use_tokens() {
+    let dir = tmpdir("mig14-email");
+    let db = Db::open(&dir).unwrap();
+    let row = |u: &str, email: Option<&str>| crate::accounts::AccountRow {
+        username: u.into(),
+        display_name: u.into(),
+        hue: "h".into(),
+        password_hash: "phc".into(),
+        is_admin: false,
+        look_version: 1,
+        look_json: "{}".into(),
+        created_at: now_secs() as u64,
+        email: email.map(str::to_string),
+        email_verified_at: None,
+    };
+    // Multiple legacy accounts with NULL email coexist peacefully.
+    assert_eq!(
+        db.create_account(row("legacy1", None)).unwrap(),
+        CreateOutcome::Created
+    );
+    assert_eq!(
+        db.create_account(row("legacy2", None)).unwrap(),
+        CreateOutcome::Created
+    );
+    assert_eq!(
+        db.create_account(row("maya", Some("maya@example.co")))
+            .unwrap(),
+        CreateOutcome::Created
+    );
+    assert_eq!(
+        db.create_account(row("dupe", Some("maya@example.co")))
+            .unwrap(),
+        CreateOutcome::EmailTaken
+    );
+    // Single-use verification token marks email verified and clears old reset tokens.
+    let reset = db.create_reset_token("maya", "root", 900).unwrap().unwrap();
+    let tok = db
+        .create_email_verification_token("maya", "maya2@example.co", 3600)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        db.pending_email_for("maya").unwrap().as_deref(),
+        Some("maya2@example.co")
+    );
+    match db.redeem_email_verification_token(&tok.token).unwrap() {
+        EmailVerifyOutcome::Verified { account, changed } => {
+            assert!(changed);
+            assert_eq!(account.email.as_deref(), Some("maya2@example.co"));
+            assert!(account.email_verified_at.is_some());
+        }
+        other => panic!("expected verified, got {other:?}"),
+    }
+    assert!(matches!(
+        db.redeem_email_verification_token(&tok.token).unwrap(),
+        EmailVerifyOutcome::Invalid
+    ));
+    assert!(db
+        .redeem_reset_token(&reset.token, "new-hash")
+        .unwrap()
+        .is_none());
 }
 
 #[test]
@@ -1020,6 +1088,8 @@ fn read_pool_serves_concurrent_reads_and_sees_committed_writes() {
         look_version: 1,
         look_json: "{}".into(),
         created_at: 1,
+        email: None,
+        email_verified_at: None,
     })
     .unwrap();
     let handles: Vec<_> = (0..8)

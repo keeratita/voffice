@@ -16,6 +16,12 @@ export const LOBBY_VALIDATION = {
   enterInvite: "Enter your invitation code",
   chooseUsernamePeriod: "Choose a username.",
   chooseUsername: "Choose a username",
+  enterEmailPeriod: "Enter your email address.",
+  enterEmail: "Enter your email address",
+  emailInvalidPeriod: "Enter a valid email address.",
+  emailInvalid: "Enter a valid email address",
+  emailMaxPeriod: "Email must be 254 characters or fewer.",
+  emailMax: "Email must be 254 characters or fewer",
   choosePasswordPeriod: "Choose a password.",
   choosePassword: "Choose a password",
   chooseDisplayNamePeriod: "Choose a display name.",
@@ -29,11 +35,21 @@ export const LOBBY_VALIDATION = {
   reenterNewPassword: "Re-enter the new password",
   passwordsMismatch: "Those passwords don't match — try again.",
   checkReset: "Check the new password — then try again.",
-  checkForgot: "Check your username — then try again.",
+  enterIdentifierPeriod: "Enter your username or email address.",
+  enterIdentifier: "Enter your username or email address",
+  checkForgot: "Check your username or email — then try again.",
 } as const;
 
 export const LOBBY_ERRORS = {
   resetTokenInvalid: "This reset link is invalid or has expired — ask a keeper for a new one.",
+  verificationTokenInvalid:
+    "This verification link is invalid or has expired — request a new one from the sign-in screen.",
+  verifyFailed: "Couldn't verify that email — try again.",
+  resendDisabled: "Email delivery isn't configured on this server — contact a keeper.",
+  resendFailed: "Couldn't resend the verification email — try again.",
+  emailNotVerified: "Please verify your email address before signing in.",
+  emailTaken: "That email address is already registered.",
+  badEmail: "Enter a valid email address.",
   badPasswordRange: "Password must be 8–128 characters.",
   tooManyAttempts: "Too many attempts — wait a moment and try again.",
   resetFailed: "Couldn't reset the password — try again.",
@@ -50,5 +66,9 @@ export const LOBBY_ERRORS = {
 
 export const LOBBY_STATUS = {
   passwordUpdated: "Password updated — sign in with your new password.",
+  verificationSent: "Account created — check your email to verify your address before signing in.",
+  verificationResent:
+    "If that account has an unverified email address, a verification link is on its way.",
+  emailVerified: "Email verified — you can sign in now.",
   forgotSent: "If that account exists, a reset link is on its way.",
 } as const;

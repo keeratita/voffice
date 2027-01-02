@@ -68,6 +68,70 @@
         </div>
       </form>
 
+      <form class="account-panel" novalidate (submit)="onSaveEmail(); $event.preventDefault()">
+        <div class="account-panel-head">
+          <div>
+            <h3>Email</h3>
+            <p class="account-help">
+              @if (profile()?.email && profile()?.emailVerified) {
+                Verified: {{ profile()?.email }}
+              } @else {
+                No verified email set — add one to enable password resets.
+              }
+            </p>
+            @if (profile()?.pendingEmail) {
+              <p class="account-help">Pending verification: {{ profile()?.pendingEmail }}</p>
+            }
+          </div>
+        </div>
+        <label for="accEmail" class="account-field-label">Email address</label>
+        <div class="invite-row">
+          <span class="chip" aria-hidden="true">@</span>
+          <input
+            id="accEmail"
+            type="email"
+            autocomplete="email"
+            [formField]="emailForm.email"
+            [attr.aria-invalid]="
+              emailError() !== null || (emailForm.email().touched() && emailForm.email().invalid())
+            "
+            [attr.aria-describedby]="emailError() ? 'accEmailErr' : null"
+          />
+        </div>
+        <label for="accEmailPass" class="account-field-label">Current password</label>
+        <div class="invite-row">
+          <span class="chip" aria-hidden="true">✉</span>
+          <input
+            id="accEmailPass"
+            type="password"
+            autocomplete="current-password"
+            [formField]="emailForm.password"
+            [attr.aria-invalid]="
+              emailError() !== null ||
+              (emailForm.password().touched() && emailForm.password().invalid())
+            "
+            [attr.aria-describedby]="emailError() ? 'accEmailErr' : null"
+          />
+        </div>
+        @if (emailNotice()) {
+          <p id="accEmailStatus" class="account-help" role="status">{{ emailNotice() }}</p>
+        }
+        <p id="accEmailErr" class="lobby-err" [class.is-hidden]="!emailError()" role="alert">
+          {{ emailError() ?? "" }}
+        </p>
+        <div class="account-actions">
+          <button
+            id="saveAccEmail"
+            class="btn-action save"
+            type="submit"
+            [disabled]="emailBusy()"
+            [attr.aria-busy]="emailBusy()"
+          >
+            {{ emailBusy() ? "Sending…" : "Save email" }}
+          </button>
+        </div>
+      </form>
+
       <form class="account-panel" novalidate (submit)="onSavePassword(); $event.preventDefault()">
         <div class="account-panel-head">
           <div>

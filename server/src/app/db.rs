@@ -36,7 +36,10 @@ pub use db_attachments::{attachment_dir, ReadyAttachment};
 mod db_chat;
 #[path = "db_collab.rs"]
 mod db_collab;
-pub use db_collab::{BookingRow, CreateBookingOutcome};
+pub use db_collab::{
+    BookingRow, CreateBookingOutcome, EmailVerificationTokenCreated, EmailVerifyOutcome,
+    ResetTokenCreated,
+};
 #[path = "db_core.rs"]
 mod db_core;
 #[path = "db_import.rs"]
@@ -167,6 +170,15 @@ pub struct InviteCreated {
 pub enum CreateOutcome {
     Created,
     Taken,
+    EmailTaken,
+    InviteInvalid,
+}
+
+#[derive(Debug, Clone)]
+pub enum CreateWithVerificationOutcome {
+    Created(EmailVerificationTokenCreated),
+    Taken,
+    EmailTaken,
     InviteInvalid,
 }
 
@@ -301,6 +313,8 @@ pub(super) fn random_token(bytes_len: usize) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+pub(super) const ACCOUNT_SELECT_COLUMNS: &str = "username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at, email, email_verified_at";
+
 fn account_from_sql_row(row: &db_sql::SqlRow) -> Result<crate::accounts::AccountRow, StoreError> {
     Ok(crate::accounts::AccountRow {
         username: row.text(0)?,
@@ -311,6 +325,8 @@ fn account_from_sql_row(row: &db_sql::SqlRow) -> Result<crate::accounts::Account
         look_version: row.i64(5)?.max(0) as u32,
         look_json: row.text(6)?,
         created_at: row.i64(7)?.max(0) as u64,
+        email: row.opt_text(8)?,
+        email_verified_at: row.opt_i64(9)?,
     })
 }
 

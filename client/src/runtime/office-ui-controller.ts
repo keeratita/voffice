@@ -370,6 +370,9 @@ export class OfficeUiController {
 
     accountBridge.register({
       rename: (profile) => this.applyAccountRename(profile),
+      emailPending: (pendingEmail) => {
+        this.state.mePendingEmail = pendingEmail;
+      },
       signOut: () => void this.signOut(),
       toast: (message, hue) => this.toast(message, hue ?? this.state.meHue),
     });
@@ -539,6 +542,9 @@ export class OfficeUiController {
           name: this.state.meName,
           hue: this.state.meHue,
           isAdmin: this.state.isAdmin,
+          email: this.state.meEmail,
+          emailVerified: this.state.meEmailVerified,
+          pendingEmail: this.state.mePendingEmail,
         }),
       names: () => {
         const enabled = this.scene.toggleObjectNames();
@@ -589,6 +595,9 @@ export class OfficeUiController {
     isAdmin: boolean;
     username?: string;
     isGuest?: boolean;
+    email?: string | null;
+    emailVerified?: boolean;
+    pendingEmail?: string | null;
   }): void {
     if (this.state.meId) return;
     this.enterOffice(
@@ -596,7 +605,12 @@ export class OfficeUiController {
       profile.hue,
       profile.isAdmin,
       profile.username,
-      !!profile.isGuest
+      !!profile.isGuest,
+      {
+        email: profile.email ?? null,
+        emailVerified: !!profile.emailVerified,
+        pendingEmail: profile.pendingEmail ?? null,
+      }
     );
   }
 
@@ -606,7 +620,8 @@ export class OfficeUiController {
     hue: string,
     isAdmin: boolean,
     username?: string,
-    isGuest = false
+    isGuest = false,
+    emailInfo?: { email?: string | null; emailVerified?: boolean; pendingEmail?: string | null }
   ): void {
     const st = this.state;
     st.meName = name;
@@ -614,6 +629,9 @@ export class OfficeUiController {
     st.meHue = hue;
     st.isAdmin = isAdmin;
     st.meGuest = isGuest;
+    st.meEmail = emailInfo?.email ?? null;
+    st.meEmailVerified = !!emailInfo?.emailVerified;
+    st.mePendingEmail = emailInfo?.pendingEmail ?? null;
     lobbyBridge.hide();
     byId("office").classList.remove("is-hidden");
     restoreOnboardingHint();

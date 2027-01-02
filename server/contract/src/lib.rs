@@ -1747,6 +1747,7 @@ pub mod limits {
     pub const USERNAME_MAX: usize = 15;
     pub const PASSWORD_MIN: usize = 8;
     pub const PASSWORD_MAX: usize = 128;
+    pub const EMAIL_MAX: usize = 254;
     pub const NAME_MAX_GLYPHS: usize = 15;
     pub const CHAT_TEXT_MAX: usize = 512;
     pub const STATUS_TEXT_MAX: usize = 64;
@@ -1798,7 +1799,12 @@ pub enum WireErrorCode {
     BadUsername,
     BadPassword,
     BadName,
+    BadEmail,
     UsernameTaken,
+    EmailTaken,
+    EmailNotVerified,
+    EmailDeliveryDisabled,
+    VerificationTokenInvalid,
     SignupFailed,
     BadCredentials,
     Banned,
@@ -1885,7 +1891,12 @@ impl WireErrorCode {
         Self::BadUsername,
         Self::BadPassword,
         Self::BadName,
+        Self::BadEmail,
         Self::UsernameTaken,
+        Self::EmailTaken,
+        Self::EmailNotVerified,
+        Self::EmailDeliveryDisabled,
+        Self::VerificationTokenInvalid,
         Self::SignupFailed,
         Self::BadCredentials,
         Self::Banned,
@@ -1972,7 +1983,12 @@ impl WireErrorCode {
             Self::BadUsername => "bad_username",
             Self::BadPassword => "bad_password",
             Self::BadName => "bad_name",
+            Self::BadEmail => "bad_email",
             Self::UsernameTaken => "username_taken",
+            Self::EmailTaken => "email_taken",
+            Self::EmailNotVerified => "email_not_verified",
+            Self::EmailDeliveryDisabled => "email_delivery_disabled",
+            Self::VerificationTokenInvalid => "verification_token_invalid",
             Self::SignupFailed => "signup_failed",
             Self::BadCredentials => "bad_credentials",
             Self::Banned => "banned",

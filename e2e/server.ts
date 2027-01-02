@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -48,12 +49,61 @@ export interface TestServer {
   stop: () => Promise<void>;
 }
 
+const webhookTokens = new Map<string, Map<string, string>>();
+
+function startWebhookCapture(): Promise<{
+  url: string;
+  tokens: Map<string, string>;
+  close: () => Promise<void>;
+}> {
+  const tokens = new Map<string, string>();
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      try {
+        const payload = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+          event?: string;
+          email?: string;
+          verifyUrl?: string;
+        };
+        if (payload.event === "email_verification" && payload.email && payload.verifyUrl) {
+          const parsed = new URL(payload.verifyUrl);
+          const token = parsed.searchParams.get("token");
+          if (token) tokens.set(payload.email.toLowerCase(), token);
+        }
+      } catch {
+        // ignore malformed test payloads
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end("{}");
+    });
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        server.close();
+        reject(new Error("no webhook port"));
+        return;
+      }
+      resolve({
+        url: `http://127.0.0.1:${addr.port}/hook`,
+        tokens,
+        close: () => new Promise<void>((done) => server.close(() => done())),
+      });
+    });
+  });
+}
+
 export async function startTestServer(extraEnv: Record<string, string> = {}): Promise<TestServer> {
   const binary = path.join(ROOT, "server/target/debug/voffice-server");
   if (!existsSync(binary)) {
     throw new Error("server binary missing — run cargo build --manifest-path server/Cargo.toml");
   }
   const port = await freePort();
+  const webhook = extraEnv["VOFFICE_RESET_WEBHOOK_URL"] ? null : await startWebhookCapture();
   const dataDir = mkdtempSync(path.join(os.tmpdir(), "voffice-e2e-"));
   const child: ChildProcess = spawn(binary, [], {
     cwd: ROOT,
@@ -66,6 +116,7 @@ export async function startTestServer(extraEnv: Record<string, string> = {}): Pr
       SESSION_SECRET: "e2e-pepper",
       VOFFICE_ADMIN_USER: ADMIN_USER,
       VOFFICE_ADMIN_PASSWORD: ADMIN_PASS,
+      ...(webhook ? { VOFFICE_RESET_WEBHOOK_URL: webhook.url } : {}),
       RUST_LOG: "warn",
       ...extraEnv,
     },
@@ -75,10 +126,13 @@ export async function startTestServer(extraEnv: Record<string, string> = {}): Pr
   child.stdout?.on("data", (b: Buffer) => logs.push(b.toString()));
   child.stderr?.on("data", (b: Buffer) => logs.push(b.toString()));
   const baseUrl = `http://127.0.0.1:${port}`;
+  if (webhook) webhookTokens.set(baseUrl, webhook.tokens);
   try {
     await waitForReady(baseUrl);
   } catch (err) {
     child.kill("SIGKILL");
+    webhookTokens.delete(baseUrl);
+    await webhook?.close();
     rmSync(dataDir, { recursive: true, force: true });
     throw new Error(`${String(err)}\n${logs.join("")}`);
   }
@@ -98,6 +152,8 @@ export async function startTestServer(extraEnv: Record<string, string> = {}): Pr
         }
         if (!exited) child.kill("SIGKILL");
       }
+      webhookTokens.delete(baseUrl);
+      await webhook?.close();
       rmSync(dataDir, { recursive: true, force: true });
     },
   };
@@ -107,12 +163,14 @@ export async function signupViaApi(
   baseUrl: string,
   username: string,
   password = "pw-123456",
-  displayName = "Test User"
+  displayName = "Test User",
+  options: { email?: string; verify?: boolean } = {}
 ): Promise<{ status: number; body: unknown }> {
+  const email = (options.email ?? `${username.toLowerCase()}@example.test`).toLowerCase();
   const res = await fetch(`${baseUrl}/signup`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ invite: INVITE, username, password, displayName }),
+    body: JSON.stringify({ invite: INVITE, username, email, password, displayName }),
   });
   const text = await res.text();
   let body: unknown = text;
@@ -120,6 +178,30 @@ export async function signupViaApi(
     body = JSON.parse(text);
   } catch {
     // keep text
+  }
+  if (res.status === 200 && options.verify !== false) {
+    const tokens = webhookTokens.get(baseUrl);
+    if (tokens) {
+      const deadline = Date.now() + 3000;
+      let token: string | undefined;
+      while (Date.now() < deadline) {
+        token = tokens.get(email);
+        if (token) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      if (!token) {
+        throw new Error(`verification email webhook not received for ${email}`);
+      }
+      const verify = await fetch(`${baseUrl}/verify-email`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      if (verify.status !== 200) {
+        throw new Error(`verify-email failed (${verify.status}) for ${email}`);
+      }
+      tokens.delete(email);
+    }
   }
   return { status: res.status, body };
 }

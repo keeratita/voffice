@@ -34,7 +34,15 @@ __VOFFICE_DOMAIN__ {
 	# served from the versioned release tree by Caddy (no production dependency
 	# on the binary's embedded static files). Maps proxy to the server because
 	# publish writes versioned DB revisions and active-alias cache headers.
-	@api path /signup /signout /login /me /me/* /members /bookings /bookings/* /guest/* /reset-password /forgot-password /rtc/config /attachments /attachments/* /admin/* /maps/* /readyz /healthz /metrics /ws
+	@verify_post {
+		method POST
+		path /verify-email
+	}
+	handle @verify_post {
+		reverse_proxy __VOFFICE_UPSTREAM__
+	}
+
+	@api path /signup /signout /login /resend-verification /me /me/* /members /bookings /bookings/* /guest/* /reset-password /forgot-password /rtc/config /attachments /attachments/* /admin/* /maps/* /readyz /healthz /metrics /ws
 	handle @api {
 		reverse_proxy __VOFFICE_UPSTREAM__
 	}

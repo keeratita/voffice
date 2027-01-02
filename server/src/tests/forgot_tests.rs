@@ -12,20 +12,37 @@ async fn forgot_password_is_non_enumerating_rate_limited_and_posts_webhook() {
         }
     }
     let st = persistent_state("forgot-password");
+    // Ensure a legacy NULL-email account and an unverified account exist alongside a verified account.
+    st.accounts
+        .create("legacy", "pw-123456", "Legacy", false)
+        .unwrap();
+    let _ = st
+        .accounts
+        .create_with_invite_and_email(
+            "the-invite",
+            "unverified",
+            "unverified@example.co",
+            "pw-123456",
+            "Unverified",
+            false,
+        )
+        .unwrap();
     let router = app(st.clone());
-    let post_forgot = |username: &str| {
+    let post_forgot = |body: serde_json::Value| {
         axum::http::Request::builder()
             .method("POST")
             .uri("/forgot-password")
             .header("content-type", "application/json")
-            .body(axum::body::Body::from(
-                serde_json::json!({ "username": username }).to_string(),
-            ))
+            .body(axum::body::Body::from(body.to_string()))
             .unwrap()
     };
     // Without an operator-configured delivery channel the endpoint stays
     // disabled with non-enumerating copy.
-    let (s, _, body) = send_to(&router, post_forgot("root")).await;
+    let (s, _, body) = send_to(
+        &router,
+        post_forgot(serde_json::json!({ "username": "root" })),
+    )
+    .await;
     assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert!(body.contains("forgot_password_disabled"));
 
@@ -79,25 +96,69 @@ async fn forgot_password_is_non_enumerating_rate_limited_and_posts_webhook() {
     std::env::set_var("VOFFICE_PUBLIC_URL", "https://office.example");
     let _guard = EnvGuard;
 
-    // Existing and missing accounts return the exact same body/status.
-    let (s_ghost, _, body_ghost) = send_to(&router, post_forgot("ghost")).await;
-    let (s_root, _, body_root) = send_to(&router, post_forgot("root")).await;
+    // Missing, legacy NULL-email, and unverified accounts all return the exact
+    // same 200 body and trigger NO password_reset delivery.
+    let reset_events = || {
+        captured
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|req| {
+                let body = req.split("\r\n\r\n").nth(1)?;
+                let json: serde_json::Value = serde_json::from_str(body).ok()?;
+                (json["event"] == "password_reset").then_some((req.clone(), json))
+            })
+            .collect::<Vec<_>>()
+    };
+    let (s_ghost, _, body_ghost) = send_to(
+        &router,
+        post_forgot(serde_json::json!({ "username": "ghost" })),
+    )
+    .await;
+    let (s_legacy, _, body_legacy) = send_to(
+        &router,
+        post_forgot(serde_json::json!({ "username": "legacy" })),
+    )
+    .await;
+    let (s_unverified, _, body_unverified) = send_to(
+        &router,
+        post_forgot(serde_json::json!({ "email": "unverified@example.co" })),
+    )
+    .await;
     assert_eq!(s_ghost, StatusCode::OK);
-    assert_eq!(s_root, StatusCode::OK);
+    assert_eq!(s_legacy, StatusCode::OK);
+    assert_eq!(s_unverified, StatusCode::OK);
     let ghost_json: serde_json::Value = serde_json::from_str(&body_ghost).unwrap();
+    let legacy_json: serde_json::Value = serde_json::from_str(&body_legacy).unwrap();
+    let unverified_json: serde_json::Value = serde_json::from_str(&body_unverified).unwrap();
+    assert_eq!(ghost_json, legacy_json);
+    assert_eq!(ghost_json, unverified_json);
+    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    assert!(
+        reset_events().is_empty(),
+        "must not deliver reset links to missing, null-email, or unverified accounts"
+    );
+
+    // Give root a verified email and test both username and email lookup.
+    st.accounts
+        .seed_admin_with_email("root", "root-pass-123", "Root", Some("root@example.co"))
+        .unwrap();
+    let (s_root, _, body_root) = send_to(
+        &router,
+        post_forgot(serde_json::json!({ "identifier": "ROOT@EXAMPLE.CO" })),
+    )
+    .await;
+    assert_eq!(s_root, StatusCode::OK);
     let root_json: serde_json::Value = serde_json::from_str(&body_root).unwrap();
     assert_eq!(ghost_json, root_json);
     assert_eq!(ghost_json["ok"], true);
-    // Only the existing account triggers delivery; the link is bounded and
-    // never logged, with a fresh 15-minute single-use token.
     let mut found = false;
     for _ in 0..40 {
-        if let Some(req) = captured.lock().unwrap().first().cloned() {
+        if let Some((req, payload)) = reset_events().first().cloned() {
             assert!(req.starts_with("POST /reset HTTP/1.1"));
-            let body_part = req.split("\r\n\r\n").nth(1).unwrap_or("");
-            let payload: serde_json::Value = serde_json::from_str(body_part).unwrap();
             assert_eq!(payload["event"], "password_reset");
             assert_eq!(payload["username"], "root");
+            assert_eq!(payload["email"], "root@example.co");
             let url = payload["resetUrl"].as_str().unwrap();
             assert!(url.starts_with("https://office.example/reset?token="));
             let token = url.rsplit("token=").next().unwrap();
@@ -117,7 +178,11 @@ async fn forgot_password_is_non_enumerating_rate_limited_and_posts_webhook() {
     // Per-username/IP limiter caps abuse with a 429 rather than enumeration.
     let mut limited = false;
     for _ in 0..12 {
-        let (s, _, _) = send_to(&router, post_forgot("another")).await;
+        let (s, _, _) = send_to(
+            &router,
+            post_forgot(serde_json::json!({ "username": "another" })),
+        )
+        .await;
         if s == StatusCode::TOO_MANY_REQUESTS {
             limited = true;
             break;
@@ -125,7 +190,12 @@ async fn forgot_password_is_non_enumerating_rate_limited_and_posts_webhook() {
     }
     assert!(limited, "forgot-password must rate-limit repeated attempts");
     assert_eq!(
-        send_to(&router, post_forgot("root")).await.0,
+        send_to(
+            &router,
+            post_forgot(serde_json::json!({ "username": "root" }))
+        )
+        .await
+        .0,
         StatusCode::TOO_MANY_REQUESTS
     );
 }

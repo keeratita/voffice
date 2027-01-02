@@ -192,22 +192,55 @@ async fn healthz_and_readyz() {
     assert_eq!(s, StatusCode::OK);
 }
 
+async fn verify_and_login(
+    router: &Router,
+    st: &AppState,
+    username: &str,
+    email: &str,
+    password: &str,
+) -> String {
+    let tok = st
+        .accounts
+        .db()
+        .create_email_verification_token(username, email, 3600)
+        .unwrap()
+        .unwrap();
+    let req = axum::http::Request::builder()
+        .method("POST")
+        .uri("/verify-email")
+        .header("content-type", "application/json")
+        .body(axum::body::Body::from(
+            serde_json::json!({ "token": tok.token }).to_string(),
+        ))
+        .unwrap();
+    let (s, _, body) = send_to(router, req).await;
+    assert_eq!(s, StatusCode::OK, "verify failed: {body}");
+    admin_cookie(router, username, password).await
+}
+
 #[tokio::test]
 async fn lobby_good_link_and_name_set_session_cookie() {
+    let st = persistent_state("good");
+    let router = app(st.clone());
     let req = axum::http::Request::builder()
         .method("POST")
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"the-invite","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
-    let (s, headers, body) = send("good", req).await;
+    let (s, headers, body) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let sc = headers.get("set-cookie").unwrap().to_str().unwrap();
-    assert!(sc.starts_with("vo_session=") && sc.contains("SameSite=Strict"));
+    assert!(
+        headers.get("set-cookie").is_none(),
+        "signup must not mint session cookie"
+    );
+    assert!(body.contains("\"verificationRequired\":true"));
     assert!(body.contains("\"name\":\"Maya\""));
     assert!(body.contains("\"username\":\"maya\""));
+    let cookie = verify_and_login(&router, &st, "maya", "maya@example.co", "pw-123456").await;
+    assert!(cookie.starts_with("vo_session="));
 }
 
 #[tokio::test]
@@ -217,7 +250,7 @@ async fn lobby_bad_link_is_403() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"wrong","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"wrong","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
     let (s, _, _) = send("bad", req).await;
@@ -226,19 +259,19 @@ async fn lobby_bad_link_is_403() {
 
 #[tokio::test]
 async fn login_flow_roundtrip() {
-    // signup first (the router's account store is per-test, so this
-    // test owns its account)
+    let st = persistent_state("login-rt");
+    let router = app(st.clone());
     let req = axum::http::Request::builder()
         .method("POST")
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"the-invite","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
-    let (s, _, _) = send("login", req).await;
+    let (s, _, _) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK);
-    // login with the credentials
+    // unverified login → 403
     let req = axum::http::Request::builder()
         .method("POST")
         .uri("/login")
@@ -247,9 +280,12 @@ async fn login_flow_roundtrip() {
             r#"{"username":"maya","password":"pw-123456"}"#,
         ))
         .unwrap();
-    let (s, headers, body) = send("login", req).await;
-    assert_eq!(s, StatusCode::OK, "{body}");
-    assert!(headers.get("set-cookie").is_some());
+    let (s, _, body) = send_to(&router, req).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+    assert!(body.contains("email_not_verified"));
+    // verify then login with the credentials
+    let cookie = verify_and_login(&router, &st, "maya", "maya@example.co", "pw-123456").await;
+    assert!(cookie.starts_with("vo_session="));
     // wrong password → 401
     let req = axum::http::Request::builder()
         .method("POST")
@@ -259,7 +295,7 @@ async fn login_flow_roundtrip() {
             r#"{"username":"maya","password":"wrong"}"#,
         ))
         .unwrap();
-    let (s, _, _) = send("login", req).await;
+    let (s, _, _) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 }
 
@@ -406,7 +442,8 @@ async fn persistent_sessions_survive_restart_and_signout_revokes_in_sqlite() {
 
 #[tokio::test]
 async fn admin_invites_mint_list_revoke_and_signup_consumes() {
-    let router = persistent_app("invites-api");
+    let state = persistent_state("invites-api");
+    let router = app(state.clone());
     // admin login
     let req = axum::http::Request::builder()
         .method("POST")
@@ -462,18 +499,20 @@ async fn admin_invites_mint_list_revoke_and_signup_consumes() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            serde_json::json!({"invite": token, "username": "maya", "password": "pw-123456", "displayName": "Maya"}).to_string(),
+            serde_json::json!({"invite": token, "username": "maya", "email": "maya@example.co", "password": "pw-123456", "displayName": "Maya"}).to_string(),
         ))
         .unwrap();
     let (s, headers, body) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let user_cookie = set_cookie(&headers);
+    assert!(headers.get("set-cookie").is_none());
+    let user_cookie =
+        verify_and_login(&router, &state, "maya", "maya@example.co", "pw-123456").await;
     let req = axum::http::Request::builder()
         .method("POST")
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            serde_json::json!({"invite": token, "username": "lee", "password": "pw-123456", "displayName": "Lee"}).to_string(),
+            serde_json::json!({"invite": token, "username": "lee", "email": "lee@example.co", "password": "pw-123456", "displayName": "Lee"}).to_string(),
         ))
         .unwrap();
     let (s, _, _) = send_to(&router, req).await;
@@ -523,7 +562,7 @@ async fn admin_invites_mint_list_revoke_and_signup_consumes() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            serde_json::json!({"invite": token2, "username": "lee", "password": "pw-123456", "displayName": "Lee"}).to_string(),
+            serde_json::json!({"invite": token2, "username": "lee", "email": "lee@example.co", "password": "pw-123456", "displayName": "Lee"}).to_string(),
         ))
         .unwrap();
     assert_eq!(send_to(&router, req).await.0, StatusCode::FORBIDDEN);
@@ -534,7 +573,7 @@ async fn admin_invites_mint_list_revoke_and_signup_consumes() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"lee","password":"pw-123456","displayName":"Lee"}"#,
+            r#"{"invite":"the-invite","username":"lee","email":"lee@example.co","password":"pw-123456","displayName":"Lee"}"#,
         ))
         .unwrap();
     assert_eq!(send_to(&router, req).await.0, StatusCode::OK);
@@ -565,6 +604,7 @@ async fn members_directory_is_authenticated_and_reports_live_presence() {
                 serde_json::json!({
                     "invite": "the-invite",
                     "username": username,
+                    "email": format!("{username}@example.co"),
                     "password": "pw-123456",
                     "displayName": name,
                 })
@@ -572,12 +612,13 @@ async fn members_directory_is_authenticated_and_reports_live_presence() {
             ))
             .unwrap()
     };
-    let (s, headers, body) = send_to(&router, signup("maya", "Maya")).await;
+    let (s, _, body) = send_to(&router, signup("maya", "Maya")).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let maya_cookie = set_cookie(&headers);
-    let (s, headers, body) = send_to(&router, signup("lee", "Lee")).await;
+    let maya_cookie =
+        verify_and_login(&router, &state, "maya", "maya@example.co", "pw-123456").await;
+    let (s, _, body) = send_to(&router, signup("lee", "Lee")).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let lee_cookie = set_cookie(&headers);
+    let lee_cookie = verify_and_login(&router, &state, "lee", "lee@example.co", "pw-123456").await;
 
     let (s, _, body) = send_to(&router, members_req(Some(&maya_cookie))).await;
     assert_eq!(s, StatusCode::OK, "{body}");
@@ -665,12 +706,12 @@ async fn ban_revokes_persisted_sessions_and_denies_prior_cookie_everywhere() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"the-invite","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
-    let (s, headers, body) = send_to(&router, req).await;
+    let (s, _, body) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let maya_cookie = set_cookie(&headers);
+    let maya_cookie = verify_and_login(&router, &st, "maya", "maya@example.co", "pw-123456").await;
     let maya_sid = maya_cookie.trim_start_matches("vo_session=").to_string();
 
     let req = axum::http::Request::builder()
@@ -849,9 +890,9 @@ async fn attachments_enforce_unbound_and_dm_thread_acl() {
     let st = persistent_state("attachments-acl");
     let router = app(st.clone());
     let png = tiny_png();
-    let alice = signup_cookie(&router, "alice").await;
-    let bob = signup_cookie(&router, "bob").await;
-    let eve = signup_cookie(&router, "eve").await;
+    let alice = signup_cookie(&router, &st, "alice").await;
+    let bob = signup_cookie(&router, &st, "bob").await;
+    let eve = signup_cookie(&router, &st, "eve").await;
 
     let upload_as_alice = axum::http::Request::builder()
         .method("POST")
@@ -922,7 +963,7 @@ async fn attachments_enforce_unbound_and_dm_thread_acl() {
         StatusCode::FORBIDDEN
     );
     // A non-member staff session gets no override over DM-bound attachments.
-    let outsider = signup_cookie(&router, "keeper").await;
+    let outsider = signup_cookie(&router, &st, "keeper").await;
     assert_eq!(
         send_to(&router, fetch(&outsider, &alice_att_id)).await.0,
         StatusCode::FORBIDDEN
@@ -931,7 +972,8 @@ async fn attachments_enforce_unbound_and_dm_thread_acl() {
 
 // Map Editor HTTP/Keeper publish gates.
 
-async fn signup_cookie(router: &Router, username: &str) -> String {
+async fn signup_cookie(router: &Router, st: &AppState, username: &str) -> String {
+    let email = format!("{username}@example.co");
     let req = axum::http::Request::builder()
         .method("POST")
         .uri("/signup")
@@ -940,6 +982,7 @@ async fn signup_cookie(router: &Router, username: &str) -> String {
             serde_json::json!({
                 "invite": "the-invite",
                 "username": username,
+                "email": email,
                 "password": "pw-123456",
                 "displayName": username
             })
@@ -948,7 +991,8 @@ async fn signup_cookie(router: &Router, username: &str) -> String {
         .unwrap();
     let (s, headers, body) = send_to(router, req).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    set_cookie(&headers)
+    assert!(headers.get("set-cookie").is_none());
+    verify_and_login(router, st, username, &email, "pw-123456").await
 }
 
 async fn admin_cookie(router: &Router, username: &str, password: &str) -> String {
@@ -993,12 +1037,12 @@ async fn password_reset_link_is_keeper_minted_single_use_and_revokes_access() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"the-invite","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
-    let (s, headers, body) = send_to(&router, req).await;
+    let (s, _, body) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let maya_cookie = set_cookie(&headers);
+    let maya_cookie = verify_and_login(&router, &st, "maya", "maya@example.co", "pw-123456").await;
     let maya_sid = maya_cookie.trim_start_matches("vo_session=").to_string();
 
     // Member cannot mint reset links; Keeper can.
@@ -1114,12 +1158,12 @@ async fn guest_passes_issue_lowest_rank_sessions_geofence_and_revoke_live() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"the-invite","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
-    let (s, headers, _) = send_to(&router, req).await;
+    let (s, _, _) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK);
-    let member = set_cookie(&headers);
+    let member = verify_and_login(&router, &st, "maya", "maya@example.co", "pw-123456").await;
     let req = json_post(
         "/admin/invites",
         &member,
@@ -1165,7 +1209,7 @@ async fn guest_passes_issue_lowest_rank_sessions_geofence_and_revoke_live() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            serde_json::json!({ "invite": token, "username": "intruder", "password": "pw-123456", "displayName": "Intruder" }).to_string(),
+            serde_json::json!({ "invite": token, "username": "intruder", "email": "intruder@example.co", "password": "pw-123456", "displayName": "Intruder" }).to_string(),
         ))
         .unwrap();
     assert_eq!(send_to(&router, req).await.0, StatusCode::FORBIDDEN);
@@ -1254,28 +1298,9 @@ async fn desk_bookings_enforce_atomic_overlap_ics_and_no_show_release() {
     let start = now + 3600;
     let end = start + 3600;
 
-    async fn signup_member(router: &Router, username: &str) -> String {
-        let req = axum::http::Request::builder()
-            .method("POST")
-            .uri("/signup")
-            .header("content-type", "application/json")
-            .body(axum::body::Body::from(
-                serde_json::json!({
-                    "invite": "the-invite",
-                    "username": username,
-                    "password": "pw-123456",
-                    "displayName": username
-                })
-                .to_string(),
-            ))
-            .unwrap();
-        let (s, headers, body) = send_to(router, req).await;
-        assert_eq!(s, StatusCode::OK, "{body}");
-        set_cookie(&headers)
-    }
-    let maya = signup_member(&router, "maya").await;
-    let lee = signup_member(&router, "lee").await;
-    let dee = signup_member(&router, "dee").await;
+    let maya = signup_cookie(&router, &st, "maya").await;
+    let lee = signup_cookie(&router, &st, "lee").await;
+    let dee = signup_cookie(&router, &st, "dee").await;
 
     // Anonymous list/create are refused.
     let req = axum::http::Request::builder()
@@ -1416,7 +1441,7 @@ async fn desk_bookings_enforce_atomic_overlap_ics_and_no_show_release() {
         .unwrap()
         .expect("stale confirmed row")
         .id;
-    let fio = signup_member(&router, "fio").await;
+    let fio = signup_cookie(&router, &st, "fio").await;
     let (s, _, body) = send_to(&router, book(fio, "pod2_desk", start + 7200, start + 9000)).await;
     assert_eq!(s, StatusCode::OK, "{body}");
     let stale_after = st.accounts.db().get_booking(&stale_id).unwrap().unwrap();
@@ -1437,7 +1462,7 @@ async fn map_admin_endpoints_require_keeper_and_reject_bad_specs() {
         assert_eq!((id.as_str(), rev), ("default", 1));
     }
     let state = persistent_state(tag);
-    let router = app(state);
+    let router = app(state.clone());
 
     // Anonymous gets 401 on every keeper endpoint.
     for (method, uri, path) in [
@@ -1472,12 +1497,13 @@ async fn map_admin_endpoints_require_keeper_and_reject_bad_specs() {
         .uri("/signup")
         .header("content-type", "application/json")
         .body(axum::body::Body::from(
-            r#"{"invite":"the-invite","username":"maya","password":"pw-123456","displayName":"Maya"}"#,
+            r#"{"invite":"the-invite","username":"maya","email":"maya@example.co","password":"pw-123456","displayName":"Maya"}"#,
         ))
         .unwrap();
-    let (s, headers, body) = send_to(&router, req).await;
+    let (s, _, body) = send_to(&router, req).await;
     assert_eq!(s, StatusCode::OK, "{body}");
-    let member_cookie = set_cookie(&headers);
+    let member_cookie =
+        verify_and_login(&router, &state, "maya", "maya@example.co", "pw-123456").await;
     for (method, uri) in [
         ("GET", "/admin/maps"),
         ("GET", "/admin/maps/default"),

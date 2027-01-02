@@ -35,6 +35,8 @@ pub const MSG_TOO_MANY_ATTEMPTS: &str = "too many sign-in attempts — wait a mo
 pub const MSG_NAME_REQUIRED: &str = "name required";
 pub const MSG_NAME_TOO_LONG: &str = "name too long (max 15 glyphs)";
 pub const MSG_NAME_CHARS: &str = "name contains characters that aren't allowed";
+pub const MSG_EMAIL_REQUIRED: &str = "email required";
+pub const MSG_EMAIL_INVALID: &str = "enter a valid email address";
 
 macro_rules! wire_error_codes {
     ($( pub const $name:ident : &str = Code::$variant:ident => $wire:literal ),+ $(,)?) => {
@@ -60,7 +62,12 @@ wire_error_codes! {
     pub const ERR_BAD_USERNAME: &str = Code::BadUsername => "bad_username",
     pub const ERR_BAD_PASSWORD: &str = Code::BadPassword => "bad_password",
     pub const ERR_BAD_NAME: &str = Code::BadName => "bad_name",
+    pub const ERR_BAD_EMAIL: &str = Code::BadEmail => "bad_email",
     pub const ERR_USERNAME_TAKEN: &str = Code::UsernameTaken => "username_taken",
+    pub const ERR_EMAIL_TAKEN: &str = Code::EmailTaken => "email_taken",
+    pub const ERR_EMAIL_NOT_VERIFIED: &str = Code::EmailNotVerified => "email_not_verified",
+    pub const ERR_EMAIL_DELIVERY_DISABLED: &str = Code::EmailDeliveryDisabled => "email_delivery_disabled",
+    pub const ERR_VERIFICATION_TOKEN_INVALID: &str = Code::VerificationTokenInvalid => "verification_token_invalid",
     pub const ERR_SIGNUP_FAILED: &str = Code::SignupFailed => "signup_failed",
     pub const ERR_BAD_CREDENTIALS: &str = Code::BadCredentials => "bad_credentials",
     pub const ERR_BANNED: &str = Code::Banned => "banned",
@@ -237,6 +244,21 @@ pub const MSG_FORBIDDEN_ROOM_MOD_SELF: &str =
 pub const MSG_FORGOT_CONFIRMATION: &str = "If that account exists, a reset link is on its way.";
 pub const MSG_FORGOT_PASSWORD_DISABLED: &str =
     "Self-service reset isn't enabled — ask a keeper for a reset link.";
+pub const MSG_EMAIL_TAKEN: &str = "that email address is already registered";
+pub const MSG_EMAIL_NOT_VERIFIED: &str = "Please verify your email address before signing in.";
+pub const MSG_EMAIL_VERIFIED: &str = "Email verified — you can sign in now.";
+pub const MSG_EMAIL_ALREADY_VERIFIED: &str =
+    "That email address is already verified on your account.";
+pub const MSG_VERIFICATION_SENT: &str =
+    "Account created — check your email to verify your address before signing in.";
+pub const MSG_VERIFICATION_CHANGE_SENT: &str =
+    "Check your new email address for a verification link.";
+pub const MSG_VERIFICATION_RESENT: &str =
+    "If that account has an unverified email address, a verification link is on its way.";
+pub const MSG_VERIFICATION_TOKEN_INVALID: &str =
+    "This verification link is invalid or has expired. Request a new one from the sign-in screen.";
+pub const MSG_EMAIL_DELIVERY_DISABLED: &str =
+    "Email delivery isn't configured on this server — contact a keeper.";
 pub const MSG_GROUP_TOO_LARGE: &str = "group whispers support up to 8 recipients";
 pub const MSG_GUEST_PASS_INVALID: &str = "This guest link is invalid, expired, or used up.";
 pub const MSG_HTTP_NOT_FOUND: &str = "not found";
@@ -859,10 +881,22 @@ pub mod reset_delivery {
     }
 
     pub const EMAIL_SUBJECT: &str = "vOffice password reset";
+    pub const VERIFICATION_EMAIL_SUBJECT: &str = "Verify your vOffice email";
 
     pub fn email_message(from: &str, to: &str, username: &str, reset_url: &str) -> String {
         format!(
             "From: {from}\r\nTo: {to}\r\nSubject: {EMAIL_SUBJECT}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello,\r\n\r\nA password reset was requested for the vOffice account \"{username}\".\r\nOpen this link within 15 minutes to choose a new password:\r\n{reset_url}\r\n\r\nIf you did not ask for a reset, you can ignore this message.\r\n"
+        )
+    }
+
+    pub fn verification_email_message(
+        from: &str,
+        to: &str,
+        username: &str,
+        verify_url: &str,
+    ) -> String {
+        format!(
+            "From: {from}\r\nTo: {to}\r\nSubject: {VERIFICATION_EMAIL_SUBJECT}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHello,\r\n\r\nPlease verify this email address for the vOffice account \"{username}\".\r\nOpen this link within 24 hours to confirm your email:\r\n{verify_url}\r\n\r\nIf you did not request this, you can ignore this message.\r\n"
         )
     }
 }
@@ -1172,6 +1206,7 @@ pub mod accounts {
     }
 
     pub const USERNAME_TAKEN: &str = "username taken";
+    pub const EMAIL_TAKEN: &str = "email taken";
     pub const INVITE_INVALID: &str = "invite invalid";
     pub const PASSWORD_HASH_FAILED: &str = "password hashing failed";
 }

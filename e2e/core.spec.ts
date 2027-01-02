@@ -204,6 +204,7 @@ test("Angular cabinet mints server invitations, shows usage history and revokes"
     body: JSON.stringify({
       invite: token,
       username,
+      email: `${username}@example.test`,
       password: "pw-123456",
       displayName: "Invite Guest",
     }),
@@ -225,6 +226,7 @@ test("Angular cabinet mints server invitations, shows usage history and revokes"
     body: JSON.stringify({
       invite: token,
       username: "mintguest2" + Math.floor(Math.random() * 90000),
+      email: "mintguest2-" + Math.floor(Math.random() * 90000) + "@example.test",
       password: "pw-123456",
       displayName: "Invite Guest Two",
     }),

@@ -15,10 +15,15 @@ use cookie::{Cookie, SameSite};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::accounts::{normalize_username, validate_password};
+use crate::accounts::{
+    normalize_email, normalize_username, validate_password, EMAIL_VERIFICATION_TTL_SECS,
+};
 use crate::config::{SESSION_COOKIE, SESSION_TTL};
+use crate::db::EmailVerifyOutcome;
+use crate::infra::reset_delivery;
 use crate::infra::state::{json_error, no_referrer_json};
 pub use crate::infra::state::{AppState, ReadyFlag};
+use crate::limits::{RESEND_MAX_ATTEMPTS, RESEND_WINDOW_MS};
 use crate::messages::*;
 use crate::session::{mask_name, Session};
 
@@ -86,6 +91,12 @@ fn mint_session(state: &AppState, account: &crate::accounts::AccountRow) -> Resp
         }
     };
     let cookie = session_cookie(&id, state.cfg.https(), None);
+    let pending_email = state
+        .accounts
+        .db()
+        .pending_email_for(&account.username)
+        .ok()
+        .flatten();
     tracing::info!(
         name = %mask_name(&state.cfg.session_secret, &account.display_name),
         is_admin,
@@ -103,9 +114,37 @@ fn mint_session(state: &AppState, account: &crate::accounts::AccountRow) -> Resp
             "name": account.display_name,
             "hue": account.hue,
             "isAdmin": is_admin,
+            "email": account.email,
+            "emailVerified": account.is_email_verified(),
+            "pendingEmail": pending_email,
         })),
     )
         .into_response()
+}
+
+fn spawn_verification_delivery(
+    state: &AppState,
+    username: String,
+    email: String,
+    token: String,
+    expires_at: i64,
+) {
+    if !reset_delivery::delivery_enabled() {
+        tracing::warn!(
+            user = %mask_name(&state.cfg.session_secret, &username),
+            "email delivery not configured; verification link not sent"
+        );
+        return;
+    }
+    let base = reset_delivery::public_base(&state.cfg.origin);
+    let url = reset_delivery::verification_link(&base, &token);
+    tokio::spawn(async move {
+        if let Err(err) =
+            reset_delivery::deliver_verification(&username, &email, &url, expires_at).await
+        {
+            tracing::warn!(%err, "email verification delivery failed");
+        }
+    });
 }
 
 // Lobby: signup (invite + credentials) and login (credentials).
@@ -114,6 +153,7 @@ fn mint_session(state: &AppState, account: &crate::accounts::AccountRow) -> Resp
 pub struct SignupBody {
     pub invite: String,
     pub username: String,
+    pub email: String,
     pub password: String,
     #[serde(rename = "displayName")]
     pub display_name: String,
@@ -170,6 +210,16 @@ async fn signup_core(state: AppState, body: SignupBody, ip: Option<String>) -> R
                 .into_response()
         }
     };
+    let email = match normalize_email(&body.email) {
+        Ok(e) => e,
+        Err(msg) => {
+            return (
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({ "error": ERR_BAD_EMAIL, "message": msg })),
+            )
+                .into_response()
+        }
+    };
     if let Err(e) = validate_password(&body.password) {
         return (
             axum::http::StatusCode::UNPROCESSABLE_ENTITY,
@@ -188,27 +238,29 @@ async fn signup_core(state: AppState, body: SignupBody, ip: Option<String>) -> R
         }
     };
 
-    // 3. create the account off the Tokio worker threads (bounded pool);
-    // username_taken → 409
+    // 3. create the unverified account + 24h verification token atomically off
+    // the Tokio worker threads (bounded pool); never mints a session cookie.
     let accounts = state.accounts.clone();
     let create_user = username.clone();
+    let create_email = email.clone();
     let create_pass = body.password.clone();
     let create_name = name.clone();
     let create_invite = body.invite.clone();
     let created = state
         .auth_workers
         .run(move || {
-            accounts.create_with_invite(
+            accounts.create_with_invite_and_email(
                 &create_invite,
                 &create_user,
+                &create_email,
                 &create_pass,
                 &create_name,
                 false,
             )
         })
         .await;
-    let account = match created {
-        Some(Ok(a)) => a,
+    let (account, verification) = match created {
+        Some(Ok(pair)) => pair,
         Some(Err(crate::accounts::AccountError::InviteInvalid)) => {
             tracing::warn!("signup: invite rejected at consume");
             return (
@@ -224,6 +276,13 @@ async fn signup_core(state: AppState, body: SignupBody, ip: Option<String>) -> R
             )
                 .into_response()
         }
+        Some(Err(crate::accounts::AccountError::EmailTaken)) => {
+            return (
+                axum::http::StatusCode::CONFLICT,
+                Json(json!({ "error": ERR_EMAIL_TAKEN, "message": MSG_EMAIL_TAKEN })),
+            )
+                .into_response()
+        }
         Some(Err(_)) | None => {
             return (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -232,11 +291,34 @@ async fn signup_core(state: AppState, body: SignupBody, ip: Option<String>) -> R
                 .into_response()
         }
     };
+    spawn_verification_delivery(
+        &state,
+        account.username.clone(),
+        email.clone(),
+        verification.token,
+        verification.expires_at,
+    );
     tracing::info!(
         name = %mask_name(&state.cfg.session_secret, &name),
-        "signup: account created"
+        "signup: account created pending email verification"
     );
-    mint_session(&state, &account)
+    (
+        axum::http::StatusCode::OK,
+        [
+            ("cache-control", "private, no-store".to_string()),
+            ("referrer-policy", "no-referrer".to_string()),
+        ],
+        Json(json!({
+            "ok": true,
+            "verificationRequired": true,
+            "username": account.username,
+            "name": account.display_name,
+            "hue": account.hue,
+            "email": email,
+            "message": MSG_VERIFICATION_SENT,
+        })),
+    )
+        .into_response()
 }
 
 #[derive(Debug, Deserialize)]
@@ -360,6 +442,23 @@ async fn login_core(
             .into_response();
     }
 
+    // 3. unverified email accounts are rejected only after password verification
+    // (legacy `email IS NULL` accounts stay permitted).
+    if account.requires_email_verification() {
+        tracing::info!(
+            user = %mask_name(&state.cfg.session_secret, &account.username),
+            "login: unverified email refused"
+        );
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            Json(json!({
+                "error": ERR_EMAIL_NOT_VERIFIED,
+                "message": MSG_EMAIL_NOT_VERIFIED,
+            })),
+        )
+            .into_response();
+    }
+
     mint_session(&state, &account)
 }
 
@@ -373,13 +472,28 @@ pub async fn me(State(state): State<AppState>, headers: axum::http::HeaderMap) -
         )
             .into_response();
     };
-    let (look_version, look) = match state.accounts.get(&session.username) {
-        Some(account) => (
-            account.look_version,
-            serde_json::from_str::<serde_json::Value>(&account.look_json)
-                .unwrap_or_else(|_| json!({})),
-        ),
-        None => (1, json!({})),
+    let (look_version, look, email, email_verified) = match state.accounts.get(&session.username) {
+        Some(account) => {
+            let verified = account.is_email_verified();
+            (
+                account.look_version,
+                serde_json::from_str::<serde_json::Value>(&account.look_json)
+                    .unwrap_or_else(|_| json!({})),
+                account.email,
+                verified,
+            )
+        }
+        None => (1, json!({}), None, false),
+    };
+    let pending_email = if session.is_guest() {
+        None
+    } else {
+        state
+            .accounts
+            .db()
+            .pending_email_for(&session.username)
+            .ok()
+            .flatten()
     };
     let style = look
         .get("style")
@@ -396,9 +510,289 @@ pub async fn me(State(state): State<AppState>, headers: axum::http::HeaderMap) -
             "hue": session.hue,
             "isAdmin": session.is_admin,
             "isGuest": session.is_guest(),
+            "email": email,
+            "emailVerified": email_verified,
+            "pendingEmail": pending_email,
             "lookVersion": look_version,
             "look": look,
             "style": style,
+        })),
+    )
+        .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VerifyEmailBody {
+    pub token: String,
+}
+
+/// POST /verify-email — consumes a single-use 24h verification token sent out-of-band.
+/// Verification runs on POST (never GET) so link prefetchers cannot burn the token.
+pub async fn verify_email_http(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<VerifyEmailBody>,
+) -> Response {
+    let ip = client_ip(&headers);
+    if !state.login_limiter.allow_ip(&format!("verify:{ip}")) {
+        return json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            ERR_TOO_MANY_ATTEMPTS,
+            Some(MSG_TOO_MANY_ATTEMPTS),
+        );
+    }
+    let token = body.token.trim().to_string();
+    if !(16..=256).contains(&token.len()) {
+        return json_error(
+            StatusCode::BAD_REQUEST,
+            ERR_VERIFICATION_TOKEN_INVALID,
+            Some(MSG_VERIFICATION_TOKEN_INVALID),
+        );
+    }
+    let db = state.accounts.db().clone();
+    let outcome =
+        tokio::task::spawn_blocking(move || db.redeem_email_verification_token(&token)).await;
+    match outcome {
+        Ok(Ok(EmailVerifyOutcome::Verified { account, changed })) => {
+            tracing::info!(
+                user = %mask_name(&state.cfg.session_secret, &account.username),
+                changed,
+                "email verified"
+            );
+            (
+                StatusCode::OK,
+                [
+                    ("cache-control", "private, no-store".to_string()),
+                    ("referrer-policy", "no-referrer".to_string()),
+                ],
+                Json(json!({
+                    "ok": true,
+                    "email": account.email,
+                    "emailVerified": true,
+                    "message": MSG_EMAIL_VERIFIED,
+                })),
+            )
+                .into_response()
+        }
+        Ok(Ok(EmailVerifyOutcome::EmailTaken)) => {
+            json_error(StatusCode::CONFLICT, ERR_EMAIL_TAKEN, Some(MSG_EMAIL_TAKEN))
+        }
+        Ok(Ok(EmailVerifyOutcome::Invalid)) => json_error(
+            StatusCode::BAD_REQUEST,
+            ERR_VERIFICATION_TOKEN_INVALID,
+            Some(MSG_VERIFICATION_TOKEN_INVALID),
+        ),
+        _ => json_error(StatusCode::INTERNAL_SERVER_ERROR, ERR_UNAVAILABLE, None),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ResendVerificationBody {
+    #[serde(default)]
+    pub identifier: String,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub email: String,
+}
+
+fn pick_identifier(identifier: &str, email: &str, username: &str) -> String {
+    for raw in [identifier, email, username] {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    String::new()
+}
+
+/// POST /resend-verification — constant-shape, non-enumerating resend for an
+/// unverified account or pending email change. Accepts username or email.
+pub async fn resend_verification_http(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<ResendVerificationBody>,
+) -> Response {
+    if !reset_delivery::delivery_enabled() {
+        return json_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ERR_EMAIL_DELIVERY_DISABLED,
+            Some(MSG_EMAIL_DELIVERY_DISABLED),
+        );
+    }
+    let ip = client_ip(&headers);
+    if !state.login_limiter.allow(&format!("resend-ip:{ip}")) {
+        return json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            ERR_TOO_MANY_ATTEMPTS,
+            Some(MSG_TOO_MANY_ATTEMPTS),
+        );
+    }
+    let raw = pick_identifier(&body.identifier, &body.email, &body.username);
+    let lookup_account = if raw.contains('@') {
+        normalize_email(&raw).ok().map(|e| (e.clone(), true))
+    } else {
+        normalize_username(&raw).ok().map(|u| (u.clone(), false))
+    };
+    let bucket = lookup_account
+        .as_ref()
+        .map(|(v, _)| v.as_str())
+        .unwrap_or("invalid");
+    if !state.login_limiter.allow_window(
+        &format!("resend-id:{bucket}"),
+        RESEND_WINDOW_MS,
+        RESEND_MAX_ATTEMPTS,
+    ) {
+        return json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            ERR_TOO_MANY_ATTEMPTS,
+            Some(MSG_TOO_MANY_ATTEMPTS),
+        );
+    }
+    let target = lookup_account.and_then(|(value, is_email)| {
+        let account = if is_email {
+            state.accounts.get_by_email(&value)
+        } else {
+            state.accounts.get(&value)
+        }?;
+        if account.requires_email_verification() {
+            return account.email.map(|email| (account.username, email));
+        }
+        let pending = state
+            .accounts
+            .db()
+            .pending_email_for(&account.username)
+            .ok()
+            .flatten()?;
+        Some((account.username, pending))
+    });
+    let (mint_user, mint_email) = match &target {
+        Some((u, e)) => (u.clone(), e.clone()),
+        None => ("invalid".to_string(), "invalid@invalid.invalid".to_string()),
+    };
+    let db = state.accounts.db().clone();
+    let minted = tokio::task::spawn_blocking(move || {
+        db.create_email_verification_token(&mint_user, &mint_email, EMAIL_VERIFICATION_TTL_SECS)
+    })
+    .await;
+    if let (Some((username, email)), Ok(Ok(Some(tok)))) = (target, minted) {
+        spawn_verification_delivery(&state, username, email, tok.token, tok.expires_at);
+    }
+    (
+        StatusCode::OK,
+        [
+            ("cache-control", "no-store".to_string()),
+            ("referrer-policy", "no-referrer".to_string()),
+        ],
+        Json(json!({ "ok": true, "message": MSG_VERIFICATION_RESENT })),
+    )
+        .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EmailChangeBody {
+    pub password: String,
+    pub email: String,
+}
+
+/// POST /me/email — authenticated email add/change with password re-auth and
+/// mandatory email verification. Keeps the current verified (or null) email
+/// intact until the new verification link is confirmed so a typo never locks
+/// the user out.
+pub async fn me_email(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<EmailChangeBody>,
+) -> Response {
+    let Some(session) = session_from_headers(&state, &headers) else {
+        return json_error(StatusCode::UNAUTHORIZED, ERR_AUTH_REQUIRED, None);
+    };
+    if session.is_guest() {
+        return json_error(StatusCode::FORBIDDEN, ERR_FORBIDDEN, None);
+    }
+    if !state
+        .login_limiter
+        .allow(&format!("email:{}", session.username))
+    {
+        return json_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            ERR_TOO_MANY_ATTEMPTS,
+            Some(MSG_TOO_MANY_ATTEMPTS),
+        );
+    }
+    let accounts = state.accounts.clone();
+    let check_user = session.username.clone();
+    let check_pass = body.password.clone();
+    let verified = state
+        .auth_workers
+        .run(move || accounts.verify(&check_user, &check_pass))
+        .await;
+    let account = match verified {
+        Some(Some(account)) => account,
+        Some(None) => return json_error(StatusCode::FORBIDDEN, ERR_BAD_PASSWORD, None),
+        None => return json_error(StatusCode::SERVICE_UNAVAILABLE, ERR_UNAVAILABLE, None),
+    };
+    let email = match normalize_email(&body.email) {
+        Ok(e) => e,
+        Err(msg) => return json_error(StatusCode::UNPROCESSABLE_ENTITY, ERR_BAD_EMAIL, Some(msg)),
+    };
+    if account.email.as_deref() == Some(email.as_str()) && account.is_email_verified() {
+        return no_referrer_json(json!({
+            "ok": true,
+            "email": email,
+            "emailVerified": true,
+            "alreadyVerified": true,
+            "message": MSG_EMAIL_ALREADY_VERIFIED,
+        }));
+    }
+    if let Some(other) = state.accounts.get_by_email(&email) {
+        if other.username != session.username {
+            return json_error(StatusCode::CONFLICT, ERR_EMAIL_TAKEN, Some(MSG_EMAIL_TAKEN));
+        }
+    }
+    if !reset_delivery::delivery_enabled() {
+        return json_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ERR_EMAIL_DELIVERY_DISABLED,
+            Some(MSG_EMAIL_DELIVERY_DISABLED),
+        );
+    }
+    let db = state.accounts.db().clone();
+    let username = session.username.clone();
+    let target_email = email.clone();
+    let minted = tokio::task::spawn_blocking(move || {
+        db.create_email_verification_token(&username, &target_email, EMAIL_VERIFICATION_TTL_SECS)
+    })
+    .await;
+    let Ok(Ok(Some(tok))) = minted else {
+        return json_error(StatusCode::INTERNAL_SERVER_ERROR, ERR_UNAVAILABLE, None);
+    };
+    let base = reset_delivery::public_base(&state.cfg.origin);
+    let url = reset_delivery::verification_link(&base, &tok.token);
+    if let Err(err) =
+        reset_delivery::deliver_verification(&session.username, &email, &url, tok.expires_at).await
+    {
+        tracing::warn!(%err, "email change verification delivery failed");
+        return json_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ERR_UNAVAILABLE,
+            Some(MSG_EMAIL_DELIVERY_DISABLED),
+        );
+    }
+    tracing::info!(
+        user = %mask_name(&state.cfg.session_secret, &session.username),
+        "email change verification sent"
+    );
+    (
+        StatusCode::OK,
+        [
+            ("cache-control", "private, no-store".to_string()),
+            ("referrer-policy", "no-referrer".to_string()),
+        ],
+        Json(json!({
+            "ok": true,
+            "pendingEmail": email,
+            "message": MSG_VERIFICATION_CHANGE_SENT,
         })),
     )
         .into_response()
@@ -631,27 +1025,69 @@ mod tests {
         assert!(!dev.contains("Secure"));
     }
 
-    #[tokio::test]
-    async fn signout_revokes_session_and_drops_live_participant() {
-        let _h = harness();
-        let st = _h.state;
+    async fn verified_signup(
+        st: &AppState,
+        username: &str,
+        email: &str,
+        password: &str,
+        name: &str,
+    ) -> String {
         let resp = signup(
             State(st.clone()),
             Json(SignupBody {
                 invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya".into(),
+                username: username.into(),
+                email: email.into(),
+                password: password.into(),
+                display_name: name.into(),
             }),
         )
         .await;
-        let sc = resp.headers().get("set-cookie").unwrap().to_str().unwrap();
-        let sid = sc
+        assert_eq!(resp.status(), axum::http::StatusCode::OK);
+        assert!(
+            resp.headers().get("set-cookie").is_none(),
+            "signup must not mint a session cookie"
+        );
+        let tok = st
+            .accounts
+            .db()
+            .create_email_verification_token(username, email, 3600)
+            .unwrap()
+            .unwrap();
+        let verify_resp = verify_email_http(
+            State(st.clone()),
+            axum::http::HeaderMap::new(),
+            Json(VerifyEmailBody { token: tok.token }),
+        )
+        .await;
+        assert_eq!(verify_resp.status(), axum::http::StatusCode::OK);
+        let login_resp = login(
+            State(st.clone()),
+            Json(LoginBody {
+                username: username.into(),
+                password: password.into(),
+            }),
+        )
+        .await;
+        assert_eq!(login_resp.status(), axum::http::StatusCode::OK);
+        login_resp
+            .headers()
+            .get("set-cookie")
+            .unwrap()
+            .to_str()
+            .unwrap()
             .split(';')
             .next()
             .unwrap()
             .trim_start_matches("vo_session=")
-            .to_string();
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn signout_revokes_session_and_drops_live_participant() {
+        let _h = harness();
+        let st = _h.state;
+        let sid = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya").await;
         let session = st.sessions.get(&sid).expect("session minted");
         st.space
             .join_at(&session, 0, 1200.0, 466.0)
@@ -694,27 +1130,7 @@ mod tests {
         let st = _h.state;
         let anonymous = me(State(st.clone()), axum::http::HeaderMap::new()).await;
         assert_eq!(anonymous.status(), axum::http::StatusCode::UNAUTHORIZED);
-        let resp = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya R.".into(),
-            }),
-        )
-        .await;
-        let sc = resp.headers().get("set-cookie").unwrap().to_str().unwrap();
-        let sid = sc
-            .split(';')
-            .next()
-            .unwrap()
-            .trim_start_matches("vo_session=")
-            .to_string();
-        let signup_body = axum::body::to_bytes(resp.into_body(), 64 * 1024)
-            .await
-            .unwrap();
-        let signup_json: serde_json::Value = serde_json::from_slice(&signup_body).unwrap();
+        let sid = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya R.").await;
         let mut headers = axum::http::HeaderMap::new();
         headers.insert(
             axum::http::header::COOKIE,
@@ -728,7 +1144,8 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(json["username"], "maya");
         assert_eq!(json["name"], "Maya R.");
-        assert_eq!(json["hue"], signup_json["hue"]);
+        assert_eq!(json["email"], "maya@example.co");
+        assert_eq!(json["emailVerified"], true);
         // revoke → /me rejects the same cookie
         let _ = signout(State(st.clone()), headers.clone()).await;
         let gone = me(State(st), headers).await;
@@ -736,21 +1153,71 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn signup_creates_account_and_session() {
+    async fn signup_requires_verification_without_cookie_and_gates_login() {
+        let _h = harness();
+        let st = _h.state;
         let resp = signup(
-            State(harness().state),
+            State(st.clone()),
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
+                email: "Maya@Example.CO".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
         )
         .await;
         assert_eq!(resp.status(), axum::http::StatusCode::OK);
-        let sc = resp.headers().get("set-cookie").unwrap().to_str().unwrap();
-        assert!(sc.starts_with("vo_session=") && sc.contains("SameSite=Strict"));
-        assert!(resp.headers().get("referrer-policy").is_some());
+        assert!(resp.headers().get("set-cookie").is_none());
+        let body: serde_json::Value = serde_json::from_slice(
+            &axum::body::to_bytes(resp.into_body(), 64 * 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(body["verificationRequired"], true);
+        assert_eq!(body["email"], "maya@example.co");
+        // Wrong password still returns 401 (never reveals unverified status without auth).
+        let wrong = login(
+            State(st.clone()),
+            Json(LoginBody {
+                username: "maya".into(),
+                password: "wrong-password".into(),
+            }),
+        )
+        .await;
+        assert_eq!(wrong.status(), axum::http::StatusCode::UNAUTHORIZED);
+        // Correct password returns 403 email_not_verified.
+        let unverified = login(
+            State(st.clone()),
+            Json(LoginBody {
+                username: "maya".into(),
+                password: "pw-123456".into(),
+            }),
+        )
+        .await;
+        assert_eq!(unverified.status(), axum::http::StatusCode::FORBIDDEN);
+        let err_body: serde_json::Value = serde_json::from_slice(
+            &axum::body::to_bytes(unverified.into_body(), 64 * 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(err_body["error"], ERR_EMAIL_NOT_VERIFIED);
+        // Legacy NULL-email account can still log in.
+        st.accounts
+            .create("legacy", "pw-123456", "Legacy", false)
+            .unwrap();
+        let legacy_ok = login(
+            State(st.clone()),
+            Json(LoginBody {
+                username: "legacy".into(),
+                password: "pw-123456".into(),
+            }),
+        )
+        .await;
+        assert_eq!(legacy_ok.status(), axum::http::StatusCode::OK);
+        assert!(legacy_ok.headers().get("set-cookie").is_some());
     }
 
     #[tokio::test]
@@ -760,6 +1227,7 @@ mod tests {
             Json(SignupBody {
                 invite: "wrong".into(),
                 username: "maya".into(),
+                email: "maya@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
@@ -769,30 +1237,190 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn signup_rejects_duplicate_username() {
+    async fn signup_rejects_duplicate_username_and_email_without_burning_invite() {
         let _h = harness();
         let st = _h.state;
+        let single_invite = st
+            .accounts
+            .db()
+            .create_invite("one-shot", "root", crate::db::now_secs() + 3600, 1)
+            .unwrap();
         let _ = signup(
             State(st.clone()),
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
+                email: "maya@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
         )
         .await;
-        let resp = signup(
-            State(st),
+        let dup_user = signup(
+            State(st.clone()),
             Json(SignupBody {
-                invite: "test-invite".into(),
+                invite: single_invite.token.clone(),
                 username: "maya".into(),
+                email: "other@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
         )
         .await;
-        assert_eq!(resp.status(), axum::http::StatusCode::CONFLICT);
+        assert_eq!(dup_user.status(), axum::http::StatusCode::CONFLICT);
+        let dup_email = signup(
+            State(st.clone()),
+            Json(SignupBody {
+                invite: single_invite.token.clone(),
+                username: "maya2".into(),
+                email: "MAYA@example.co".into(),
+                password: "pw-123456".into(),
+                display_name: "Maya 2".into(),
+            }),
+        )
+        .await;
+        assert_eq!(dup_email.status(), axum::http::StatusCode::CONFLICT);
+        assert!(st.accounts.invite_valid(&single_invite.token));
+    }
+
+    #[tokio::test]
+    async fn me_email_requires_reauth_and_commits_only_after_verify() {
+        struct EnvGuard;
+        impl Drop for EnvGuard {
+            fn drop(&mut self) {
+                std::env::remove_var("VOFFICE_RESET_WEBHOOK_URL");
+                std::env::remove_var("VOFFICE_PUBLIC_URL");
+            }
+        }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let captured = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let cap_srv = captured.clone();
+        let srv = tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    break;
+                };
+                let mut req = Vec::new();
+                let mut buf = [0u8; 8192];
+                while let Ok(n) = sock.read(&mut buf).await {
+                    if n == 0 {
+                        break;
+                    }
+                    req.extend_from_slice(&buf[..n]);
+                    if req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let text = String::from_utf8_lossy(&req);
+                        if let Some(pos) = text.find("\r\n\r\n") {
+                            let cl = text[..pos]
+                                .lines()
+                                .find_map(|l| {
+                                    let (k, v) = l.split_once(':')?;
+                                    k.eq_ignore_ascii_case("content-length")
+                                        .then(|| v.trim().parse::<usize>().ok())
+                                        .flatten()
+                                })
+                                .unwrap_or(0);
+                            if req.len() >= pos + 4 + cl {
+                                break;
+                            }
+                        }
+                    }
+                }
+                cap_srv
+                    .lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&req).to_string());
+                let _ = sock
+                    .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}")
+                    .await;
+            }
+        });
+        std::env::set_var(
+            "VOFFICE_RESET_WEBHOOK_URL",
+            format!("http://127.0.0.1:{port}/hook"),
+        );
+        std::env::set_var("VOFFICE_PUBLIC_URL", "https://office.example");
+        let _guard = EnvGuard;
+
+        let _h = harness();
+        let st = _h.state;
+        let sid = verified_signup(&st, "maya", "old@example.co", "pw-123456", "Maya").await;
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert("cookie", format!("vo_session={sid}").parse().unwrap());
+        // Wrong password → 403
+        let bad_pw = me_email(
+            State(st.clone()),
+            headers.clone(),
+            Json(EmailChangeBody {
+                password: "wrong".into(),
+                email: "new@example.co".into(),
+            }),
+        )
+        .await;
+        assert_eq!(bad_pw.status(), axum::http::StatusCode::FORBIDDEN);
+        // Valid password → 200, old email stays active until verify token is consumed.
+        let ok = me_email(
+            State(st.clone()),
+            headers.clone(),
+            Json(EmailChangeBody {
+                password: "pw-123456".into(),
+                email: "NEW@example.co".into(),
+            }),
+        )
+        .await;
+        assert_eq!(ok.status(), axum::http::StatusCode::OK);
+        assert_eq!(
+            st.accounts.get("maya").unwrap().email.as_deref(),
+            Some("old@example.co")
+        );
+        assert_eq!(
+            st.accounts
+                .db()
+                .pending_email_for("maya")
+                .unwrap()
+                .as_deref(),
+            Some("new@example.co")
+        );
+        let raw_req = captured
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .expect("webhook sent");
+        let body_part = raw_req.split("\r\n\r\n").nth(1).unwrap();
+        let payload: serde_json::Value = serde_json::from_str(body_part).unwrap();
+        assert_eq!(payload["event"], "email_verification");
+        assert_eq!(payload["email"], "new@example.co");
+        let token = payload["verifyUrl"]
+            .as_str()
+            .unwrap()
+            .rsplit("token=")
+            .next()
+            .unwrap()
+            .to_string();
+        let verified = verify_email_http(
+            State(st.clone()),
+            axum::http::HeaderMap::new(),
+            Json(VerifyEmailBody {
+                token: token.clone(),
+            }),
+        )
+        .await;
+        assert_eq!(verified.status(), axum::http::StatusCode::OK);
+        assert_eq!(
+            st.accounts.get("maya").unwrap().email.as_deref(),
+            Some("new@example.co")
+        );
+        // Replay is rejected.
+        let replay = verify_email_http(
+            State(st),
+            axum::http::HeaderMap::new(),
+            Json(VerifyEmailBody { token }),
+        )
+        .await;
+        assert_eq!(replay.status(), axum::http::StatusCode::BAD_REQUEST);
+        srv.abort();
     }
 
     #[test]
@@ -808,19 +1436,11 @@ mod tests {
     async fn login_is_throttled_after_ten_attempts_per_account() {
         let _h = harness();
         let st = _h.state;
-        let _ = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya".into(),
-            }),
-        )
-        .await;
-        // Pin the limiter clock so slow Argon2 workers under parallel CI load
+        let _ = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya").await;
+        // Pin the limiter clock strictly past the login performed by
+        // `verified_signup` so slow Argon2 workers under parallel CI load
         // cannot age the 10-attempt window out mid-test.
-        let now = 1_000;
+        let now = crate::limits::now_ms() + crate::limits::LOGIN_WINDOW_MS + 1;
         for _ in 0..10 {
             let resp = login_core(
                 st.clone(),
@@ -856,6 +1476,7 @@ mod tests {
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "ab".into(),
+                email: "ab@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
@@ -867,6 +1488,19 @@ mod tests {
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
+                email: "not-an-email".into(),
+                password: "pw-123456".into(),
+                display_name: "Maya".into(),
+            }),
+        )
+        .await;
+        assert_eq!(resp.status(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        let resp = signup(
+            State(st.clone()),
+            Json(SignupBody {
+                invite: "test-invite".into(),
+                username: "maya".into(),
+                email: "maya@example.co".into(),
                 password: "short".into(),
                 display_name: "Maya".into(),
             }),
@@ -878,6 +1512,7 @@ mod tests {
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
+                email: "maya@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya<3".into(),
             }),
@@ -890,16 +1525,7 @@ mod tests {
     async fn login_accepts_credentials() {
         let _h = harness();
         let st = _h.state;
-        let _ = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya".into(),
-            }),
-        )
-        .await;
+        let _ = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya").await;
         let resp = login(
             State(st),
             Json(LoginBody {
@@ -915,16 +1541,7 @@ mod tests {
     async fn login_rejects_wrong_password() {
         let _h = harness();
         let st = _h.state;
-        let _ = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya".into(),
-            }),
-        )
-        .await;
+        let _ = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya").await;
         let resp = login(
             State(st),
             Json(LoginBody {
@@ -958,6 +1575,7 @@ mod tests {
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "gone".into(),
+                email: "gone@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Gone".into(),
             }),
@@ -991,26 +1609,7 @@ mod tests {
     async fn me_name_renames_and_propagates() {
         let _h = harness();
         let st = _h.state;
-        let _ = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya".into(),
-            }),
-        )
-        .await;
-        let resp = login(
-            State(st.clone()),
-            Json(LoginBody {
-                username: "maya".into(),
-                password: "pw-123456".into(),
-            }),
-        )
-        .await;
-        let cookie = resp.headers().get("set-cookie").unwrap().to_str().unwrap();
-        let sid = cookie.split(';').next().unwrap().split('=').nth(1).unwrap();
+        let sid = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya").await;
         let mut headers = axum::http::HeaderMap::new();
         headers.insert("cookie", format!("vo_session={sid}").parse().unwrap());
         let resp = me_name(
@@ -1022,7 +1621,7 @@ mod tests {
         )
         .await;
         assert_eq!(resp.status(), axum::http::StatusCode::OK);
-        let session = st.sessions.get(sid).unwrap();
+        let session = st.sessions.get(&sid).unwrap();
         assert_eq!(session.name, "Maya R.");
         assert_eq!(st.accounts.get("maya").unwrap().display_name, "Maya R.");
     }
@@ -1031,26 +1630,7 @@ mod tests {
     async fn me_password_requires_old_password() {
         let _h = harness();
         let st = _h.state;
-        let _ = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "maya".into(),
-                password: "pw-123456".into(),
-                display_name: "Maya".into(),
-            }),
-        )
-        .await;
-        let resp = login(
-            State(st.clone()),
-            Json(LoginBody {
-                username: "maya".into(),
-                password: "pw-123456".into(),
-            }),
-        )
-        .await;
-        let cookie = resp.headers().get("set-cookie").unwrap().to_str().unwrap();
-        let sid = cookie.split(';').next().unwrap().split('=').nth(1).unwrap();
+        let sid = verified_signup(&st, "maya", "maya@example.co", "pw-123456", "Maya").await;
         let mut headers = axum::http::HeaderMap::new();
         headers.insert("cookie", format!("vo_session={sid}").parse().unwrap());
         // wrong old password → 403
@@ -1115,6 +1695,7 @@ mod tests {
                 Json(SignupBody {
                     invite: "wrong-invite".into(),
                     username: "maya".into(),
+                    email: "maya@example.co".into(),
                     password: "pw-123456".into(),
                     display_name: "Maya".into(),
                 }),
@@ -1128,6 +1709,7 @@ mod tests {
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
+                email: "maya@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
@@ -1144,6 +1726,7 @@ mod tests {
             Json(SignupBody {
                 invite: "test-invite".into(),
                 username: "maya".into(),
+                email: "maya@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "Maya".into(),
             }),
@@ -1249,6 +1832,7 @@ mod tests {
             Json(SignupBody {
                 invite: "wrong".into(),
                 username: "newuser".into(),
+                email: "newuser@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "New User".into(),
             }),
@@ -1266,6 +1850,7 @@ mod tests {
             Json(SignupBody {
                 invite: "wrong".into(),
                 username: "newuser2".into(),
+                email: "newuser2@example.co".into(),
                 password: "pw-123456".into(),
                 display_name: "New User 2".into(),
             }),
@@ -1277,28 +1862,14 @@ mod tests {
         );
 
         // Banned user attempting password rotation gets revoked + 401 without a new cookie.
-        let ok_signup = signup(
-            State(st.clone()),
-            Json(SignupBody {
-                invite: "test-invite".into(),
-                username: "banneduser".into(),
-                password: "pw-123456".into(),
-                display_name: "Banned".into(),
-            }),
+        let sid = verified_signup(
+            &st,
+            "banneduser",
+            "banned@example.co",
+            "pw-123456",
+            "Banned",
         )
         .await;
-        let sc = ok_signup
-            .headers()
-            .get("set-cookie")
-            .unwrap()
-            .to_str()
-            .unwrap();
-        let sid = sc
-            .split(';')
-            .next()
-            .unwrap()
-            .trim_start_matches("vo_session=")
-            .to_string();
         let mut h = axum::http::HeaderMap::new();
         h.insert("cookie", format!("vo_session={sid}").parse().unwrap());
         st.space.seed_ban("banneduser");

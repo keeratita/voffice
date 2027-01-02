@@ -2,7 +2,7 @@
 //! claiming, and scheduled desk bookings on the shared SQL backend.
 
 use super::db_sql::SqlRow;
-use super::{account_from_sql_row, hash_token, now_secs, random_token, Db};
+use super::{account_from_sql_row, hash_token, now_secs, random_token, Db, ACCOUNT_SELECT_COLUMNS};
 use crate::accounts::AccountRow;
 use crate::config::SESSION_TTL;
 use crate::messages::ERR_FORBIDDEN;
@@ -36,6 +36,19 @@ pub struct GuestSessionIssued {
 pub struct ResetTokenCreated {
     pub token: String,
     pub expires_at: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct EmailVerificationTokenCreated {
+    pub token: String,
+    pub expires_at: i64,
+}
+
+#[derive(Debug, Clone)]
+pub enum EmailVerifyOutcome {
+    Verified { account: AccountRow, changed: bool },
+    Invalid,
+    EmailTaken,
 }
 
 impl Db {
@@ -135,12 +148,10 @@ impl Db {
             let Some(username) = username else {
                 return Ok(None);
             };
+            let account_sql =
+                format!("SELECT {ACCOUNT_SELECT_COLUMNS} FROM accounts WHERE username = ?");
             let account_row = session
-                .fetch_optional(
-                    "SELECT username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at
-                     FROM accounts WHERE username = ?",
-                    &[username.clone().into()],
-                )
+                .fetch_optional(&account_sql, &[username.clone().into()])
                 .await?;
             let Some(mut account) = account_row.as_ref().map(account_from_sql_row).transpose()?
             else {
@@ -170,6 +181,160 @@ impl Db {
                 .await?;
             account.password_hash = new_hash;
             Ok(Some(account))
+        })
+    }
+
+    /// Mint a single-use email verification token for an existing account.
+    /// Any previous tokens for that account are invalidated so only the newest
+    /// link works; only the peppered SHA-256 hash is persisted.
+    pub fn create_email_verification_token(
+        &self,
+        username: &str,
+        email: &str,
+        ttl_secs: i64,
+    ) -> Result<Option<EmailVerificationTokenCreated>, StoreError> {
+        let token = random_token(24);
+        let hash = hash_token(&token);
+        let username = username.to_string();
+        let email = email.to_string();
+        let now = now_secs();
+        let expires_at = now.saturating_add(ttl_secs);
+        let created = self.write(move |session| async move {
+            let exists = session
+                .fetch_optional(
+                    "SELECT COUNT(*) FROM accounts WHERE username = ?",
+                    &[username.clone().into()],
+                )
+                .await?
+                .map(|row| row.i64(0))
+                .transpose()?
+                .unwrap_or(0);
+            if exists == 0 {
+                return Ok(false);
+            }
+            session
+                .execute(
+                    "DELETE FROM email_verification_tokens WHERE expires_at <= ? OR used_at IS NOT NULL OR username = ?",
+                    &[now.into(), username.clone().into()],
+                )
+                .await?;
+            session
+                .execute(
+                    "INSERT INTO email_verification_tokens (token_hash, username, email, created_at, expires_at, used_at)
+                     VALUES (?, ?, ?, ?, ?, NULL)",
+                    &[
+                        hash.into(),
+                        username.into(),
+                        email.into(),
+                        now.into(),
+                        expires_at.into(),
+                    ],
+                )
+                .await?;
+            Ok(true)
+        })?;
+        if created {
+            Ok(Some(EmailVerificationTokenCreated { token, expires_at }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Active unexpired pending verification email for an account, if any.
+    pub fn pending_email_for(&self, username: &str) -> Result<Option<String>, StoreError> {
+        let username = username.to_string();
+        let now = now_secs();
+        self.read(move |session| async move {
+            session
+                .fetch_optional(
+                    "SELECT email FROM email_verification_tokens
+                     WHERE username = ? AND used_at IS NULL AND expires_at > ?
+                     ORDER BY created_at DESC LIMIT 1",
+                    &[username.into(), now.into()],
+                )
+                .await?
+                .map(|row| row.text(0))
+                .transpose()
+        })
+    }
+
+    /// Atomically consume a valid single-use verification token, verify email
+    /// uniqueness against other accounts, and commit `email` + `email_verified_at`.
+    /// When the email changes, outstanding password-reset tokens are cleared.
+    pub fn redeem_email_verification_token(
+        &self,
+        raw_token: &str,
+    ) -> Result<EmailVerifyOutcome, StoreError> {
+        let token_hash = hash_token(raw_token);
+        let now = now_secs();
+        self.write(move |session| async move {
+            let token_row = session
+                .fetch_optional(
+                    "SELECT username, email FROM email_verification_tokens
+                     WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    &[token_hash.clone().into(), now.into()],
+                )
+                .await?;
+            let Some(token_row) = token_row else {
+                return Ok(EmailVerifyOutcome::Invalid);
+            };
+            let username = token_row.text(0)?;
+            let email = token_row.text(1)?;
+            let account_sql =
+                format!("SELECT {ACCOUNT_SELECT_COLUMNS} FROM accounts WHERE username = ?");
+            let account_row = session
+                .fetch_optional(&account_sql, &[username.clone().into()])
+                .await?;
+            let Some(mut account) = account_row.as_ref().map(account_from_sql_row).transpose()?
+            else {
+                return Ok(EmailVerifyOutcome::Invalid);
+            };
+            let conflict = session
+                .fetch_optional(
+                    "SELECT COUNT(*) FROM accounts WHERE email = ? AND username <> ?",
+                    &[email.clone().into(), username.clone().into()],
+                )
+                .await?
+                .map(|r| r.i64(0))
+                .transpose()?
+                .unwrap_or(0);
+            if conflict > 0 {
+                return Ok(EmailVerifyOutcome::EmailTaken);
+            }
+            let consumed = session
+                .execute(
+                    "UPDATE email_verification_tokens SET used_at = ?
+                     WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    &[now.into(), token_hash.clone().into(), now.into()],
+                )
+                .await?;
+            if consumed != 1 {
+                return Ok(EmailVerifyOutcome::Invalid);
+            }
+            let changed = account.email.as_deref() != Some(email.as_str());
+            session
+                .execute(
+                    "UPDATE accounts SET email = ?, email_verified_at = ? WHERE username = ?",
+                    &[email.clone().into(), now.into(), username.clone().into()],
+                )
+                .await?;
+            session
+                .execute(
+                    "DELETE FROM email_verification_tokens WHERE username = ? AND token_hash <> ?",
+                    &[username.clone().into(), token_hash.into()],
+                )
+                .await?;
+            if changed {
+                session
+                    .execute(
+                        "DELETE FROM reset_tokens WHERE username = ?",
+                        &[username.into()],
+                    )
+                    .await?;
+            }
+            account.email = Some(email);
+            account.email_verified_at = Some(now);
+            Ok(EmailVerifyOutcome::Verified { account, changed })
         })
     }
 

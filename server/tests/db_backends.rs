@@ -68,6 +68,7 @@ fn reset_external_database(url: &str) {
             .await
             .expect("connect test database for reset");
         for table in [
+            "email_verification_tokens",
             "bookings",
             "reset_tokens",
             "dm_threads",
@@ -106,6 +107,8 @@ fn account(user: &str) -> AccountRow {
         look_version: 1,
         look_json: "{}".into(),
         created_at: 100,
+        email: None,
+        email_verified_at: None,
     }
 }
 
@@ -168,6 +171,47 @@ fn exercise_backend(db: &Db, backend: DatabaseBackend, dir: &Path) {
         CreateOutcome::Taken
     );
 
+    // Nullable unique email + single-use verification tokens.
+    let mut emailed = account("emailed");
+    emailed.email = Some("emailed@example.co".into());
+    emailed.created_at = now as u64;
+    let verify_tok = match db
+        .create_account_with_invite_and_verification(
+            emailed.clone(),
+            db.create_invite("email-test", "root", now + 3600, 2)
+                .unwrap()
+                .token,
+            3600,
+        )
+        .unwrap()
+    {
+        voffice_server::db::CreateWithVerificationOutcome::Created(tok) => tok,
+        other => panic!("expected Created, got {other:?}"),
+    };
+    assert_eq!(
+        db.get_account_by_email("emailed@example.co")
+            .unwrap()
+            .unwrap()
+            .username,
+        "emailed"
+    );
+    let mut dupe_email = account("dupe_email");
+    dupe_email.email = Some("emailed@example.co".into());
+    assert_eq!(
+        db.create_account(dupe_email).unwrap(),
+        CreateOutcome::EmailTaken
+    );
+    assert!(matches!(
+        db.redeem_email_verification_token(&verify_tok.token)
+            .unwrap(),
+        voffice_server::db::EmailVerifyOutcome::Verified { changed: false, .. }
+    ));
+    assert!(matches!(
+        db.redeem_email_verification_token(&verify_tok.token)
+            .unwrap(),
+        voffice_server::db::EmailVerifyOutcome::Invalid
+    ));
+
     assert_eq!(
         db.get_account("maya").unwrap().unwrap().display_name,
         "maya"
@@ -202,7 +246,7 @@ fn exercise_backend(db: &Db, backend: DatabaseBackend, dir: &Path) {
     // Escaped LIKE is case-insensitive: robin matches "ROB".
     assert_eq!(summaries.len(), 1);
     assert_eq!(summaries[0].username, "robin");
-    assert_eq!(db.load_accounts().unwrap().len(), 4);
+    assert_eq!(db.load_accounts().unwrap().len(), 5);
 
     // Sessions: insert, lookup, rename propagation, revoke/revoke-all.
     let token_hash = hash_token("extern-session");

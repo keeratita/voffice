@@ -249,6 +249,7 @@ describe("OverviewLayer 2026-12-27 share visibility", () => {
         created.push(el);
         return el;
       },
+      createElementNS: () => fakeEl(),
     };
     try {
       const region: Region = {
@@ -327,6 +328,7 @@ describe("OverviewLayer 2026-12-27 share visibility", () => {
       expect(circles).toHaveLength(2);
       const sharing = circles.find((c) => c.classSet.has("sharing"));
       expect(sharing).toBeTruthy();
+      expect(sharing?.children.find((c) => c.className === "ov-label")?.textContent).toBe("MA");
       expect(sharing?.getAttribute("aria-label")).toContain("sharing screen");
       expect(sharing?.title).toContain("sharing their screen");
 

@@ -4,7 +4,12 @@
 // hue-coloured tail rotates toward the Character's actual off-screen position.
 
 import { hslToHex } from "../colors";
-import { avatarInitials, circleColors } from "../overview";
+import {
+  avatarInitials,
+  circleColors,
+  SELF_PIN_PATH,
+  SELF_PIN_VIEWBOX,
+} from "../overview";
 import { OFFICE_LABELS } from "./officeMessages";
 
 /** Distance in CSS pixels the 38px bubble centre stays inside viewport edges. */
@@ -188,6 +193,7 @@ export function computeSelfLocator(
 export class SelfLocator {
   private readonly container: HTMLElement;
   private readonly el: HTMLDivElement;
+  private readonly labelEl: HTMLSpanElement;
   private initials = "";
   private hueHex = "";
   private label = "";
@@ -204,32 +210,43 @@ export class SelfLocator {
     el.className = "self-locator";
     el.setAttribute("role", "img");
     el.style.display = "none";
+    const pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    pin.setAttribute("class", "self-locator-pin");
+    pin.setAttribute("viewBox", SELF_PIN_VIEWBOX);
+    pin.setAttribute("aria-hidden", "true");
+    const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    pathEl.setAttribute("d", SELF_PIN_PATH);
+    pin.appendChild(pathEl);
+    const label = document.createElement("span");
+    label.className = "self-locator-label";
+    label.setAttribute("aria-hidden", "true");
+    el.append(pin, label);
     container.appendChild(el);
     this.el = el;
+    this.labelEl = label;
   }
 
   private setVisible(visible: boolean): void {
     if (this.visible === visible) return;
     this.visible = visible;
-    this.el.style.display = visible ? "grid" : "none";
+    this.el.style.display = visible ? "block" : "none";
     this.container.classList.toggle("self-offscreen", visible);
     this.lastX = Number.NaN;
     this.lastY = Number.NaN;
     this.lastAngle = Number.NaN;
   }
 
-  /** Sync the two-letter initials, hue bubble/tail colour and accessible name. */
+  /** Sync the two-letter initials, hue pin colour and accessible name. */
   setIdentity(name: string, hue: string): void {
     const initials = avatarInitials(name);
     if (initials !== this.initials) {
       this.initials = initials;
-      this.el.textContent = initials;
+      this.labelEl.textContent = initials;
     }
     const hueHex = hslToHex(hue);
     if (hueHex !== this.hueHex) {
       this.hueHex = hueHex;
       const { color, bg } = circleColors(hueHex);
-      this.el.style.background = bg;
       this.el.style.color = color;
       this.el.style.setProperty("--self-locator-bg", bg);
     }

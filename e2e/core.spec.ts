@@ -648,7 +648,8 @@ test("overview pans, shows every logical Region, pins my initials and recenters 
       visible: el.getClientRects().length > 0,
     }));
     const pin = document.querySelector<HTMLElement>(".ov-circle.is-self");
-    const tail = pin ? getComputedStyle(pin, "::after") : null;
+    const pinPath = pin?.querySelector<SVGPathElement>(".ov-pin path") ?? null;
+    const pinStyle = pinPath ? getComputedStyle(pinPath) : null;
     const z = handle.scene.zoomState();
     return {
       zoom: z.zoom,
@@ -660,9 +661,11 @@ test("overview pans, shows every logical Region, pins my initials and recenters 
       pinText: pin?.textContent ?? null,
       pinRole: pin?.getAttribute("role") ?? null,
       pinPointerEvents: pin ? getComputedStyle(pin).pointerEvents : null,
-      tailWidth: tail ? Number.parseFloat(tail.borderTopWidth) : 0,
-      tailSide: tail ? Number.parseFloat(tail.borderLeftWidth) : 0,
-      tailContent: tail?.content ?? "none",
+      pinPaths: pin?.querySelectorAll(".ov-pin path").length ?? 0,
+      pinPathClosed: (pinPath?.getAttribute("d") ?? "").trim().endsWith(" Z"),
+      pinStrokeWidth: pinStyle ? Number.parseFloat(pinStyle.strokeWidth) : 0,
+      pinStroke: pinStyle?.stroke ?? "none",
+      pinFill: pinStyle?.fill ?? "none",
       expectedInitials: Array.from(handle.state.meName.trim()).slice(0, 2).join("").toUpperCase(),
       me: { x: handle.state.meX, y: handle.state.meY },
       scroll: {
@@ -686,9 +689,11 @@ test("overview pans, shows every logical Region, pins my initials and recenters 
   expect(overview.pinText?.length).toBeLessThanOrEqual(2);
   expect(overview.pinRole).toBe("img");
   expect(overview.pinPointerEvents).toBe("none");
-  expect(overview.tailWidth).toBeGreaterThan(0);
-  expect(overview.tailSide).toBeGreaterThan(0);
-  expect(overview.tailContent).toBe('""');
+  expect(overview.pinPaths).toBe(1);
+  expect(overview.pinPathClosed).toBe(true);
+  expect(overview.pinStrokeWidth).toBeGreaterThan(0);
+  expect(overview.pinStroke).not.toBe("none");
+  expect(overview.pinFill).not.toBe("none");
 
   // Drag-pan the map in overview: the view moves, stays panned and never walks.
   expect(await page.evaluate(() => document.elementFromPoint(900, 300)?.tagName)).toBe("CANVAS");

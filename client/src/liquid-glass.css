@@ -3058,13 +3058,15 @@ html[data-theme="glass"] .ov-share-badge {
   color: #ffffff;
 }
 html[data-theme="glass"] .self-locator {
-  border: 1px solid var(--g-line-strong);
-  background-color: rgba(18, 20, 27, 0.82);
   color: var(--g-text);
   font-family: var(--g-font);
-  box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html[data-theme="glass"] .self-locator-pin {
+  filter: drop-shadow(0 4px 11px rgba(0, 0, 0, 0.38));
+}
+html[data-theme="glass"] .self-locator-pin path {
+  stroke: var(--g-line-strong);
+  stroke-width: 1px;
 }
 
 /* Performance budget: reserve backdrop blur for singleton panels, drawers and

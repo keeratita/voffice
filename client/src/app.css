@@ -3664,64 +3664,90 @@ body.is-stage-focus .ledger {
   outline-offset: 2px;
 }
 
-/* the local Character is a map pin: a two-letter bubble with a tail whose
- tip lands on the Character's map position; passive so drags pan through it */
+.ov-circle .ov-label {
+  display: block;
+  pointer-events: none;
+}
+/* the local Character is a map pin: a two-letter bubble whose SVG outline
+ runs around both circle and tail as one closed teardrop shape; passive so
+ drags pan through it */
+.ov-circle .ov-pin { display: none; }
 .ov-circle.is-self {
   width: 38px; height: 38px;
   font-size: 12px;
-  /* 38px bubble + 7px shift + 2px border geometry puts the 9px tail tip
- exactly on the map anchor point */
+  /* The 38px box top starts 45px above the map anchor; the pin viewBox is
+     45px tall, so the tip of the closed teardrop outline lands on the anchor
+     with the bubble centre 26px above it. */
   transform: translate(-50%, calc(-100% - 7px));
-  border-color: #fffffff5;
-  box-shadow: var(--hud-shadow);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: block;
   pointer-events: none;
   cursor: default;
   z-index: 3;
 }
-.ov-circle.is-self::after {
-  content: "";
+.ov-circle.is-self .ov-pin {
+  display: block;
   position: absolute;
-  left: 50%;
-  top: 100%;
-  width: 0; height: 0;
-  transform: translateX(-50%);
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-top: 9px solid var(--ov-pin-bg, var(--ov-blue));
-
+  left: 0; top: 0;
+  width: 38px; height: 45px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(var(--hud-shadow));
+}
+.ov-circle.is-self .ov-pin path {
+  fill: var(--ov-pin-bg, var(--ov-blue));
+  stroke: #fffffff5;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.ov-circle.is-self .ov-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 
-/* off-screen local Character locator: a two-initial hue bubble parked on the
- nearest inset viewport edge with a tail rotated toward the unseen Character
- (shown in both overview and the diorama when the anchor leaves the view). */
+/* off-screen local Character locator: a two-initial hue teardrop parked on the
+ nearest inset viewport edge, rotated toward the unseen Character so its tip
+ points at them; the closed SVG outline keeps bubble and tail one piece. */
 .self-locator {
   position: absolute;
   left: 0; top: 0;
   width: 38px; height: 38px;
   display: none;
-  place-items: center;
   transform: translate(-50%, -50%);
-  border: 2px solid #fffffff5;
-  border-radius: 50%;
-  box-shadow: var(--hud-shadow);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .02em;
   pointer-events: none;
   z-index: 4;
 }
-.self-locator::after {
-  content: "";
+.self-locator-pin {
+  display: block;
   position: absolute;
-  left: 50%; top: 50%;
-  width: 0; height: 0;
-  margin-left: -7px;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-top: 9px solid var(--self-locator-bg, var(--ov-blue));
-  transform-origin: 7px 0;
-  transform: rotate(var(--self-locator-angle, 0deg)) translateY(19px);
-
+  left: 0; top: 0;
+  width: 38px; height: 45px;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 19px 19px;
+  transform: rotate(var(--self-locator-angle, 0deg));
+  filter: drop-shadow(var(--hud-shadow));
+}
+.self-locator-pin path {
+  fill: var(--self-locator-bg, var(--ov-blue));
+  stroke: #fffffff5;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.self-locator-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 /* while off-screen the overview's stationary self pin is replaced by the edge
  locator (avoids a clipped duplicate at the viewport edge) */

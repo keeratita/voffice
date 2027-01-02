@@ -14,10 +14,7 @@ use super::outbox::OutPriority;
 use super::outbox::SessionOutbox;
 use super::{encode_frame, pack_pose_coord, presence_payload, OutEvent, OutFrame, SpaceInner};
 use crate::metrics::{Metrics, MetricsKey};
-use crate::protocol::{
-    self, decode_pose_batch_entries, encode_pose_batch_json, encode_pose_entry_bin,
-    write_pose_batch_bin_header, FrameKind, PoseDeltaPayload, ScopePayload, MAX_POSE_BATCH_POSES,
-};
+use crate::protocol::{self, FrameKind, PoseDeltaPayload, ScopePayload};
 
 /// Covers a generous 1× desktop viewport (~1280×720 half-diagonal ≈ 735 px).
 pub(super) const INTEREST_RADIUS: f64 = 720.0;
@@ -79,32 +76,19 @@ struct PresenceRecipient<'a> {
     compact_bin: bool,
 }
 
-struct PreparedPose<'a> {
+struct PreparedPose {
     uid: u64,
-    #[allow(dead_code)]
-    region: Option<&'a str>,
-    #[allow(dead_code)]
-    x: f64,
-    #[allow(dead_code)]
-    y: f64,
-    #[allow(dead_code)]
-    dirty: bool,
-    #[allow(dead_code)]
-    due: bool,
-    #[allow(dead_code)]
-    bin_offset: usize,
-    #[allow(dead_code)]
-    bin_len: usize,
-    #[allow(dead_code)]
-    bin_ok: bool,
     pose: PoseDeltaPayload,
     legacy_idx: usize,
     muted: bool,
     timed_out: bool,
     legacy_out: Option<OutFrame>,
+    region: Option<usize>,
+    x: f64,
+    y: f64,
+    dirty: bool,
+    due: bool,
 }
-
-const POSE_BIN_HEADER_PAD: usize = 3;
 
 impl SpaceInner {
     pub(super) fn push_presence_deltas(&mut self) {
@@ -124,10 +108,9 @@ impl SpaceInner {
         let mut recipients: Vec<PresenceRecipient<'_>> =
             Vec::with_capacity(self.participants.len());
         let mut state_updates: HashMap<u64, u64> = HashMap::new();
-        let mut bin_pool = std::mem::take(&mut self.presence_bin_pool);
-        bin_pool.clear();
-        let bin_scratch = std::mem::take(&mut self.presence_bin_scratch);
-        let mut movers: Vec<PreparedPose<'_>> = Vec::new();
+        let mut movers: Vec<PreparedPose> = Vec::new();
+        let mut region_ids: Vec<&str> = Vec::new();
+        let mut region_index_map: HashMap<&str, usize> = HashMap::new();
         let mut state_frames: Vec<(u64, OutFrame)> = Vec::new();
 
         for p in self.participants.values() {
@@ -166,24 +149,23 @@ impl SpaceInner {
                     d: if p.dir == "left" { -1 } else { 1 },
                     r: p.run,
                 };
-                let bin_offset = bin_pool.len();
-                let bin_ok = encode_pose_entry_bin(&mut bin_pool, &pose);
-                let bin_len = if bin_ok {
-                    bin_pool.len() - bin_offset
-                } else {
-                    bin_pool.truncate(bin_offset);
-                    0
-                };
+                let region_idx = region.map(|rg| {
+                    if let Some(&idx) = region_index_map.get(rg) {
+                        idx
+                    } else {
+                        let idx = region_ids.len();
+                        region_ids.push(rg);
+                        region_index_map.insert(rg, idx);
+                        idx
+                    }
+                });
                 movers.push(PreparedPose {
                     uid: p.uid,
-                    region,
+                    region: region_idx,
                     x: p.x,
                     y: p.y,
                     dirty: p.dirty,
                     due,
-                    bin_offset,
-                    bin_len,
-                    bin_ok,
                     pose,
                     legacy_idx: r_idx,
                     muted,
@@ -230,7 +212,8 @@ impl SpaceInner {
             let mut near_indices: Vec<usize> = Vec::new();
             for mover in &mut movers {
                 near_indices.clear();
-                if let Some(rg) = mover.region {
+                let mover_region = mover.region.map(|idx| region_ids[idx]);
+                if let Some(rg) = mover_region {
                     if let Some(bucket) = region_buckets.get(rg) {
                         for &idx in bucket {
                             if !near_seen[idx] {
@@ -249,7 +232,7 @@ impl SpaceInner {
                                 let recipient = &recipients[idx];
                                 if !near_seen[idx]
                                     && is_interested(
-                                        mover.region,
+                                        mover_region,
                                         mover.x,
                                         mover.y,
                                         recipient.region,
@@ -312,19 +295,8 @@ impl SpaceInner {
                 }
             }
         }
-        let _ = (
-            encode_pose_entry_bin,
-            decode_pose_batch_entries,
-            write_pose_batch_bin_header,
-            encode_pose_batch_json,
-            MAX_POSE_BATCH_POSES,
-            POSE_BIN_HEADER_PAD,
-        );
-
         drop(movers);
         drop(recipients);
-        self.presence_bin_pool = bin_pool;
-        self.presence_bin_scratch = bin_scratch;
 
         // Mutate dirty flags only after the immutable snapshot borrows drop so
         // every recipient evaluates against the same tick snapshot.

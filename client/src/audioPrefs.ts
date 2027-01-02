@@ -38,6 +38,8 @@ export function clampVolume(value: unknown, fallback = 1): number {
   return Math.max(0, Math.min(1, n));
 }
 
+export const MAX_PERSISTED_PEER_PREFS = 200;
+
 export function parseAudioPreferences(raw: string | null | undefined): AudioPrefsSnapshot {
   const out = defaultAudioPreferences();
   if (!raw) return out;
@@ -66,12 +68,15 @@ export function parseAudioPreferences(raw: string | null | undefined): AudioPref
   if (obj.peerVolumes && typeof obj.peerVolumes === "object" && !Array.isArray(obj.peerVolumes)) {
     for (const [id, value] of Object.entries(obj.peerVolumes as Record<string, unknown>)) {
       if (!id || typeof value !== "number" || !Number.isFinite(value)) continue;
+      if (out.peerVolumes.size >= MAX_PERSISTED_PEER_PREFS) break;
       out.peerVolumes.set(id, clampVolume(value, 1));
     }
   }
   if (Array.isArray(obj.peerMuted)) {
     for (const id of obj.peerMuted) {
-      if (typeof id === "string" && id.length > 0) out.peerMuted.add(id);
+      if (typeof id !== "string" || id.length === 0) continue;
+      if (out.peerMuted.size >= MAX_PERSISTED_PEER_PREFS) break;
+      out.peerMuted.add(id);
     }
   }
   return out;
@@ -79,7 +84,7 @@ export function parseAudioPreferences(raw: string | null | undefined): AudioPref
 
 export function serializeAudioPreferences(prefs: AudioPrefsSnapshot): string {
   const peerVolumes: Record<string, number> = {};
-  for (const id of [...prefs.peerVolumes.keys()].sort()) {
+  for (const id of [...prefs.peerVolumes.keys()].sort().slice(-MAX_PERSISTED_PEER_PREFS)) {
     const value = prefs.peerVolumes.get(id);
     if (value !== undefined) peerVolumes[id] = clampVolume(value, 1);
   }
@@ -91,7 +96,10 @@ export function serializeAudioPreferences(prefs: AudioPrefsSnapshot): string {
     echoCancellation: !!prefs.echoCancellation,
     outputVolume: clampVolume(prefs.outputVolume, 1),
     peerVolumes,
-    peerMuted: [...prefs.peerMuted].filter((id) => id.length > 0).sort(),
+    peerMuted: [...prefs.peerMuted]
+      .filter((id) => id.length > 0)
+      .sort()
+      .slice(-MAX_PERSISTED_PEER_PREFS),
   };
   if (prefs.inputDeviceId) out.inputDeviceId = prefs.inputDeviceId;
   return JSON.stringify(out);

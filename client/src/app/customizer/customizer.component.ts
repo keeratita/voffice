@@ -116,6 +116,7 @@ export class CustomizerComponent {
     this.draft.set(this.controller.draft);
     this.dirtyTabs = new Set(CUSTOMIZER_TABS.map((t) => t.id));
     this.canvasByKey = this.collectOptionCanvases();
+    this.cachedPreviewViews = this.previewCanvases();
     this.paintAllSwatches();
     this.paintPanel(this.bridge.activeTab());
     this.stopPreview();
@@ -184,6 +185,11 @@ export class CustomizerComponent {
     this.dirtyTabs.delete(tab);
   }
 
+  private cachedPreviewViews: Array<{
+    canvas: HTMLCanvasElement | null;
+    dir: "S" | "N" | "E" | "W";
+  }> | null = null;
+
   private previewCanvases(): Array<{
     canvas: HTMLCanvasElement | null;
     dir: "S" | "N" | "E" | "W";
@@ -200,24 +206,26 @@ export class CustomizerComponent {
     if (!this.bridge.compositor()) return;
     const draft = this.draft();
     const mode = this.bridge.mode();
-    for (const view of this.previewCanvases()) {
+    const views = this.cachedPreviewViews?.length
+      ? this.cachedPreviewViews
+      : this.previewCanvases();
+    for (const view of views) {
       this.controller.paintPreview(view.canvas, draft, view.dir, mode, frame);
     }
   }
 
   private readonly drawPreview = (now: number): void => {
-    if (!this.bridge.visible()) {
-      this.raf = 0;
-      return;
-    }
+    this.raf = 0;
+    if (!this.bridge.visible()) return;
     const mode = this.bridge.mode();
-    const frame = previewFrameFor(now, mode, prefersReducedMotion());
+    const reduced = prefersReducedMotion();
+    const frame = previewFrameFor(now, mode, reduced);
     const sig = `${mode}|${frame}`;
     if (sig !== this.lastFrameSig) {
       this.lastFrameSig = sig;
       this.paintPreviews(frame);
     }
-    if (typeof requestAnimationFrame === "function") {
+    if (mode === "walk" && !reduced && typeof requestAnimationFrame === "function") {
       this.raf = requestAnimationFrame(this.drawPreview);
     }
   };

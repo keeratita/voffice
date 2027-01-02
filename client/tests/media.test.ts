@@ -678,7 +678,10 @@ describe("media", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { media } = makeMedia();
     await media.onScopeJoined(["p1"]);
-    expect(fetchMock).toHaveBeenCalledWith("/rtc/config", { credentials: "include" });
+    expect(fetchMock).toHaveBeenCalledWith("/rtc/config", {
+      credentials: "include",
+      signal: expect.any(AbortSignal),
+    });
     expect(FakePC.instances[0]?.config?.iceServers).toEqual([
       { urls: ["stun:stun.example.test:3478"] },
       { urls: ["turn:turn.example.test:3478?transport=udp"], username: "exp:u", credential: "c" },

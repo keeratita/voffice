@@ -174,6 +174,12 @@ export class OverlayTransformPool {
     this.slots.delete(key);
   }
 
+  removeByPrefix(prefix: string): void {
+    for (const key of this.slots.keys()) {
+      if (key.startsWith(prefix)) this.slots.delete(key);
+    }
+  }
+
   clear(): void {
     this.slots.clear();
   }

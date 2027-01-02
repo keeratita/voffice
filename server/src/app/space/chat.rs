@@ -112,15 +112,17 @@ impl SpaceInner {
                 space_id: self.space_id.as_str().to_string(),
                 room: room.to_string(),
             });
-        let stale: Vec<String> = self
+        let stale: HashSet<String> = self
             .live_notes
             .iter()
             .filter(|(_, note)| note.kind == ChatKind::Region && note.room == room)
             .map(|(id, _)| id.clone())
             .collect();
-        for id in stale {
-            self.live_notes.remove(&id);
-            self.live_note_order.retain(|(nid, _)| nid != &id);
+        if !stale.is_empty() {
+            for id in &stale {
+                self.live_notes.remove(id);
+            }
+            self.live_note_order.retain(|(nid, _)| !stale.contains(nid));
         }
     }
 
@@ -136,15 +138,18 @@ impl SpaceInner {
         for room in stale_sessions {
             self.clear_region_session(&room);
         }
-        let stale_notes: Vec<String> = self
+        let stale_notes: HashSet<String> = self
             .live_notes
             .iter()
             .filter(|(_, note)| note.kind == ChatKind::Region && !live_regions.contains(&note.room))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in stale_notes {
-            self.live_notes.remove(&id);
-            self.live_note_order.retain(|(nid, _)| nid != &id);
+        if !stale_notes.is_empty() {
+            for id in &stale_notes {
+                self.live_notes.remove(id);
+            }
+            self.live_note_order
+                .retain(|(nid, _)| !stale_notes.contains(nid));
         }
         self.region_arrival.retain(|_, list| !list.is_empty());
     }
@@ -638,21 +643,31 @@ impl SpaceInner {
             return Ok(());
         }
         if info.kind == ChatKind::Region {
-            let removed = self
+            let removed_att = self
                 .region_sessions
                 .get_mut(&info.room)
                 .and_then(|session| {
                     session
                         .iter()
                         .position(|note| note.id == p.id)
-                        .map(|idx| session.remove(idx).is_some())
-                })
-                .unwrap_or(false);
+                        .and_then(|idx| session.remove(idx))
+                });
+            let removed = removed_att.is_some();
+            if let Some(note) = removed_att {
+                if let Some(att) = note.attachment {
+                    self.ephemeral_attachments
+                        .remove(self.space_id.as_str(), &att.id);
+                }
+            }
             if !removed && !region_exists {
                 return Err(err(ERR_UNKNOWN_TARGET, MSG_UNKNOWN_TARGET_MESSAGE));
             }
-        } else if self.live_notes.remove(&p.id).is_some() {
+        } else if let Some(note) = self.live_notes.remove(&p.id) {
             self.live_note_order.retain(|(nid, _)| nid != &p.id);
+            if !note.attachment_id.is_empty() {
+                self.ephemeral_attachments
+                    .remove(self.space_id.as_str(), &note.attachment_id);
+            }
         }
         let out = ChatDeleteOutPayload {
             kind: info.kind,

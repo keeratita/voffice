@@ -676,10 +676,13 @@ impl SpaceInner {
     /// Deliver any queued offline notes for `username` to their freshly
     /// joined participant `session_id`, attributing each sender by their live
     /// session id when available or durable username otherwise.
-    pub(super) fn deliver_offline_whispers(&mut self, username: &str, session_id: &str, now: u64) {
-        let pending = self
-            .offline_whispers
-            .drain(self.space_id.as_str(), username, now);
+    pub(super) fn deliver_offline_whispers_list(
+        &mut self,
+        username: &str,
+        session_id: &str,
+        now: u64,
+        pending: Vec<crate::app::ports::OfflineWhisperItem>,
+    ) {
         if pending.is_empty() {
             return;
         }

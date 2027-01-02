@@ -463,9 +463,9 @@ struct SpaceInner {
     pending_history_purges: Vec<String>,
     bans: HashMap<String, BanRow>, // username → row (display name at ban time)
     /// RAM-only last accepted map coordinate per durable username; survives
-    /// sign-out/re-login while the server runs, clears on restart (so a fresh
-    /// server spawns everyone at the map spawn again).
+    /// sign-out/re-login while the server runs, bounded by `LAST_POSITIONS_MAX`.
     last_positions: HashMap<String, (f64, f64)>,
+    last_positions_order: VecDeque<String>,
     /// Bounded TTL offline direct-message inbox (RAM default, Redis list when configured).
     offline_whispers: Arc<dyn crate::app::ports::WhisperInboxStore>,
     /// Account store handle for validating offline whisper recipients.
@@ -482,9 +482,6 @@ struct SpaceInner {
     outboxes: Arc<RwLock<HashMap<String, SessionOutbox>>>,
     /// Fast-path flag avoiding an O(N) outbox notify scan on silent frames (e.g. accepted moves).
     any_pending_notify: Arc<std::sync::atomic::AtomicBool>,
-    /// Reusable pose-batch binary buffers to avoid per-tick realloc churn.
-    presence_bin_pool: Vec<u8>,
-    presence_bin_scratch: Vec<u8>,
     dirty_claims: bool,
     dirty_bans: bool,
     scopes_dirty: bool,
@@ -544,8 +541,6 @@ impl SpaceInner {
             max_participants,
             outboxes,
             any_pending_notify: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-            presence_bin_pool: Vec::new(),
-            presence_bin_scratch: Vec::new(),
             snapshot_dirty: false,
             pepper,
             participants: HashMap::new(),
@@ -579,6 +574,7 @@ impl SpaceInner {
             pending_history_purges: Vec::new(),
             bans: ban_map,
             last_positions: HashMap::new(),
+            last_positions_order: VecDeque::new(),
             offline_whispers,
             db,
             pending_offers: HashSet::new(),
@@ -667,6 +663,24 @@ impl SpaceInner {
         Ok(())
     }
 
+    const LAST_POSITIONS_MAX: usize = 4_096;
+
+    pub(super) fn remember_last_position(&mut self, username: String, x: f64, y: f64) {
+        if let Some(pos) = self.last_positions.get_mut(&username) {
+            *pos = (x, y);
+            return;
+        }
+        if self.last_positions.len() >= Self::LAST_POSITIONS_MAX {
+            while let Some(oldest) = self.last_positions_order.pop_front() {
+                if self.last_positions.remove(&oldest).is_some() {
+                    break;
+                }
+            }
+        }
+        self.last_positions_order.push_back(username.clone());
+        self.last_positions.insert(username, (x, y));
+    }
+
     // Joiner/leaver lifecycle.
     #[allow(clippy::too_many_arguments)]
     fn join(
@@ -718,7 +732,7 @@ impl SpaceInner {
         }
         let (x, y) = self.admit_position(x, y, &session.username);
         if !session.is_guest() {
-            self.last_positions.insert(session.username.clone(), (x, y));
+            self.remember_last_position(session.username.clone(), x, y);
         }
         let id = session.id.clone();
         let uid = self.next_uid;
@@ -856,7 +870,7 @@ impl SpaceInner {
         // their last coordinates even if their freshest position was
         // server-relocated or they left without a final move frame settling.
         if !p.is_guest && self.world.in_bounds(p.x, p.y) {
-            self.last_positions.insert(p.username.clone(), (p.x, p.y));
+            self.remember_last_position(p.username.clone(), p.x, p.y);
         }
         tracing::info!(
             sid = %mask_name(&self.pepper, &id),
@@ -1690,10 +1704,13 @@ impl SpaceHandle {
         } else {
             None
         };
-        // Preload offline moderator profiles and the joiner's DM inbox summary
-        // outside `Mutex<SpaceInner>` so joins never stall the 20 Hz actor tick.
+        // Preload offline moderator profiles, DM inbox summary, and offline
+        // whispers outside `Mutex<SpaceInner>` so joins never stall the 20 Hz tick.
         let preloaded_mod_profiles = self.preload_offline_mod_profiles();
         let preloaded_dm_threads = self.preload_join_dm_threads(session);
+        let offline_whispers = self.inner.lock().unwrap().offline_whispers.clone();
+        let preloaded_offline_whispers =
+            offline_whispers.drain(self.space_id.as_str(), &session.username, now);
         let mut g = self.inner.lock().unwrap();
         g.now = now;
         let previous_stop = if let Some(generation) = claimed_generation {
@@ -1834,7 +1851,12 @@ impl SpaceHandle {
         g.recompute_links();
         g.push_scope_diffs(now);
         g.push_presence_deltas();
-        g.deliver_offline_whispers(&session.username, &session.id, now);
+        g.deliver_offline_whispers_list(
+            &session.username,
+            &session.id,
+            now,
+            preloaded_offline_whispers,
+        );
         if let (Some(dm_threads), Some(p)) = (preloaded_dm_threads, g.participants.get(&session.id))
         {
             p.frame(FrameKind::DmThreads, &dm_threads);

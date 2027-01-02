@@ -315,7 +315,7 @@ export class Connection {
           return;
         }
         if (isBinaryDeflateFrame(bytes)) {
-          const payload = bytes.slice(1);
+          const payload = bytes.subarray(1);
           this.enqueueDecode(ws, async () => {
             const decoded = await decodeDeflatePayload(payload);
             if (this.ws !== ws) return;

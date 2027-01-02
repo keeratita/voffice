@@ -67,6 +67,22 @@ export function syncCharacterPose(view: CharacterView): CharacterPoseInput {
     return pose;
   }
 
+interface PaintedSignature {
+  lookKey: string;
+  propRevision: number;
+  left: number;
+  top: number;
+  localFrame: number;
+  seated: boolean;
+  shadowVisible: boolean;
+  shadowCx: number;
+  shadowCy: number;
+  depth: number;
+}
+
+const paintedSignatures = new WeakMap<CharacterView, PaintedSignature>();
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
+
 export function renderCharacterView(host: AvatarRenderHost, view: CharacterView, force = false): void {
     const compositor = host.compositor();
     if (!compositor || !host.composed()) return;
@@ -90,6 +106,31 @@ export function renderCharacterView(host: AvatarRenderHost, view: CharacterView,
       // Keep the memo/spec current but don't pay pixel compositing or texture
       // upload for avatars outside the camera view.
       view.dirtyWhileCulled = true;
+      return;
+    }
+    const spec = view.spec;
+    const orderY = spec.seated && pose.seated ? pose.seated.sy : pose.y;
+    const depth = 1000 + Math.round(orderY);
+    const propRev = host.propRevision();
+    const prev = paintedSignatures.get(view);
+    if (
+      !force &&
+      !view.dirtyWhileCulled &&
+      prev &&
+      prev.lookKey === view.lookKey &&
+      prev.propRevision === propRev &&
+      prev.left === spec.left &&
+      prev.top === spec.top &&
+      prev.localFrame === spec.localFrame &&
+      prev.seated === spec.seated &&
+      prev.shadowVisible === spec.shadow.visible &&
+      prev.shadowCx === spec.shadow.cx &&
+      prev.shadowCy === spec.shadow.cy
+    ) {
+      if (prev.depth !== depth) {
+        prev.depth = depth;
+        view.sprite.setDepth(depth);
+      }
       return;
     }
     view.dirtyWhileCulled = false;
@@ -207,16 +248,47 @@ function paintCharacterView(host: AvatarRenderHost, view: CharacterView): void {
     }
     // Write packed RGBA into the avatar's native 32×46 CanvasTexture.
     const data = view.imageData.data;
-    for (let i = 0; i < out.length; i++) {
-      const px = out[i] >>> 0;
-      const p = i * 4;
-      data[p] = px & 255;
-      data[p + 1] = (px >>> 8) & 255;
-      data[p + 2] = (px >>> 16) & 255;
-      data[p + 3] = (px >>> 24) & 255;
+    if (IS_LITTLE_ENDIAN) {
+      new Uint32Array(data.buffer, data.byteOffset, out.length).set(out);
+    } else {
+      for (let i = 0; i < out.length; i++) {
+        const px = out[i] >>> 0;
+        const p = i * 4;
+        data[p] = px & 255;
+        data[p + 1] = (px >>> 8) & 255;
+        data[p + 2] = (px >>> 16) & 255;
+        data[p + 3] = (px >>> 24) & 255;
+      }
     }
     view.ctx.putImageData(view.imageData, 0, 0);
     view.sprite.setPosition(spec.left, spec.top);
     const orderY = spec.seated && pose.seated ? pose.seated.sy : pose.y;
-    view.sprite.setDepth(1000 + Math.round(orderY));
+    const depth = 1000 + Math.round(orderY);
+    view.sprite.setDepth(depth);
+    const prev = paintedSignatures.get(view);
+    if (prev) {
+      prev.lookKey = view.lookKey;
+      prev.propRevision = host.propRevision();
+      prev.left = spec.left;
+      prev.top = spec.top;
+      prev.localFrame = spec.localFrame;
+      prev.seated = spec.seated;
+      prev.shadowVisible = spec.shadow.visible;
+      prev.shadowCx = spec.shadow.cx;
+      prev.shadowCy = spec.shadow.cy;
+      prev.depth = depth;
+    } else {
+      paintedSignatures.set(view, {
+        lookKey: view.lookKey,
+        propRevision: host.propRevision(),
+        left: spec.left,
+        top: spec.top,
+        localFrame: spec.localFrame,
+        seated: spec.seated,
+        shadowVisible: spec.shadow.visible,
+        shadowCx: spec.shadow.cx,
+        shadowCy: spec.shadow.cy,
+        depth,
+      });
+    }
   }

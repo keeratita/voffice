@@ -23,6 +23,7 @@ export interface HybridMeshTransport extends MediaTransport {
   replaceShareOnPeers?(swap: ShareReplacement): Promise<boolean>;
   detachShareAudioTrack?(track: MediaStreamTrack): void;
   applyShareSenderBitrate?(quality: ShareQualityId): void;
+  cancelPending?(): void;
   /** Legacy test-double accessors when no `LocalMediaCapture` is supplied. */
   localAudioStream?(): MediaStream | null;
   shareMediaStream?(): MediaStream | null;
@@ -176,6 +177,7 @@ export class HybridMediaTransport implements MediaTransport {
       return;
     }
     // Switching to SFU ends any in-flight mesh negotiations for this scope.
+    this.mesh.cancelPending?.();
     if (this.mesh.peers.size > 0) this.mesh.teardown([...this.mesh.peers.keys()]);
     let backend: SfuBackend;
     try {

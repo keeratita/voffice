@@ -117,19 +117,40 @@ export function buildDmInboxViews(
   directory: readonly ChatDirectoryUser[]
 ): { views: DmThreadView[]; totalUnread: number } {
   const selfLower = (st.meUsername || "").trim().toLowerCase();
+  const dirByUsername = new Map<string, ChatDirectoryUser>();
+  for (const user of directory) {
+    if (user.username && !dirByUsername.has(user.username)) {
+      dirByUsername.set(user.username, user);
+    }
+  }
+  const liveByUsername = new Map<string, { username?: string; name: string; hue: string }>();
+  for (const p of st.participants.values()) {
+    if (p.username && !liveByUsername.has(p.username)) {
+      liveByUsername.set(p.username, p);
+    }
+  }
   const views: DmThreadView[] = [];
   let totalUnread = 0;
   for (const thread of st.dmThreads.values()) {
     totalUnread += thread.unread;
-    const others = thread.members.filter((m) => m.toLowerCase() !== selfLower);
-    const labels = others.map((handle) =>
-      resolvePersonLabel(handle, directory, st.participants.values(), thread.lastHue || st.meHue)
-    );
+    const fallbackHue = thread.lastHue || st.meHue;
+    const labels: ResolvedPersonLabel[] = [];
+    for (const handle of thread.members) {
+      if (handle.toLowerCase() === selfLower) continue;
+      const dir = dirByUsername.get(handle);
+      const live = liveByUsername.get(handle);
+      labels.push({
+        username: handle,
+        name: dir?.name ?? live?.name ?? `@${handle}`,
+        hue: dir?.hue ?? live?.hue ?? fallbackHue,
+        online: !!live || !!dir?.online,
+      });
+    }
     const title =
       labels.length > 0
         ? labels.map((l) => l.name).join(", ")
         : thread.lastWho || thread.threadKey;
-    const hue = labels[0]?.hue ?? (thread.lastHue || st.meHue);
+    const hue = labels[0]?.hue ?? fallbackHue;
     const online = labels.some((l) => l.online);
     views.push({
       threadKey: thread.threadKey,

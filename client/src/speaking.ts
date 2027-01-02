@@ -16,6 +16,9 @@ export class SpeakingTracker {
 
   /** `levels` is the current 0..1 voice-scope level map keyed by participant id. */
   update(levels: ReadonlyMap<string, number>, now: number): SpeakingUpdate {
+    if (levels.size === 0 && this.lastLoudAt.size === 0) {
+      return { speaking: this.current, changed: false };
+    }
     for (const [id, level] of levels) {
       if (Number.isFinite(level) && level >= SPEAKING_THRESHOLD) {
         this.lastLoudAt.set(id, now);

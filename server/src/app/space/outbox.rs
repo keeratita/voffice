@@ -498,10 +498,17 @@ impl SessionOutbox {
         while let Some(item) = q.queue.pop_front() {
             events.push(item.frame);
         }
-        if !q.poses.is_empty() {
-            let poses: Vec<crate::protocol::PoseDeltaPayload> =
-                q.poses.drain().map(|(_, p)| p).collect();
-            let binary = q.pose_bin_mode;
+        let poses: Vec<crate::protocol::PoseDeltaPayload> = if q.poses.is_empty() {
+            Vec::new()
+        } else {
+            q.poses.drain().map(|(_, p)| p).collect()
+        };
+        let binary = q.pose_bin_mode;
+        self.inner.resync_deferred.store(false, Ordering::Release);
+        // Release the outbox mutex before serializing pose batches so the
+        // actor tick can enqueue concurrently without contending on encoding.
+        drop(q);
+        if !poses.is_empty() {
             for chunk in poses.chunks(protocol::MAX_POSE_BATCH_POSES) {
                 if binary {
                     if let Some(bin) = protocol::encode_pose_batch_bin(chunk) {
@@ -514,7 +521,6 @@ impl SessionOutbox {
                 events.push(OutEvent::frame(text));
             }
         }
-        self.inner.resync_deferred.store(false, Ordering::Release);
         Some(events)
     }
 

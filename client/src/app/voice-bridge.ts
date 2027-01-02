@@ -101,6 +101,12 @@ export class VoiceBridge {
   setPeerPlayback(id: string, volume: number, muted: boolean): void {
     const clamped = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
     this.peerVolumes.update((prev) => {
+      if (clamped === 1) {
+        if (!prev.has(id)) return prev;
+        const next = new Map(prev);
+        next.delete(id);
+        return next;
+      }
       if (prev.get(id) === clamped) return prev;
       const next = new Map(prev);
       next.set(id, clamped);
@@ -111,6 +117,21 @@ export class VoiceBridge {
       const next = new Set(prev);
       if (muted) next.add(id);
       else next.delete(id);
+      return next;
+    });
+  }
+
+  removePeer(id: string): void {
+    this.peerVolumes.update((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Map(prev);
+      next.delete(id);
+      return next;
+    });
+    this.peerMutedIds.update((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
       return next;
     });
   }

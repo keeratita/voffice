@@ -52,7 +52,10 @@ pub struct RedisEventBus {
     client: crate::app::redis_async::AsyncRedisClient,
     channel: String,
     node_id: String,
+    publish_permits: Arc<tokio::sync::Semaphore>,
 }
+
+const REDIS_PUBLISH_MAX_IN_FLIGHT: usize = 64;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct BusEnvelope {
@@ -72,6 +75,7 @@ impl RedisEventBus {
             channel: client.key(channel_suffix),
             client,
             node_id: crate::session::new_id(),
+            publish_permits: Arc::new(tokio::sync::Semaphore::new(REDIS_PUBLISH_MAX_IN_FLIGHT)),
         }
     }
 
@@ -133,7 +137,12 @@ impl EventBus for RedisEventBus {
         let client = self.client.clone();
         let channel = self.channel.clone();
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let Ok(permit) = self.publish_permits.clone().try_acquire_owned() else {
+                tracing::debug!("redis event bus publish queue saturated; dropping remote echo");
+                return;
+            };
             handle.spawn(async move {
+                let _permit = permit;
                 if let Err(err) = client.publish(&channel, &payload).await {
                     tracing::warn!(%err, "redis event bus publish failed");
                 }

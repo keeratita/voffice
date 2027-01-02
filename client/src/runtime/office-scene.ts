@@ -43,6 +43,7 @@ import { HoverPickScheduler } from "../world/hoverPick";
 import {
   packToken,
   presentPixelBuffer,
+  WAYFINDING_DECALS,
   type ComposedMap,
   type LayoutFixtures,
   type PixelBuffer,
@@ -186,6 +187,9 @@ export class OfficeScene {
   private appliedPodDecor = new Map<string, PodDecorDoc>();
   private podDecorGfx: CanvasGraphics | null = null;
   private podDecorGhost: PodDecorGhostState | null = null;
+  private lastPodDecorGhost: PodDecorGhostState | null = null;
+  private lastPodDecorOverview = false;
+  private lastPodDecorCamSig = "";
   private podDecorInput: PodDecorInputHooks | null = null;
   private propsById = new Map<string, { object: string; label?: string }>();
   private images: WorldBakedImages = {};
@@ -225,13 +229,14 @@ export class OfficeScene {
   private tagsLayer!: HTMLDivElement;
   private worldEl: HTMLElement | null = null;
   private runDust = new RunDustSystem();
-  private dustGfx!: CanvasGraphics;
+  private dustGfx: CanvasGraphics | null = null;
   private animals: OfficeAnimals | null = null;
   private baristas: OfficeBaristaLayer | null = null;
   private doors: OfficeDoorLayer | null = null;
-  private linkGfx!: CanvasGraphics;
-  private borderGfx!: CanvasGraphics;
-  private markerGfx!: CanvasGraphics;
+  private linkGfx: CanvasGraphics | null = null;
+  private borderGfx: CanvasGraphics | null = null;
+  private markerGfx: CanvasGraphics | null = null;
+  private readonly worldViewScratch = { left: 0, top: 0, right: 0, bottom: 0 };
   private hud: OfficeHooks;
   private readonly runHome = new RunHomeController();
   private get runningHome(): boolean {
@@ -414,6 +419,10 @@ export class OfficeScene {
     this.ctx = null;
   }
 
+  getCharacterCompositor(): CharacterCompositor | null {
+    return this.compositor;
+  }
+
   /** Parse the shared map doc + stack fixtures/baked assets before create. */
   async initWorld(fileText: string, assets?: OfficeWorldAssets): Promise<void> {
     this.doc = JSON.parse(fileText) as MapDoc;
@@ -467,6 +476,9 @@ export class OfficeScene {
 
   setPodDecorGhost(ghost: PodDecorGhostState | null): void {
     this.podDecorGhost = ghost;
+    this.lastPodDecorGhost = ghost;
+    this.lastPodDecorOverview = this.overviewMode;
+    this.lastPodDecorCamSig = "";
     drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
     this.syncPodDecorProjection();
   }
@@ -491,6 +503,7 @@ export class OfficeScene {
     this.clampCameraScroll(this.cam);
     this.camX = this.cam.scrollX;
     this.camY = this.cam.scrollY;
+    this.lastPodDecorCamSig = "";
     this.syncPodDecorProjection();
   }
 
@@ -565,11 +578,6 @@ export class OfficeScene {
     this.nav = new Nav(this.walls, this.mapW, this.mapH);
 
     this.rebuildStackMap();
-    if (this.mapCanvas) {
-      this.mapCanvas.width = this.mapW;
-      this.mapCanvas.height = this.mapH;
-      if (this.mapFrame) presentPixelBuffer(this.mapCanvas, this.mapFrame, 1);
-    }
     this.overviewCanvas = paintOverview(this.doc);
     if (this.overviewMode && this.mapSprite) this.mapSprite.setCanvas(this.overviewCanvas);
 
@@ -723,12 +731,24 @@ export class OfficeScene {
       },
       clear: () => overlayBridge.setTooltip(null),
     });
+    this.mapSprite?.destroy();
+    this.mapSprite = null;
+    this.linkGfx?.destroy();
+    this.linkGfx = null;
+    this.borderGfx?.destroy();
+    this.borderGfx = null;
+    this.markerGfx?.destroy();
+    this.markerGfx = null;
+    this.dustGfx?.destroy();
+    this.dustGfx = null;
+    this.podDecorGfx?.destroy();
+    this.podDecorGfx = null;
     // Compose + present the initial stack map (boot images only allowPending
     // placeholder floors; main's lazy schedule calls applyWorldImages later).
     this.rebuildStackMap();
-    this.mapCanvas = document.createElement("canvas");
-    this.mapCanvas.width = this.mapW;
-    this.mapCanvas.height = this.mapH;
+    if (!this.mapCanvas) {
+      this.mapCanvas = document.createElement("canvas");
+    }
     presentPixelBuffer(this.mapCanvas, this.mapFrame!, 1);
     this.overviewCanvas = paintOverview(this.doc);
 
@@ -815,8 +835,8 @@ export class OfficeScene {
   paintLobbyPreview(): void {
     const lobbyCanvas = document.getElementById("lobbyMap") as HTMLCanvasElement | null;
     if (!lobbyCanvas || !this.mapFrame) return;
-    lobbyCanvas.width = this.mapW;
-    lobbyCanvas.height = this.mapH;
+    const lobby = document.getElementById("lobby");
+    if (lobby?.classList.contains("is-hidden")) return;
     presentPixelBuffer(lobbyCanvas, this.mapFrame, 1);
   }
 
@@ -825,9 +845,17 @@ export class OfficeScene {
     const t0 = performance.now();
     this.images = mergeWorldImages(this.images, incoming);
     this.podDecorInput?.onWorldImagesUpdated?.();
-    this.rebuildStackMap();
+    const keys = Object.keys(incoming);
+    // Signage is deferred-decorative and currently has no rendered decals, so
+    // skip the full 3200x1800 recomposition/upload when nothing visual arrived.
+    const affectsMap =
+      keys.length > 0 &&
+      !(keys.length === 1 && keys[0] === "signage" && WAYFINDING_DECALS.length === 0);
+    if (affectsMap) {
+      this.rebuildStackMap();
+      this.paintLobbyPreview();
+    }
     this.lastRepaintMs = performance.now() - t0;
-    this.paintLobbyPreview();
     return { repaintMs: this.lastRepaintMs, pending: this.hasPendingWorld() };
   }
 
@@ -1353,20 +1381,33 @@ export class OfficeScene {
       this.propZ,
       this.dustScratch
     );
-    drawConversationHaloOverlay(
-      this.linkGfx,
-      this.hud.state,
-      this.avatars,
-      this.overviewMode,
-      this.time.now,
-      this.haloCache,
-      this.motion.reduced
-    );
+    if (this.linkGfx) {
+      drawConversationHaloOverlay(
+        this.linkGfx,
+        this.hud.state,
+        this.avatars,
+        this.overviewMode,
+        this.time.now,
+        this.haloCache,
+        this.motion.reduced
+      );
+    }
     this.drawRegionBorder();
     drawTargetMarkerOverlay(this.markerGfx, this.hoveredSeat, this.controller);
     if (this.podDecorGhost) {
-      drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
-      this.syncPodDecorProjection();
+      if (
+        this.podDecorGhost !== this.lastPodDecorGhost ||
+        this.overviewMode !== this.lastPodDecorOverview
+      ) {
+        this.lastPodDecorGhost = this.podDecorGhost;
+        this.lastPodDecorOverview = this.overviewMode;
+        drawScenePodGhost(this.podDecorGfx, this.podDecorGhost, this.overviewMode);
+      }
+      const camSig = `${this.cam.scrollX}|${this.cam.scrollY}|${this.cam.zoom}|${this.cam.width}|${this.cam.height}|${this.overviewMode ? 1 : 0}`;
+      if (camSig !== this.lastPodDecorCamSig) {
+        this.lastPodDecorCamSig = camSig;
+        this.syncPodDecorProjection();
+      }
     }
     if (this.overviewMode) {
       this.overview.update();
@@ -1604,9 +1645,16 @@ export class OfficeScene {
       return;
     }
     const ne = p.event as MouseEvent | undefined;
-    const rect = this.canvas.getBoundingClientRect();
-    const cx = ne?.clientX ?? rect.left + p.x * (rect.width / this.cam.width);
-    const cy = ne?.clientY ?? rect.top + p.y * (rect.height / this.cam.height);
+    let cx: number;
+    let cy: number;
+    if (ne && typeof ne.clientX === "number" && typeof ne.clientY === "number") {
+      cx = ne.clientX;
+      cy = ne.clientY;
+    } else {
+      const rect = this.canvas.getBoundingClientRect();
+      cx = rect.left + p.x * (rect.width / this.cam.width);
+      cy = rect.top + p.y * (rect.height / this.cam.height);
+    }
     this.requestTooltip(w.x, w.y, cx, cy);
   }
 
@@ -1709,6 +1757,7 @@ export class OfficeScene {
 
   private drawRegionBorder(): void {
     const g = this.borderGfx;
+    if (!g) return;
     g.clear();
     const st = this.hud.state;
     const meId = st.meId;
@@ -1722,13 +1771,28 @@ export class OfficeScene {
       const rw = rg.w + 16;
       const rh = rg.h + 16;
       if (rg.kind !== "open" && !this.overviewMode) {
+        const view = this.cam.worldView(this.worldViewScratch);
+        const vx0 = Math.max(0, Math.floor(view.left));
+        const vy0 = Math.max(0, Math.floor(view.top));
+        const vx1 = Math.min(this.mapW, Math.ceil(view.right));
+        const vy1 = Math.min(this.mapH, Math.ceil(view.bottom));
         g.fillStyle(0x1b2735, 0.18);
-        if (ry > 0) g.fillRect(0, 0, this.mapW, ry);
+        if (ry > vy0) g.fillRect(vx0, vy0, Math.max(0, vx1 - vx0), Math.min(ry, vy1) - vy0);
         const bottomY = ry + rh;
-        if (bottomY < this.mapH) g.fillRect(0, bottomY, this.mapW, this.mapH - bottomY);
-        if (rx > 0) g.fillRect(0, ry, rx, rh);
-        const rightX = rx + rw;
-        if (rightX < this.mapW) g.fillRect(rightX, ry, this.mapW - rightX, rh);
+        if (bottomY < vy1) {
+          const y0 = Math.max(bottomY, vy0);
+          g.fillRect(vx0, y0, Math.max(0, vx1 - vx0), vy1 - y0);
+        }
+        const midY0 = Math.max(ry, vy0);
+        const midY1 = Math.min(bottomY, vy1);
+        if (midY1 > midY0) {
+          if (rx > vx0) g.fillRect(vx0, midY0, Math.min(rx, vx1) - vx0, midY1 - midY0);
+          const rightX = rx + rw;
+          if (rightX < vx1) {
+            const x0 = Math.max(rightX, vx0);
+            g.fillRect(x0, midY0, vx1 - x0, midY1 - midY0);
+          }
+        }
       }
       const t = this.stage.now() / 1000;
       const breath = 0.5 + (this.motion.reduced ? 0 : (Math.sin(t * 2) + 1) * 0.25);
@@ -1909,7 +1973,36 @@ export class OfficeScene {
     this.controller = null;
     this.mapSprite?.destroy();
     this.mapSprite = null;
+    this.linkGfx?.destroy();
+    this.linkGfx = null;
+    this.borderGfx?.destroy();
+    this.borderGfx = null;
+    this.markerGfx?.destroy();
+    this.markerGfx = null;
+    this.dustGfx?.destroy();
+    this.dustGfx = null;
+    this.podDecorGfx?.destroy();
+    this.podDecorGfx = null;
+    this.podDecorGhost = null;
+    this.lastPodDecorGhost = null;
+    this.lastPodDecorCamSig = "";
+    this.podDecorInput = null;
     this.overviewCanvas = null;
+    this.composed = null;
+    this.mapFrame = null;
+    if (this.mapCanvas) {
+      this.mapCanvas.width = 0;
+      this.mapCanvas.height = 0;
+    }
+    this.compositor = null;
+    this.images = {};
+    this.appliedPodDecor.clear();
+    this.propsById.clear();
+    this.baseWalls = [];
+    this.walls = [];
+    this.baseSeats = null;
+    this.propZ = new Float32Array(0);
+    this.runDust = new RunDustSystem();
   }
 
   /** Primitive frame-update time getter (allocation-free for perf probes). */

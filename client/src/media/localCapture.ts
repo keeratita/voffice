@@ -325,7 +325,16 @@ export class LocalMediaCapture {
     }
   }
 
+  private shareEndedCleanups: Array<() => void> = [];
+
+  private clearShareEnded(): void {
+    if (this.shareEndedCleanups.length === 0) return;
+    for (const cleanup of this.shareEndedCleanups) cleanup();
+    this.shareEndedCleanups = [];
+  }
+
   private installShareEnded(stream: MediaStream): void {
+    this.clearShareEnded();
     for (const track of stream.getTracks()) {
       const cb = () => {
         if (this.activeShareStream !== stream) return;
@@ -346,8 +355,14 @@ export class LocalMediaCapture {
         if (!available) this.shareAudioMutedFlag = false;
         this.onShareAudio?.(available, available ? this.shareAudioMutedFlag : false);
       };
-      const t = track as unknown as { addEventListener?: (type: string, cb: () => void) => void };
+      const t = track as unknown as {
+        addEventListener?: (type: string, cb: () => void) => void;
+        removeEventListener?: (type: string, cb: () => void) => void;
+      };
       t.addEventListener?.("ended", cb);
+      if (typeof t.removeEventListener === "function") {
+        this.shareEndedCleanups.push(() => t.removeEventListener?.("ended", cb));
+      }
     }
   }
 
@@ -374,6 +389,11 @@ export class LocalMediaCapture {
       });
       this.installShareEnded(stream);
       if (onAttach) await onAttach(stream);
+      if (epoch !== this.lifecycle || this.activeShareStream !== stream) {
+        this.clearShareEnded();
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
       this.presenter.showLocal(stream);
       const available = this.shareAudioAvailable();
       this.onShareAudio?.(available, available ? this.shareAudioMutedFlag : false);
@@ -386,6 +406,7 @@ export class LocalMediaCapture {
   /** Detach the active share from the transport, stop tracks, hide local
    * preview, and clear share-audio state. */
   async stopShare(onDetach?: () => Promise<void> | void): Promise<void> {
+    this.clearShareEnded();
     const old = this.activeShareStream;
     this.activeShareStream = null;
     this.endedShareAudio.clear();
@@ -438,6 +459,10 @@ export class LocalMediaCapture {
         stream.getTracks().forEach((t) => t.stop());
         return false;
       }
+      if (epoch !== this.lifecycle || this.activeShareStream !== old) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
       old.getTracks().forEach((t) => t.stop());
       this.endedShareAudio.clear();
       this.activeShareStream = stream;
@@ -464,6 +489,7 @@ export class LocalMediaCapture {
     this.lifecycle++;
     this.localStream?.getTracks().forEach((t) => t.stop());
     this.localStream = null;
+    this.clearShareEnded();
     this.activeShareStream?.getTracks().forEach((t) => t.stop());
     this.activeShareStream = null;
     this.shareAudioMutedFlag = false;

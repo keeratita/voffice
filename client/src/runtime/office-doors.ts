@@ -139,10 +139,19 @@ export class OfficeDoorLayer {
     return sprite;
   }
 
+  private readonly frameCache = new Map<string, Uint8Array>();
+
   private applyFrame(sprite: DoorSprite, step: number): void {
     if (sprite.shownStep === step) return;
-    const buffer: PixelBuffer = slidingDoorFrame(sprite.anchor, step);
-    sprite.imageData.data.set(toRgbaBytes(buffer));
+    const a = sprite.anchor;
+    const key = `${a.side}:${a.w}:${a.h}:${a.connecting ? 1 : 0}:${step}`;
+    let rgba = this.frameCache.get(key);
+    if (!rgba) {
+      const buffer: PixelBuffer = slidingDoorFrame(a, step);
+      rgba = toRgbaBytes(buffer);
+      this.frameCache.set(key, rgba);
+    }
+    sprite.imageData.data.set(rgba);
     sprite.ctx.putImageData(sprite.imageData, 0, 0);
     sprite.shownStep = step;
     sprite.drawnFrames++;

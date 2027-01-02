@@ -98,14 +98,20 @@ export function drawEditorOverlay(
       const { nx, ny, cells } = state.nav;
       const csW = w / nx;
       const csH = h / ny;
+      const rw = csW - 0.5;
+      const rh = csH - 0.5;
       ctx.fillStyle = "rgba(59, 91, 219, 0.16)";
+      ctx.beginPath();
       for (let gy = 0; gy < ny; gy++) {
+        const y = gy * csH;
+        const rowOff = gy * nx;
         for (let gx = 0; gx < nx; gx++) {
-          if (cells[gy * nx + gx] === 0) {
-            ctx.fillRect(gx * csW, gy * csH, csW - 0.5, csH - 0.5);
+          if (cells[rowOff + gx] === 0) {
+            ctx.rect(gx * csW, y, rw, rh);
           }
         }
       }
+      ctx.fill();
     }
 
     // Collision walls / solids from compiled golden (toggleable).

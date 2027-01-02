@@ -55,8 +55,8 @@ export class CabinetBridge {
   readonly canModerate = computed(() => this.keeper() || this.moderator());
 
   private handlers: Partial<CabinetHandlers> = {};
-  private peopleJson = "";
-  private bansJson = "";
+  private lastPeople: CabinetPerson[] = [];
+  private lastBans: CabinetBan[] = [];
 
   register(handlers: Partial<CabinetHandlers>): void {
     this.handlers = handlers;
@@ -84,16 +84,45 @@ export class CabinetBridge {
   }
 
   setPeople(people: CabinetPerson[]): void {
-    const json = JSON.stringify(people);
-    if (json === this.peopleJson) return;
-    this.peopleJson = json;
+    const prev = this.lastPeople;
+    if (
+      prev.length === people.length &&
+      prev.every((p, i) => {
+        const q = people[i]!;
+        return (
+          p.id === q.id &&
+          p.name === q.name &&
+          p.hue === q.hue &&
+          p.username === q.username &&
+          p.muted === q.muted &&
+          p.timedOut === q.timedOut &&
+          p.isModerator === q.isModerator
+        );
+      })
+    ) {
+      return;
+    }
+    this.lastPeople = people;
     this.people.set(people);
   }
 
   setBans(bans: CabinetBan[]): void {
-    const json = JSON.stringify(bans);
-    if (json === this.bansJson) return;
-    this.bansJson = json;
+    const prev = this.lastBans;
+    if (
+      prev.length === bans.length &&
+      prev.every((b, i) => {
+        const q = bans[i]!;
+        return (
+          b.username === q.username &&
+          b.name === q.name &&
+          b.hue === q.hue &&
+          b.bannedAt === q.bannedAt
+        );
+      })
+    ) {
+      return;
+    }
+    this.lastBans = bans;
     this.bans.set(bans);
   }
 
@@ -138,8 +167,8 @@ export class CabinetBridge {
   resetSession(): void {
     this.open.set(false);
     this.activeTab.set("people");
-    this.peopleJson = "";
-    this.bansJson = "";
+    this.lastPeople = [];
+    this.lastBans = [];
     this.people.set([]);
     this.bans.set([]);
     this.keeper.set(true);

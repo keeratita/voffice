@@ -504,7 +504,7 @@ impl SpaceInner {
             p.dirty = true;
             presence_payload(p, id, muted, timed_out)
         };
-        self.last_positions.insert(username, (ex, ey));
+        self.remember_last_position(username, ex, ey);
         for list in self.region_arrival.values_mut() {
             list.retain(|(_, pid)| pid != id);
         }

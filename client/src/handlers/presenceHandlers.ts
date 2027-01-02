@@ -6,6 +6,7 @@ import { isDoNotDisturb } from "../presence";
 import { presenceUiChanged, presenceUiSnapshot } from "../world/presenceUi";
 import { filterPoseEntries } from "../world/poseBatch";
 import { statusBridge } from "../app/status-bridge";
+import { voiceBridge } from "../app/voice-bridge";
 import {
   inAnyConversation,
   popMotion,
@@ -21,6 +22,7 @@ function applySinglePresence(app: AppDeps, p: PresencePayload): boolean {
     if (p.id !== state.meId) {
       const wasWhisperTarget = state.whisperTo === p.id;
       media.remotePeerGone(p.id);
+      voiceBridge.removePeer(p.id);
       state.removeParticipant(p.id);
       scene.removeAvatar(p.id);
       hud.setPeerInCall(p.id, false, false);

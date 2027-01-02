@@ -35,7 +35,7 @@ export class TypingTracker {
 
   record(from: string, name: string, scope: string, threadKey: string, typing: boolean): void {
     if (!typing) {
-      this.entries.delete(from);
+      if (!this.entries.delete(from)) return;
     } else {
       this.entries.set(from, {
         name,

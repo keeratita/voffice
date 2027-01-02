@@ -311,6 +311,7 @@ class Boot {
       rooms: bundle.doc.rooms,
       regions: bundle.doc.regions ?? [],
       characterPack: bundle.characterPack,
+      characterCompositor: this.scene.getCharacterCompositor(),
       onSignOut: () => {
         this.media.closeAll();
       },

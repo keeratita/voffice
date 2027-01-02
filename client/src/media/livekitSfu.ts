@@ -36,6 +36,7 @@ type BackendState = "disconnected" | "connecting" | "connected" | "reconnecting"
 interface RemoteAudioPart {
   track: MediaStreamTrack;
   source: MediaStream;
+  cleanup?: () => void;
 }
 
 function makeStream(tracks: MediaStreamTrack[]): MediaStream | null {
@@ -67,7 +68,10 @@ class LiveKitSfuBackend implements SfuBackend {
   private readonly remoteAudioParts = new Map<string, Map<MediaStreamTrack, RemoteAudioPart>>();
   private readonly remoteAudioStreams = new Map<string, MediaStream>();
   private readonly remoteNames = new Map<string, string>();
-  private readonly remoteVideoPeers = new Map<string, Set<MediaStreamTrack>>();
+  private readonly remoteVideoPeers = new Map<
+    string,
+    Map<MediaStreamTrack, (() => void) | undefined>
+  >();
 
   private intentionalDisconnect = false;
   private canPublish = false;
@@ -243,16 +247,25 @@ class LiveKitSfuBackend implements SfuBackend {
     }
     if (track.kind === Track.Kind.Video && source === Track.Source.ScreenShare) {
       const mediaTrack = track.mediaStreamTrack;
-      let set = this.remoteVideoPeers.get(peerId);
-      if (!set) {
-        set = new Set();
-        this.remoteVideoPeers.set(peerId, set);
+      let map = this.remoteVideoPeers.get(peerId);
+      if (!map) {
+        map = new Map();
+        this.remoteVideoPeers.set(peerId, map);
       }
-      set.add(mediaTrack);
-      mediaTrack.addEventListener?.("ended", () => {
-        this.removeRemoteVideo(peerId, mediaTrack);
-      });
-      const stream = makeStream([...set]);
+      if (!map.has(mediaTrack)) {
+        const onEnded = () => this.removeRemoteVideo(peerId, mediaTrack);
+        const t = mediaTrack as unknown as {
+          addEventListener?: (type: string, cb: () => void) => void;
+          removeEventListener?: (type: string, cb: () => void) => void;
+        };
+        t.addEventListener?.("ended", onEnded);
+        const cleanup =
+          typeof t.removeEventListener === "function"
+            ? () => t.removeEventListener?.("ended", onEnded)
+            : undefined;
+        map.set(mediaTrack, cleanup);
+      }
+      const stream = makeStream([...map.keys()]);
       if (stream) this.options.presenter.showRemote(peerId, name, stream);
     }
   }
@@ -287,14 +300,26 @@ class LiveKitSfuBackend implements SfuBackend {
     if (parts.has(track)) return;
     const stream = source && source.getTracks().includes(track) ? source : makeStream([track]);
     if (!stream) return;
-    parts.set(track, { track, source: stream });
-    track.addEventListener?.("ended", () => this.removeRemoteAudio(peerId, track));
+    const onEnded = () => this.removeRemoteAudio(peerId, track);
+    const t = track as unknown as {
+      addEventListener?: (type: string, cb: () => void) => void;
+      removeEventListener?: (type: string, cb: () => void) => void;
+    };
+    t.addEventListener?.("ended", onEnded);
+    const cleanup =
+      typeof t.removeEventListener === "function"
+        ? () => t.removeEventListener?.("ended", onEnded)
+        : undefined;
+    parts.set(track, { track, source: stream, cleanup });
     this.refreshRemoteAudio(peerId);
   }
 
   private removeRemoteAudio(peerId: string, track: MediaStreamTrack): void {
     const parts = this.remoteAudioParts.get(peerId);
-    if (!parts || !parts.delete(track)) return;
+    const entry = parts?.get(track);
+    if (!parts || !entry) return;
+    entry.cleanup?.();
+    parts.delete(track);
     if (parts.size === 0) {
       this.clearRemoteAudio(peerId);
       return;
@@ -329,6 +354,10 @@ class LiveKitSfuBackend implements SfuBackend {
   }
 
   private clearRemoteAudio(peerId: string): void {
+    const parts = this.remoteAudioParts.get(peerId);
+    if (parts) {
+      for (const entry of parts.values()) entry.cleanup?.();
+    }
     this.remoteAudioParts.delete(peerId);
     this.remoteAudioStreams.delete(peerId);
     this.options.audioSinks.remove(peerId);
@@ -336,14 +365,15 @@ class LiveKitSfuBackend implements SfuBackend {
   }
 
   private removeRemoteVideo(peerId: string, track: MediaStreamTrack): void {
-    const set = this.remoteVideoPeers.get(peerId);
-    if (!set) return;
-    set.delete(track);
-    if (set.size === 0) {
+    const map = this.remoteVideoPeers.get(peerId);
+    if (!map || !map.has(track)) return;
+    map.get(track)?.();
+    map.delete(track);
+    if (map.size === 0) {
       this.remoteVideoPeers.delete(peerId);
       this.options.presenter.removeRemote(peerId);
     } else {
-      const stream = makeStream([...set]);
+      const stream = makeStream([...map.keys()]);
       const name = this.remoteNames.get(peerId) ?? LIVEKIT_LABELS.someone;
       if (stream) this.options.presenter.showRemote(peerId, name, stream);
     }
@@ -354,15 +384,22 @@ class LiveKitSfuBackend implements SfuBackend {
       this.removeRemoteAudio(peerId, track);
     }
     this.clearRemoteAudio(peerId);
+    const videos = this.remoteVideoPeers.get(peerId);
+    if (videos) {
+      for (const cleanup of videos.values()) cleanup?.();
+    }
     this.remoteVideoPeers.delete(peerId);
     this.remoteNames.delete(peerId);
     this.options.presenter.removeRemote(peerId);
   }
 
   private clearRemoteMedia(): void {
-    for (const peerId of [...this.remoteAudioParts.keys(), ...this.remoteVideoPeers.keys()]) {
+    for (const peerId of [
+      ...new Set([...this.remoteAudioParts.keys(), ...this.remoteVideoPeers.keys()]),
+    ]) {
       this.removeRemotePeer(peerId);
     }
+    this.remoteNames.clear();
     this.levels.close();
   }
 

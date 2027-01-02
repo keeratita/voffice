@@ -201,7 +201,7 @@ impl SpaceInner {
             self.snapshot_dirty = true;
             self.scopes_dirty = true;
         }
-        {
+        let move_user = {
             let p = self.participants.get_mut(id).unwrap();
             p.x = x;
             p.y = y;
@@ -223,13 +223,10 @@ impl SpaceInner {
                 p.move_budget = next_budget;
             }
             p.dirty = true;
-            if !is_guest {
-                if let Some(pos) = self.last_positions.get_mut(&p.username) {
-                    *pos = (x, y);
-                } else {
-                    self.last_positions.insert(p.username.clone(), (x, y));
-                }
-            }
+            (!is_guest).then(|| p.username.clone())
+        };
+        if let Some(username) = move_user {
+            self.remember_last_position(username, x, y);
         }
         if !self.moved_ids.contains(id) {
             self.moved_ids.insert(id.to_string());

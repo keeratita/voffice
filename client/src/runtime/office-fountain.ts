@@ -52,7 +52,7 @@ interface FountainSprite {
 }
 
 export class OfficeFountainLayer {
-  private readonly frames: PixelBuffer[];
+  private readonly rgbaFrames: Uint8Array[];
   private readonly sprites: FountainSprite[] = [];
   private readonly startMs: number;
   private lastFrame = -1;
@@ -65,7 +65,7 @@ export class OfficeFountainLayer {
     private readonly host: CanvasStageHost,
     anchors: readonly FountainAnchor[]
   ) {
-    this.frames = buildFountainWaterFrames();
+    this.rgbaFrames = buildFountainWaterFrames().map((buf: PixelBuffer) => toRgbaBytes(buf));
     this.startMs = host.now();
     for (const anchor of anchors) {
       this.sprites.push(this.createSprite(anchor));
@@ -90,8 +90,7 @@ export class OfficeFountainLayer {
   }
 
   private applyFrame(frame: number): void {
-    const buffer = this.frames[frame]!;
-    const rgba = toRgbaBytes(buffer);
+    const rgba = this.rgbaFrames[frame]!;
     for (const sprite of this.sprites) {
       sprite.imageData.data.set(rgba);
       sprite.ctx.putImageData(sprite.imageData, 0, 0);
@@ -146,6 +145,6 @@ export class OfficeFountainLayer {
       sprite.image.destroy();
     }
     this.sprites.length = 0;
-    this.frames.length = 0;
+    this.rgbaFrames.length = 0;
   }
 }

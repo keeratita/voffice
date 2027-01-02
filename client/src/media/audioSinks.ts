@@ -48,7 +48,7 @@ export class AudioSinks {
       if (existing.stream === stream) return;
       existing.stream = stream;
       existing.el.srcObject = stream;
-      this.start(existing.el);
+      this.start(peerId, existing.el);
       return;
     }
     const el = this.host.create();
@@ -61,10 +61,10 @@ export class AudioSinks {
     el.srcObject = stream;
     this.host.mount?.(el);
     this.sinks.set(peerId, { el, stream });
-    this.start(el);
+    this.start(peerId, el);
   }
 
-  private tryPlay(el: AudioElementLike): void {
+  private tryPlay(peerId: string, el: AudioElementLike): void {
     if (typeof el.play !== "function" || this.disposed) return;
     void el.play().then(
       () => {
@@ -73,8 +73,9 @@ export class AudioSinks {
       () => {
         // Autoplay policy rejected the first attempt: keep the element
         // attached and retry on the next user gesture instead of staying
-        // silent for the rest of the call forever.
-        if (!this.disposed) {
+        // silent for the rest of the call forever. Ignore aborted plays for
+        // sinks that were already detached or replaced.
+        if (!this.disposed && this.sinks.get(peerId)?.el === el && el.srcObject != null) {
           this.pendingPlay.add(el);
           this.armGestureRetry();
         }
@@ -86,8 +87,8 @@ export class AudioSinks {
     if (this.retryHandler || typeof window === "undefined" || !window.addEventListener) return;
     this.retryHandler = () => {
       this.clearGestureRetry();
-      for (const entry of this.sinks.values()) {
-        if (this.pendingPlay.has(entry.el)) this.tryPlay(entry.el);
+      for (const [peerId, entry] of this.sinks) {
+        if (this.pendingPlay.has(entry.el)) this.tryPlay(peerId, entry.el);
       }
       if (this.pendingPlay.size) this.armGestureRetry();
     };
@@ -104,12 +105,12 @@ export class AudioSinks {
     this.retryHandler = null;
   }
 
-  private start(el: AudioElementLike): void {
+  private start(peerId: string, el: AudioElementLike): void {
     if (this.host.start) {
       this.host.start(el);
       return;
     }
-    this.tryPlay(el);
+    this.tryPlay(peerId, el);
   }
 
   /** Per-peer playback volume (0..1) while keeping the element's muted
@@ -140,6 +141,7 @@ export class AudioSinks {
     if (!entry) return;
     this.sinks.delete(peerId);
     this.pendingPlay.delete(entry.el);
+    if (this.pendingPlay.size === 0) this.clearGestureRetry();
     entry.el.srcObject = null;
     this.host.unmount?.(entry.el);
     entry.el.remove?.();

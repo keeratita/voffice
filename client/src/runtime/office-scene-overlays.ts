@@ -21,6 +21,7 @@ import { type CharacterView, hexFromToken } from "./office-scene-types";
 
 const EMPTY_SCOPE: ReadonlySet<string> = new Set<string>();
 const HALO_CLUSTER_DIST = 148;
+const HALO_CLUSTER_DIST_SQ = HALO_CLUSTER_DIST * HALO_CLUSTER_DIST;
 const HALO_PAD_X = 25;
 const HALO_PAD_TOP = 20;
 const HALO_PAD_BOTTOM = 11;
@@ -191,7 +192,9 @@ export function drawConversationHaloOverlay(
         for (let j = 0; j < count; j++) {
           if (visited[j]) continue;
           const other = pts[j]!;
-          if (Math.hypot(cur.x - other.x, cur.y - other.y) <= HALO_CLUSTER_DIST) {
+          const dx = cur.x - other.x;
+          const dy = cur.y - other.y;
+          if (dx * dx + dy * dy <= HALO_CLUSTER_DIST_SQ) {
             visited[j] = true;
             queue[qTail++] = j;
           }
@@ -475,30 +478,49 @@ export function minimumSpanningEdges(
 ): Array<[number, number, number, number]> {
   const n = pts.length;
   if (n < 2) return [];
-  const inTree = new Array<boolean>(n).fill(false);
-  inTree[0] = true;
+  const inTree = new Uint8Array(n);
+  const minDistSq = new Float64Array(n);
+  const parent = new Int32Array(n);
+  minDistSq.fill(Infinity);
+  parent.fill(-1);
+  inTree[0] = 1;
+  const p0 = pts[0]!;
+  for (let j = 1; j < n; j++) {
+    const pj = pts[j]!;
+    const dx = p0.x - pj.x;
+    const dy = p0.y - pj.y;
+    minDistSq[j] = dx * dx + dy * dy;
+    parent[j] = 0;
+  }
   const edges: Array<[number, number, number, number]> = [];
   for (let r = 1; r < n; r++) {
     let best = -1;
-    let bx = 0;
-    let by = 0;
     let bd = Infinity;
-    for (let i = 0; i < n; i++) {
-      if (!inTree[i]) continue;
-      for (let j = 0; j < n; j++) {
-        if (inTree[j]) continue;
-        const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
-        if (d < bd) {
-          bd = d;
-          best = j;
-          bx = pts[i].x;
-          by = pts[i].y;
-        }
+    for (let j = 1; j < n; j++) {
+      if (inTree[j]) continue;
+      const d = minDistSq[j]!;
+      if (d < bd) {
+        bd = d;
+        best = j;
       }
     }
     if (best < 0) break;
-    inTree[best] = true;
-    edges.push([bx, by, pts[best].x, pts[best].y]);
+    inTree[best] = 1;
+    const from = parent[best]!;
+    const pf = pts[from]!;
+    const pb = pts[best]!;
+    edges.push([pf.x, pf.y, pb.x, pb.y]);
+    for (let j = 1; j < n; j++) {
+      if (inTree[j]) continue;
+      const pj = pts[j]!;
+      const dx = pb.x - pj.x;
+      const dy = pb.y - pj.y;
+      const d = dx * dx + dy * dy;
+      if (d < minDistSq[j]!) {
+        minDistSq[j] = d;
+        parent[j] = best;
+      }
+    }
   }
   return edges;
 }

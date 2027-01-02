@@ -167,6 +167,11 @@ const DEFAULT_CHAT_BRIDGE_PORT: ChatBridgePort = {
   setNotes: (notes) => chatBridge.setNotes([...notes]),
 };
 
+function pushThreadNote(thread: { notes: ChatNote[] }, note: ChatNote): void {
+  thread.notes.push(note);
+  if (thread.notes.length > THREAD_NOTE_CAP) thread.notes.shift();
+}
+
 export interface ChatChannelHost {
   state: ClientState;
   conn: Connection;
@@ -515,8 +520,7 @@ export class ChatChannel {
         note.threadKey = threadKey;
         const thread = ensureDmThread(st, threadKey, note.members ?? []);
         if (!thread.notes.some((n) => n.id === note.id)) {
-          thread.notes.push(note);
-          if (thread.notes.length > THREAD_NOTE_CAP) thread.notes.shift();
+          pushThreadNote(thread, note);
         }
         updateDmThreadTail(thread, {
           text: note.text,
@@ -886,7 +890,7 @@ export class ChatChannel {
         const thread = ensureDmThread(st, threadKey, members);
         thread.isGroup = true;
         thread.members = members;
-        thread.notes.push(note);
+        pushThreadNote(thread, note);
         updateDmThreadTail(
           thread,
           { text: v, who: st.meName, hue: st.meHue, ts, hasAttachment: !!att },
@@ -931,7 +935,7 @@ export class ChatChannel {
         st.activeThreadKey = threadKey;
         this.bridge.setActiveThreadKey(threadKey);
         const thread = ensureDmThread(st, threadKey, members);
-        thread.notes.push(note);
+        pushThreadNote(thread, note);
         updateDmThreadTail(
           thread,
           { text: v, who: st.meName, hue: st.meHue, ts, hasAttachment: !!att },

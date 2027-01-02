@@ -139,12 +139,15 @@ impl WhisperInboxStore for InMemoryWhisperInbox {
     }
 }
 
+const REDIS_WHISPER_MAX_IN_FLIGHT: usize = 64;
+
 /// Bounded-TTL Redis/Valkey list adapter with in-memory fallback when Redis is
 /// temporarily unreachable so transient outages do not silently drop notes.
 #[derive(Clone)]
 pub struct RedisWhisperInbox {
     client: crate::app::redis_async::AsyncRedisClient,
     fallback: InMemoryWhisperInbox,
+    enqueue_permits: Arc<tokio::sync::Semaphore>,
 }
 
 impl RedisWhisperInbox {
@@ -152,6 +155,7 @@ impl RedisWhisperInbox {
         Self {
             client,
             fallback: InMemoryWhisperInbox::new(),
+            enqueue_permits: Arc::new(tokio::sync::Semaphore::new(REDIS_WHISPER_MAX_IN_FLIGHT)),
         }
     }
 
@@ -227,12 +231,17 @@ impl WhisperInboxStore for RedisWhisperInbox {
         now_ms: u64,
     ) -> bool {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let Ok(permit) = self.enqueue_permits.clone().try_acquire_owned() else {
+                tracing::debug!("redis whisper enqueue queue saturated; falling back to memory");
+                return self.fallback.enqueue(space_id, recipient, item, now_ms);
+            };
             let this = self.clone();
             let space_id = space_id.to_string();
             let recipient = recipient.to_string();
             // Dispatch asynchronously without blocking the actor mutex; on
             // failure retain inside the bounded fallback queue.
             handle.spawn(async move {
+                let _permit = permit;
                 if let Err(err) = this
                     .enqueue_async(&space_id, &recipient, &item, now_ms)
                     .await

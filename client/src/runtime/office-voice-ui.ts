@@ -13,8 +13,12 @@ export function voiceScopeIds(st: ClientState): string[] {
   const active = (st.scopeOf.get(meId)?.size ?? 0) > 0 || me?.scopeRegion != null;
   if (!active) return [];
   const ids: string[] = [meId];
+  const seen = new Set<string>([meId]);
   for (const id of st.scopeOf.get(meId) ?? []) {
-    if (id !== meId && st.participants.has(id) && !ids.includes(id)) ids.push(id);
+    if (!seen.has(id) && st.participants.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
   }
   return ids;
 }

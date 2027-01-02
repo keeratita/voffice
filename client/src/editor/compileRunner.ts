@@ -217,7 +217,7 @@ export class EditorCompileRunner {
       try {
         const request: EditorCompileRequest = {
           id,
-          spec: cloneSpec(spec),
+          spec,
           images,
           background: "paperShade",
         };

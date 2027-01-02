@@ -282,6 +282,9 @@ export class MediaController {
     this.preferences.pttEnabled = enabled;
     if (enabled) {
       if (typeof window !== "undefined" && window.addEventListener) {
+        if (this.blurHandler) {
+          window.removeEventListener("blur", this.blurHandler);
+        }
         this.blurHandler = () => {
           this.pttPressed = false;
           if (this.micOn) {
@@ -494,6 +497,11 @@ export class MediaController {
   }
   remotePeerGone(peerId: string): void {
     this.transport.remotePeerGone(peerId);
+    const removedVolume = this.preferences.peerVolumes.delete(peerId);
+    const removedMute = this.preferences.peerMuted.delete(peerId);
+    if (removedVolume || removedMute) {
+      this.persistPreferences();
+    }
   }
   remoteShareStopped(peerId: string): void {
     this.transport.remoteShareStopped(peerId);

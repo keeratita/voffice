@@ -242,6 +242,13 @@ describe("OverlayTransformPool culling, binding and NaN cache contracts", () => 
     expect(pool.metrics().entries).toBe(2);
     pool.remove("a");
     expect(pool.lastResult("a")).toBeNull();
+    expect(pool.bind("plaque:pod1", trackedNode().node)).toBe(true);
+    expect(pool.bind("plaque:pod2", trackedNode().node)).toBe(true);
+    expect(pool.bind("tag:u1", trackedNode().node)).toBe(true);
+    pool.removeByPrefix("plaque:");
+    expect(pool.has("plaque:pod1")).toBe(false);
+    expect(pool.has("plaque:pod2")).toBe(false);
+    expect(pool.has("tag:u1")).toBe(true);
     pool.clear();
     expect(pool.metrics().entries).toBe(0);
     expect(pool.has("fresh")).toBe(false);

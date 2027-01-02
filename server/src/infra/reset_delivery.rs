@@ -218,6 +218,11 @@ impl AsyncWrite for SmtpStream {
 
 #[allow(deprecated)]
 fn tls_connector(host: &str) -> Result<TlsConnector, String> {
+    static CONNECTOR: std::sync::OnceLock<TlsConnector> = std::sync::OnceLock::new();
+    let _ = host;
+    if let Some(cached) = CONNECTOR.get() {
+        return Ok(cached.clone());
+    }
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let provider = std::sync::Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
@@ -226,8 +231,8 @@ fn tls_connector(host: &str) -> Result<TlsConnector, String> {
         .map_err(|e| msg::tls_config_error(&e))?
         .with_root_certificates(roots)
         .with_no_client_auth();
-    let _ = host;
-    Ok(TlsConnector::from(std::sync::Arc::new(config)))
+    let connector = TlsConnector::from(std::sync::Arc::new(config));
+    Ok(CONNECTOR.get_or_init(|| connector).clone())
 }
 
 async fn upgrade_tls(stream: SmtpStream, host: &str) -> Result<SmtpStream, String> {

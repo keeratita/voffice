@@ -87,6 +87,48 @@ describe("AudioSinks", () => {
     expect(sinks.count()).toBe(1);
   });
 
+  test("aborted play rejection after remove does not re-arm global gesture listeners", async () => {
+    let rejectPlay!: (err: unknown) => void;
+    const listeners = new Map<string, Set<() => void>>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, cb: () => void) => {
+        let set = listeners.get(type);
+        if (!set) {
+          set = new Set();
+          listeners.set(type, set);
+        }
+        set.add(cb);
+      },
+      removeEventListener: (type: string, cb: () => void) => {
+        listeners.get(type)?.delete(cb);
+      },
+    });
+    try {
+      const host = {
+        create: () =>
+          ({
+            srcObject: null,
+            autoplay: false,
+            muted: false,
+            play: () =>
+              new Promise<void>((_, reject) => {
+                rejectPlay = reject;
+              }),
+          }) satisfies AudioElementLike,
+      };
+      const sinks = new AudioSinks(host);
+      sinks.attach("p1", { id: "s1" });
+      sinks.remove("p1");
+      rejectPlay(new Error("AbortError"));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(listeners.get("pointerdown")?.size ?? 0).toBe(0);
+      expect(listeners.get("keydown")?.size ?? 0).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("streamForTrack prefers event.streams and falls back to a synthetic stream when MediaStream exists", () => {
     const tracks: unknown[] = [];
     const stream = { id: "s" };

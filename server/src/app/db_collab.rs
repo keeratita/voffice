@@ -635,4 +635,37 @@ impl Db {
             Ok((changed as usize) + ids_to_release.len())
         })
     }
+
+    /// Batch display-name lookup to avoid N+1 account reads on list endpoints.
+    pub fn display_names_for(
+        &self,
+        usernames: &[String],
+    ) -> Result<std::collections::HashMap<String, String>, StoreError> {
+        let mut unique = std::collections::HashSet::with_capacity(usernames.len());
+        let list: Vec<String> = usernames
+            .iter()
+            .filter(|u| !u.is_empty() && unique.insert((*u).clone()))
+            .cloned()
+            .collect();
+        if list.is_empty() {
+            return Ok(std::collections::HashMap::new());
+        }
+        self.read(move |session| async move {
+            let mut out = std::collections::HashMap::with_capacity(list.len());
+            for chunk in list.chunks(200) {
+                let placeholders = std::iter::repeat_n("?", chunk.len())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let sql = format!(
+                    "SELECT username, display_name FROM accounts WHERE username IN ({placeholders})"
+                );
+                let params: Vec<_> = chunk.iter().cloned().map(Into::into).collect();
+                let rows = session.fetch_all(&sql, &params).await?;
+                for row in rows {
+                    out.insert(row.text(0)?, row.text(1)?);
+                }
+            }
+            Ok(out)
+        })
+    }
 }

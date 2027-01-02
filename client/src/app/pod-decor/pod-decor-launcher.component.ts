@@ -30,35 +30,53 @@ export class PodDecorLauncherComponent {
   private readonly destroyRef = inject(DestroyRef);
   private ref: ComponentRef<unknown> | null = null;
   private loading = false;
+  private destroyed = false;
+  private openEpoch = 0;
 
   constructor() {
     effect(() => {
       const open = this.bridge.open() && this.status.officeVisible();
       if (open) {
         void this.ensurePanel();
-      } else if (this.ref) {
-        this.ref.destroy();
-        this.ref = null;
+      } else {
+        this.openEpoch++;
+        if (this.ref) {
+          this.ref.destroy();
+          this.ref = null;
+        }
       }
     });
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.openEpoch++;
       this.ref?.destroy();
       this.ref = null;
     });
   }
 
   private async ensurePanel(): Promise<void> {
-    if (this.ref || this.loading) return;
+    if (this.ref || this.loading || this.destroyed) return;
+    const epoch = ++this.openEpoch;
     this.loading = true;
     try {
       const mod = await import("./pod-decor-panel.component");
-      if (!this.bridge.open() || this.ref) return;
+      if (
+        this.destroyed ||
+        epoch !== this.openEpoch ||
+        !this.bridge.open() ||
+        !this.status.officeVisible() ||
+        this.ref
+      ) {
+        return;
+      }
       this.ref = this.hostVcr.createComponent(mod.PodDecorPanelComponent, {
         environmentInjector: this.injector,
       });
     } catch {
-      this.toast.show(SHELL_ERRORS.openPodDecorFailed, undefined);
-      this.bridge.requestClose();
+      if (!this.destroyed && epoch === this.openEpoch) {
+        this.toast.show(SHELL_ERRORS.openPodDecorFailed, undefined);
+        this.bridge.requestClose();
+      }
     } finally {
       this.loading = false;
     }

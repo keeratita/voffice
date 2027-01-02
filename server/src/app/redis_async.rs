@@ -7,9 +7,10 @@
 
 use std::fmt;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::io::{
     AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader,
@@ -27,6 +28,7 @@ use crate::messages::redis as msg;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const IO_TIMEOUT: Duration = Duration::from_secs(3);
+const CIRCUIT_OPEN_MS: u64 = 5_000;
 const MAX_LINE_BYTES: usize = 64 * 1024;
 const MAX_BULK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ARRAY_LEN: usize = 4096;
@@ -123,6 +125,10 @@ struct AsyncConn {
 
 #[allow(deprecated)]
 fn tls_connector() -> Result<TlsConnector, String> {
+    static CONNECTOR: OnceLock<TlsConnector> = OnceLock::new();
+    if let Some(cached) = CONNECTOR.get() {
+        return Ok(cached.clone());
+    }
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let cfg = ClientConfig::builder_with_provider(Arc::new(
@@ -132,7 +138,8 @@ fn tls_connector() -> Result<TlsConnector, String> {
     .map_err(|e| msg::client_connect_error(&e.to_string()))?
     .with_root_certificates(roots)
     .with_no_client_auth();
-    Ok(TlsConnector::from(Arc::new(cfg)))
+    let connector = TlsConnector::from(Arc::new(cfg));
+    Ok(CONNECTOR.get_or_init(|| connector).clone())
 }
 
 async fn connect_raw(settings: &AsyncRedisSettings) -> Result<AsyncConn, String> {
@@ -296,11 +303,20 @@ fn read_reply_async<'a, R: AsyncBufRead + Unpin + Send>(
     })
 }
 
-/// Cloneable async Redis/Valkey client with bounded idle connection pool.
+fn unix_now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Cloneable async Redis/Valkey client with bounded idle connection pool and
+/// short circuit breaker to prevent outage request pileups.
 #[derive(Clone)]
 pub struct AsyncRedisClient {
     settings: Arc<AsyncRedisSettings>,
     idle: Arc<Mutex<Vec<AsyncConn>>>,
+    open_until_ms: Arc<AtomicU64>,
 }
 
 impl fmt::Debug for AsyncRedisClient {
@@ -316,6 +332,7 @@ impl AsyncRedisClient {
         Self {
             settings: Arc::new(settings),
             idle: Arc::new(Mutex::new(Vec::new())),
+            open_until_ms: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -329,15 +346,41 @@ impl AsyncRedisClient {
         Ok(client)
     }
 
+    fn is_circuit_open(&self) -> bool {
+        let until = self.open_until_ms.load(Ordering::Relaxed);
+        until > 0 && unix_now_ms() < until
+    }
+
+    fn trip_circuit(&self) {
+        self.open_until_ms.store(
+            unix_now_ms().saturating_add(CIRCUIT_OPEN_MS),
+            Ordering::Relaxed,
+        );
+    }
+
+    fn close_circuit(&self) {
+        self.open_until_ms.store(0, Ordering::Relaxed);
+    }
+
     async fn request(&self, args: &[&str]) -> Result<RedisReply, String> {
+        if self.is_circuit_open() {
+            return Err(msg::REQUEST_FAILED_AFTER_RECONNECT.into());
+        }
         for attempt in 0..2 {
             let mut conn = { self.idle.lock().await.pop() };
             if conn.is_none() {
-                conn = Some(connect_raw(&self.settings).await?);
+                conn = match connect_raw(&self.settings).await {
+                    Ok(c) => Some(c),
+                    Err(e) => {
+                        self.trip_circuit();
+                        return Err(e);
+                    }
+                };
             }
             let mut conn = conn.expect("connected");
             match conn.command(args).await {
                 Ok(reply) => {
+                    self.close_circuit();
                     let mut pool = self.idle.lock().await;
                     if pool.len() < MAX_IDLE_CONNS {
                         pool.push(conn);
@@ -345,9 +388,13 @@ impl AsyncRedisClient {
                     return Ok(reply);
                 }
                 Err(_) if attempt == 0 => continue,
-                Err(e) => return Err(e),
+                Err(e) => {
+                    self.trip_circuit();
+                    return Err(e);
+                }
             }
         }
+        self.trip_circuit();
         Err(msg::REQUEST_FAILED_AFTER_RECONNECT.into())
     }
 

@@ -29,6 +29,7 @@ export class AudioLevelBank {
   private ctx: AudioContext | null = null;
   private sink: GainNode | null = null;
   private entries = new Map<string, MeterEntry>();
+  private lastResumeAttemptMs = 0;
 
   private ensureContext(): AudioContext | null {
     if (this.ctx) return this.ctx;
@@ -53,7 +54,14 @@ export class AudioLevelBank {
     try {
       const ctx = this.ensureContext();
       if (!ctx || !this.sink) return 0;
-      if (ctx.state === "suspended") void ctx.resume();
+      if (ctx.state === "suspended") {
+        const now = Date.now();
+        if (now - this.lastResumeAttemptMs >= 1_000) {
+          this.lastResumeAttemptMs = now;
+          void ctx.resume();
+        }
+        return 0;
+      }
       let entry = this.entries.get(key);
       if (entry && entry.stream !== stream) {
         this.forget(key);

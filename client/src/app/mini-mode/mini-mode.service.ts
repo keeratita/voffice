@@ -416,7 +416,7 @@ export class MiniModeService {
         last = ts;
         this.voice.requestSpeakingTick();
         try {
-          this.appRef.tick();
+          this.componentRef?.changeDetectorRef.detectChanges();
         } catch {
           // destroyed view during teardown
         }

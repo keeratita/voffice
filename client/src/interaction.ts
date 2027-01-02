@@ -35,12 +35,28 @@ export interface MotionEnvironment {
   matchMedia?: MediaMatcher;
 }
 
+let cachedReducedMotionQuery: {
+  env: MotionEnvironment;
+  matchMedia: MediaMatcher;
+  mql: { matches: boolean };
+} | null = null;
+
 /** Read `prefers-reduced-motion: reduce`; safe without a browser/DOM. */
 export function prefersReducedMotion(env?: MotionEnvironment | null): boolean {
   const candidate = env ?? (typeof window !== "undefined" ? (window as unknown as MotionEnvironment) : null);
-  if (!candidate?.matchMedia) return false;
+  const matcher = candidate?.matchMedia;
+  if (!candidate || !matcher) return false;
   try {
-    return !!candidate.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (
+      !env &&
+      cachedReducedMotionQuery?.env === candidate &&
+      cachedReducedMotionQuery.matchMedia === matcher
+    ) {
+      return !!cachedReducedMotionQuery.mql.matches;
+    }
+    const mql = matcher.call(candidate, "(prefers-reduced-motion: reduce)");
+    if (!env) cachedReducedMotionQuery = { env: candidate, matchMedia: matcher, mql };
+    return !!mql.matches;
   } catch {
     return false;
   }

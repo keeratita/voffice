@@ -583,6 +583,7 @@ impl SessionCache {
 #[derive(Default)]
 struct RevocationGuard {
     seq: u64,
+    last_pruned: Option<SystemTime>,
     hashes: HashMap<String, SystemTime>,
     /// Username → (revocation cutoff, monotonic guard sequence at revoke time).
     users: HashMap<String, (SystemTime, u64)>,
@@ -595,8 +596,24 @@ struct RevocationGuard {
 
 impl RevocationGuard {
     const MAX_ENTRIES: usize = 20_000;
+    const PRUNE_INTERVAL: Duration = Duration::from_secs(60);
 
     fn prune(&mut self, now: SystemTime) {
+        let over_cap = self.hashes.len() >= Self::MAX_ENTRIES
+            || self.users.len() >= Self::MAX_ENTRIES
+            || self.allowed_after.len() >= Self::MAX_ENTRIES;
+        if !over_cap {
+            if let Some(last) = self.last_pruned {
+                if now
+                    .duration_since(last)
+                    .map(|elapsed| elapsed < Self::PRUNE_INTERVAL)
+                    .unwrap_or(false)
+                {
+                    return;
+                }
+            }
+        }
+        self.last_pruned = Some(now);
         let Some(horizon) = now.checked_sub(SESSION_TTL) else {
             return;
         };

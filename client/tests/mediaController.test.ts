@@ -808,4 +808,33 @@ describe("MediaController + LocalMediaCapture + HybridMediaTransport wiring", ()
       vi.unstubAllGlobals();
     }
   });
+
+  test("repeated setPushToTalk(true) replaces blur listener and remotePeerGone evicts peer prefs", () => {
+    const blurListeners = new Set<() => void>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, cb: () => void) => {
+        if (type === "blur") blurListeners.add(cb);
+      },
+      removeEventListener: (type: string, cb: () => void) => {
+        if (type === "blur") blurListeners.delete(cb);
+      },
+    });
+    try {
+      const { ctl } = controller();
+      ctl.setPushToTalk(true);
+      ctl.setPushToTalk(true);
+      expect(blurListeners.size).toBe(1);
+      ctl.setPeerVolume("p-gone", 0.4);
+      ctl.setPeerMuted("p-gone", true);
+      expect(ctl.preferences.peerVolumes.has("p-gone")).toBe(true);
+      expect(ctl.preferences.peerMuted.has("p-gone")).toBe(true);
+      ctl.remotePeerGone("p-gone");
+      expect(ctl.preferences.peerVolumes.has("p-gone")).toBe(false);
+      expect(ctl.preferences.peerMuted.has("p-gone")).toBe(false);
+      ctl.closeAll();
+      expect(blurListeners.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -78,21 +78,25 @@ pub async fn list_bookings(State(state): State<AppState>, headers: HeaderMap) ->
     let db = state.accounts.db().clone();
     let online: Vec<String> = state.space.online_usernames().into_iter().collect();
     let grace = no_show_grace_secs();
-    let rows =
-        tokio::task::spawn_blocking(move || db.list_active_bookings(now, grace, &online)).await;
-    let rows = match rows {
-        Ok(Ok(rows)) => rows,
+    let res = tokio::task::spawn_blocking(move || {
+        let rows = db.list_active_bookings(now, grace, &online)?;
+        let usernames: Vec<String> = rows.iter().map(|r| r.username.clone()).collect();
+        let names = db.display_names_for(&usernames).unwrap_or_default();
+        Ok::<_, crate::persistence::StoreError>((rows, names))
+    })
+    .await;
+    let (rows, names) = match res {
+        Ok(Ok(pair)) => pair,
         _ => return unavailable(),
     };
     let bookings: Vec<serde_json::Value> = rows
         .iter()
         .map(|row| {
-            let owner_name = state
-                .accounts
+            let owner_name = names
                 .get(&row.username)
-                .map(|a| a.display_name)
-                .unwrap_or_else(|| row.username.clone());
-            booking_json(row, &owner_name, now)
+                .map(String::as_str)
+                .unwrap_or(&row.username);
+            booking_json(row, owner_name, now)
         })
         .collect();
     (StatusCode::OK, Json(json!({ "bookings": bookings }))).into_response()

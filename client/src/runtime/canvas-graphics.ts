@@ -6,6 +6,23 @@ const OP_FILL_RECT = 1;
 const OP_STROKE_RECT = 2;
 const OP_LINE_BETWEEN = 3;
 const OP_HALO_PILL = 4;
+const HALO_DASH = [7, 6];
+const EMPTY_DASH: number[] = [];
+const HALO_FILL_CSS = new Array<string>(21);
+const HALO_GLOW_CSS = new Array<string>(21);
+const HALO_STROKE_CSS = new Array<string>(21);
+
+function haloFillCss(q: number): string {
+  return (HALO_FILL_CSS[q] ??= `rgba(42, 232, 92, ${((0.075 * q) / 20).toFixed(3)})`);
+}
+
+function haloGlowCss(q: number): string {
+  return (HALO_GLOW_CSS[q] ??= `rgba(38, 224, 90, ${((0.24 * q) / 20).toFixed(3)})`);
+}
+
+function haloStrokeCss(q: number): string {
+  return (HALO_STROKE_CSS[q] ??= `rgba(30, 230, 82, ${(0.88 + (0.12 * q) / 20).toFixed(3)})`);
+}
 
 function traceRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -190,22 +207,32 @@ export class CanvasGraphics {
         const h = this.by[i]!;
         const radius = Math.min(w / 2, h / 2, 26);
         const pulse = key / 1000;
+        const q = Math.max(0, Math.min(20, Math.round(pulse * 20)));
         const dashOffset = this.widths[i]!;
-        ctx.save();
-        // Faint interior floor tint + smooth glowing dashed emerald perimeter.
+        const prevJoin = ctx.lineJoin;
+        const prevCap = ctx.lineCap;
+        // Faint interior floor tint + soft outer stroke (avoids Gaussian
+        // shadowBlur passes every frame) + dashed emerald perimeter.
         traceRoundedRect(ctx, x, y, w, h, radius);
-        ctx.fillStyle = `rgba(42, 232, 92, ${(0.075 * pulse).toFixed(3)})`;
+        ctx.fillStyle = haloFillCss(q);
         ctx.fill();
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
-        ctx.shadowColor = `rgba(38, 224, 90, ${(0.75 * pulse).toFixed(3)})`;
-        ctx.shadowBlur = 10;
-        ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = haloGlowCss(q);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.setLineDash(HALO_DASH);
         ctx.lineDashOffset = -dashOffset;
-        ctx.strokeStyle = `rgba(30, 230, 82, ${(0.88 + 0.12 * pulse).toFixed(3)})`;
+        ctx.strokeStyle = haloStrokeCss(q);
         ctx.lineWidth = 2.75;
         ctx.stroke();
-        ctx.restore();
+        ctx.setLineDash(EMPTY_DASH);
+        ctx.lineDashOffset = 0;
+        ctx.lineJoin = prevJoin;
+        ctx.lineCap = prevCap;
+        lastFill = -1;
+        lastStroke = -1;
+        lastW = -1;
         continue;
       }
       if (op === OP_FILL_RECT) {

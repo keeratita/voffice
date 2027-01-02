@@ -65,7 +65,21 @@ export function plaqueFingerprint(st: ClientState, regions: readonly Region[]): 
   );
 }
 
+export function countAllRegionOccupancy(
+  st: ClientState,
+  regions: readonly Region[]
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const p of st.participants.values()) {
+    const pos = participantPosOf(st, p);
+    const id = regionOf(regions as Region[], pos.x, pos.y)?.id;
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export function buildPlaqueViews(st: ClientState, regions: readonly Region[]): PlaqueViewItem[] {
+  const occupancy = countAllRegionOccupancy(st, regions);
   return regions.map((r) => {
     const base = plaqueBaseLabel(r, regions as Region[]);
     let label = base;
@@ -73,7 +87,7 @@ export function buildPlaqueViews(st: ClientState, regions: readonly Region[]): P
       const claim = st.claims.get(r.id);
       const owner = st.claimOwner(r.id);
       if (owner) label = POD_MESSAGES.ownerPossessive(owner);
-      const occ = countRegionOccupancy(st, regions, r);
+      const occ = occupancy.get(r.id) ?? 0;
       label += ` · ${occ}/${r.cap}`;
       if (claim?.locked) label += POD_MESSAGES.lockedSuffix;
     }

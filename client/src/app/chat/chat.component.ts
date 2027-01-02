@@ -411,6 +411,7 @@ export class ChatComponent {
       if (typeof window !== "undefined")
         window.removeEventListener("keydown", this.onWindowKeyDown);
       this.cancelSearchTimer();
+      this.clearAttachmentUpload();
     });
 
     // Composers opened from legacy paths (startWhisper, bubble click) must
@@ -479,7 +480,7 @@ export class ChatComponent {
       const room = this.bridge.roomId();
       const notes = this.bridge.notes();
       const searching = this.searchMode();
-      this.bridge.searchResults();
+      if (searching) this.bridge.searchResults();
       if (!open) return;
       const context = `${tab}:${room ?? ""}`;
       const contextChanged = context !== this.lastFeedContext;
@@ -489,18 +490,20 @@ export class ChatComponent {
         this.hiddenNewCount.set(0);
       }
       const currentKeys = new Set(notes.map((note) => note.key));
-      const addedKeys = [...currentKeys].filter((key) => !this.lastKeys.has(key));
+      let addedCount = 0;
+      for (const key of currentKeys) {
+        if (!this.lastKeys.has(key)) addedCount++;
+      }
       const newest = notes[notes.length - 1];
-      if (!searching) {
-        if (!contextChanged && addedKeys.length > 0) {
-          if (newest?.me) {
-            this.hiddenNewCount.set(0);
-          } else if (!this.feedNearBottom) {
-            this.hiddenNewCount.update((count) => count + addedKeys.length);
-          }
+      if (!searching && !contextChanged && addedCount > 0) {
+        if (newest?.me) {
+          this.hiddenNewCount.set(0);
+        } else if (!this.feedNearBottom) {
+          this.hiddenNewCount.update((count) => count + addedCount);
         }
       }
       this.lastKeys = currentKeys;
+      if (!searching && !contextChanged && addedCount === 0) return;
       const snapToBottom =
         contextChanged || (!searching && (newest?.me ?? false)) || this.feedNearBottom;
       afterNextRender(

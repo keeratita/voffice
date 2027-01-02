@@ -106,6 +106,8 @@ export interface OfficeUiControllerOptions {
   regions?: Region[];
   /** Boot-critical baked Character pack (customizer preview compositor). */
   characterPack?: CharacterPack;
+  /** Optional shared compositor instance owned by the scene. */
+  characterCompositor?: CharacterCompositor | null;
   onSignOut(): void;
 }
 
@@ -148,9 +150,9 @@ export class OfficeUiController {
     this.rooms = opts.rooms;
     this.regions = activeRegions(opts.rooms, opts.regions ?? []);
     this.onSignOut = opts.onSignOut;
-    this.characterCompositor = opts.characterPack
-      ? new CharacterCompositor(opts.characterPack)
-      : null;
+    this.characterCompositor =
+      opts.characterCompositor ??
+      (opts.characterPack ? new CharacterCompositor(opts.characterPack) : null);
     const controller = this;
     this.chatChannel = new ChatChannel({
       state: this.state,
@@ -1473,9 +1475,9 @@ export class OfficeUiController {
     this.podController.refreshAffordances();
     const occ = countRegionOccupancy(st, this.regions, here);
     const fp = `${here?.id ?? ""}|${occ}|${st.home === here?.id}`;
-    this.renderPlaques();
     if (fp === this.regionFp) return;
     this.regionFp = fp;
+    this.renderPlaques();
     this.syncSelfCard();
     statusBridge.setRegion(
       here
@@ -1850,6 +1852,7 @@ export class OfficeUiController {
   // Admin cabinet (Angular app-cabinet owns the modal; HUD supplies snapshots/actions).
   private refreshCabinetSnapshot(): void {
     const st = this.state;
+    const moderatorNames = new Set(st.moderators.map((m) => m.username));
     cabinetBridge.setRole(st.isAdmin, st.isModerator);
     cabinetBridge.setPeople(
       [...st.participants.values()]
@@ -1861,7 +1864,7 @@ export class OfficeUiController {
           hue: p.hue,
           muted: !!p.muted,
           timedOut: !!p.timedOut,
-          isModerator: !!p.username && st.moderators.some((m) => m.username === p.username),
+          isModerator: !!p.username && moderatorNames.has(p.username),
         }))
     );
     cabinetBridge.setBans(st.banRows);

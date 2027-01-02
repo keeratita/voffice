@@ -8,6 +8,7 @@ import { sharePreset, type ShareQualityId } from "../sharePrefs";
 import { STUN_URLS } from "../wire";
 import { VOICE_POLICY } from "../contracts/layout-rules.generated";
 import { isLiveMediaTrack, LocalMediaCapture, type ShareReplacement } from "./localCapture";
+import { fetchWithTimeout } from "../boundedFetch";
 import { MEDIA_ERRORS, MEDIA_LABELS } from "../mediaMessages";
 import type { MediaEvents, MediaSinksOptions, MediaTransport } from "./types";
 
@@ -32,8 +33,10 @@ export class MeshTransport implements MediaTransport {
    * them into a single remote stream fed to the peer's AudioSink. */
   private readonly remoteAudioParts = new Map<
     string,
-    Map<MediaStreamTrack, { track: MediaStreamTrack; source: unknown }>
+    Map<MediaStreamTrack, { track: MediaStreamTrack; source: unknown; cleanup?: () => void }>
   >();
+  private readonly activeAttempts = new Map<string, object>();
+  private sessionGen = 0;
   private iceServers: RTCIceServer[] = STUN_FALLBACK;
   private iceLoaded = false;
   private iceLoading: Promise<void> | null = null;
@@ -339,22 +342,33 @@ export class MeshTransport implements MediaTransport {
   private async ensureIceConfig(): Promise<void> {
     if (this.iceLoaded) return;
     if (!this.iceLoading) {
+      const gen = this.sessionGen;
       this.iceLoading = (async () => {
         try {
           if (typeof fetch === "function") {
-            const res = await fetch("/rtc/config", { credentials: "include" });
-            if (res.ok) {
-              const body = (await res.json()) as { iceServers?: RTCIceServer[] };
-              if (Array.isArray(body.iceServers) && body.iceServers.length > 0) {
-                this.iceServers = body.iceServers;
-              }
+            const body = await fetchWithTimeout(
+              "/rtc/config",
+              { credentials: "include" },
+              { timeoutMs: 8_000 },
+              async (res) =>
+                res.ok ? ((await res.json()) as { iceServers?: RTCIceServer[] }) : null
+            );
+            if (
+              gen === this.sessionGen &&
+              body &&
+              Array.isArray(body.iceServers) &&
+              body.iceServers.length > 0
+            ) {
+              this.iceServers = body.iceServers;
             }
           }
         } catch {
           // public STUN fallback remains
         } finally {
-          this.iceLoaded = true;
-          this.iceLoading = null;
+          if (gen === this.sessionGen) {
+            this.iceLoaded = true;
+            this.iceLoading = null;
+          }
         }
       })();
     }
@@ -371,15 +385,26 @@ export class MeshTransport implements MediaTransport {
       this.remoteAudioParts.set(peerId, parts);
     }
     if (parts.has(track)) return;
-    parts.set(track, { track, source });
-    const t = track as unknown as { addEventListener?: (type: string, cb: () => void) => void };
-    t.addEventListener?.("ended", () => this.removeRemoteAudioTrack(peerId, track));
+    const onEnded = () => this.removeRemoteAudioTrack(peerId, track);
+    const t = track as unknown as {
+      addEventListener?: (type: string, cb: () => void) => void;
+      removeEventListener?: (type: string, cb: () => void) => void;
+    };
+    t.addEventListener?.("ended", onEnded);
+    const cleanup =
+      typeof t.removeEventListener === "function"
+        ? () => t.removeEventListener?.("ended", onEnded)
+        : undefined;
+    parts.set(track, { track, source, cleanup });
     this.refreshRemoteAudio(peerId);
   }
 
   private removeRemoteAudioTrack(peerId: string, track: MediaStreamTrack): void {
     const parts = this.remoteAudioParts.get(peerId);
-    if (!parts || !parts.delete(track)) return;
+    const entry = parts?.get(track);
+    if (!parts || !entry) return;
+    entry.cleanup?.();
+    parts.delete(track);
     if (parts.size === 0) {
       this.clearRemoteAudio(peerId);
       return;
@@ -417,18 +442,33 @@ export class MeshTransport implements MediaTransport {
   }
 
   private clearRemoteAudio(peerId: string): void {
+    const parts = this.remoteAudioParts.get(peerId);
+    if (parts) {
+      for (const entry of parts.values()) entry.cleanup?.();
+    }
     this.remoteAudioParts.delete(peerId);
     this.remoteAudio.delete(peerId);
     this.audioSinks.remove(peerId);
     this.levels.forget(`peer:${peerId}`);
   }
 
+  private clearPeerHandlers(pc: RTCPeerConnection | undefined): void {
+    if (!pc) return;
+    pc.onicecandidate = null;
+    pc.ontrack = null;
+    pc.oniceconnectionstatechange = null;
+    pc.onconnectionstatechange = null;
+    pc.onnegotiationneeded = null;
+  }
+
   private ensurePeer(id: string): RTCPeerConnection {
     let pc = this.peers.get(id);
     if (pc) return pc;
+    const gen = this.sessionGen;
     pc = new RTCPeerConnection({ iceServers: this.iceServers });
     this.peers.set(id, pc);
     pc.onicecandidate = (e) => {
+      if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
       if (e.candidate) {
         this.conn.sendRelay("ice", id, "", JSON.stringify(e.candidate));
       }
@@ -436,6 +476,7 @@ export class MeshTransport implements MediaTransport {
     // Remote media sinks: WebRTC's ontrack is the only path that delivers
     // remote audio/video; RTP arrival without it stays silent and invisible.
     pc.ontrack = (event: RTCTrackEvent) => {
+      if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
       if (event.track.kind === "audio") {
         const stream: unknown = streamForTrack({ streams: event.streams, track: event.track });
         if (stream) this.attachRemoteAudioTrack(id, event.track as MediaStreamTrack, stream);
@@ -448,6 +489,7 @@ export class MeshTransport implements MediaTransport {
       }
     };
     pc.oniceconnectionstatechange = () => {
+      if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
       if (pc!.iceConnectionState === "failed") {
         this.disposePeer(id, true);
         // ICE can fail transiently under load (9-browser headless) — if the
@@ -459,6 +501,7 @@ export class MeshTransport implements MediaTransport {
           const timer = setTimeout(
             () => {
               this.dialTimers.delete(id);
+              if (this.sessionGen !== gen) return;
               if (this.conn.state.scopeOf.get(this.conn.state.meId ?? "")?.has(id)) {
                 void this.dial(id).catch(() => {
                   this.teardown([id]);
@@ -477,6 +520,7 @@ export class MeshTransport implements MediaTransport {
       }
     };
     pc.onconnectionstatechange = () => {
+      if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
       // turns queued renegotiations loose only once the mesh stands — a
       // renew offer mid-handshake rolls the DTLS transport back and ICE
       // fails (SSL-role attribution) instead of upgrading
@@ -491,6 +535,7 @@ export class MeshTransport implements MediaTransport {
     // from the first offer, so unmute needs no renewal at all; only NEW
     // track kinds (screen share → video) genuinely need renegotiation.
     pc.onnegotiationneeded = () => {
+      if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
       if (this.ignoreNegotiation.delete(id)) return;
       this.requestRenegotiate(id);
     };
@@ -573,25 +618,36 @@ export class MeshTransport implements MediaTransport {
 
   /** Open media to a peer in scope. */
   async dial(id: string): Promise<void> {
-    await this.ensureIceConfig();
-    if (!this.peers.has(id) && this.peers.size >= MeshTransport.MAX_PEERS) {
-      this.events.onError(MEDIA_ERRORS.voiceGroupFull, "scope_full");
-      return;
-    }
-    const pc = this.ensurePeer(id);
+    const gen = this.sessionGen;
+    const token = {};
+    this.activeAttempts.set(id, token);
     try {
-      this.ensureAudio(pc, id);
-      // attach BEFORE the initial offer so its m-lines already cover any
-      // existing local tracks; no follow-up renewal is needed for those.
-      await this.attachLocalTracks(id, true);
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      this.handshakeDone.add(id);
-      this.conn.sendRelay("offer", id, offer.sdp ?? "", "");
-    } catch (err) {
-      // Never leave a half-dialed PeerConnection occupying a mesh slot.
-      this.teardown([id]);
-      throw err;
+      await this.ensureIceConfig();
+      if (this.sessionGen !== gen || this.activeAttempts.get(id) !== token) return;
+      if (!this.peers.has(id) && this.peers.size >= MeshTransport.MAX_PEERS) {
+        this.events.onError(MEDIA_ERRORS.voiceGroupFull, "scope_full");
+        return;
+      }
+      const pc = this.ensurePeer(id);
+      try {
+        this.ensureAudio(pc, id);
+        // attach BEFORE the initial offer so its m-lines already cover any
+        // existing local tracks; no follow-up renewal is needed for those.
+        await this.attachLocalTracks(id, true);
+        if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
+        const offer = await pc.createOffer();
+        if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
+        await pc.setLocalDescription(offer);
+        if (this.sessionGen !== gen || this.peers.get(id) !== pc) return;
+        this.handshakeDone.add(id);
+        this.conn.sendRelay("offer", id, offer.sdp ?? "", "");
+      } catch (err) {
+        // Never leave a half-dialed PeerConnection occupying a mesh slot.
+        if (this.peers.get(id) === pc) this.teardown([id]);
+        throw err;
+      }
+    } finally {
+      if (this.activeAttempts.get(id) === token) this.activeAttempts.delete(id);
     }
   }
 
@@ -697,37 +753,53 @@ export class MeshTransport implements MediaTransport {
     // the peer is keyed by the receiver's own id (the old convention) —
     // best-effort only; the shipped pair always stamps `from`.
     const peerId = offer.from || offer.target;
-    await this.ensureIceConfig();
-    if (!this.peers.has(peerId) && this.peers.size >= MeshTransport.MAX_PEERS) {
-      this.events.onError(MEDIA_ERRORS.voiceGroupFull, "scope_full");
-      return;
-    }
-    const pc = this.ensurePeer(peerId);
+    const gen = this.sessionGen;
+    const token = {};
+    this.activeAttempts.set(peerId, token);
     try {
-      if (pc.signalingState === "have-local-offer" || pc.signalingState === "have-local-pranswer") {
-        // renegotiation glare: both sides offered at once (e.g. two users
-        // unmuting in the same group) — roll back and take their offer
-        await pc.setLocalDescription({ type: "rollback" });
+      await this.ensureIceConfig();
+      if (this.sessionGen !== gen || this.activeAttempts.get(peerId) !== token) return;
+      if (!this.peers.has(peerId) && this.peers.size >= MeshTransport.MAX_PEERS) {
+        this.events.onError(MEDIA_ERRORS.voiceGroupFull, "scope_full");
+        return;
       }
-      // remote offer FIRST — its m-lines define the negotiation; attaching
-      // local tracks before setRemoteDescription would add an extra local
-      // transceiver and the answer's m-lines would mismatch the offer
-      await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: offer.sdp }));
-      // Adopt the audio m-line the REMOTE offer created (rather than
-      // pre-creating a local transceiver, which Chrome leaves unmatched at
-      // mid=null and drops from the answer → one-way audio). Flip it to
-      // sendrecv before createAnswer so later replaceTrack needs no renewal.
-      this.adoptRemoteAudio(peerId, pc);
-      await this.attachLocalTracks(peerId, false);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      this.handshakeDone.add(peerId);
-      this.conn.sendRelay("answer", peerId, answer.sdp ?? "", "");
-      this.drainRenegotiate(peerId);
-    } catch (err) {
-      // A failed answer path must release the peer slot for the next attempt.
-      this.teardown([peerId]);
-      throw err;
+      const pc = this.ensurePeer(peerId);
+      try {
+        if (
+          pc.signalingState === "have-local-offer" ||
+          pc.signalingState === "have-local-pranswer"
+        ) {
+          // renegotiation glare: both sides offered at once (e.g. two users
+          // unmuting in the same group) — roll back and take their offer
+          await pc.setLocalDescription({ type: "rollback" });
+          if (this.sessionGen !== gen || this.peers.get(peerId) !== pc) return;
+        }
+        // remote offer FIRST — its m-lines define the negotiation; attaching
+        // local tracks before setRemoteDescription would add an extra local
+        // transceiver and the answer's m-lines would mismatch the offer
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: offer.sdp }));
+        if (this.sessionGen !== gen || this.peers.get(peerId) !== pc) return;
+        // Adopt the audio m-line the REMOTE offer created (rather than
+        // pre-creating a local transceiver, which Chrome leaves unmatched at
+        // mid=null and drops from the answer → one-way audio). Flip it to
+        // sendrecv before createAnswer so later replaceTrack needs no renewal.
+        this.adoptRemoteAudio(peerId, pc);
+        await this.attachLocalTracks(peerId, false);
+        if (this.sessionGen !== gen || this.peers.get(peerId) !== pc) return;
+        const answer = await pc.createAnswer();
+        if (this.sessionGen !== gen || this.peers.get(peerId) !== pc) return;
+        await pc.setLocalDescription(answer);
+        if (this.sessionGen !== gen || this.peers.get(peerId) !== pc) return;
+        this.handshakeDone.add(peerId);
+        this.conn.sendRelay("answer", peerId, answer.sdp ?? "", "");
+        this.drainRenegotiate(peerId);
+      } catch (err) {
+        // A failed answer path must release the peer slot for the next attempt.
+        if (this.peers.get(peerId) === pc) this.teardown([peerId]);
+        throw err;
+      }
+    } finally {
+      if (this.activeAttempts.get(peerId) === token) this.activeAttempts.delete(peerId);
     }
   }
 
@@ -791,6 +863,7 @@ export class MeshTransport implements MediaTransport {
   }
 
   private disposePeer(id: string, preserveDialRetries: boolean): void {
+    this.activeAttempts.delete(id);
     this.clearDialTimer(id);
     if (!preserveDialRetries) this.dialRetries.delete(id);
     const pc = this.peers.get(id);
@@ -803,9 +876,18 @@ export class MeshTransport implements MediaTransport {
     this.negotiating.delete(id);
     this.renegRetries.delete(id);
     this.shareAudioTx.delete(id);
+    this.clearPeerHandlers(pc);
     pc?.close();
     this.presenter.removeRemote(id);
     this.clearRemoteAudio(id);
+  }
+
+  /** Cancel any in-flight mesh dial/offer negotiations (used when switching to SFU). */
+  cancelPending(): void {
+    this.activeAttempts.clear();
+    for (const timer of this.dialTimers.values()) clearTimeout(timer);
+    this.dialTimers.clear();
+    this.dialRetries.clear();
   }
 
   /** Server-directed teardown (scope split, convo-teardown, leave). */
@@ -944,9 +1026,14 @@ export class MeshTransport implements MediaTransport {
   }
 
   closeAll(): void {
+    this.sessionGen++;
+    this.activeAttempts.clear();
     for (const timer of this.dialTimers.values()) clearTimeout(timer);
     this.dialTimers.clear();
-    for (const pc of this.peers.values()) pc.close();
+    for (const pc of this.peers.values()) {
+      this.clearPeerHandlers(pc);
+      pc.close();
+    }
     this.peers.clear();
     this.audioAdded.clear();
     this.audioTx.clear();
@@ -958,6 +1045,9 @@ export class MeshTransport implements MediaTransport {
     this.renegRetries.clear();
     this.shareAudioTx.clear();
     if (this.ownsCapture) this.capture.closeAll();
+    for (const parts of this.remoteAudioParts.values()) {
+      for (const entry of parts.values()) entry.cleanup?.();
+    }
     this.remoteAudioParts.clear();
     this.audioSinks.closeAll();
     this.presenter.clear();

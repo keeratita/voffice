@@ -153,8 +153,9 @@ export function updateRegionPlaques(
     plaques = [...document.querySelectorAll<HTMLElement>("#signs .plaque")];
     const present = new Set<string>();
     for (const p of plaques) present.add(p.dataset.region ?? "");
-    for (const regionId of regionsById.keys()) {
-      if (!present.has(regionId)) pool.remove(`plaque:${regionId}`);
+    pool.removeByPrefix("plaque:");
+    for (const regionId of present) {
+      if (!regionsById.has(regionId)) pool.remove(`plaque:${regionId}`);
     }
   }
   if (plaques.length === 0) return plaques;

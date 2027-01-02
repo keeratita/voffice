@@ -6,7 +6,14 @@ import {
 } from "../map/stack";
 import { pickCharacterDepth, type CharacterCompositor } from "../map/stack/characterCompositor";
 import type { OfficeBaristaLayer } from "./office-baristas";
-import { characterPickId, PROP_NAMES, type CharacterView, type OfficePick } from "./office-scene-types";
+import {
+  characterPickId,
+  CHAR_H,
+  CHAR_W,
+  PROP_NAMES,
+  type CharacterView,
+  type OfficePick,
+} from "./office-scene-types";
 import { OFFICE_LABELS } from "./officeMessages";
 
 export function pickOfficeEntity(params: {
@@ -49,6 +56,14 @@ export function pickOfficeEntity(params: {
     const faceId = wallOcc.faceAt[py * mapW + px];
     for (const view of avatars.values()) {
       if (!view.spec) continue;
+      if (
+        px < view.spec.left ||
+        px >= view.spec.left + CHAR_W ||
+        py < view.spec.top ||
+        py >= view.spec.top + CHAR_H
+      ) {
+        continue;
+      }
       const cell = compositor.getFrame(view.look, view.spec.localFrame);
       const d = pickCharacterDepth(view.spec, cell, px, py);
       if (d === null) continue;

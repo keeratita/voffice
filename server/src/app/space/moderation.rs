@@ -610,6 +610,12 @@ impl SpaceInner {
         if target_rank >= actor_rank && !host_can_act {
             return Err(err(ERR_FORBIDDEN, MSG_FORBIDDEN_MOD_RANK));
         }
+        if !self.restrictions.contains_key(&username) {
+            self.restrictions.retain(|_, row| !row.is_empty());
+            if self.restrictions.len() >= MODERATION_ROW_MAX {
+                return Err(err(ERR_UNAVAILABLE, MSG_UNAVAILABLE_RESTRICTIONS));
+            }
+        }
         let audit_action = match m.action {
             ModerationAction::RoomTimeout => {
                 let until = now.saturating_add(m.duration_s.saturating_mul(1000));
@@ -856,6 +862,7 @@ impl SpaceInner {
             }
         }
         self.restrictions.remove(&username);
+        self.last_positions.remove(&username);
         // ban releases the owner's claim + persists;
         // Lock/guest admission clears with the claim.
         let removed_pods: Vec<String> = self

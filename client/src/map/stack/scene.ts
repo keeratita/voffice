@@ -263,6 +263,17 @@ export function createBackdropBuffer(width: number, height: number, fill = 0): P
 }
 
 let scratchCanvas: HTMLCanvasElement | null = null;
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
+const imageDataCache = new WeakMap<HTMLCanvasElement, ImageData>();
+
+function acquireImageData(canvas: HTMLCanvasElement, width: number, height: number): ImageData {
+  let imageData = imageDataCache.get(canvas);
+  if (!imageData || imageData.width !== width || imageData.height !== height) {
+    imageData = new ImageData(width, height);
+    imageDataCache.set(canvas, imageData);
+  }
+  return imageData;
+}
 
 /**
  * Present a native-pixel buffer onto a canvas at an integer zoom level.
@@ -282,22 +293,26 @@ export function presentPixelBuffer(
   if (canvas.width !== targetW) canvas.width = targetW;
   if (canvas.height !== targetH) canvas.height = targetH;
   ctx.imageSmoothingEnabled = false;
-  const rgba = toRgbaBytes(buffer);
-  const imageData = new ImageData(buffer.width, buffer.height);
-  imageData.data.set(rgba);
+  const targetCanvas = k === 1 ? canvas : (scratchCanvas ?? (scratchCanvas = document.createElement("canvas")));
+  const imageData = acquireImageData(targetCanvas, buffer.width, buffer.height);
+  if (IS_LITTLE_ENDIAN) {
+    new Uint32Array(imageData.data.buffer).set(buffer.data);
+  } else {
+    imageData.data.set(toRgbaBytes(buffer));
+  }
   if (k === 1) {
     ctx.putImageData(imageData, 0, 0);
     return;
   }
-  if (!scratchCanvas) scratchCanvas = document.createElement("canvas");
-  if (scratchCanvas.width !== buffer.width) scratchCanvas.width = buffer.width;
-  if (scratchCanvas.height !== buffer.height) scratchCanvas.height = buffer.height;
-  const sctx = scratchCanvas.getContext("2d");
+  const scratch = scratchCanvas!;
+  if (scratch.width !== buffer.width) scratch.width = buffer.width;
+  if (scratch.height !== buffer.height) scratch.height = buffer.height;
+  const sctx = scratch.getContext("2d");
   if (!sctx) throw new Error(MAP_RUNTIME_ERRORS.presentScratchUnavailable);
   sctx.imageSmoothingEnabled = false;
   sctx.putImageData(imageData, 0, 0);
   ctx.drawImage(
-    scratchCanvas,
+    scratch,
     0,
     0,
     buffer.width,

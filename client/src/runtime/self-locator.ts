@@ -33,6 +33,8 @@ export interface ScreenBox {
   h: number;
 }
 
+const OBSTACLE_CACHE_TTL_MS = 250;
+
 /** Visible office HUD chrome the edge locator must never cover. */
 const HUD_SELECTORS = [
   ".region-sign",
@@ -257,6 +259,10 @@ export class SelfLocator {
     }
   }
 
+  private lastObstaclesAt = -OBSTACLE_CACHE_TTL_MS;
+  private lastViewportW = 0;
+  private lastViewportH = 0;
+
   /**
    * Place the bubble for an anchor in screen coordinates.
    * Returns true while the anchor is off-screen (bubble visible), false when
@@ -276,7 +282,17 @@ export class SelfLocator {
       this.setVisible(false);
       return false;
     }
-    collectHudObstacles(this.obstacles);
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (
+      viewportW !== this.lastViewportW ||
+      viewportH !== this.lastViewportH ||
+      now - this.lastObstaclesAt >= OBSTACLE_CACHE_TTL_MS
+    ) {
+      collectHudObstacles(this.obstacles);
+      this.lastViewportW = viewportW;
+      this.lastViewportH = viewportH;
+      this.lastObstaclesAt = now;
+    }
     const placement = computeSelfLocator(
       screenX,
       screenY,

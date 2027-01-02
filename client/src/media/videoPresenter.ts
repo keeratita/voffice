@@ -40,15 +40,19 @@ export class VideoPresenter {
 
   private tryPlay(video: VideoElementLike): void {
     if (typeof video.play !== "function") return;
+    const expectedStream = video.srcObject;
     void video.play().then(
       () => {
         this.pendingPlay.delete(video);
       },
       () => {
         // Autoplay rejected: retry on the next user gesture rather than
-        // leaving the sharer/viewer panel stuck forever.
-        this.pendingPlay.add(video);
-        this.armGestureRetry();
+        // leaving the sharer/viewer panel stuck forever. Skip aborted plays
+        // once the element has been cleared or replaced.
+        if (video.srcObject && video.srcObject === expectedStream) {
+          this.pendingPlay.add(video);
+          this.armGestureRetry();
+        }
       }
     );
   }
@@ -100,6 +104,7 @@ export class VideoPresenter {
     const video = this.host.localVideo?.() ?? null;
     if (video) {
       this.pendingPlay.delete(video);
+      if (this.pendingPlay.size === 0) this.clearGestureRetry();
       video.srcObject = null;
     }
     this.host.localContainer?.()?.hide();
@@ -163,6 +168,7 @@ export class VideoPresenter {
     const video = this.host.presenterVideo?.() ?? null;
     if (video) {
       this.pendingPlay.delete(video);
+      if (this.pendingPlay.size === 0) this.clearGestureRetry();
       video.srcObject = null;
     }
     this.host.presenterInfo?.(null);

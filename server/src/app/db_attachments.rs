@@ -40,8 +40,7 @@ fn blob_path(data_dir: &Path, sha256: &str) -> Option<PathBuf> {
     Some(attachment_dir(data_dir).join(sha256))
 }
 
-fn write_file_atomic(data_dir: &Path, bytes: &[u8]) -> Result<String, StoreError> {
-    let sha = sha256_hex(bytes);
+fn write_file_atomic(data_dir: &Path, bytes: &[u8], sha: &str) -> Result<String, StoreError> {
     let dir = attachment_dir(data_dir);
     fs::create_dir_all(&dir).map_err(|e| StoreError::Db(msg::attachments_dir_error(&e)))?;
     #[cfg(unix)]
@@ -49,9 +48,9 @@ fn write_file_atomic(data_dir: &Path, bytes: &[u8]) -> Result<String, StoreError
         use std::os::unix::fs::PermissionsExt;
         let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
     }
-    let final_path = dir.join(&sha);
+    let final_path = dir.join(sha);
     if final_path.is_file() {
-        return Ok(sha);
+        return Ok(sha.to_string());
     }
     let tmp_path = dir.join(format!("{sha}.tmp.{}", crate::session::new_id()));
     let mut file = fs::File::create(&tmp_path)
@@ -71,7 +70,7 @@ fn write_file_atomic(data_dir: &Path, bytes: &[u8]) -> Result<String, StoreError
             return Err(StoreError::Db(msg::attachment_rename_error(&e)));
         }
     }
-    Ok(sha)
+    Ok(sha.to_string())
 }
 
 fn read_file(data_dir: &Path, sha256: &str) -> Result<Option<Vec<u8>>, StoreError> {
@@ -282,6 +281,7 @@ impl Db {
         let data_dir = self.data_dir.clone();
         let bytes_owned = bytes.to_vec();
         let expected_sha = sha256_hex(bytes);
+        let sha_for_write = expected_sha.clone();
         let owner = owner.to_string();
         let mime = mime.to_string();
         let size_usize = bytes.len();
@@ -289,13 +289,6 @@ impl Db {
         // File creation runs inside the serialized writer job so it cannot
         // interleave with an unlink refcount check.
         let result = self.write(move |session| async move {
-            // Keep ordering on the writer lane, but run blocking create/fsync/
-            // rename on the blocking pool so DB reads keep progressing.
-            let sha_for_tx = tokio::task::spawn_blocking(move || {
-                write_file_atomic(&data_dir, &bytes_owned)
-            })
-            .await
-            .map_err(|e| StoreError::Db(msg::attachment_write_task_error(&e)))??;
             let space = crate::persistence::SPACE_ID;
             let cutoff = created_at.saturating_sub(ATTACHMENT_ORPHAN_MS);
             let stale_rows = session
@@ -312,7 +305,7 @@ impl Db {
                     &[space.into(), cutoff.into()],
                 )
                 .await?;
-            let mut swept: Vec<String> = stale_rows
+            let swept: Vec<String> = stale_rows
                 .into_iter()
                 .map(|row| row.text(0))
                 .collect::<Result<_, _>>()?;
@@ -351,9 +344,16 @@ impl Db {
                 total = fresh_total;
             }
             if count >= ATTACHMENT_MAX_COUNT || total.saturating_add(size) > max_total {
-                swept.push(sha_for_tx);
                 return Ok((None, swept));
             }
+            // Write and fsync only after quota checks pass, reusing the
+            // already computed SHA-256 digest on the blocking pool.
+            let sha_copy = sha_for_write.clone();
+            let sha_for_tx = tokio::task::spawn_blocking(move || {
+                write_file_atomic(&data_dir, &bytes_owned, &sha_copy)
+            })
+            .await
+            .map_err(|e| StoreError::Db(msg::attachment_write_task_error(&e)))??;
             let id = crate::session::new_id();
             let meta = AttachmentMeta {
                 id: id.clone(),

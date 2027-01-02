@@ -26,6 +26,15 @@ import {
 import { PROP_CATALOG } from "../../contracts/prop-catalog.generated.ts";
 import { FACING_VEC, FACING_YAW as FACING, deriveSeatAnchor } from "../seatAnchor.ts";
 import { MAP_COMPILER_ERRORS, MAP_LABELS } from "../mapMessages.ts";
+import {
+  deriveRoomWalls,
+  roomNorthFaceHeight,
+  roomWalls,
+  walkableRoomRegionBounds,
+} from "../roomRules.ts";
+
+export { roomNorthFaceHeight, roomWalls } from "../roomRules.ts";
+export const deriveWallsFromDoc = deriveRoomWalls;
 
 export {
   CS,
@@ -37,10 +46,6 @@ export {
   DEFAULT_NORTH_FACE_HEIGHT,
 };
 export const NUMBER_TOLERANCE = 1e-9;
-
-export function roomNorthFaceHeight(rt) {
-  return Math.min(rt.h, rt.northFace ?? NORTH_FACE_HEIGHTS[rt.kind] ?? DEFAULT_NORTH_FACE_HEIGHT);
-}
 
 /** Deterministic JSON with sorted object keys, used for the source hash. */
 export function canonicalJson(value) {
@@ -123,141 +128,6 @@ export function toBase64(bytes) {
 
 export function prettyJson(value) {
   return `${JSON.stringify(value, null, 1)}\n`;
-}
-
-/**
- * Room walls for all four door sides. Walls sit outside the interior rect
- * (x..x+w, y..y+h) and leave one centered door gap on the chosen side.
- */
-export function roomWalls(rt, wt, ctx = {}) {
-  const { x, y, w, h } = rt;
-  const door = rt.door;
-  const doorW = rt.doorW ?? 0;
-  const bars = [];
-  const push = (bx, by, bw, bh) => {
-    if (bw > 0 && bh > 0) bars.push({ x: bx, y: by, w: bw, h: bh });
-  };
-  if (Array.isArray(rt.doors) && rt.doors.length > 0) {
-    const doors = rt.doors;
-    const cut = (lo, hi, gaps) => {
-      let out = [[lo, hi]];
-      for (const [g0, g1] of gaps.slice().sort((a, b) => a[0] - b[0])) {
-        const next = [];
-        for (const [a, b] of out) {
-          if (g1 <= a || g0 >= b) { next.push([a, b]); continue; }
-          if (g0 > a) next.push([a, g0]);
-          if (g1 < b) next.push([g1, b]);
-        }
-        out = next;
-      }
-      return out;
-    };
-    const gaps = (side, center) => doors
-      .filter((d) => d.side === side)
-      .map((d) => {
-        const c = center + (d.offset ?? 0);
-        return [c - d.width / 2, c + d.width / 2];
-      });
-    const northH = roomNorthFaceHeight(rt);
-    const touchesOuterNorth = Boolean(ctx.touchesOuterNorth);
-    const ny = touchesOuterNorth ? y - wt : y + northH - wt;
-    const nh = touchesOuterNorth ? wt + northH : wt;
-    const westEdge = x - wt;
-    const eastEdge = x + w + wt;
-    for (const [a, b] of cut(westEdge, eastEdge, gaps("north", x + w / 2))) push(a, ny, b - a, nh);
-    const outwardSouth = !ctx.sharedSouth && !ctx.touchesOuterSouth;
-    if (!ctx.sharedSouth) {
-      const sy = outwardSouth ? y + h + SOUTH_CUTAWAY_HEIGHT : y + h;
-      for (const [a, b] of cut(westEdge, eastEdge, gaps("south", x + w / 2))) push(a, sy, b - a, wt);
-    }
-    const sideY = ctx.sharedNorth ? y - wt : touchesOuterNorth ? y : ny;
-    const sideBottom = outwardSouth ? y + h + wt + SOUTH_CUTAWAY_HEIGHT : y + h;
-    for (const [a, b] of cut(sideY, sideBottom, gaps("west", y + h / 2))) push(x - wt, a, wt, b - a);
-    for (const [a, b] of cut(sideY, sideBottom, gaps("east", y + h / 2))) push(x + w, a, wt, b - a);
-    return bars;
-  }
-  const hasDoor = Boolean(door);
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  const dx = doorW / 2;
-  const dy = doorW / 2;
-  const northH = roomNorthFaceHeight(rt);
-  // Floor-level horizontal wall collision is `wt` (7px) at the wall's base so
-  // Characters walk behind tall 40px walls on shared walls (e.g. Pod 5 behind
-  // Pod 6's north wall), open-north rooms (starting side walls at `ny`), and
-  // non-shared south walls. Rooms flush against the outer north bar keep a
-  // solid `wt + northH` north slab (no dead pocket).
-  const touchesOuterNorth = Boolean(ctx.touchesOuterNorth);
-  const ny = touchesOuterNorth ? y - wt : y + northH - wt;
-  const nh = touchesOuterNorth ? wt + northH : wt;
-  if (hasDoor && door === "north") {
-    push(x - wt, ny, cx - dx - (x - wt), nh);
-    push(cx + dx, ny, x + w + wt - (cx + dx), nh);
-  } else {
-    push(x - wt, ny, w + 2 * wt, nh);
-  }
-  const outwardSouth = !ctx.sharedSouth && !ctx.touchesOuterSouth;
-  if (!ctx.sharedSouth) {
-    const sy = outwardSouth ? y + h + SOUTH_CUTAWAY_HEIGHT : y + h;
-    if (hasDoor && door === "south") {
-      push(x - wt, sy, cx - dx - (x - wt), wt);
-      push(cx + dx, sy, x + w + wt - (cx + dx), wt);
-    } else {
-      push(x - wt, sy, w + 2 * wt, wt);
-    }
-  }
-  const sideY = ctx.sharedNorth ? y - wt : touchesOuterNorth ? y : ny;
-  const sideBottom = outwardSouth ? y + h + wt + SOUTH_CUTAWAY_HEIGHT : y + h;
-  if (hasDoor && door === "west") {
-    push(x - wt, sideY, wt, cy - dy - sideY);
-    push(x - wt, cy + dy, wt, sideBottom - (cy + dy));
-  } else {
-    push(x - wt, sideY, wt, sideBottom - sideY);
-  }
-  if (hasDoor && door === "east") {
-    push(x + w, sideY, wt, cy - dy - sideY);
-    push(x + w, cy + dy, wt, sideBottom - (cy + dy));
-  } else {
-    push(x + w, sideY, wt, sideBottom - sideY);
-  }
-  return bars;
-}
-
-export function deriveWallsFromDoc(doc) {
-  const wt = doc.wallThickness;
-  const walls = doc.bars.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
-  const innerNorth = doc.bars.length
-    ? Math.min(...doc.bars.map((b) => b.y + b.h))
-    : Number.NEGATIVE_INFINITY;
-  const innerSouth = doc.bars.length
-    ? Math.max(...doc.bars.filter((b) => b.y > innerNorth).map((b) => b.y))
-    : Number.POSITIVE_INFINITY;
-  const sharedSouth = new Set();
-  const sharedNorth = new Set();
-  for (const a of doc.rooms) {
-    for (const b of doc.rooms) {
-      if (a === b) continue;
-      const xOverlap = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-      if (xOverlap > 0 && Math.abs(b.y - (a.y + a.h) - wt) <= 1) {
-        sharedSouth.add(a.id);
-        sharedNorth.add(b.id);
-      }
-    }
-  }
-  for (const rt of doc.rooms) {
-    walls.push(
-      ...roomWalls(rt, wt, {
-        touchesOuterNorth: rt.y <= innerNorth + 1,
-        touchesOuterSouth: rt.y + rt.h >= innerSouth - 1,
-        sharedSouth: sharedSouth.has(rt.id),
-        sharedNorth: sharedNorth.has(rt.id),
-      })
-    );
-  }
-  for (const seg of doc.wallSegments ?? []) {
-    walls.push({ x: seg.x, y: seg.y, w: seg.w, h: seg.h });
-  }
-  return walls;
 }
 
 /** Circle-vs-rect collision, identical to the server and the client geometry. */
@@ -656,19 +526,12 @@ export function compileLayout(spec: any, { strict = true, profile }: { strict?: 
   for (const rt of rooms) {
     if (rt.openArea) continue;
     const region = spec.regions?.[rt.id];
-    const sharedBelow = rooms.find(
-      (b) =>
-        b !== rt &&
-        Math.min(rt.x + rt.w, b.x + b.w) > Math.max(rt.x, b.x) &&
-        Math.abs(b.y - (rt.y + rt.h) - wt) <= 1
+    const { y: ry, bottom: rBottom } = walkableRoomRegionBounds(
+      rt,
+      rooms,
+      wt,
+      inner.south
     );
-    const ry = rt.y + roomNorthFaceHeight(rt);
-    const touchesOuterSouth = rt.y + rt.h >= inner.south - 1;
-    const rBottom = sharedBelow
-      ? sharedBelow.y + roomNorthFaceHeight(sharedBelow) - wt
-      : touchesOuterSouth
-        ? rt.y + rt.h
-        : rt.y + rt.h + SOUTH_CUTAWAY_HEIGHT;
     regions.push({
       id: rt.id,
       name: region?.name ?? rt.id,

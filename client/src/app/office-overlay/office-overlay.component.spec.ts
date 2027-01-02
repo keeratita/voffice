@@ -1,11 +1,12 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { shortcutPlatform, zoomShortcutAriaLabels, zoomShortcutLabels } from "../media-shortcuts";
+import { shortcutCopy, shortcutPlatform } from "../media-shortcuts";
 import { OVERLAY_BRIDGE, OverlayBridge, type OverlayPlaque } from "../overlay-bridge";
 import { OfficeOverlayComponent } from "./office-overlay.component";
 
-const ZOOM_SHORTCUTS = zoomShortcutLabels();
-const ZOOM_ARIA = zoomShortcutAriaLabels();
+const SHORTCUTS = shortcutCopy();
+const ZOOM_SHORTCUTS = SHORTCUTS.labels;
+const ZOOM_ARIA = SHORTCUTS.aria;
 const MAC_PLATFORM = shortcutPlatform() === "mac";
 
 const ZERO = "".length;
@@ -82,9 +83,9 @@ describe("OfficeOverlayComponent (Angular plaque layer + zoom dial)", () => {
     expect(dial.getAttribute("role")).toBe("group");
     expect(dial.getAttribute("aria-label")).toBe("Map controls");
     for (const [id, label, tip, shortcut] of [
-      ["zoomIn", "Zoom in", `Zoom in — ${ZOOM_SHORTCUTS.in}`, ZOOM_ARIA.in],
-      ["zoomFit", "Fit to screen", `Fit to screen — ${ZOOM_SHORTCUTS.fit}`, ZOOM_ARIA.fit],
-      ["zoomOut", "Zoom out", `Zoom out — ${ZOOM_SHORTCUTS.out}`, ZOOM_ARIA.out],
+      ["zoomIn", "Zoom in", `Zoom in — ${ZOOM_SHORTCUTS.zoomIn}`, ZOOM_ARIA.zoomIn],
+      ["zoomFit", "Fit to screen", `Fit to screen — ${ZOOM_SHORTCUTS.zoomFit}`, ZOOM_ARIA.zoomFit],
+      ["zoomOut", "Zoom out", `Zoom out — ${ZOOM_SHORTCUTS.zoomOut}`, ZOOM_ARIA.zoomOut],
       ["goToCharacter", "Go to my Character", "Go to my Character", null],
     ]) {
       const btn = root().querySelector(`#${id}`) as HTMLButtonElement;

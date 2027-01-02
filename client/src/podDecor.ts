@@ -5,10 +5,14 @@
 import { SIDE_WALL_WIDTH } from "./contracts/layout-rules.generated";
 import { POD_DECOR_CATALOG } from "./contracts/pod-decor.generated";
 import { PROP_CATALOG } from "./contracts/prop-catalog.generated";
-import { COLLIDER, innerBounds, SOUTH_CUTAWAY_HEIGHT } from "./map/geometry";
+import { COLLIDER } from "./map/geometry";
+import {
+  innerBounds,
+  roomNorthFaceHeight,
+  walkableRoomRegionBounds,
+} from "./map/roomRules";
 import { deriveSeatAnchor } from "./map/seatAnchor";
 import type { MapDoc, Room, Wall } from "./map/types";
-import { northFaceHeight } from "./map/stack/backdrop";
 import type { Facing, LayoutFixtures, PropFixture, SeatFixture } from "./map/stack/layoutFixtures";
 import { POD_DECOR_ERRORS, POD_DECOR_LABELS } from "./podDecorMessages";
 import { LIMITS } from "./wire";
@@ -343,7 +347,10 @@ export function clonePodDecorDoc(doc: PodDecorDoc): PodDecorDoc {
   };
 }
 
-export type PodBoundsMapContext = Pick<MapDoc, "rooms" | "wallThickness" | "bars">;
+export type PodBoundsMapContext = Pick<
+  MapDoc,
+  "rooms" | "wallThickness" | "bars" | "size"
+>;
 
 /**
  * Extra walkable room height extending south behind the room's outward south
@@ -354,32 +361,16 @@ export type PodBoundsMapContext = Pick<MapDoc, "rooms" | "wallThickness" | "bars
 export function podSouthFloorExtension(room: Room, mapDoc?: PodBoundsMapContext | null): number {
   if (!mapDoc) return 0;
   const wt = Math.max(0, Math.round(mapDoc.wallThickness));
-  const hasOuterBars = !!mapDoc.bars && mapDoc.bars.length > 0;
-  const outerSouthY = hasOuterBars ? innerBounds(mapDoc as MapDoc).maxY : Number.POSITIVE_INFINITY;
-  if (
-    hasOuterBars &&
-    Number.isFinite(outerSouthY) &&
-    Math.round(room.y + room.h) >= outerSouthY - 1
-  ) {
-    return 0;
-  }
-  const sharedBelow = mapDoc.rooms.find(
-    (b) =>
-      b !== room &&
-      Math.min(room.x + room.w, b.x + b.w) > Math.max(room.x, b.x) &&
-      Math.abs(b.y - (room.y + room.h) - wt) <= 1
-  );
-  const rBottom = sharedBelow
-    ? sharedBelow.y + northFaceHeight(sharedBelow.kind, sharedBelow.northFace) - wt
-    : room.y + room.h + SOUTH_CUTAWAY_HEIGHT;
-  return Math.max(0, Math.round(rBottom - (room.y + room.h)));
+  const innerSouth = mapDoc.bars?.length ? innerBounds(mapDoc).maxY : Number.POSITIVE_INFINITY;
+  const { bottom } = walkableRoomRegionBounds(room, mapDoc.rooms, wt, innerSouth);
+  return Math.max(0, Math.round(bottom - (room.y + room.h)));
 }
 
 /** Room-relative editable bounds covering the full walkable floor area (including
  * the south strip behind an outward south wall or shared lower north wall when
  * `mapDoc` is provided) while staying inset from side walls. */
 export function podEditableBounds(room: Room, mapDoc?: PodBoundsMapContext | null): PodDecorBounds {
-  const nf = Math.min(room.h, northFaceHeight(room.kind, room.northFace));
+  const nf = roomNorthFaceHeight(room);
   const sw = SIDE_WALL_WIDTH;
   const southExt = podSouthFloorExtension(room, mapDoc);
   return {

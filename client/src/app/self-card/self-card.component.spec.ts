@@ -1,7 +1,7 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hslToHex } from "../../colors";
-import { mediaShortcutAriaLabels, mediaShortcutLabels } from "../media-shortcuts";
+import { shortcutCopy } from "../media-shortcuts";
 import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { VOICE_BRIDGE, VoiceBridge, type VoiceMemberView } from "../voice-bridge";
@@ -11,8 +11,8 @@ const ZERO = "".length;
 const ONE = "x".length;
 const TWO = "xx".length;
 const FIVE = "xxxxx".length;
-const SHORTCUTS = mediaShortcutLabels();
-const SHORTCUT_ARIA = mediaShortcutAriaLabels();
+const SHORTCUTS = shortcutCopy().labels;
+const SHORTCUT_ARIA = shortcutCopy().aria;
 
 describe("SelfCardComponent (Angular signal self-card)", () => {
   let fixture: ComponentFixture<SelfCardComponent>;

@@ -1,8 +1,7 @@
 import { Component, computed, DestroyRef, inject } from "@angular/core";
-import { isTyping } from "../../dom";
-import { matchZoomShortcut, zoomShortcutAriaLabels, zoomShortcutLabels } from "../media-shortcuts";
+import { matchShortcut, shortcutCopy } from "../media-shortcuts";
 import { OVERLAY_BRIDGE } from "../overlay-bridge";
-import { hasOpenDialog } from "../ui-layers";
+import { shortcutContextAllows } from "../shortcut-guard";
 
 /**
  * Angular world overlay: the world-anchored plaque layer (`#signs`)
@@ -14,17 +13,17 @@ import { hasOpenDialog } from "../ui-layers";
 @Component({
   selector: "app-office-overlay",
   templateUrl: "./office-overlay.component.html",
-  styleUrl: "./office-overlay.component.css",
+  styleUrl: "../tooltip-glass.css",
 })
 export class OfficeOverlayComponent {
   readonly bridge = inject(OVERLAY_BRIDGE);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly zoomLabels = zoomShortcutLabels();
-  readonly zoomAria = zoomShortcutAriaLabels();
-  readonly zoomInTooltip = `Zoom in — ${this.zoomLabels.in}`;
-  readonly zoomFitTooltip = `Fit to screen — ${this.zoomLabels.fit}`;
-  readonly zoomOutTooltip = `Zoom out — ${this.zoomLabels.out}`;
+  readonly shortcuts = shortcutCopy();
+  readonly zoomAria = this.shortcuts.aria;
+  readonly zoomInTooltip = `Zoom in — ${this.shortcuts.labels.zoomIn}`;
+  readonly zoomFitTooltip = `Fit to screen — ${this.shortcuts.labels.zoomFit}`;
+  readonly zoomOutTooltip = `Zoom out — ${this.shortcuts.labels.zoomOut}`;
   readonly ringShadow = computed(() => {
     const color = this.bridge.voiceRingColor();
     return color ? `inset 0 0 150px ${color}` : null;
@@ -40,21 +39,15 @@ export class OfficeOverlayComponent {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.isComposing) return;
-    const shortcut = matchZoomShortcut(event);
+    const shortcut = matchShortcut(event, "zoom");
     if (!shortcut) return;
-    if (
-      !this.bridge.officeVisible() ||
-      isTyping() ||
-      hasOpenDialog(typeof document === "undefined" ? null : document)
-    ) {
-      return;
-    }
+    if (!shortcutContextAllows(this.bridge.officeVisible())) return;
     event.preventDefault();
-    if (shortcut === "in") {
+    if (shortcut === "zoomIn") {
       if (!this.bridge.zoomInDisabled()) this.bridge.requestZoomIn();
       return;
     }
-    if (shortcut === "out") {
+    if (shortcut === "zoomOut") {
       if (!this.bridge.zoomOutDisabled()) this.bridge.requestZoomOut();
       return;
     }

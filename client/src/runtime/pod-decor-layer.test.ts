@@ -6,7 +6,7 @@ import type { LayoutFixtures } from "../map/stack/layoutFixtures";
 import { composeStackMap } from "../map/stack/compose";
 import { createPixelBuffer, fillRect } from "../map/stack/raster";
 import { packToken } from "../map/stack/palette";
-import { patchPodDecorRect, patchPodDecorRectWithSilhouette, POD_EMPTY_Z } from "./pod-decor-layer";
+import { patchPodDecorRectWithSilhouette, POD_EMPTY_Z } from "./pod-decor-layer";
 import { WALL_OCCLUDED_ALPHA } from "./office-avatar-paint";
 import { emptyPodDecorDoc } from "../podDecor";
 
@@ -47,7 +47,7 @@ describe("patchPodDecorRect", () => {
     const propZ = new Float32Array(composed.scene.stage.zBuf);
     const room = MAP_DOC.rooms.find((r) => r.id === "pod1")!;
 
-    const ok = patchPodDecorRect(
+    const res = patchPodDecorRectWithSilhouette(
       {
         doc: MAP_DOC,
         fixtures: FIXTURES,
@@ -56,6 +56,7 @@ describe("patchPodDecorRect", () => {
         mapFrame: frame,
         mapCanvas: null,
         propZ,
+        wallOcclusion: composed.wallOcclusion,
       },
       "pod1",
       {
@@ -65,7 +66,7 @@ describe("patchPodDecorRect", () => {
         ground: [{ id: "lamp1", object: "floor_lamp", variant: "linen", x: 28, y: 148 }],
       }
     );
-    expect(ok).toBe(true);
+    expect(res.patched).toBe(true);
 
     // Every pixel outside pod1's Room rect must stay byte-identical.
     for (let y = 0; y < frame.height; y++) {
@@ -98,7 +99,7 @@ describe("patchPodDecorRect", () => {
     const propZ = new Float32Array(composed.scene.stage.zBuf);
     const chair = FIXTURES.props.find((p) => p.id === "pod6_chair")!;
 
-    patchPodDecorRect(
+    patchPodDecorRectWithSilhouette(
       {
         doc: MAP_DOC,
         fixtures: FIXTURES,
@@ -107,6 +108,7 @@ describe("patchPodDecorRect", () => {
         mapFrame: frame,
         mapCanvas: null,
         propZ,
+        wallOcclusion: composed.wallOcclusion,
       },
       "pod6",
       { ...emptyPodDecorDoc(), baseChairAccent: null }
@@ -128,7 +130,7 @@ describe("patchPodDecorRect", () => {
     const targetY = 140;
     const deskDy = targetY - (desk.y - room.y);
 
-    patchPodDecorRect(
+    patchPodDecorRectWithSilhouette(
       {
         doc: MAP_DOC,
         fixtures: FIXTURES,
@@ -137,6 +139,7 @@ describe("patchPodDecorRect", () => {
         mapFrame: frame,
         mapCanvas: null,
         propZ,
+        wallOcclusion: composed.wallOcclusion,
       },
       "pod6",
       { ...emptyPodDecorDoc(), baseDeskPos: { x: desk.x - room.x, y: targetY } }

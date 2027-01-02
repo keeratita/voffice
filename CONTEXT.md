@@ -262,8 +262,8 @@ mute-for-you), stage queue controls, and a bottom dock for mic, screen share,
 availability/DND and counts-only unread flags; collapses to a privacy-first sharing card
 while presenting. Auto-closes when the session ends or PiP exits.
 
-**Media and zoom shortcuts** — `Alt+M` / `Alt+S` on Windows and Linux, `Cmd+M` / `Cmd+S` on
-macOS, toggle the microphone and screen share in the office chrome and Mini mode (starting a
+**Media and zoom shortcuts** — `Alt+M` / `Alt+S` (shown as `Option+M` / `Option+S` on macOS)
+toggle the microphone and screen share in the office chrome and Mini mode (starting a
 share still opens its privacy confirmation where required); `Alt+Plus` / `Alt+Minus` /
 `Alt+0` (`Cmd` equivalents on macOS) zoom the office in/out and fit the map to the viewport.
 Chord copy appears in button/dial tooltips and `aria-keyshortcuts`. Self-card, Conversation

@@ -44,7 +44,7 @@ import { SHELL_ARIA, SHELL_LABELS } from "../shell-messages";
 @Component({
   selector: "app-office-status",
   templateUrl: "./office-status.component.html",
-  styleUrl: "./office-status.component.css",
+  styleUrl: "../tooltip-glass.css",
 })
 export class OfficeStatusComponent {
   readonly bridge = inject(STATUS_BRIDGE);

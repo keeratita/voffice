@@ -6,13 +6,12 @@ import { CHAT_BRIDGE, ChatBridge } from "../chat-bridge";
 import { SELF_CARD_BRIDGE, SelfCardBridge } from "../self-card-bridge";
 import { STATUS_BRIDGE, StatusBridge } from "../status-bridge";
 import { VOICE_BRIDGE, VoiceBridge } from "../voice-bridge";
-import { mediaShortcutAriaLabels, mediaShortcutLabels, shortcutPlatform } from "../media-shortcuts";
+import { shortcutCopy } from "../media-shortcuts";
 import { MINI_MODE_BRIDGE, MiniModeBridge } from "./mini-mode-bridge";
 import { MiniModeComponent } from "./mini-mode.component";
 
-const SHORTCUTS = mediaShortcutLabels();
-const SHORTCUT_ARIA = mediaShortcutAriaLabels();
-const MAC_PLATFORM = shortcutPlatform() === "mac";
+const SHORTCUTS = shortcutCopy().labels;
+const SHORTCUT_ARIA = shortcutCopy().aria;
 
 describe("MiniModeComponent", () => {
   let fixture: ComponentFixture<MiniModeComponent>;
@@ -59,8 +58,8 @@ describe("MiniModeComponent", () => {
     const event = new KeyboardEvent("keydown", {
       code,
       key: code.startsWith("Key") ? code.slice(3).toLowerCase() : code,
-      altKey: !MAC_PLATFORM,
-      metaKey: MAC_PLATFORM,
+      altKey: true,
+      metaKey: false,
       bubbles: true,
       cancelable: true,
       ...init,
@@ -329,10 +328,7 @@ describe("MiniModeComponent", () => {
     shortcut("KeyM", { altKey: false, metaKey: false });
     shortcut("KeyM", { ctrlKey: true });
     shortcut("KeyM", { shiftKey: true });
-    shortcut(
-      "KeyM",
-      MAC_PLATFORM ? { altKey: true, metaKey: false } : { altKey: false, metaKey: true }
-    );
+    shortcut("KeyM", { metaKey: true });
     expect(handlers.mic).toBe(1);
     const mute = shortcut("KeyM");
     expect(mute.defaultPrevented).toBe(true);
@@ -372,6 +368,15 @@ describe("MiniModeComponent", () => {
     expect(document.activeElement?.id).toBe("miniShareConfirmStart");
     expect(handlers.share).toBe(0);
 
+    // While the aria-modal confirmation is open, window shortcuts are inert;
+    // the dialog owns Escape and its buttons.
+    const blockedShare = shortcut("KeyS");
+    expect(blockedShare.defaultPrevented).toBe(false);
+    shortcut("KeyM");
+    expect(handlers.mic).toBe(0);
+    await settle();
+    expect(q("#miniShareConfirm")).toBeTruthy();
+
     btn("miniShareConfirmStart").click();
     await settle();
     expect(handlers.share).toBe(1);
@@ -380,8 +385,9 @@ describe("MiniModeComponent", () => {
     shortcut("KeyS");
     await settle();
     expect(q("#miniShareConfirm")).toBeTruthy();
-    const closeByShortcut = shortcut("KeyS");
-    expect(closeByShortcut.defaultPrevented).toBe(true);
+    q("#miniShareConfirmStart").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+    );
     await settle();
     expect(root().querySelector("#miniShareConfirm")).toBeNull();
     expect(handlers.share).toBe(1);

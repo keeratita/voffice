@@ -1,0 +1,177 @@
+/* Shared Liquid Glass tooltip styling for self-card tools, HUD gear/zoom
+   controls and Conversation Dock buttons. Loaded into each consuming
+   component's style scope from this single source. */
+
+:host-context(html[data-theme="glass"]) {
+  --tooltip-bg: #14161e;
+  --tooltip-bg-dropped: rgba(18, 20, 27, 0.94);
+  --tooltip-surface: rgba(18, 20, 27, 0.9);
+  --tooltip-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Bubbles on tool/gear/zoom buttons */
+:host-context(html[data-theme="glass"]) .tool[data-tooltip]::before,
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]::before,
+:host-context(html[data-theme="glass"]) .zoom-dial button[data-tooltip]::before {
+  background-color: var(--tooltip-surface);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%);
+  border: 1px solid var(--g-line-strong);
+  border-radius: 12px;
+  color: var(--g-text);
+  font-family: var(--g-font);
+  font-size: 11.5px;
+  box-shadow: var(--tooltip-shadow);
+}
+
+/* Down-dropping bubbles (gear/zoom) omit the top sheen so the caret merges
+   cleanly into the top edge. */
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]::before,
+:host-context(html[data-theme="glass"]) .zoom-dial button[data-tooltip]::before {
+  background-color: var(--tooltip-bg-dropped);
+  background-image: none;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]::before {
+  left: 0;
+  transform: translate(0, -3px);
+}
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]:hover::before,
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]:focus-visible::before {
+  transform: translate(0, 0);
+}
+
+/* Caret pointing down at controls below the tooltip (self-card tools). */
+:host-context(html[data-theme="glass"]) .tool[data-tooltip]::after {
+  box-sizing: border-box;
+  content: "" !important;
+  position: absolute;
+  inset: auto;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-right: 1px solid var(--g-line-strong);
+  border-bottom: 1px solid var(--g-line-strong);
+  border-image: none;
+  border-radius: 0 0 2px 0;
+  background-color: var(--tooltip-bg);
+  clip-path: polygon(100% -2%, 100% 100%, -2% 100%, -2% 82%, 82% -2%);
+  image-rendering: auto;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px) rotate(45deg);
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+  z-index: 31;
+}
+:host-context(html[data-theme="glass"]) .tool[data-tooltip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) rotate(45deg);
+}
+
+/* Caret pointing up at controls beneath the rail (gear/zoom). */
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]::after,
+:host-context(html[data-theme="glass"]) .zoom-dial button[data-tooltip]::after {
+  box-sizing: border-box;
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-left: 1px solid var(--g-line-strong);
+  border-top: 1px solid var(--g-line-strong);
+  border-top-left-radius: 2px;
+  background-color: var(--tooltip-bg);
+  clip-path: polygon(-2% -2%, 100% -2%, 100% 18%, 18% 100%, -2% 100%);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -3px) rotate(45deg);
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+  z-index: 31;
+}
+:host-context(html[data-theme="glass"]) .gear[data-tooltip]:is(:hover, :focus-visible)::after,
+:host-context(html[data-theme="glass"])
+  .zoom-dial
+  button[data-tooltip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) rotate(45deg);
+}
+
+/* Dock tooltips: bubble above the control + mitered diamond caret aimed down. */
+:host-context(html[data-theme="glass"])
+  :is(.dock-btn, .dock-caret, .dock-pill-btn)[data-tooltip]::before {
+  box-sizing: border-box;
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-right: 1px solid var(--g-line-strong);
+  border-bottom: 1px solid var(--g-line-strong);
+  border-bottom-right-radius: 2px;
+  background-color: var(--tooltip-bg);
+  clip-path: polygon(100% -2%, 100% 100%, -2% 100%, -2% 82%, 82% -2%);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px) rotate(45deg);
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+  z-index: 41;
+}
+:host-context(html[data-theme="glass"])
+  :is(.dock-btn, .dock-caret, .dock-pill-btn)[data-tooltip]:is(:hover, :focus-visible)::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) rotate(45deg);
+}
+:host-context(html[data-theme="glass"])
+  :is(.dock-btn, .dock-caret, .dock-pill-btn)[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: min(240px, calc(100vw - 24px));
+  padding: 7px 10px;
+  border: 1px solid var(--g-line-strong);
+  border-radius: 12px;
+  background-color: var(--tooltip-surface);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%);
+  color: var(--g-text);
+  box-shadow: var(--tooltip-shadow);
+  font-family: var(--g-font);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+  z-index: 40;
+}
+:host-context(html[data-theme="glass"])
+  :is(.dock-btn, .dock-caret, .dock-pill-btn)[data-tooltip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}

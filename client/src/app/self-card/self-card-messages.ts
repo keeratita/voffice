@@ -1,9 +1,7 @@
 // Centralized user-facing labels, tooltips, and ARIA copy for the self-card
 // and its bridge. Pure and framework-free; zero Angular imports.
 
-import { mediaShortcutLabels } from "../media-shortcuts";
-
-const SHORTCUTS = mediaShortcutLabels();
+import type { MediaShortcutLabels } from "../media-shortcuts";
 
 export const SELF_CARD_LABELS = {
   role: {
@@ -77,15 +75,17 @@ export const SELF_CARD_ARIA = {
   previewChatUnread: (count: number): string => `Open chat — ${count} unread`,
 } as const;
 
-export const SELF_CARD_TOOLTIPS = {
-  micMute: `Mute microphone — ${SHORTCUTS.mic}`,
-  micUnmute: `Unmute microphone — ${SHORTCUTS.mic}`,
-  shareStop: `Stop sharing your screen — ${SHORTCUTS.share}`,
-  shareWaitingCancel: (holder: string): string =>
-    `Waiting for ${holder} — cancel request — ${SHORTCUTS.share}`,
-  shareTurn: `Your turn — start sharing before the grant expires — ${SHORTCUTS.share}`,
-  shareAskTakeOver: (holder: string): string => `Ask ${holder} to take over — ${SHORTCUTS.share}`,
-  shareDefault: `Share your screen — ${SHORTCUTS.share}`,
-  homeRun: (label: string): string => `Run home to ${label}`,
-  homeUnclaimed: "Run home to your pod — claim a pod first",
-} as const;
+export function selfCardTooltips(shortcuts: MediaShortcutLabels) {
+  return {
+    micMute: `Mute microphone — ${shortcuts.mic}`,
+    micUnmute: `Unmute microphone — ${shortcuts.mic}`,
+    shareStop: `Stop sharing your screen — ${shortcuts.share}`,
+    shareWaitingCancel: (holder: string): string =>
+      `Waiting for ${holder} — cancel request — ${shortcuts.share}`,
+    shareTurn: `Your turn — start sharing before the grant expires — ${shortcuts.share}`,
+    shareAskTakeOver: (holder: string): string => `Ask ${holder} to take over — ${shortcuts.share}`,
+    shareDefault: `Share your screen — ${shortcuts.share}`,
+    homeRun: (label: string): string => `Run home to ${label}`,
+    homeUnclaimed: "Run home to your pod — claim a pod first",
+  } as const;
+}

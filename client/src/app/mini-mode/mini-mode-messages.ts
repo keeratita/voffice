@@ -1,9 +1,7 @@
 // Centralized user-facing error, status, label, and log copy for Mini mode.
 // Pure and framework-free so the lazy PiP chunk keeps all strings in one place.
 
-import { mediaShortcutLabels } from "../media-shortcuts";
-
-const SHORTCUTS = mediaShortcutLabels();
+import type { MediaShortcutLabels } from "../media-shortcuts";
 
 export const MINI_MODE_ERRORS = {
   openRequestFailed: "Couldn't open Mini mode — check browser permissions and try again.",
@@ -35,28 +33,30 @@ export const MINI_MODE_STATUS = {
   poked: (name: string): string => `Poked ${name}`,
 } as const;
 
-export const MINI_MODE_HINTS = {
-  muteMic: `Mute microphone — ${SHORTCUTS.mic}`,
-  toggleMic: `Unmute microphone — ${SHORTCUTS.mic}`,
-  shareStart: `Share your screen — ${SHORTCUTS.share}`,
-  sharePending: `Cancel screen-share request — ${SHORTCUTS.share}`,
-  shareReady: `Your turn — start sharing — ${SHORTCUTS.share}`,
-  shareTakeOver: (holder: string): string => `Ask ${holder} to take over — ${SHORTCUTS.share}`,
-  shareStop: `Stop sharing your screen — ${SHORTCUTS.share}`,
-  shareConfirm: "Mini mode is open and may be visible on your shared screen.",
-  confirmStart: "Start sharing — then choose a screen or window",
-  confirmCancel: "Cancel — stay in Mini mode without sharing",
-  raiseHand: "Raise your hand to speak on stage",
-  cancelHand: "Cancel your request to speak",
-  yieldStage: "Yield the stage and leave the speaker list",
-  availability: (label: string): string => `Availability: ${label} — change availability status`,
-  availabilityPaused: "Reconnecting — availability controls resume when live",
-  chatEmpty: "Chat is all caught up — Mini mode shows counts only",
-  chatSummary: (total: number, detail: string): string =>
-    detail
-      ? `Chat: ${total} unread (${detail}). Counts only; open Chat in vOffice to read.`
-      : `Chat: ${total} unread. Counts only; open Chat in vOffice to read.`,
-} as const;
+export function miniModeHints(shortcuts: MediaShortcutLabels) {
+  return {
+    muteMic: `Mute microphone — ${shortcuts.mic}`,
+    toggleMic: `Unmute microphone — ${shortcuts.mic}`,
+    shareStart: `Share your screen — ${shortcuts.share}`,
+    sharePending: `Cancel screen-share request — ${shortcuts.share}`,
+    shareReady: `Your turn — start sharing — ${shortcuts.share}`,
+    shareTakeOver: (holder: string): string => `Ask ${holder} to take over — ${shortcuts.share}`,
+    shareStop: `Stop sharing your screen — ${shortcuts.share}`,
+    shareConfirm: "Mini mode is open and may be visible on your shared screen.",
+    confirmStart: "Start sharing — then choose a screen or window",
+    confirmCancel: "Cancel — stay in Mini mode without sharing",
+    raiseHand: "Raise your hand to speak on stage",
+    cancelHand: "Cancel your request to speak",
+    yieldStage: "Yield the stage and leave the speaker list",
+    availability: (label: string): string => `Availability: ${label} — change availability status`,
+    availabilityPaused: "Reconnecting — availability controls resume when live",
+    chatEmpty: "Chat is all caught up — Mini mode shows counts only",
+    chatSummary: (total: number, detail: string): string =>
+      detail
+        ? `Chat: ${total} unread (${detail}). Counts only; open Chat in vOffice to read.`
+        : `Chat: ${total} unread. Counts only; open Chat in vOffice to read.`,
+  } as const;
+}
 
 export const MINI_MODE_LABELS = {
   documentTitle: "vOffice mini mode",

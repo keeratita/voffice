@@ -19,6 +19,13 @@ export function avatarInitials(name: string): string {
   return chars.slice(0, 2).join("");
 }
 
+/** Self-pin SVG geometry: one closed teardrop outline (circle r=18 + tangent
+ * tail to apex at y=44) whose 2px stroke yields a continuous 1px outer ring.
+ * The stroke-rounded tip finishes at y=45, so both the overview anchor pin
+ * and the rotating off-screen locator share the same crisp unified shape. */
+export const SELF_PIN_VIEWBOX = "0 0 38 45";
+export const SELF_PIN_PATH = "M 6.509 31.96 A 18 18 0 1 1 31.491 31.96 L 19 44 Z";
+
 export interface OverviewHooks {
   state: ClientState;
   /** Active logical Regions (walled rooms + wall-less open areas). */
@@ -41,6 +48,8 @@ const LOCK = "🔒";
 
 interface CircleView {
   el: HTMLDivElement;
+  labelEl: HTMLSpanElement;
+  bg: string;
   hueHex: string;
   initial: string;
   label: string;
@@ -435,6 +444,16 @@ export class OverviewLayer {
       const el = document.createElement("div");
       el.className = "ov-circle";
       el.style.display = "none";
+      const pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      pin.setAttribute("class", "ov-pin");
+      pin.setAttribute("viewBox", SELF_PIN_VIEWBOX);
+      pin.setAttribute("aria-hidden", "true");
+      const pinPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      pinPath.setAttribute("d", SELF_PIN_PATH);
+      pin.appendChild(pinPath);
+      const labelEl = document.createElement("span");
+      labelEl.className = "ov-label";
+      el.append(pin, labelEl);
       // circles are the overview's avatars — clicking one opens the same
       // avatar menu the sprite opens at full zoom (Poke / whisper)
       el.addEventListener("click", () => this.hooks.onCircleClick(p.id));
@@ -453,6 +472,8 @@ export class OverviewLayer {
       this.root.appendChild(el);
       v = {
         el,
+        labelEl,
+        bg: "",
         hueHex: "",
         initial: "",
         label: "",
@@ -479,6 +500,7 @@ export class OverviewLayer {
         v.el.setAttribute("role", "button");
         v.el.setAttribute("tabindex", "0");
       }
+      if (v.bg) v.el.style.background = isSelf ? "" : v.bg;
     }
     if (v.sharing !== !!p.share) {
       v.sharing = !!p.share;
@@ -503,15 +525,16 @@ export class OverviewLayer {
     if (hueHex !== v.hueHex) {
       v.hueHex = hueHex;
       const { color, bg } = circleColors(hueHex);
-      v.el.style.background = bg;
+      v.bg = bg;
+      v.el.style.background = isSelf ? "" : bg;
       v.el.style.color = color;
-      // tail of the local pin bubble follows the participant hue
+      // the local pin's single teardrop outline follows the participant hue
       v.el.style.setProperty("--ov-pin-bg", bg);
     }
     const initials = avatarInitials(p.name);
     if (initials !== v.initial) {
       v.initial = initials;
-      v.el.textContent = initials;
+      v.labelEl.textContent = initials;
     }
     return v;
   }

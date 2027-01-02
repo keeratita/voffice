@@ -1,7 +1,10 @@
 // Off-screen local Character locator placement: edge parking, inset clamping
 // and tail orientation toward the actual off-screen anchor.
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { SELF_PIN_PATH, SELF_PIN_VIEWBOX } from "../src/overview";
 import {
   computeSelfLocator,
   SELF_LOCATOR_CLEARANCE,
@@ -62,6 +65,27 @@ describe("computeSelfLocator", () => {
     const p = computeSelfLocator(500, -50, 80, 80)!;
     expect(p.x).toBe(40);
     expect(p.y).toBe(40);
+  });
+});
+
+describe("self-pin caret geometry", () => {
+  test("bubble and tail are one closed stroked outline, not a ring plus bolt-on triangle", () => {
+    // One subpath: move -> single circle arc -> tangent tail line -> close.
+    // The stroke then wraps the whole teardrop without interior white slits.
+    expect(SELF_PIN_VIEWBOX).toBe("0 0 38 45");
+    expect(SELF_PIN_PATH.match(/[MLAZ]/g)).toEqual(["M", "A", "L", "Z"]);
+    expect(SELF_PIN_PATH).toMatch(/^M .+ A 18 18 0 1 1 .+ L 19 44 Z$/);
+    const css = readFileSync(path.resolve(import.meta.dirname, "../src/app.css"), "utf8");
+    expect(css).toContain(".ov-circle.is-self .ov-pin path");
+    expect(css).toContain(".self-locator-pin path");
+    expect(css).toMatch(
+      /\.ov-circle\.is-self \.ov-pin path \{[^}]*stroke-width:\s*2px;[^}]*stroke-linejoin:\s*round;/
+    );
+    expect(css).toMatch(
+      /\.self-locator-pin path \{[^}]*stroke-width:\s*2px;[^}]*stroke-linejoin:\s*round;/
+    );
+    expect(css).not.toContain(".ov-circle.is-self::after");
+    expect(css).not.toContain(".self-locator::after");
   });
 });
 

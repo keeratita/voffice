@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "voffice-server"
-version = "0.5.0"
+version = "0.5.1"
 license = "PolyForm-Noncommercial-1.0.0"
 publish = false
 edition = "2021"
@@ -42,7 +42,7 @@ webpki-roots = "0.26"
 anyhow = "1"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "any", "postgres", "mysql", "sqlite-bundled", "tls-rustls-ring-webpki"] }
-voffice-contract = { path = "contract", version = "0.5.0" }
+voffice-contract = { path = "contract", version = "0.5.1" }
 
 [dev-dependencies]
 http-body-util = "0.1"

@@ -62,6 +62,16 @@ client rendering the world on native Canvas2D.
 
 ## Quick start
 
+### Minimum requirements
+
+| Profile | CPU | RAM | Storage | Notes |
+|---|---|---|---|---|
+| Mesh-only binary (SQLite, no SFU) | 1 vCPU | 512 MiB | 1 GiB | Distributed rooms/pods; matches the default `ops/` stretch host (32 MiB default attachment cap + logs/backups). |
+| Hybrid SFU (binary + LiveKit) | 2 vCPU | 2 GiB | 5 GiB | Needed for 30–40 person all-hands listen-only stage / screen-share audiences. |
+| Docker Compose full stack (`voffice` + `postgres` + `redis` + `livekit` + `coturn`) | 2 vCPU | 4 GiB | 10 GiB | Includes container images, build cache, and persistent DB/Redis/data volumes. Recommended for 30–40 CCU: 4 vCPU, 4–8 GiB RAM, 20 GiB SSD. |
+| Optional Compose profiles (`--profile s3` MinIO, `--profile proxy` Caddy) | +0.5 vCPU | +512 MiB–1 GiB | +bucket size | Size disk for attachment uploads (`VOFFICE_ATTACHMENT_MAX_TOTAL_BYTES`, 4 MiB–10 GiB). |
+| Local build (Rust + Bun) | 2+ vCPU | 4 GiB | 10 GiB | Covers `node_modules/`, `server/target/`, and Docker build layers. |
+
 ### Prerequisites
 
 - [Bun](https://bun.sh) 1.5+ for workspace scripts and tools
@@ -120,7 +130,7 @@ cargo run --manifest-path server/Cargo.toml -- seed-admin \
 ### Build version
 
 Client and server builds stamp the version as `<package-version>-<short-commit>`, e.g.
-`0.6.0-abc1234` (`VOFFICE_BUILD_VERSION` overrides it). The version is shown in the lobby and
+`0.6.1-abc1234` (`VOFFICE_BUILD_VERSION` overrides it). The version is shown in the lobby and
 returned by `GET /healthz`.
 
 ## Configuration

@@ -1,5 +1,13 @@
 # Full-stack Docker Compose setup for vOffice.
 #
+# Minimum host requirements:
+#   - Default stack (voffice + postgres + redis + livekit + coturn):
+#       2 vCPU, 4 GiB RAM, 10 GiB free disk (build cache + images + volumes)
+#   - Optional `--profile s3` (MinIO) / `--profile proxy` (Caddy):
+#       +0.5 vCPU, +512 MiB-1 GiB RAM, plus disk sized for bucket uploads
+#   - Recommended for 30-40 concurrent users with SFU/screen share:
+#       4 vCPU, 4-8 GiB RAM, 20 GiB SSD
+#
 # Prerequisites:
 #   1. Build the production Angular client bundle embedded into the image:
 #        bun run build

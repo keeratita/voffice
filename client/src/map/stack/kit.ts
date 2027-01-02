@@ -1961,7 +1961,10 @@ export const KIT = {
  * Variants reuse the same palette tokens as the base kit and keep identical
  * dimensions/footprints, so accents change decoration only, never collision. */
 export type AccentKey = "coral" | "blue" | "mint" | "sage" | "amber" | "cream";
+/** Five-entry deterministic hash cycle kept fixed so base map composition hashes stay stable. */
 export const ACCENT_KEYS: readonly AccentKey[] = ["coral", "blue", "mint", "sage", "amber"];
+/** Complete palette of accent keys matching `AccentKey` and `ACCENT_RAMPS`. */
+export const ALL_ACCENT_KEYS: readonly AccentKey[] = [...ACCENT_KEYS, "cream"];
 export const ACCENT_RAMPS: Record<AccentKey, Ramp> = {
   coral: CORAL,
   blue: BLUE,
@@ -1971,94 +1974,73 @@ export const ACCENT_RAMPS: Record<AccentKey, Ramp> = {
   cream: { main: "sand", hi: "sandHi", front: "sandFront", dark: "sandDark" },
 };
 
-const accentChairVolumes = new Map<AccentKey, BuiltVolume>();
-const accentGardenBenchVolumes = new Map<AccentKey, BuiltVolume>();
-const accentBenchPlanterVolumes = new Map<AccentKey, BuiltVolume>();
-const accentSofaVolumes = new Map<AccentKey, BuiltVolume>();
-const accentArmchairVolumes = new Map<AccentKey, BuiltVolume>();
+function createAccentCache(
+  defaults: Partial<Record<AccentKey, BuiltVolume>>,
+  build: (accent: AccentKey) => BuiltVolume
+): (accent: AccentKey) => BuiltVolume {
+  const cache = new Map<AccentKey, BuiltVolume>();
+  return (accent: AccentKey): BuiltVolume => {
+    const fallback = defaults[accent];
+    if (fallback) return fallback;
+    let built = cache.get(accent);
+    if (!built) {
+      built = build(accent);
+      cache.set(accent, built);
+    }
+    return built;
+  };
+}
 
 /** Accent chair variant (same 28×26×24 chair envelope as KIT.chair). */
-export function accentChairVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "coral") return KIT.chair.volume;
-  const cached = accentChairVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildChair(ACCENT_RAMPS[accent]);
-  accentChairVolumes.set(accent, built);
-  return built;
-}
+export const accentChairVolume = createAccentCache({ coral: KIT.chair.volume }, (accent) =>
+  buildChair(ACCENT_RAMPS[accent])
+);
 
 /** Accent two-seat sofa variant (same 92×32×27 envelope as KIT.sofa). */
-export function accentSofaVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "coral") return KIT.sofa.volume;
-  if (accent === "blue") return KIT.loungeSofa.volume;
-  const cached = accentSofaVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildSofaVolume(92, 32, ACCENT_RAMPS[accent]);
-  accentSofaVolumes.set(accent, built);
-  return built;
-}
+export const accentSofaVolume = createAccentCache(
+  { coral: KIT.sofa.volume, blue: KIT.loungeSofa.volume },
+  (accent) => buildSofaVolume(92, 32, ACCENT_RAMPS[accent])
+);
 
 /** Accent armchair variant (same 40×30×24 envelope as KIT.armchair). */
-export function accentArmchairVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "blue") return KIT.armchair.volume;
-  const cached = accentArmchairVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildArmchair(40, 30, ACCENT_RAMPS[accent]);
-  accentArmchairVolumes.set(accent, built);
-  return built;
-}
+export const accentArmchairVolume = createAccentCache({ blue: KIT.armchair.volume }, (accent) =>
+  buildArmchair(40, 30, ACCENT_RAMPS[accent])
+);
 
 /** Accent standalone garden-bench cushion variant (same 108×26×25 envelope; decoration only). */
-export function accentGardenBenchVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "mint") return KIT.gardenBench.volume;
-  const cached = accentGardenBenchVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildGardenBench(ACCENT_RAMPS[accent]);
-  accentGardenBenchVolumes.set(accent, built);
-  return built;
-}
+export const accentGardenBenchVolume = createAccentCache(
+  { mint: KIT.gardenBench.volume },
+  (accent) => buildGardenBench(ACCENT_RAMPS[accent])
+);
 
 /** Accent bench-planter cushion variant (same 184×28×28 envelope; decoration only). */
-export function accentBenchPlanterVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "mint") return KIT.benchPlanter.volume;
-  const cached = accentBenchPlanterVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildBenchPlanter(ACCENT_RAMPS[accent]);
-  accentBenchPlanterVolumes.set(accent, built);
-  return built;
-}
-
-const accentBarStoolVolumes = new Map<AccentKey, BuiltVolume>();
+export const accentBenchPlanterVolume = createAccentCache(
+  { mint: KIT.benchPlanter.volume },
+  (accent) => buildBenchPlanter(ACCENT_RAMPS[accent])
+);
 
 /** Accent bar-stool cushion variant (same 18×16×26 envelope; decoration only). */
-export function accentBarStoolVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "coral") return KIT.barStool.volume;
-  const cached = accentBarStoolVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildBarStool(ACCENT_RAMPS[accent]);
-  accentBarStoolVolumes.set(accent, built);
-  return built;
-}
+export const accentBarStoolVolume = createAccentCache({ coral: KIT.barStool.volume }, (accent) =>
+  buildBarStool(ACCENT_RAMPS[accent])
+);
 
-const accentCommunalBenchVolumes = new Map<AccentKey, BuiltVolume>();
-
-/** Accent communal-bench cushion variant (same 240×16×12 envelope; decoration only). */
-export function accentCommunalBenchVolume(accent: AccentKey): BuiltVolume {
-  if (accent === "mint") return KIT.communalBench.volume;
-  const cached = accentCommunalBenchVolumes.get(accent);
-  if (cached) return cached;
-  const built = buildCommunalBench(ACCENT_RAMPS[accent]);
-  accentCommunalBenchVolumes.set(accent, built);
-  return built;
-}
+/** Accent communal-bench cushion variant (same 228×16×12 envelope; decoration only). */
+export const accentCommunalBenchVolume = createAccentCache(
+  { mint: KIT.communalBench.volume },
+  (accent) => buildCommunalBench(ACCENT_RAMPS[accent])
+);
 
 export type KitId = keyof typeof KIT;
 
 export const ALL_KIT_MODELS: KitModel[] = Object.values(KIT);
 
+const KIT_BY_OBJECT = new Map<string, KitModel>(
+  ALL_KIT_MODELS.map((model) => [model.object, model])
+);
+
 /** Look up a kit model by its layout-v2 prop-catalog object name. */
 export function kitByObject(object: string): KitModel | undefined {
-  return ALL_KIT_MODELS.find((model) => model.object === object);
+  return KIT_BY_OBJECT.get(object);
 }
 
 /** Ground kit models that cover layout-v2 solid prop objects (tabletops excluded). */

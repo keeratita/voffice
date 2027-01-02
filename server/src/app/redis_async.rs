@@ -21,7 +21,8 @@ use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::rustls::{ClientConfig, RootCertStore};
 use tokio_rustls::TlsConnector;
 
-use crate::app::redis::{redact_redis_url, RedisReply};
+use crate::app::redis::RedisReply;
+use crate::app::redis_url::{parse_redis_url, redact_redis_url};
 use crate::messages::redis as msg;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -57,64 +58,16 @@ impl fmt::Debug for AsyncRedisSettings {
 
 impl AsyncRedisSettings {
     pub fn parse(url: &str, prefix: &str) -> Result<Self, String> {
-        let trimmed = url.trim();
-        if trimmed.is_empty() {
-            return Err(msg::URL_EMPTY.into());
-        }
-        let parsed = url::Url::parse(trimmed).map_err(|_| msg::URL_INVALID.to_string())?;
-        let tls = match parsed.scheme() {
-            "redis" => false,
-            "rediss" => true,
-            other => return Err(msg::url_scheme_unsupported(other)),
-        };
-        let host = parsed
-            .host_str()
-            .filter(|h| !h.is_empty())
-            .ok_or_else(|| msg::URL_NEEDS_HOST.to_string())?
-            .to_string();
-        let port = parsed.port().unwrap_or(if tls { 6380 } else { 6379 });
-        if port == 0 {
-            return Err(msg::PORT_ZERO.into());
-        }
-        if parsed.query().is_some() || parsed.fragment().is_some() {
-            return Err(msg::URL_QUERY_OR_FRAGMENT.into());
-        }
-        let path = parsed.path().trim_matches('/');
-        let db = if path.is_empty() {
-            0
-        } else {
-            path.parse::<i64>()
-                .map_err(|_| msg::URL_DB_PATH_INVALID.to_string())?
-        };
-        if db < 0 {
-            return Err(msg::DB_PATH_NEGATIVE.into());
-        }
-        let username = if parsed.username().is_empty() {
-            None
-        } else {
-            Some(parsed.username().to_string())
-        };
-        let password = parsed.password().map(ToString::to_string);
-        let raw_prefix = prefix.trim();
-        let prefix = if raw_prefix.is_empty() {
-            "voffice:".to_string()
-        } else if raw_prefix.ends_with(':') {
-            raw_prefix.to_string()
-        } else {
-            format!("{raw_prefix}:")
-        };
-        if prefix.len() > 128 {
-            return Err(msg::KEY_PREFIX_TOO_LONG.into());
-        }
+        let parsed = parse_redis_url(url, prefix, true)?;
         Ok(Self {
-            url: trimmed.to_string(),
-            prefix,
-            tls,
-            host,
-            port,
-            username,
-            password,
-            db,
+            url: parsed.url,
+            prefix: parsed.prefix,
+            tls: parsed.tls,
+            host: parsed.host,
+            port: parsed.port,
+            username: parsed.username,
+            password: parsed.password,
+            db: parsed.db,
         })
     }
 }
@@ -514,5 +467,14 @@ mod tests {
         assert!(tls.tls);
         assert_eq!(tls.port, 6380);
         assert_eq!(tls.prefix, "prod:");
+
+        let encoded = AsyncRedisSettings::parse(
+            "rediss://alice%3A1:s3cr%40t%21@cache.example.test:6381/1",
+            "prod",
+        )
+        .unwrap();
+        assert_eq!(encoded.username.as_deref(), Some("alice:1"));
+        assert_eq!(encoded.password.as_deref(), Some("s3cr@t!"));
+        assert!(AsyncRedisSettings::parse("rediss://user:%ZZ@cache.example.test", "p").is_err());
     }
 }

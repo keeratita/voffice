@@ -737,9 +737,9 @@ export function parcelStackVolume(): BuiltVolume {
     box(b, 2, 3, 9, 15, 12, 9, "paper");
     box(b, 1, 2, 0, 16, 2, 8, "woodFront");
     box(b, 7, 2, 0, 10, 13, 8, "amber");
-    box(b, 4, 12, 10, 13, 17, 15, "boardShade"); // second box offset toward back
-    box(b, 5, 13, 16, 12, 16, 16, "board");
-    box(b, 8, 12, 10, 9, 17, 15, "ink");
+    box(b, 4, 12, 10, 13, 15, 15, "boardShade"); // second box offset toward back
+    box(b, 5, 13, 16, 12, 15, 16, "board");
+    box(b, 8, 12, 10, 9, 15, 15, "ink");
     box(b, 7, 10, 15, 12, 14, 20, "woodHi"); // top small box
     box(b, 9, 10, 15, 10, 14, 20, "brass");
     box(b, 15, 10, 1, 15, 11, 2, "ink");

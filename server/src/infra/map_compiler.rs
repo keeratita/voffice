@@ -39,7 +39,7 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    fn error(
+    pub(crate) fn error(
         code: &str,
         message: impl Into<String>,
         entity: Option<String>,
@@ -368,9 +368,6 @@ fn room_door_specs(rs: &RoomSpec) -> Vec<DoorSpec> {
             connecting: d.connecting || rs.kind == "coffee",
         }];
     }
-    if rs.door_w > 0.0 && !rs.kind.is_empty() && rs.door.is_none() {
-        // Rooms may omit `door` for zero-door layouts.
-    }
     Vec::new()
 }
 
@@ -394,7 +391,13 @@ struct DoorFx {
     nav_crossing: usize,
 }
 
-fn door_geometry(rt: &Room, wt: f64, dr: &RoomDoor, existing_ids: &HashSet<String>) -> DoorFx {
+fn door_geometry(
+    rt: &Room,
+    wt: f64,
+    dr: &RoomDoor,
+    side_count: usize,
+    side_ordinal: usize,
+) -> DoorFx {
     let w = dr.width;
     let off = dr.offset;
     let x0 = rt.x;
@@ -487,18 +490,10 @@ fn door_geometry(rt: &Room, wt: f64, dr: &RoomDoor, existing_ids: &HashSet<Strin
             )
         }
     };
-    let base_id = format!("{}.{}", rt.id, dr.side);
-    let id = if !existing_ids.contains(&base_id) {
-        base_id
+    let id = if side_count > 1 {
+        format!("{}.{}.{side_ordinal}", rt.id, dr.side)
     } else {
-        let mut n = 2;
-        loop {
-            let cand = format!("{}.{}.{n}", rt.id, dr.side);
-            if !existing_ids.contains(&cand) {
-                break cand;
-            }
-            n += 1;
-        }
+        format!("{}.{}", rt.id, dr.side)
     };
     DoorFx {
         id,
@@ -516,11 +511,11 @@ fn door_geometry(rt: &Room, wt: f64, dr: &RoomDoor, existing_ids: &HashSet<Strin
 
 pub fn compile_spec_json(spec_json: &str) -> Result<CompiledMap, Vec<Diagnostic>> {
     let mut diags: Vec<Diagnostic> = Vec::new();
-    if spec_json.len() > 2 * 1024 * 1024 {
+    if spec_json.len() > crate::infra::maps::MAX_SPEC_BYTES {
         push_err(
             &mut diags,
             "spec_too_large",
-            msg::SPEC_TOO_LARGE,
+            crate::messages::layout_spec_too_large_message(crate::infra::maps::MAX_SPEC_BYTES),
             None,
             None,
         );
@@ -795,11 +790,9 @@ fn compile_spec(
             continue;
         }
         let (ry, r_bottom) = walkable_room_region_bounds(rt, &rooms, spec.wall_thickness, inner_s);
-        let rspec = spec
-            .rooms
-            .iter()
-            .find(|r| r.id == rt.id)
-            .and_then(|r| r.region.clone())
+        let rspec = spec.rooms[room_index[&rt.id]]
+            .region
+            .clone()
             .unwrap_or_default();
         let name = rspec.name.clone().unwrap_or_else(|| rt.id.clone());
         let plaque = rspec.plaque.clone().unwrap_or_else(|| rt.id.to_uppercase());
@@ -920,7 +913,6 @@ fn compile_spec(
     let catalog = prop_catalog();
     let allowed_accents = &pod_decor_catalog().accent_keys;
     let mut props: Vec<PropOut> = Vec::new();
-    let mut prop_rects: HashMap<String, [f64; 4]> = HashMap::new();
     let mut prop_by_id: HashMap<String, PropOut> = HashMap::new();
     let mut solids_rects: Vec<Wall> = Vec::new();
     let mut solid_values: Vec<Value> = Vec::new();
@@ -930,6 +922,17 @@ fn compile_spec(
     let mut actor_ids: HashSet<String> = HashSet::new();
     let mut seat_points: Vec<SeatPoint> = Vec::new();
     let mut seat_json: Vec<Value> = Vec::new();
+
+    if spec.props.len() > MAX_PROPS {
+        push_err(
+            diags,
+            "props_count",
+            msg::props_count(MAX_PROPS),
+            None,
+            None,
+        );
+        return Err(diags.clone());
+    }
 
     for a in &spec.actors {
         if !valid_snake(&a.id) {
@@ -1053,13 +1056,21 @@ fn compile_spec(
                 continue;
             }
             let facing = p.facing.clone().unwrap_or_else(|| "south".into());
-            let kind = match p.object.as_str() {
-                "barista_boy" => "barista",
-                "barista_girl" => "barista",
-                "spawn_corgi" => "corgi",
-                "bench_husky" => "husky",
-                _ => def.label.as_deref().unwrap_or("actor"),
-            };
+            if facing_yaw(&facing).is_none() {
+                push_err(
+                    diags,
+                    "prop_facing",
+                    msg::prop_facing(&p.id),
+                    Some(p.id.clone()),
+                    None,
+                );
+                continue;
+            }
+            let kind = def
+                .actor_kind
+                .as_deref()
+                .or(def.label.as_deref())
+                .unwrap_or("actor");
             actors_values.push(json!({
                 "id": p.id, "object": p.object, "actorKind": kind,
                 "name": p.label.clone().or_else(|| def.label.clone()).unwrap_or_else(|| p.object.clone()),
@@ -1227,7 +1238,6 @@ fn compile_spec(
                     json!({"propId": p.id, "x": rect[0], "y": rect[1], "w": rect[2], "h": rect[3]}),
                 );
             }
-            prop_rects.insert(prop.id.clone(), rect);
             prop_by_id.insert(prop.id.clone(), prop.clone());
             props.push(prop);
         } else if surface == "tabletop" {
@@ -1281,6 +1291,16 @@ fn compile_spec(
                 );
                 continue;
             }
+            if !p.dx.is_finite() || !p.dy.is_finite() {
+                push_err(
+                    diags,
+                    "prop_position",
+                    msg::prop_ground_needs_finite_position(&p.id),
+                    Some(p.id.clone()),
+                    None,
+                );
+                continue;
+            }
             let face_sign = if support.facing == "north" { -1.0 } else { 1.0 };
             let x = support.x + face_sign * p.dx;
             let y = support.y + face_sign * p.dy;
@@ -1318,7 +1338,6 @@ fn compile_spec(
                 variant: p.variant.clone().filter(|s| !s.is_empty()),
                 accent: p.accent.clone(),
             };
-            prop_rects.insert(prop.id.clone(), rect);
             prop_by_id.insert(prop.id.clone(), prop.clone());
             props.push(prop);
         } else if surface == "wall" {
@@ -1332,6 +1351,16 @@ fn compile_spec(
                 );
                 continue;
             };
+            if !(fp.w > 0.0 && fp.h > 0.0) {
+                push_err(
+                    diags,
+                    "prop_footprint",
+                    msg::prop_wall_no_footprint(&p.id),
+                    Some(p.id.clone()),
+                    None,
+                );
+                continue;
+            }
             let (Some(x), Some(y)) = (p.x, p.y) else {
                 push_err(
                     diags,
@@ -1560,11 +1589,22 @@ fn compile_spec(
 
     // doors + nav crossing + door approaches / adjacent-room checks
     let mut doors: Vec<DoorFx> = Vec::new();
-    let mut door_ids: HashSet<String> = HashSet::new();
     for rt in map_doc_pre.rooms.iter() {
+        let mut side_totals: HashMap<&str, usize> = HashMap::new();
         for dr in &rt.doors {
-            let mut d = door_geometry(rt, spec.wall_thickness, dr, &door_ids);
-            door_ids.insert(d.id.clone());
+            *side_totals.entry(dr.side.as_str()).or_insert(0) += 1;
+        }
+        let mut side_seen: HashMap<&str, usize> = HashMap::new();
+        for dr in &rt.doors {
+            let ordinal = side_seen.entry(dr.side.as_str()).or_insert(0);
+            *ordinal += 1;
+            let mut d = door_geometry(
+                rt,
+                spec.wall_thickness,
+                dr,
+                side_totals[dr.side.as_str()],
+                *ordinal,
+            );
             let crossing = door_crossing_cells_for_gap(&d.side, d.gap, nx, ny, &cells);
             let want = if rt.kind == "coffee" || d.connecting {
                 2
@@ -1680,22 +1720,26 @@ fn compile_spec(
         push_err(diags, "starts_missing", msg::STARTS_MISSING, None, None);
     }
 
-    // seat invariants: finite, concave seat stand clear + reachable from spawn
-    let spawn_point = spec.spawn.as_ref().map(|s| (s.x, s.y));
-    let mut reached_cells: Option<Vec<bool>> = None;
-    if let Some((sx, sy)) = spawn_point {
-        let sgx = (sx / rules::CS).floor() as isize;
-        let sgy = (sy / rules::CS).floor() as isize;
+    // Compute reachability across all configured starts so `routesSummary`
+    // reflects every validated start rather than a hardcoded seat count.
+    let mut start_reached: Vec<Vec<bool>> = Vec::new();
+    for s in &start_defs {
+        if !s.x.is_finite() || !s.y.is_finite() {
+            continue;
+        }
+        let sgx = (s.x / rules::CS).floor() as isize;
+        let sgy = (s.y / rules::CS).floor() as isize;
         if sgx >= 0
             && sgy >= 0
             && (sgx as usize) < nx
             && (sgy as usize) < ny
             && cells[sgy as usize * nx + sgx as usize] == 0
         {
-            reached_cells =
-                Some(nav_flood_fill(nx, ny, &cells, sgy as usize * nx + sgx as usize).1);
+            start_reached.push(nav_flood_fill(nx, ny, &cells, sgy as usize * nx + sgx as usize).1);
         }
     }
+    let mut reachable_from_all = 0usize;
+    let mut failed_seats: Vec<String> = Vec::new();
     for seat in &seats {
         if !seat.stand_x.is_finite() || !seat.stand_y.is_finite() {
             push_err(
@@ -1705,6 +1749,7 @@ fn compile_spec(
                 Some(seat.id.clone()),
                 None,
             );
+            failed_seats.push(seat.id.clone());
             continue;
         }
         if circle_blocked(&walls, seat.stand_x, seat.stand_y, rules::COLLIDER_RADIUS) {
@@ -1726,14 +1771,12 @@ fn compile_spec(
                 Some(seat.id.clone()),
                 None,
             );
-        } else if !seat_goal_cell_reachable(
-            &cells,
-            nx,
-            ny,
-            gx as usize,
-            gy as usize,
-            reached_cells.as_deref(),
-        ) {
+            failed_seats.push(seat.id.clone());
+        } else if start_reached.is_empty()
+            || !start_reached.iter().all(|reached| {
+                seat_goal_cell_reachable(&cells, nx, ny, gx as usize, gy as usize, Some(reached))
+            })
+        {
             push_err(
                 diags,
                 "seat_unreachable",
@@ -1741,17 +1784,10 @@ fn compile_spec(
                 Some(seat.id.clone()),
                 None,
             );
+            failed_seats.push(seat.id.clone());
+        } else {
+            reachable_from_all += 1;
         }
-    }
-
-    if spec.props.len() > MAX_PROPS {
-        push_err(
-            diags,
-            "props_count",
-            msg::props_count(MAX_PROPS),
-            None,
-            None,
-        );
     }
 
     // map_doc seeds + audit
@@ -1834,7 +1870,7 @@ fn compile_spec(
         "solids": solid_values,
         "seats": seat_json,
         "seatSitY": seat_sit_y,
-        "routesSummary": {"total": seat_json.len(), "reachableFromAllStarts": seat_json.len(), "failed": []},
+        "routesSummary": {"total": seat_json.len(), "reachableFromAllStarts": reachable_from_all, "failed": failed_seats},
         "actors": actors_values,
         "wallSegments": wall_segments_values,
     });

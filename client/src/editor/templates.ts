@@ -21,13 +21,16 @@ export interface TemplateBlueprint {
 export interface TemplateDefinition {
   id: TemplateId;
   label: string;
+  kind: string;
+  w: number;
+  h: number;
 }
 
 export const EDITOR_TEMPLATES: readonly TemplateDefinition[] = [
-  { id: "pod", label: EDITOR_LABELS.templates.pod },
-  { id: "booth", label: EDITOR_LABELS.templates.booth },
-  { id: "meeting", label: EDITOR_LABELS.templates.meeting },
-  { id: "cafe", label: EDITOR_LABELS.templates.cafe },
+  { id: "pod", label: EDITOR_LABELS.templates.pod, kind: "pod", w: 152, h: 142 },
+  { id: "booth", label: EDITOR_LABELS.templates.booth, kind: "booth", w: 152, h: 168 },
+  { id: "meeting", label: EDITOR_LABELS.templates.meeting, kind: "meeting", w: 280, h: 200 },
+  { id: "cafe", label: EDITOR_LABELS.templates.cafe, kind: "open_room", w: 280, h: 200 },
 ] as const;
 
 function makeRoom(

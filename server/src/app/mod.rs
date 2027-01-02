@@ -11,6 +11,7 @@ pub mod persistence;
 pub mod ports;
 pub mod redis;
 pub mod redis_async;
+pub(crate) mod redis_url;
 pub mod session;
 pub mod sfu;
 pub mod space;

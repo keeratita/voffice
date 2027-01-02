@@ -38,13 +38,7 @@ export class MeshTransport implements MediaTransport {
   private iceLoaded = false;
   private iceLoading: Promise<void> | null = null;
 
-  constructor(
-    conn: Connection,
-    events: MediaEvents,
-    _onMicChanged?: (on: boolean) => void,
-    _onShareChanged?: (on: boolean) => void,
-    sinks: MediaSinksOptions = {}
-  ) {
+  constructor(conn: Connection, events: MediaEvents, sinks: MediaSinksOptions = {}) {
     this.conn = conn;
     this.events = events;
     this.audioSinks = sinks.audioSinks ?? new AudioSinks();
@@ -159,16 +153,31 @@ export class MeshTransport implements MediaTransport {
     stream: MediaStream,
     initial: boolean
   ): Promise<boolean> {
+    const result = await this.bindShareAudioSender(id, pc, track, stream, {
+      renegotiateOnNewTx: !initial,
+      fallThroughOnReplaceFail: true,
+    });
+    return result.renegotiate;
+  }
+
+  private async bindShareAudioSender(
+    id: string,
+    pc: RTCPeerConnection,
+    track: MediaStreamTrack,
+    stream: MediaStream,
+    options: { renegotiateOnNewTx: boolean; fallThroughOnReplaceFail: boolean }
+  ): Promise<{ renegotiate: boolean; failed: boolean }> {
     const tx = this.shareAudioTx.get(id);
     if (tx?.sender) {
-      if (tx.sender.track === track) return false;
-      const swap = tx.sender.replaceTrack;
-      if (typeof swap === "function") {
+      if (tx.sender.track === track) return { renegotiate: false, failed: false };
+      if (typeof tx.sender.replaceTrack === "function") {
         try {
-          await swap.call(tx.sender, track);
-          return false;
+          await tx.sender.replaceTrack(track);
+          return { renegotiate: false, failed: false };
         } catch {
-          // fall through to addTrack fallback
+          if (!options.fallThroughOnReplaceFail) {
+            return { renegotiate: false, failed: true };
+          }
         }
       }
     } else if (!tx) {
@@ -188,14 +197,14 @@ export class MeshTransport implements MediaTransport {
       }
       if (created) {
         this.shareAudioTx.set(id, created);
-        return !initial;
+        return { renegotiate: options.renegotiateOnNewTx, failed: false };
       }
     }
     if (!pc.getSenders().some((s) => s.track === track)) {
       pc.addTrack(track, stream);
-      return !initial;
+      return { renegotiate: options.renegotiateOnNewTx, failed: false };
     }
-    return false;
+    return { renegotiate: false, failed: false };
   }
 
   private async attachShareTracks(
@@ -298,43 +307,12 @@ export class MeshTransport implements MediaTransport {
         }
       }
       if (newAudio && !sentAudio) {
-        const tx = this.shareAudioTx.get(id);
-        if (tx?.sender) {
-          if (tx.sender.track !== newAudio) {
-            if (typeof tx.sender.replaceTrack === "function") {
-              try {
-                await tx.sender.replaceTrack(newAudio);
-              } catch {
-                failed = true;
-              }
-            } else if (!p.getSenders().some((s) => s.track === newAudio)) {
-              p.addTrack(newAudio, newStream);
-              renegPeers.add(id);
-            }
-          }
-        } else {
-          const addTx = p.addTransceiver as unknown as
-            | ((
-                track?: MediaStreamTrack,
-                init?: RTCRtpTransceiverInit
-              ) => RTCRtpTransceiver | undefined)
-            | undefined;
-          let created: RTCRtpTransceiver | undefined;
-          if (typeof addTx === "function") {
-            try {
-              created = addTx.call(p, newAudio, { direction: "sendonly", streams: [newStream] });
-            } catch {
-              created = undefined;
-            }
-          }
-          if (created) {
-            this.shareAudioTx.set(id, created);
-            renegPeers.add(id);
-          } else if (!p.getSenders().some((s) => s.track === newAudio)) {
-            p.addTrack(newAudio, newStream);
-            renegPeers.add(id);
-          }
-        }
+        const result = await this.bindShareAudioSender(id, p, newAudio, newStream, {
+          renegotiateOnNewTx: true,
+          fallThroughOnReplaceFail: false,
+        });
+        if (result.failed) failed = true;
+        if (result.renegotiate) renegPeers.add(id);
       }
     }
     if (failed) return false;
@@ -471,15 +449,16 @@ export class MeshTransport implements MediaTransport {
     };
     pc.oniceconnectionstatechange = () => {
       if (pc!.iceConnectionState === "failed") {
-        this.teardown([id]);
+        this.disposePeer(id, true);
         // ICE can fail transiently under load (9-browser headless) — if the
         // peer is still in scope, re-open the mesh with backoff instead of
         // leaving the pair silent (the smoke's cap checks read the mesh)
         const n = (this.dialRetries.get(id) ?? 0) + 1;
         this.dialRetries.set(id, n);
         if (n <= 4) {
-          setTimeout(
+          const timer = setTimeout(
             () => {
+              this.dialTimers.delete(id);
               if (this.conn.state.scopeOf.get(this.conn.state.meId ?? "")?.has(id)) {
                 void this.dial(id).catch(() => {
                   this.teardown([id]);
@@ -491,6 +470,7 @@ export class MeshTransport implements MediaTransport {
             },
             1000 * Math.pow(2, n - 1)
           );
+          this.dialTimers.set(id, timer);
         } else {
           this.dialRetries.delete(id);
         }
@@ -548,6 +528,7 @@ export class MeshTransport implements MediaTransport {
 
   private renegRetries = new Map<string, number>(); // failed-renewal retry count
   private dialRetries = new Map<string, number>(); // failed-ICE re-dial backoff count
+  private dialTimers = new Map<string, ReturnType<typeof setTimeout>>(); // pending ICE re-dial timers
 
   /** Re-negotiate an established peer: new offer when the state is stable.
  Used for new track KINDS (screen share → video); mic changes ride the
@@ -801,22 +782,36 @@ export class MeshTransport implements MediaTransport {
     }
   }
 
+  private clearDialTimer(id: string): void {
+    const timer = this.dialTimers.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.dialTimers.delete(id);
+    }
+  }
+
+  private disposePeer(id: string, preserveDialRetries: boolean): void {
+    this.clearDialTimer(id);
+    if (!preserveDialRetries) this.dialRetries.delete(id);
+    const pc = this.peers.get(id);
+    this.peers.delete(id);
+    this.audioAdded.delete(id);
+    this.audioTx.delete(id);
+    this.ignoreNegotiation.delete(id);
+    this.handshakeDone.delete(id);
+    this.pendingRenegotiate.delete(id);
+    this.negotiating.delete(id);
+    this.renegRetries.delete(id);
+    this.shareAudioTx.delete(id);
+    pc?.close();
+    this.presenter.removeRemote(id);
+    this.clearRemoteAudio(id);
+  }
+
   /** Server-directed teardown (scope split, convo-teardown, leave). */
   teardown(peerIds: string[]): void {
     for (const id of peerIds) {
-      const pc = this.peers.get(id);
-      this.peers.delete(id);
-      this.audioAdded.delete(id);
-      this.audioTx.delete(id);
-      this.ignoreNegotiation.delete(id);
-      this.handshakeDone.delete(id);
-      this.pendingRenegotiate.delete(id);
-      this.negotiating.delete(id);
-      this.renegRetries.delete(id);
-      this.shareAudioTx.delete(id);
-      pc?.close();
-      this.presenter.removeRemote(id);
-      this.clearRemoteAudio(id);
+      this.disposePeer(id, false);
     }
   }
 
@@ -853,11 +848,9 @@ export class MeshTransport implements MediaTransport {
     this.presenter.removeRemote(peerId);
   }
 
-  /** Participant removed from presence: detach remote audio + presenter. */
+  /** Participant removed from presence: tear down any peer state, timers, remote audio + presenter. */
   remotePeerGone(peerId: string): void {
-    this.presenter.removeRemote(peerId);
-    this.shareAudioTx.delete(peerId);
-    this.clearRemoteAudio(peerId);
+    this.teardown([peerId]);
   }
 
   /** Per-peer playback preferences (volume 0..1 / independent mute). */
@@ -951,6 +944,8 @@ export class MeshTransport implements MediaTransport {
   }
 
   closeAll(): void {
+    for (const timer of this.dialTimers.values()) clearTimeout(timer);
+    this.dialTimers.clear();
     for (const pc of this.peers.values()) pc.close();
     this.peers.clear();
     this.audioAdded.clear();

@@ -1006,7 +1006,7 @@ impl SpaceInner {
             let Some(me) = self.participants.get_mut(&id) else {
                 return Err(err(ERR_UNKNOWN_SESSION, MSG_JOIN_FIRST));
             };
-            if !Self::rate_ok(now, 10_000, 12, &mut me.status_ops) {
+            if !Self::rate_ok(now, 10_000, 12, &mut me.typing_ops) {
                 return Ok(());
             }
             (

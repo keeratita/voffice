@@ -18,5 +18,8 @@ pub mod reset;
 pub mod reset_delivery;
 pub mod rtc;
 pub mod sfu;
+pub mod state;
+#[cfg(test)]
+pub mod test_support;
 pub mod wire_codec;
 pub mod ws;

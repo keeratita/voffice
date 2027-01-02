@@ -264,6 +264,8 @@ struct Participant {
     history_ops: VecDeque<u64>,
     /// Presence-status frame pace bucket.
     status_ops: VecDeque<u64>,
+    /// Ephemeral typing indicator pace bucket (decoupled from `status_ops`).
+    typing_ops: VecDeque<u64>,
     /// Pod lock/guest op pace bucket.
     pod_ops: VecDeque<u64>,
     /// Knock frame pace bucket.
@@ -784,6 +786,7 @@ impl SpaceInner {
                 recent_messages: VecDeque::new(),
                 history_ops: VecDeque::new(),
                 status_ops: VecDeque::new(),
+                typing_ops: VecDeque::new(),
                 pod_ops: VecDeque::new(),
                 knock_ops: VecDeque::new(),
                 decor_ops: VecDeque::new(),
@@ -849,10 +852,10 @@ impl SpaceInner {
                 map.remove(&id);
             }
         }
-        // Defensive position-restore guarantee: remember the participant's
-        // last coordinates even if their freshest position was server-relocated
-        // or they left without a final move frame settling.
-        if self.world.in_bounds(p.x, p.y) {
+        // Defensive position-restore guarantee for registered accounts: remember
+        // their last coordinates even if their freshest position was
+        // server-relocated or they left without a final move frame settling.
+        if !p.is_guest && self.world.in_bounds(p.x, p.y) {
             self.last_positions.insert(p.username.clone(), (p.x, p.y));
         }
         tracing::info!(
@@ -967,7 +970,7 @@ impl SpaceInner {
             FrameKind::Status => self.handle_status(session_id.to_string(), frame, now),
             FrameKind::Avatar => self.handle_avatar(session_id.to_string(), frame, now),
             FrameKind::Kick | FrameKind::Ban | FrameKind::Unban => {
-                self.handle_mod(session_id.to_string(), frame)
+                self.handle_mod(session_id.to_string(), frame, now)
             }
             FrameKind::Bans => self.handle_bans(session_id.to_string()),
             FrameKind::Role => self.handle_role(session_id.to_string(), frame, now),
@@ -2114,16 +2117,6 @@ fn build_snapshot(g: &SpaceInner) -> SpaceSnapshot {
         online_usernames: g.by_username.keys().cloned().collect(),
         moderators: g.moderators.iter().cloned().collect(),
     }
-}
-
-#[allow(dead_code)]
-fn snapshot_claims(g: &SpaceInner) -> Vec<ClaimRow> {
-    g.claims.values().cloned().collect()
-}
-
-#[allow(dead_code)]
-fn snapshot_bans(g: &SpaceInner) -> Vec<BanRow> {
-    g.bans.values().cloned().collect()
 }
 
 #[cfg(test)]

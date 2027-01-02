@@ -553,12 +553,9 @@ describe("MediaController", () => {
     });
     const { conn } = fakeConn();
     const errors: Array<[string, string | undefined]> = [];
-    const transport = new MeshTransport(
-      conn,
-      { onError: (m, code) => errors.push([m, code]) },
-      () => {},
-      () => {}
-    );
+    const transport = new MeshTransport(conn, {
+      onError: (m, code) => errors.push([m, code]),
+    });
     await transport.onScopeJoined(["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p10", "p11"]);
     expect(PC.count).toBe(10);
     expect(transport.peers.size).toBe(10);

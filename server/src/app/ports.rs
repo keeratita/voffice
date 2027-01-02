@@ -11,7 +11,7 @@ use std::pin::Pin;
 use serde::{Deserialize, Serialize};
 
 use crate::persistence::{BanRow, ClaimRow, SPACE_ID};
-use crate::protocol::PodDecorDoc;
+use crate::protocol::{AttachmentWire, PodDecorDoc};
 
 /// Boxed `Send` future alias used in app ports without pulling in `async-trait`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -253,6 +253,10 @@ pub struct OfflineWhisperItem {
     pub group_id: String,
     #[serde(default)]
     pub members: Vec<String>,
+    #[serde(default)]
+    pub reply_to: String,
+    #[serde(default)]
+    pub attachment: Option<AttachmentWire>,
 }
 
 /// Bounded TTL inbox for whispers sent while a recipient is offline.

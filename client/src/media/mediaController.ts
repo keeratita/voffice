@@ -88,7 +88,7 @@ export class MediaController {
         onShareAudio: (available, muted) => events.onShareAudio?.(available, muted),
         onShareVideoEnded: () => this.handleExternalShareEnded(),
       });
-      const mesh = new MeshTransport(conn, events, undefined, undefined, {
+      const mesh = new MeshTransport(conn, events, {
         ...sinks,
         audioSinks,
         presenter,

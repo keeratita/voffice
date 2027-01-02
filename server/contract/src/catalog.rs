@@ -71,6 +71,8 @@ pub struct PropCatalogEntry {
     pub seats: Vec<PropSeatDef>,
     #[serde(default)]
     pub label: Option<String>,
+    #[serde(default, rename = "actorKind")]
+    pub actor_kind: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -258,84 +258,49 @@ impl MapDoc {
                 bars.push(Wall { x, y, w, h });
             }
         };
-        if !rt.doors.is_empty() {
-            fn cut(lo: f64, hi: f64, gaps: &[(f64, f64)]) -> Vec<(f64, f64)> {
-                let mut out = vec![(lo, hi)];
-                for &(g0, g1) in gaps {
-                    let mut next = Vec::new();
-                    for &(a, b) in &out {
-                        if g1 <= a || g0 >= b {
-                            next.push((a, b));
-                            continue;
-                        }
-                        if g0 > a {
-                            next.push((a, g0));
-                        }
-                        if g1 < b {
-                            next.push((g1, b));
-                        }
+        fn cut(lo: f64, hi: f64, gaps: &[(f64, f64)]) -> Vec<(f64, f64)> {
+            let mut out = vec![(lo, hi)];
+            for &(g0, g1) in gaps {
+                let mut next = Vec::new();
+                for &(a, b) in &out {
+                    if g1 <= a || g0 >= b {
+                        next.push((a, b));
+                        continue;
                     }
-                    out = next;
+                    if g0 > a {
+                        next.push((a, g0));
+                    }
+                    if g1 < b {
+                        next.push((g1, b));
+                    }
                 }
-                out
+                out = next;
             }
-            let gap_list = |side: &str, center: f64| -> Vec<(f64, f64)> {
-                let mut v: Vec<(f64, f64)> = rt
-                    .doors
+            out
+        }
+        let gap_list = |side: &str, center: f64| -> Vec<(f64, f64)> {
+            let mut v: Vec<(f64, f64)> = if !rt.doors.is_empty() {
+                rt.doors
                     .iter()
                     .filter(|d| d.side == side)
                     .map(|d| {
                         let c = center + d.offset;
                         (c - d.width / 2.0, c + d.width / 2.0)
                     })
-                    .collect();
-                v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-                v
-            };
-            let ny = if touches_outer_north {
-                y - wt
-            } else {
-                y + north_h - wt
-            };
-            let nh = if touches_outer_north {
-                wt + north_h
-            } else {
-                wt
-            };
-            for (a, b) in cut(x - wt, x + w + wt, &gap_list("north", cx)) {
-                push(a, ny, b - a, nh);
-            }
-            let outward_south = !shared_south && !touches_outer_south;
-            if !shared_south {
-                let sy = if outward_south {
-                    y + h + rules::SOUTH_CUTAWAY_HEIGHT
+                    .collect()
+            } else if rt.door == side {
+                let half = if side == "north" || side == "south" {
+                    dx
                 } else {
-                    y + h
+                    dy
                 };
-                for (a, b) in cut(x - wt, x + w + wt, &gap_list("south", cx)) {
-                    push(a, sy, b - a, wt);
-                }
-            }
-            let side_y = if shared_north {
-                y - wt
-            } else if touches_outer_north {
-                y
+                vec![(center - half, center + half)]
             } else {
-                ny
+                Vec::new()
             };
-            let side_bottom = if outward_south {
-                y + h + wt + rules::SOUTH_CUTAWAY_HEIGHT
-            } else {
-                y + h
-            };
-            for (a, b) in cut(side_y, side_bottom, &gap_list("west", cy)) {
-                push(x - wt, a, wt, b - a);
-            }
-            for (a, b) in cut(side_y, side_bottom, &gap_list("east", cy)) {
-                push(x + w, a, wt, b - a);
-            }
-            return bars;
-        }
+            v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+            v
+        };
         let ny = if touches_outer_north {
             y - wt
         } else {
@@ -346,11 +311,8 @@ impl MapDoc {
         } else {
             wt
         };
-        if rt.door == "north" {
-            push(x - wt, ny, cx - dx - (x - wt), nh);
-            push(cx + dx, ny, (x + w + wt) - (cx + dx), nh);
-        } else {
-            push(x - wt, ny, w + 2.0 * wt, nh);
+        for (a, b) in cut(x - wt, x + w + wt, &gap_list("north", cx)) {
+            push(a, ny, b - a, nh);
         }
         let outward_south = !shared_south && !touches_outer_south;
         if !shared_south {
@@ -359,11 +321,8 @@ impl MapDoc {
             } else {
                 y + h
             };
-            if rt.door == "south" {
-                push(x - wt, sy, cx - dx - (x - wt), wt);
-                push(cx + dx, sy, (x + w + wt) - (cx + dx), wt);
-            } else {
-                push(x - wt, sy, w + 2.0 * wt, wt);
+            for (a, b) in cut(x - wt, x + w + wt, &gap_list("south", cx)) {
+                push(a, sy, b - a, wt);
             }
         }
         let side_y = if shared_north {
@@ -378,17 +337,11 @@ impl MapDoc {
         } else {
             y + h
         };
-        if rt.door == "west" {
-            push(x - wt, side_y, wt, cy - dy - side_y);
-            push(x - wt, cy + dy, wt, side_bottom - (cy + dy));
-        } else {
-            push(x - wt, side_y, wt, side_bottom - side_y);
+        for (a, b) in cut(side_y, side_bottom, &gap_list("west", cy)) {
+            push(x - wt, a, wt, b - a);
         }
-        if rt.door == "east" {
-            push(x + w, side_y, wt, cy - dy - side_y);
-            push(x + w, cy + dy, wt, side_bottom - (cy + dy));
-        } else {
-            push(x + w, side_y, wt, side_bottom - side_y);
+        for (a, b) in cut(side_y, side_bottom, &gap_list("east", cy)) {
+            push(x + w, a, wt, b - a);
         }
         bars
     }
@@ -638,33 +591,16 @@ impl SpatialGrid {
     }
 
     pub fn blocked(&self, rects: &[Wall], x: f64, y: f64, r: f64) -> bool {
-        if self.cols == 0 || self.rows == 0 {
-            return false;
-        }
-        let cx0 = (((x - r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.cols - 1);
-        let cy0 = (((y - r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.rows - 1);
-        let cx1 = (((x + r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.cols - 1);
-        let cy1 = (((y + r) / SPATIAL_GRID_CELL).floor().max(0.0) as usize).min(self.rows - 1);
-        for cy in cy0..=cy1 {
-            let row = cy * self.cols;
-            for cx in cx0..=cx1 {
-                for &idx in &self.buckets[row + cx] {
-                    let w = &rects[idx];
-                    if crate::domain::collision::circle_overlaps_rect(x, y, r, w.x, w.y, w.w, w.h) {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
+        self.blocked_with(rects, &[], x, y, r)
     }
 
     /// Same collision check as `blocked`, ignoring rects matching `skip`
     /// (used when a claimed pod owner hides its default floor plant).
     pub fn blocked_except(&self, rects: &[Wall], skip: &[Wall], x: f64, y: f64, r: f64) -> bool {
-        if skip.is_empty() {
-            return self.blocked(rects, x, y, r);
-        }
+        self.blocked_with(rects, skip, x, y, r)
+    }
+
+    fn blocked_with(&self, rects: &[Wall], skip: &[Wall], x: f64, y: f64, r: f64) -> bool {
         if self.cols == 0 || self.rows == 0 {
             return false;
         }
@@ -677,12 +613,14 @@ impl SpatialGrid {
             for cx in cx0..=cx1 {
                 for &idx in &self.buckets[row + cx] {
                     let w = &rects[idx];
-                    if skip.iter().any(|s| {
-                        (s.x - w.x).abs() < 0.01
-                            && (s.y - w.y).abs() < 0.01
-                            && (s.w - w.w).abs() < 0.01
-                            && (s.h - w.h).abs() < 0.01
-                    }) {
+                    if !skip.is_empty()
+                        && skip.iter().any(|s| {
+                            (s.x - w.x).abs() < 0.01
+                                && (s.y - w.y).abs() < 0.01
+                                && (s.w - w.w).abs() < 0.01
+                                && (s.h - w.h).abs() < 0.01
+                        })
+                    {
                         continue;
                     }
                     if crate::domain::collision::circle_overlaps_rect(x, y, r, w.x, w.y, w.w, w.h) {
@@ -1279,9 +1217,7 @@ pub fn audit_with(doc: &MapDoc, profile: AuditProfile) -> Result<Vec<(String, f6
         if !rt.doors.is_empty() {
             for (di, dr) in rt.doors.iter().enumerate() {
                 let crossing = door_crossing_cells_at(doc, rt, dr, nx, ny, &cells);
-                let want = if dr.side == "x" {
-                    1
-                } else if rt.kind == "coffee" {
+                let want = if rt.kind == "coffee" || dr.connecting {
                     2
                 } else {
                     1

@@ -36,177 +36,110 @@ pub const MSG_NAME_REQUIRED: &str = "name required";
 pub const MSG_NAME_TOO_LONG: &str = "name too long (max 15 glyphs)";
 pub const MSG_NAME_CHARS: &str = "name contains characters that aren't allowed";
 
-// Wire/HTTP error codes derived from the contract enum (no duplicate strings).
-pub const ERR_INVITE_INVALID: &str = Code::InviteInvalid.as_str();
-pub const ERR_BAD_USERNAME: &str = Code::BadUsername.as_str();
-pub const ERR_BAD_PASSWORD: &str = Code::BadPassword.as_str();
-pub const ERR_BAD_NAME: &str = Code::BadName.as_str();
-pub const ERR_USERNAME_TAKEN: &str = Code::UsernameTaken.as_str();
-pub const ERR_SIGNUP_FAILED: &str = Code::SignupFailed.as_str();
-pub const ERR_BAD_CREDENTIALS: &str = Code::BadCredentials.as_str();
-pub const ERR_BANNED: &str = Code::Banned.as_str();
-pub const ERR_AUTH_REQUIRED: &str = Code::AuthRequired.as_str();
-pub const ERR_NO_ACCOUNT: &str = Code::NoAccount.as_str();
-pub const ERR_TOO_MANY_ATTEMPTS: &str = Code::TooManyAttempts.as_str();
-pub const ERR_UNAVAILABLE: &str = Code::Unavailable.as_str();
-pub const ERR_SPACE_FULL: &str = Code::SpaceFull.as_str();
-pub const ERR_INVALID_MOVE: &str = Code::InvalidMove.as_str();
-pub const ERR_RATE_LIMITED: &str = Code::RateLimited.as_str();
-pub const ERR_FORBIDDEN: &str = Code::Forbidden.as_str();
-pub const ERR_OUTBOX_OVERFLOW: &str = Code::OutboxOverflow.as_str();
-pub const ERR_UNKNOWN_VERSION: &str = Code::UnknownVersion.as_str();
-pub const ERR_WORLD_CHAT_DISABLED: &str = Code::WorldChatDisabled.as_str();
-pub const ERR_ALREADY_ALLOWED: &str = Code::AlreadyAllowed.as_str();
-pub const ERR_ALREADY_PRESENTING: &str = Code::AlreadyPresenting.as_str();
-pub const ERR_ATTACHMENT_INVALID: &str = Code::AttachmentInvalid.as_str();
-pub const ERR_ATTACHMENT_NOT_FOUND: &str = Code::AttachmentNotFound.as_str();
-pub const ERR_ATTACHMENT_STORAGE_FULL: &str = Code::AttachmentStorageFull.as_str();
-pub const ERR_ATTACHMENT_TOO_LARGE: &str = Code::AttachmentTooLarge.as_str();
-pub const ERR_ATTACHMENT_UNAVAILABLE: &str = Code::AttachmentUnavailable.as_str();
-pub const ERR_BAD_ALLOWED_REGIONS: &str = Code::BadAllowedRegions.as_str();
-pub const ERR_BAD_DURATION: &str = Code::BadDuration.as_str();
-pub const ERR_BAD_EXPIRY: &str = Code::BadExpiry.as_str();
-pub const ERR_BAD_FRAME: &str = Code::BadFrame.as_str();
-pub const ERR_BAD_JSON: &str = Code::BadJson.as_str();
-pub const ERR_BAD_KIND: &str = Code::BadKind.as_str();
-pub const ERR_BAD_LABEL: &str = Code::BadLabel.as_str();
-pub const ERR_BAD_MAX_USES: &str = Code::BadMaxUses.as_str();
-pub const ERR_BAD_SPEC: &str = Code::BadSpec.as_str();
-pub const ERR_BAD_TARGET: &str = Code::BadTarget.as_str();
-pub const ERR_BAD_TARGET_KIND: &str = Code::BadTargetKind.as_str();
-pub const ERR_BEYOND_HORIZON: &str = Code::BeyondHorizon.as_str();
-pub const ERR_BOOKING_CONFLICT: &str = Code::BookingConflict.as_str();
-pub const ERR_BOOKING_IN_PAST: &str = Code::BookingInPast.as_str();
-pub const ERR_CLAIM_LIMIT: &str = Code::ClaimLimit.as_str();
-pub const ERR_CLAIM_NOT_INSIDE: &str = Code::ClaimNotInside.as_str();
-pub const ERR_CLAIM_OWNED: &str = Code::ClaimOwned.as_str();
-pub const ERR_FORGOT_PASSWORD_DISABLED: &str = Code::ForgotPasswordDisabled.as_str();
-pub const ERR_GROUP_TOO_LARGE: &str = Code::GroupTooLarge.as_str();
-pub const ERR_GUEST_PASS_INVALID: &str = Code::GuestPassInvalid.as_str();
-pub const ERR_INVALID_SEAT: &str = Code::InvalidSeat.as_str();
-pub const ERR_MAP_NOT_FOUND: &str = Code::MapNotFound.as_str();
-pub const ERR_MAP_REVISION_NOT_FOUND: &str = Code::MapRevisionNotFound.as_str();
-pub const ERR_MUTED: &str = Code::Muted.as_str();
-pub const ERR_NO_OFFER: &str = Code::NoOffer.as_str();
-pub const ERR_NO_ONE_NEARBY: &str = Code::NoOneNearby.as_str();
-pub const ERR_NO_PRESENTER: &str = Code::NoPresenter.as_str();
-pub const ERR_NOT_FOUND: &str = Code::NotFound.as_str();
-pub const ERR_NOT_IN_REGION: &str = Code::NotInRegion.as_str();
-pub const ERR_NOT_IN_SCOPE: &str = Code::NotInScope.as_str();
-pub const ERR_NOT_IN_STAGE: &str = Code::NotInStage.as_str();
-pub const ERR_NOT_NEAR_POD: &str = Code::NotNearPod.as_str();
-pub const ERR_NOT_ON_OPEN_FLOOR: &str = Code::NotOnOpenFloor.as_str();
-pub const ERR_OWNER_OFFLINE: &str = Code::OwnerOffline.as_str();
-pub const ERR_POD_EVICTED: &str = Code::PodEvicted.as_str();
-pub const ERR_POD_GUEST_LIMIT: &str = Code::PodGuestLimit.as_str();
-pub const ERR_POD_LOCKED: &str = Code::PodLocked.as_str();
-pub const ERR_POD_NOT_OWNED: &str = Code::PodNotOwned.as_str();
-pub const ERR_POD_UNLOCKED: &str = Code::PodUnlocked.as_str();
-pub const ERR_POD_DECOR_INVALID: &str = Code::PodDecorInvalid.as_str();
-pub const ERR_POD_DECOR_CONFLICT: &str = Code::PodDecorConflict.as_str();
-pub const ERR_POD_DECOR_OCCUPIED: &str = Code::PodDecorOccupied.as_str();
-pub const ERR_PRESENTER_LIMIT: &str = Code::PresenterLimit.as_str();
-pub const ERR_PRESENTER_TAKEN: &str = Code::PresenterTaken.as_str();
-pub const ERR_REACTION_LIMIT: &str = Code::ReactionLimit.as_str();
-pub const ERR_RESET_TOKEN_INVALID: &str = Code::ResetTokenInvalid.as_str();
-pub const ERR_REVISION_OVERFLOW: &str = Code::RevisionOverflow.as_str();
-pub const ERR_ROOM_TIMEOUT: &str = Code::RoomTimeout.as_str();
-pub const ERR_SHARE_REQUEST_FULL: &str = Code::ShareRequestFull.as_str();
-pub const ERR_SPEC_TOO_LARGE: &str = Code::SpecTooLarge.as_str();
-pub const ERR_STAGE_QUEUE_FULL: &str = Code::StageQueueFull.as_str();
-pub const ERR_TIMED_OUT: &str = Code::TimedOut.as_str();
-pub const ERR_TOO_LONG: &str = Code::TooLong.as_str();
-pub const ERR_UNDELIVERABLE: &str = Code::Undeliverable.as_str();
-pub const ERR_UNKNOWN_SESSION: &str = Code::UnknownSession.as_str();
-pub const ERR_UNKNOWN_TARGET: &str = Code::UnknownTarget.as_str();
-pub const ERR_JOIN_REQUIRED: &str = Code::JoinRequired.as_str();
+macro_rules! wire_error_codes {
+    ($( pub const $name:ident : &str = Code::$variant:ident => $wire:literal ),+ $(,)?) => {
+        $(
+            pub const $name: &str = Code::$variant.as_str();
+        )+
 
-/// Every catalogued code, checked against `WireErrorCode::ALL` in unit tests.
-pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
-    ERR_INVITE_INVALID,
-    ERR_BAD_USERNAME,
-    ERR_BAD_PASSWORD,
-    ERR_BAD_NAME,
-    ERR_USERNAME_TAKEN,
-    ERR_SIGNUP_FAILED,
-    ERR_BAD_CREDENTIALS,
-    ERR_BANNED,
-    ERR_AUTH_REQUIRED,
-    ERR_NO_ACCOUNT,
-    ERR_TOO_MANY_ATTEMPTS,
-    ERR_UNAVAILABLE,
-    ERR_SPACE_FULL,
-    ERR_INVALID_MOVE,
-    ERR_RATE_LIMITED,
-    ERR_FORBIDDEN,
-    ERR_OUTBOX_OVERFLOW,
-    ERR_UNKNOWN_VERSION,
-    ERR_WORLD_CHAT_DISABLED,
-    ERR_ALREADY_ALLOWED,
-    ERR_ALREADY_PRESENTING,
-    ERR_ATTACHMENT_INVALID,
-    ERR_ATTACHMENT_NOT_FOUND,
-    ERR_ATTACHMENT_STORAGE_FULL,
-    ERR_ATTACHMENT_TOO_LARGE,
-    ERR_ATTACHMENT_UNAVAILABLE,
-    ERR_BAD_ALLOWED_REGIONS,
-    ERR_BAD_DURATION,
-    ERR_BAD_EXPIRY,
-    ERR_BAD_FRAME,
-    ERR_BAD_JSON,
-    ERR_BAD_KIND,
-    ERR_BAD_LABEL,
-    ERR_BAD_MAX_USES,
-    ERR_BAD_SPEC,
-    ERR_BAD_TARGET,
-    ERR_BAD_TARGET_KIND,
-    ERR_BEYOND_HORIZON,
-    ERR_BOOKING_CONFLICT,
-    ERR_BOOKING_IN_PAST,
-    ERR_CLAIM_LIMIT,
-    ERR_CLAIM_NOT_INSIDE,
-    ERR_CLAIM_OWNED,
-    ERR_FORGOT_PASSWORD_DISABLED,
-    ERR_GROUP_TOO_LARGE,
-    ERR_GUEST_PASS_INVALID,
-    ERR_INVALID_SEAT,
-    ERR_MAP_NOT_FOUND,
-    ERR_MAP_REVISION_NOT_FOUND,
-    ERR_MUTED,
-    ERR_NO_OFFER,
-    ERR_NO_ONE_NEARBY,
-    ERR_NO_PRESENTER,
-    ERR_NOT_FOUND,
-    ERR_NOT_IN_REGION,
-    ERR_NOT_IN_SCOPE,
-    ERR_NOT_IN_STAGE,
-    ERR_NOT_NEAR_POD,
-    ERR_NOT_ON_OPEN_FLOOR,
-    ERR_OWNER_OFFLINE,
-    ERR_POD_EVICTED,
-    ERR_POD_GUEST_LIMIT,
-    ERR_POD_LOCKED,
-    ERR_POD_NOT_OWNED,
-    ERR_POD_UNLOCKED,
-    ERR_POD_DECOR_INVALID,
-    ERR_POD_DECOR_CONFLICT,
-    ERR_POD_DECOR_OCCUPIED,
-    ERR_PRESENTER_LIMIT,
-    ERR_PRESENTER_TAKEN,
-    ERR_REACTION_LIMIT,
-    ERR_RESET_TOKEN_INVALID,
-    ERR_REVISION_OVERFLOW,
-    ERR_ROOM_TIMEOUT,
-    ERR_SHARE_REQUEST_FULL,
-    ERR_SPEC_TOO_LARGE,
-    ERR_STAGE_QUEUE_FULL,
-    ERR_TIMED_OUT,
-    ERR_TOO_LONG,
-    ERR_UNDELIVERABLE,
-    ERR_UNKNOWN_SESSION,
-    ERR_UNKNOWN_TARGET,
-    ERR_JOIN_REQUIRED,
-];
+        /// Every catalogued code, checked against `WireErrorCode::ALL` in unit tests.
+        pub const ALL_WIRE_ERROR_CODES: &[&str] = &[
+            $( $name, )+
+        ];
+
+        #[cfg(test)]
+        const WIRE_ERROR_CODE_EXPECTATIONS: &[(&str, &str)] = &[
+            $( ($name, $wire), )+
+        ];
+    };
+}
+
+// Wire/HTTP error codes derived from the contract enum (single source of truth).
+wire_error_codes! {
+    pub const ERR_INVITE_INVALID: &str = Code::InviteInvalid => "invite_invalid",
+    pub const ERR_BAD_USERNAME: &str = Code::BadUsername => "bad_username",
+    pub const ERR_BAD_PASSWORD: &str = Code::BadPassword => "bad_password",
+    pub const ERR_BAD_NAME: &str = Code::BadName => "bad_name",
+    pub const ERR_USERNAME_TAKEN: &str = Code::UsernameTaken => "username_taken",
+    pub const ERR_SIGNUP_FAILED: &str = Code::SignupFailed => "signup_failed",
+    pub const ERR_BAD_CREDENTIALS: &str = Code::BadCredentials => "bad_credentials",
+    pub const ERR_BANNED: &str = Code::Banned => "banned",
+    pub const ERR_AUTH_REQUIRED: &str = Code::AuthRequired => "auth_required",
+    pub const ERR_NO_ACCOUNT: &str = Code::NoAccount => "no_account",
+    pub const ERR_TOO_MANY_ATTEMPTS: &str = Code::TooManyAttempts => "too_many_attempts",
+    pub const ERR_UNAVAILABLE: &str = Code::Unavailable => "unavailable",
+    pub const ERR_SPACE_FULL: &str = Code::SpaceFull => "space_full",
+    pub const ERR_INVALID_MOVE: &str = Code::InvalidMove => "invalid_move",
+    pub const ERR_RATE_LIMITED: &str = Code::RateLimited => "rate_limited",
+    pub const ERR_FORBIDDEN: &str = Code::Forbidden => "forbidden",
+    pub const ERR_OUTBOX_OVERFLOW: &str = Code::OutboxOverflow => "outbox_overflow",
+    pub const ERR_UNKNOWN_VERSION: &str = Code::UnknownVersion => "unknown_version",
+    pub const ERR_WORLD_CHAT_DISABLED: &str = Code::WorldChatDisabled => "world_chat_disabled",
+    pub const ERR_ALREADY_ALLOWED: &str = Code::AlreadyAllowed => "already_allowed",
+    pub const ERR_ALREADY_PRESENTING: &str = Code::AlreadyPresenting => "already_presenting",
+    pub const ERR_ATTACHMENT_INVALID: &str = Code::AttachmentInvalid => "attachment_invalid",
+    pub const ERR_ATTACHMENT_NOT_FOUND: &str = Code::AttachmentNotFound => "attachment_not_found",
+    pub const ERR_ATTACHMENT_STORAGE_FULL: &str = Code::AttachmentStorageFull => "attachment_storage_full",
+    pub const ERR_ATTACHMENT_TOO_LARGE: &str = Code::AttachmentTooLarge => "attachment_too_large",
+    pub const ERR_ATTACHMENT_UNAVAILABLE: &str = Code::AttachmentUnavailable => "attachment_unavailable",
+    pub const ERR_BAD_ALLOWED_REGIONS: &str = Code::BadAllowedRegions => "bad_allowed_regions",
+    pub const ERR_BAD_DURATION: &str = Code::BadDuration => "bad_duration",
+    pub const ERR_BAD_EXPIRY: &str = Code::BadExpiry => "bad_expiry",
+    pub const ERR_BAD_FRAME: &str = Code::BadFrame => "bad_frame",
+    pub const ERR_BAD_JSON: &str = Code::BadJson => "bad_json",
+    pub const ERR_BAD_KIND: &str = Code::BadKind => "bad_kind",
+    pub const ERR_BAD_LABEL: &str = Code::BadLabel => "bad_label",
+    pub const ERR_BAD_MAX_USES: &str = Code::BadMaxUses => "bad_max_uses",
+    pub const ERR_BAD_SPEC: &str = Code::BadSpec => "bad_spec",
+    pub const ERR_BAD_TARGET: &str = Code::BadTarget => "bad_target",
+    pub const ERR_BAD_TARGET_KIND: &str = Code::BadTargetKind => "bad_target_kind",
+    pub const ERR_BEYOND_HORIZON: &str = Code::BeyondHorizon => "beyond_horizon",
+    pub const ERR_BOOKING_CONFLICT: &str = Code::BookingConflict => "booking_conflict",
+    pub const ERR_BOOKING_IN_PAST: &str = Code::BookingInPast => "booking_in_past",
+    pub const ERR_CLAIM_LIMIT: &str = Code::ClaimLimit => "claim_limit",
+    pub const ERR_CLAIM_NOT_INSIDE: &str = Code::ClaimNotInside => "claim_not_inside",
+    pub const ERR_CLAIM_OWNED: &str = Code::ClaimOwned => "claim_owned",
+    pub const ERR_FORGOT_PASSWORD_DISABLED: &str = Code::ForgotPasswordDisabled => "forgot_password_disabled",
+    pub const ERR_GROUP_TOO_LARGE: &str = Code::GroupTooLarge => "group_too_large",
+    pub const ERR_GUEST_PASS_INVALID: &str = Code::GuestPassInvalid => "guest_pass_invalid",
+    pub const ERR_INVALID_SEAT: &str = Code::InvalidSeat => "invalid_seat",
+    pub const ERR_MAP_NOT_FOUND: &str = Code::MapNotFound => "map_not_found",
+    pub const ERR_MAP_REVISION_NOT_FOUND: &str = Code::MapRevisionNotFound => "map_revision_not_found",
+    pub const ERR_MUTED: &str = Code::Muted => "muted",
+    pub const ERR_NO_OFFER: &str = Code::NoOffer => "no_offer",
+    pub const ERR_NO_ONE_NEARBY: &str = Code::NoOneNearby => "no_one_nearby",
+    pub const ERR_NO_PRESENTER: &str = Code::NoPresenter => "no_presenter",
+    pub const ERR_NOT_FOUND: &str = Code::NotFound => "not_found",
+    pub const ERR_NOT_IN_REGION: &str = Code::NotInRegion => "not_in_region",
+    pub const ERR_NOT_IN_SCOPE: &str = Code::NotInScope => "not_in_scope",
+    pub const ERR_NOT_IN_STAGE: &str = Code::NotInStage => "not_in_stage",
+    pub const ERR_NOT_NEAR_POD: &str = Code::NotNearPod => "not_near_pod",
+    pub const ERR_NOT_ON_OPEN_FLOOR: &str = Code::NotOnOpenFloor => "not_on_open_floor",
+    pub const ERR_OWNER_OFFLINE: &str = Code::OwnerOffline => "owner_offline",
+    pub const ERR_POD_EVICTED: &str = Code::PodEvicted => "pod_evicted",
+    pub const ERR_POD_GUEST_LIMIT: &str = Code::PodGuestLimit => "pod_guest_limit",
+    pub const ERR_POD_LOCKED: &str = Code::PodLocked => "pod_locked",
+    pub const ERR_POD_NOT_OWNED: &str = Code::PodNotOwned => "pod_not_owned",
+    pub const ERR_POD_UNLOCKED: &str = Code::PodUnlocked => "pod_unlocked",
+    pub const ERR_POD_DECOR_INVALID: &str = Code::PodDecorInvalid => "pod_decor_invalid",
+    pub const ERR_POD_DECOR_CONFLICT: &str = Code::PodDecorConflict => "pod_decor_conflict",
+    pub const ERR_POD_DECOR_OCCUPIED: &str = Code::PodDecorOccupied => "pod_decor_occupied",
+    pub const ERR_PRESENTER_LIMIT: &str = Code::PresenterLimit => "presenter_limit",
+    pub const ERR_PRESENTER_TAKEN: &str = Code::PresenterTaken => "presenter_taken",
+    pub const ERR_REACTION_LIMIT: &str = Code::ReactionLimit => "reaction_limit",
+    pub const ERR_RESET_TOKEN_INVALID: &str = Code::ResetTokenInvalid => "reset_token_invalid",
+    pub const ERR_REVISION_OVERFLOW: &str = Code::RevisionOverflow => "revision_overflow",
+    pub const ERR_ROOM_TIMEOUT: &str = Code::RoomTimeout => "room_timeout",
+    pub const ERR_SHARE_REQUEST_FULL: &str = Code::ShareRequestFull => "share_request_full",
+    pub const ERR_SPEC_TOO_LARGE: &str = Code::SpecTooLarge => "spec_too_large",
+    pub const ERR_STAGE_QUEUE_FULL: &str = Code::StageQueueFull => "stage_queue_full",
+    pub const ERR_TIMED_OUT: &str = Code::TimedOut => "timed_out",
+    pub const ERR_TOO_LONG: &str = Code::TooLong => "too_long",
+    pub const ERR_UNDELIVERABLE: &str = Code::Undeliverable => "undeliverable",
+    pub const ERR_UNKNOWN_SESSION: &str = Code::UnknownSession => "unknown_session",
+    pub const ERR_UNKNOWN_TARGET: &str = Code::UnknownTarget => "unknown_target",
+    pub const ERR_JOIN_REQUIRED: &str = Code::JoinRequired => "join_required",
+}
 
 // Server error messages (WS `message` / HTTP JSON `message`).
 pub const MSG_ALREADY_ALLOWED: &str = "you're already allowed into this pod";
@@ -1267,89 +1200,9 @@ mod tests {
 
     #[test]
     fn aliases_match_their_contract_variants() {
-        assert_eq!(ERR_INVITE_INVALID, "invite_invalid");
-        assert_eq!(ERR_BAD_USERNAME, "bad_username");
-        assert_eq!(ERR_BAD_PASSWORD, "bad_password");
-        assert_eq!(ERR_BAD_NAME, "bad_name");
-        assert_eq!(ERR_USERNAME_TAKEN, "username_taken");
-        assert_eq!(ERR_SIGNUP_FAILED, "signup_failed");
-        assert_eq!(ERR_BAD_CREDENTIALS, "bad_credentials");
-        assert_eq!(ERR_BANNED, "banned");
-        assert_eq!(ERR_AUTH_REQUIRED, "auth_required");
-        assert_eq!(ERR_NO_ACCOUNT, "no_account");
-        assert_eq!(ERR_TOO_MANY_ATTEMPTS, "too_many_attempts");
-        assert_eq!(ERR_UNAVAILABLE, "unavailable");
-        assert_eq!(ERR_SPACE_FULL, "space_full");
-        assert_eq!(ERR_INVALID_MOVE, "invalid_move");
-        assert_eq!(ERR_RATE_LIMITED, "rate_limited");
-        assert_eq!(ERR_FORBIDDEN, "forbidden");
-        assert_eq!(ERR_OUTBOX_OVERFLOW, "outbox_overflow");
-        assert_eq!(ERR_UNKNOWN_VERSION, "unknown_version");
-        assert_eq!(ERR_WORLD_CHAT_DISABLED, "world_chat_disabled");
-        assert_eq!(ERR_ALREADY_ALLOWED, "already_allowed");
-        assert_eq!(ERR_ALREADY_PRESENTING, "already_presenting");
-        assert_eq!(ERR_ATTACHMENT_INVALID, "attachment_invalid");
-        assert_eq!(ERR_ATTACHMENT_NOT_FOUND, "attachment_not_found");
-        assert_eq!(ERR_ATTACHMENT_STORAGE_FULL, "attachment_storage_full");
-        assert_eq!(ERR_ATTACHMENT_TOO_LARGE, "attachment_too_large");
-        assert_eq!(ERR_ATTACHMENT_UNAVAILABLE, "attachment_unavailable");
-        assert_eq!(ERR_BAD_ALLOWED_REGIONS, "bad_allowed_regions");
-        assert_eq!(ERR_BAD_DURATION, "bad_duration");
-        assert_eq!(ERR_BAD_EXPIRY, "bad_expiry");
-        assert_eq!(ERR_BAD_FRAME, "bad_frame");
-        assert_eq!(ERR_BAD_JSON, "bad_json");
-        assert_eq!(ERR_BAD_KIND, "bad_kind");
-        assert_eq!(ERR_BAD_LABEL, "bad_label");
-        assert_eq!(ERR_BAD_MAX_USES, "bad_max_uses");
-        assert_eq!(ERR_BAD_SPEC, "bad_spec");
-        assert_eq!(ERR_BAD_TARGET, "bad_target");
-        assert_eq!(ERR_BAD_TARGET_KIND, "bad_target_kind");
-        assert_eq!(ERR_BEYOND_HORIZON, "beyond_horizon");
-        assert_eq!(ERR_BOOKING_CONFLICT, "booking_conflict");
-        assert_eq!(ERR_BOOKING_IN_PAST, "booking_in_past");
-        assert_eq!(ERR_CLAIM_LIMIT, "claim_limit");
-        assert_eq!(ERR_CLAIM_NOT_INSIDE, "claim_not_inside");
-        assert_eq!(ERR_CLAIM_OWNED, "claim_owned");
-        assert_eq!(ERR_FORGOT_PASSWORD_DISABLED, "forgot_password_disabled");
-        assert_eq!(ERR_GROUP_TOO_LARGE, "group_too_large");
-        assert_eq!(ERR_GUEST_PASS_INVALID, "guest_pass_invalid");
-        assert_eq!(ERR_INVALID_SEAT, "invalid_seat");
-        assert_eq!(ERR_MAP_NOT_FOUND, "map_not_found");
-        assert_eq!(ERR_MAP_REVISION_NOT_FOUND, "map_revision_not_found");
-        assert_eq!(ERR_MUTED, "muted");
-        assert_eq!(ERR_NO_OFFER, "no_offer");
-        assert_eq!(ERR_NO_ONE_NEARBY, "no_one_nearby");
-        assert_eq!(ERR_NO_PRESENTER, "no_presenter");
-        assert_eq!(ERR_NOT_FOUND, "not_found");
-        assert_eq!(ERR_NOT_IN_REGION, "not_in_region");
-        assert_eq!(ERR_NOT_IN_SCOPE, "not_in_scope");
-        assert_eq!(ERR_NOT_IN_STAGE, "not_in_stage");
-        assert_eq!(ERR_NOT_NEAR_POD, "not_near_pod");
-        assert_eq!(ERR_NOT_ON_OPEN_FLOOR, "not_on_open_floor");
-        assert_eq!(ERR_OWNER_OFFLINE, "owner_offline");
-        assert_eq!(ERR_POD_EVICTED, "pod_evicted");
-        assert_eq!(ERR_POD_GUEST_LIMIT, "pod_guest_limit");
-        assert_eq!(ERR_POD_LOCKED, "pod_locked");
-        assert_eq!(ERR_POD_NOT_OWNED, "pod_not_owned");
-        assert_eq!(ERR_POD_UNLOCKED, "pod_unlocked");
-        assert_eq!(ERR_POD_DECOR_INVALID, "pod_decor_invalid");
-        assert_eq!(ERR_POD_DECOR_CONFLICT, "pod_decor_conflict");
-        assert_eq!(ERR_POD_DECOR_OCCUPIED, "pod_decor_occupied");
-        assert_eq!(ERR_PRESENTER_LIMIT, "presenter_limit");
-        assert_eq!(ERR_PRESENTER_TAKEN, "presenter_taken");
-        assert_eq!(ERR_REACTION_LIMIT, "reaction_limit");
-        assert_eq!(ERR_RESET_TOKEN_INVALID, "reset_token_invalid");
-        assert_eq!(ERR_REVISION_OVERFLOW, "revision_overflow");
-        assert_eq!(ERR_ROOM_TIMEOUT, "room_timeout");
-        assert_eq!(ERR_SHARE_REQUEST_FULL, "share_request_full");
-        assert_eq!(ERR_SPEC_TOO_LARGE, "spec_too_large");
-        assert_eq!(ERR_STAGE_QUEUE_FULL, "stage_queue_full");
-        assert_eq!(ERR_TIMED_OUT, "timed_out");
-        assert_eq!(ERR_TOO_LONG, "too_long");
-        assert_eq!(ERR_UNDELIVERABLE, "undeliverable");
-        assert_eq!(ERR_UNKNOWN_SESSION, "unknown_session");
-        assert_eq!(ERR_UNKNOWN_TARGET, "unknown_target");
-        assert_eq!(ERR_JOIN_REQUIRED, "join_required");
+        for &(actual, expected) in WIRE_ERROR_CODE_EXPECTATIONS {
+            assert_eq!(actual, expected);
+        }
     }
 
     #[test]

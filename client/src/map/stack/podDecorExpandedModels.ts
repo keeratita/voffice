@@ -98,7 +98,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   laundry_basket: {
     w: 18,
     l: 16,
-    h: 18,
+    h: 19,
     boxes: [
       [1, 1, 0, 16, 14, 2, "sandDark"],
       [1, 1, 3, 16, 14, 15, "sand"],
@@ -163,7 +163,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   cat_scratch_post: {
     w: 14,
     l: 14,
-    h: 34,
+    h: 35,
     boxes: [
       [2, 2, 0, 11, 11, 2, "sandHi"],
       [3, 3, 1, 10, 10, 3, "sand"],
@@ -179,7 +179,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   pet_carrier: {
     w: 22,
     l: 18,
-    h: 16,
+    h: 17,
     boxes: [
       [1, 2, 0, 20, 16, 2, "inkDark"],
       [0, 1, 2, 21, 16, 13, "mint"],
@@ -426,7 +426,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   vinyl_crate: {
     w: 22,
     l: 16,
-    h: 16,
+    h: 17,
     boxes: [
       [1, 1, 0, 20, 14, 1, "woodDark"],
       [0, 1, 1, 1, 14, 15, "woodFront"],
@@ -473,7 +473,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   pillow_pile: {
     w: 24,
     l: 20,
-    h: 12,
+    h: 13,
     boxes: [
       [2, 3, 0, 14, 13, 4, "coral"],
       [3, 4, 4, 13, 12, 5, "coralHi"],
@@ -491,7 +491,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   picnic_basket: {
     w: 20,
     l: 16,
-    h: 18,
+    h: 19,
     boxes: [
       [1, 1, 0, 18, 14, 9, "woodFront"],
       [2, 2, 2, 17, 13, 8, "wood"],
@@ -517,7 +517,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   desk_organizer: {
     w: 16,
     l: 10,
-    h: 14,
+    h: 15,
     boxes: [
       [1, 1, 0, 14, 8, 2, "woodDark"],
       [0, 1, 2, 15, 9, 4, "woodFront"],
@@ -647,7 +647,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   scent_diffuser: {
     w: 8,
     l: 10,
-    h: 12,
+    h: 13,
     boxes: [
       [1, 1, 0, 5, 5, 5, "glassA"],
       [2, 2, 1, 4, 4, 4, "rose"],
@@ -663,7 +663,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   name_plate: {
     w: 18,
     l: 8,
-    h: 6,
+    h: 7,
     boxes: [
       [1, 1, 0, 16, 5, 2, "woodDark"],
       [0, 1, 2, 17, 5, 3, "wood"],
@@ -830,7 +830,7 @@ const SPECS: Record<string, ExpandedModelSpec> = {
   card_deck: {
     w: 10,
     l: 8,
-    h: 4,
+    h: 5,
     boxes: [
       [1, 1, 0, 8, 6, 1, "inkDark"],
       [1, 2, 1, 8, 7, 1, "paper"],

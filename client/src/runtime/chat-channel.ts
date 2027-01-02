@@ -6,7 +6,13 @@
 // pending; the server's chat-ack reconciles timestamp + sent (or offline
 // queued), and correlated errors flip that note to failed with retry/discard.
 
-import { chatBridge, type DmThreadView, normalizeMemberHandle } from "../app/chat-bridge";
+import {
+  chatBridge,
+  type ChatDirectoryUser,
+  type ChatTab,
+  type DmThreadView,
+  normalizeMemberHandle,
+} from "../app/chat-bridge";
 import { PALETTE } from "../colors";
 import type { Connection } from "../connection";
 import type { Region } from "../map";
@@ -14,23 +20,34 @@ import {
   CHAT_ERRORS,
   applyReactionState,
   friendlyChatError,
-  messageTimestamp,
   newMessageId,
-  normalizeMessageId,
   parseAttachmentWire,
   textMentionsUser,
 } from "../messages";
-import { CHAT_CHANNEL_MESSAGES, OFFICE_ERRORS, OFFICE_NOTIFICATIONS } from "./officeMessages";
 import { isDoNotDisturb } from "../presence";
-import type { ChatNote, ClientState, DmThreadState } from "../state";
+import type { ChatNote, ClientState } from "../state";
 import {
   LIMITS,
   REACTION_EMOJIS,
   type AttachmentWire,
   type ChatOutPayload,
-  type ChatReactionWire,
   type DmThreadWire,
 } from "../wire";
+import {
+  buildDmInboxViews,
+  ensureDmThread,
+  mergeDmThreadHistory,
+  resolvePersonLabel,
+  updateDmThreadTail,
+} from "./chat-dm-store";
+import { TypingTracker, type TypingClock } from "./chat-typing";
+import {
+  canonicalDmKey as buildCanonicalDmKey,
+  parseWireNote,
+  parseWireReactions,
+  THREAD_NOTE_CAP,
+} from "./chat-wire";
+import { CHAT_CHANNEL_MESSAGES, OFFICE_ERRORS, OFFICE_NOTIFICATIONS } from "./officeMessages";
 
 export interface ChatHistoryPageInput {
   channel: "everyone" | "region";
@@ -73,7 +90,6 @@ export interface ChatAckInput {
   offline?: boolean;
 }
 
-/** Server search-results frame decoded by app.ts. */
 export interface ChatSearchResultsInput {
   channel: "everyone" | "region";
   room: string;
@@ -83,7 +99,6 @@ export interface ChatSearchResultsInput {
   truncated: boolean;
 }
 
-/** Reaction broadcast input. */
 export interface ChatReactionInput {
   target: string;
   emoji: string;
@@ -98,37 +113,81 @@ export interface ChatEditInput {
   edited_ts?: number;
 }
 
+/** Narrow bridge surface consumed by ChatChannel so unit tests can inject a fake. */
+export interface ChatBridgePort {
+  activeTab(): ChatTab;
+  ledgerOpen(): boolean;
+  directory(): readonly ChatDirectoryUser[];
+  tabUnread(): { everyone: number; nearby: number; region: number; whisper: number };
+  setTabUnread(next: { everyone: number; nearby: number; region: number; whisper: number }): void;
+  setDmThreads(views: DmThreadView[]): void;
+  setTypingUsers(names: string[]): void;
+  setHistoryState(hasMore: boolean, loading: boolean): void;
+  searchOpen(): boolean;
+  searchQuery(): string;
+  searchResults(): readonly ChatNote[];
+  setSearchResults(notes: ChatNote[], query: string, truncated: boolean): void;
+  setSearchLoading(loading: boolean): void;
+  patchSearchNote(id: string, patch: Partial<ChatNote>): void;
+  removeSearchNote(id: string): void;
+  sendBlocked(): boolean;
+  moderationBlocked(): boolean;
+  moderationReason(): string;
+  firstUnreadId(): string | null;
+  setFirstUnreadId(id: string | null): void;
+  bumpUnread(tab: "everyone" | "nearby" | "region" | "whisper"): void;
+  setActiveThreadKey(key: string | null): void;
+  setNotes(notes: readonly ChatNote[]): void;
+}
+
+const DEFAULT_CHAT_BRIDGE_PORT: ChatBridgePort = {
+  activeTab: () => chatBridge.activeTab(),
+  ledgerOpen: () => chatBridge.ledgerOpen(),
+  directory: () => chatBridge.directory(),
+  tabUnread: () => chatBridge.tabUnread(),
+  setTabUnread: (next) => chatBridge.tabUnread.set(next),
+  setDmThreads: (views) => chatBridge.setDmThreads(views),
+  setTypingUsers: (names) => chatBridge.setTypingUsers(names),
+  setHistoryState: (hasMore, loading) => chatBridge.setHistoryState(hasMore, loading),
+  searchOpen: () => chatBridge.searchOpen(),
+  searchQuery: () => chatBridge.searchQuery(),
+  searchResults: () => chatBridge.searchResults(),
+  setSearchResults: (notes, query, truncated) =>
+    chatBridge.setSearchResults(notes, query, truncated),
+  setSearchLoading: (loading) => chatBridge.setSearchLoading(loading),
+  patchSearchNote: (id, patch) => chatBridge.patchSearchNote(id, patch),
+  removeSearchNote: (id) => chatBridge.removeSearchNote(id),
+  sendBlocked: () => chatBridge.sendBlocked(),
+  moderationBlocked: () => chatBridge.moderationBlocked(),
+  moderationReason: () => chatBridge.moderationReason(),
+  firstUnreadId: () => chatBridge.firstUnreadId(),
+  setFirstUnreadId: (id) => chatBridge.setFirstUnreadId(id),
+  bumpUnread: (tab) => chatBridge.bumpUnread(tab),
+  setActiveThreadKey: (key) => chatBridge.setActiveThreadKey(key),
+  setNotes: (notes) => chatBridge.setNotes([...notes]),
+};
+
 export interface ChatChannelHost {
   state: ClientState;
   conn: Connection;
   toast(text: string, hue: string): void;
   regionAt(x: number, y: number): Region | null;
-  /** Play sound / browser notification for mention or whisper alerts. */
   alertChat?(kind: "mention" | "whisper", note: ChatNote): void;
-  /** Pop a floating speech bubble above an avatar when ledger is closed. */
   onMapBubble?(note: ChatNote): void;
-}
-
-const TYPING_THROTTLE_MS = 3_000;
-
-interface TypingEntry {
-  name: string;
-  scope: string;
-  threadKey: string;
-  expiresAt: number;
+  bridge?: ChatBridgePort;
+  typingClock?: TypingClock;
 }
 
 export class ChatChannel {
   private readonly host: ChatChannelHost;
-  /** Per-thread/channel history page state (cursor + hasMore/loading). */
+  private readonly bridge: ChatBridgePort;
   private readonly history = new Map<string, HistoryEntry>();
-  /** Active remote typing indicators with 4 s auto-expire. */
-  private readonly typingMap = new Map<string, TypingEntry>();
-  private typingTimer: ReturnType<typeof setTimeout> | null = null;
-  private lastTypingSentAt = 0;
+  private readonly typing: TypingTracker;
 
   constructor(host: ChatChannelHost) {
     this.host = host;
+    this.bridge = host.bridge ?? DEFAULT_CHAT_BRIDGE_PORT;
+    this.typing = new TypingTracker(() => this.syncTypingUi(), host.typingClock);
   }
 
   private historyKey(channel: "everyone" | "region" | "dm", room: string): string {
@@ -137,96 +196,35 @@ export class ChatChannel {
   }
 
   canonicalDmKey(a: string, b: string): string {
-    const la = a.trim().toLowerCase();
-    const lb = b.trim().toLowerCase();
-    return la <= lb ? `dm:${la}:${lb}` : `dm:${lb}:${la}`;
+    return buildCanonicalDmKey(a, b);
   }
 
-  private ensureThread(
-    st: ClientState,
-    threadKey: string,
-    members: string[] = []
-  ): DmThreadState {
-    let thread = st.dmThreads.get(threadKey);
-    if (!thread) {
-      thread = {
-        threadKey,
-        isGroup: threadKey.startsWith("group:"),
-        members: [...members],
-        lastText: "",
-        lastWho: "",
-        lastUsername: "",
-        lastHue: "",
-        lastTs: 0,
-        lastHasAttachment: false,
-        unread: 0,
-        notes: [],
-        historyLoaded: false,
-        hasMore: false,
-        nextBeforeTs: 0,
-        nextBeforeSeq: 0,
-      };
-      st.dmThreads.set(threadKey, thread);
-    } else if (members.length > 0 && thread.members.length === 0) {
-      thread.members = [...members];
-    }
-    return thread;
+  private isOwnSentNote(id: string): {
+    ok: boolean;
+    note?: ChatNote;
+    view?: ChatNote;
+  } {
+    const note = this.host.state.findChatNote(id);
+    const view = this.bridge.searchResults().find((n) => n.id === id);
+    const ok = note ? note.me && note.status === "sent" : !!view && view.me && view.status === "sent";
+    return { ok, note, view };
   }
 
   syncDmInbox(): void {
-    const st = this.host.state;
-    const selfLower = (st.meUsername || "").trim().toLowerCase();
-    const directory = chatBridge.directory();
-    const views: DmThreadView[] = [];
-    for (const thread of st.dmThreads.values()) {
-      const others = thread.members.filter((m) => m.toLowerCase() !== selfLower);
-      const labels = others.map((handle) => {
-        const dir = directory.find((u) => u.username === handle);
-        const live = [...st.participants.values()].find((p) => p.username === handle);
-        return {
-          handle,
-          name: dir?.name ?? live?.name ?? `@${handle}`,
-          hue: dir?.hue ?? live?.hue ?? thread.lastHue ?? st.meHue,
-          online: !!live || !!dir?.online,
-        };
-      });
-      const title =
-        labels.length > 0
-          ? labels.map((l) => l.name).join(", ")
-          : thread.lastWho || thread.threadKey;
-      const hue = labels[0]?.hue ?? (thread.lastHue || st.meHue);
-      const online = labels.some((l) => l.online);
-      views.push({
-        threadKey: thread.threadKey,
-        isGroup: thread.isGroup,
-        members: [...thread.members],
-        title,
-        hue,
-        online,
-        lastText: thread.lastText,
-        lastWho: thread.lastWho,
-        lastTs: thread.lastTs,
-        lastHasAttachment: thread.lastHasAttachment,
-        unread: thread.unread,
-      });
-    }
-    views.sort((a, b) => b.lastTs - a.lastTs || a.title.localeCompare(b.title));
-    chatBridge.setDmThreads(views);
-    let dmUnread = 0;
-    for (const t of st.dmThreads.values()) dmUnread += t.unread;
-    const cur = chatBridge.tabUnread();
-    if (cur.whisper !== dmUnread) {
-      chatBridge.tabUnread.set({ ...cur, whisper: dmUnread });
+    const { views, totalUnread } = buildDmInboxViews(this.host.state, this.bridge.directory());
+    this.bridge.setDmThreads(views);
+    const cur = this.bridge.tabUnread();
+    if (cur.whisper !== totalUnread) {
+      this.bridge.setTabUnread({ ...cur, whisper: totalUnread });
     }
   }
 
-  /** Hydrate server-pushed DM thread inbox summaries. */
   onDmThreads(rawThreads: readonly DmThreadWire[]): void {
     const st = this.host.state;
     for (const raw of rawThreads) {
       if (!raw.thread_key) continue;
       const members = raw.members.filter((m) => !!m);
-      const thread = this.ensureThread(st, raw.thread_key, members);
+      const thread = ensureDmThread(st, raw.thread_key, members);
       thread.isGroup = !!raw.is_group || raw.thread_key.startsWith("group:");
       if (members.length > 0) thread.members = members;
       thread.lastText = raw.last_text || thread.lastText;
@@ -241,14 +239,13 @@ export class ChatChannel {
     this.syncDmInbox();
   }
 
-  /** Merge one bounded DM thread history page. */
   onDmHistoryPage(page: DmHistoryPageInput): void {
     const st = this.host.state;
-    const thread = this.ensureThread(st, page.threadKey, page.members);
+    const thread = ensureDmThread(st, page.threadKey, page.members);
     if (page.members.length > 0) thread.members = [...page.members];
     const parsed: ChatNote[] = [];
     for (let i = 0; i < page.items.length; i++) {
-      const note = this.parseWireNote(page.items[i]!, "whisper", page.threadKey, st, i);
+      const note = parseWireNote(page.items[i]!, "whisper", page.threadKey, st, i);
       if (note) {
         note.threadKey = page.threadKey;
         if (thread.isGroup) {
@@ -258,26 +255,7 @@ export class ChatChannel {
         parsed.push(note);
       }
     }
-    const byId = new Map<string, ChatNote>();
-    for (const existing of thread.notes) {
-      if (existing.id) byId.set(existing.id, existing);
-    }
-    for (const item of parsed) {
-      const prev = byId.get(item.id);
-      if (prev) {
-        if (prev.status === "pending") {
-          prev.status = "sent";
-          prev.ts = item.ts;
-        }
-        continue;
-      }
-      thread.notes.push(item);
-      byId.set(item.id, item);
-    }
-    thread.notes.sort((a, b) => a.ts - b.ts);
-    if (thread.notes.length > 200) {
-      thread.notes = thread.notes.slice(thread.notes.length - 200);
-    }
+    mergeDmThreadHistory(thread, parsed);
     thread.historyLoaded = true;
     thread.hasMore = !!page.hasMore;
     thread.nextBeforeTs = Number.isFinite(page.nextBeforeTs) ? Math.max(0, page.nextBeforeTs) : 0;
@@ -292,72 +270,40 @@ export class ChatChannel {
       nextSeq: thread.nextBeforeSeq,
     });
     const last = thread.notes[thread.notes.length - 1];
-    if (last && last.ts >= thread.lastTs) {
-      thread.lastText = last.text;
-      thread.lastWho = last.who;
-      thread.lastHue = last.hue;
-      thread.lastTs = last.ts;
-      thread.lastHasAttachment = !!last.attachment;
+    if (last) {
+      updateDmThreadTail(
+        thread,
+        {
+          text: last.text,
+          who: last.who,
+          hue: last.hue,
+          ts: last.ts,
+          hasAttachment: !!last.attachment,
+        },
+        { onlyIfNewer: true, keepUsername: true }
+      );
     }
     this.syncDmInbox();
-    if (chatBridge.activeTab() === "whisper" && st.activeThreadKey === page.threadKey) {
+    if (this.bridge.activeTab() === "whisper" && st.activeThreadKey === page.threadKey) {
       this.refresh();
     }
   }
 
-  /** Receive an ephemeral typing indicator and schedule TTL cleanup. */
   onTyping(ev: TypingEventInput): void {
-    const st = this.host.state;
-    if (ev.from === st.meId) return;
-    if (!ev.typing) {
-      this.typingMap.delete(ev.from);
-    } else {
-      this.typingMap.set(ev.from, {
-        name: ev.name,
-        scope: ev.scope,
-        threadKey: ev.threadKey,
-        expiresAt: Date.now() + 4_000,
-      });
-    }
-    this.syncTypingUi();
-    this.scheduleTypingSweep();
-  }
-
-  private scheduleTypingSweep(): void {
-    if (this.typingTimer !== null) return;
-    if (this.typingMap.size === 0) return;
-    this.typingTimer = setTimeout(() => {
-      this.typingTimer = null;
-      const now = Date.now();
-      for (const [key, entry] of this.typingMap) {
-        if (entry.expiresAt <= now) this.typingMap.delete(key);
-      }
-      this.syncTypingUi();
-      if (this.typingMap.size > 0) this.scheduleTypingSweep();
-    }, 1_000);
+    if (ev.from === this.host.state.meId) return;
+    this.typing.record(ev.from, ev.name, ev.scope, ev.threadKey, ev.typing);
   }
 
   syncTypingUi(): void {
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     const activeThread = this.host.state.activeThreadKey ?? "";
-    const now = Date.now();
-    const names: string[] = [];
-    for (const entry of this.typingMap.values()) {
-      if (entry.expiresAt <= now) continue;
-      if (tab === "region" && entry.scope === "region") names.push(entry.name);
-      else if (tab === "nearby" && entry.scope === "nearby") names.push(entry.name);
-      else if (tab === "whisper" && entry.scope === "dm" && entry.threadKey === activeThread) {
-        names.push(entry.name);
-      }
-    }
-    chatBridge.setTypingUsers(names);
+    this.bridge.setTypingUsers(this.typing.activeNamesFor(tab, activeThread));
   }
 
   sendTyping(typing: boolean): void {
-    const now = Date.now();
-    if (typing && now - this.lastTypingSentAt < TYPING_THROTTLE_MS) return;
+    if (!this.typing.canSend(typing)) return;
     if (this.host.conn.isLive && !this.host.conn.isLive()) return;
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     if (tab === "region") {
       this.host.conn.sendTyping?.("region", typing);
     } else if (tab === "nearby") {
@@ -367,89 +313,16 @@ export class ChatChannel {
     } else {
       return;
     }
-    if (typing) this.lastTypingSentAt = now;
+    if (typing) this.typing.markSent();
   }
 
-  private parseWireReactions(raw?: readonly ChatReactionWire[]): ChatReactionWire[] {
-    if (!Array.isArray(raw)) return [];
-    const palette = REACTION_EMOJIS as readonly string[];
-    const out: ChatReactionWire[] = [];
-    for (const r of raw.slice(0, 12)) {
-      if (!palette.includes(r.emoji)) continue;
-      if (out.some((x) => x.emoji === r.emoji)) continue;
-      const count = Number.isFinite(r.count) ? Math.max(0, Math.floor(r.count)) : 0;
-      if (count <= 0) continue;
-      out.push({ emoji: r.emoji, count, mine: !!r.mine });
-    }
-    out.sort((a, b) => palette.indexOf(a.emoji) - palette.indexOf(b.emoji));
-    return out;
-  }
-
-  private parseWireNote(
-    raw: ChatOutPayload,
-    channel: "everyone" | "region" | "whisper",
-    room: string,
-    st: ClientState,
-    index: number
-  ): ChatNote | null {
-    if (!raw || typeof raw.name !== "string" || typeof raw.hue !== "string" || typeof raw.text !== "string") {
-      return null;
-    }
-    const ts = messageTimestamp(raw.ts);
-    const id =
-      raw.id && raw.id.length <= 64
-        ? raw.id
-        : normalizeMessageId(`hist-${ts.toString(36)}-${index}`, "h");
-    const rawUsername = raw.username && raw.username.length <= 64 ? raw.username : undefined;
-    const me =
-      rawUsername && st.meUsername ? rawUsername === st.meUsername : raw.name === st.meName;
-    const note: ChatNote = {
-      id,
-      ts,
-      status: "sent",
-      kind: channel,
-      me,
-      who: raw.name,
-      hue: raw.hue,
-      text: raw.text,
-    };
-    if (rawUsername) note.username = rawUsername;
-    if (channel === "region") note.room = room;
-    if (channel === "whisper") {
-      note.threadKey = raw.thread_key || room;
-    }
-    if (raw.reply_to && raw.reply_to.length <= 64) {
-      note.replyTo = raw.reply_to;
-    }
-    if (typeof raw.edited_ts === "number" && Number.isFinite(raw.edited_ts) && raw.edited_ts > 0) {
-      note.editedTs = raw.edited_ts;
-    }
-    const attachment = parseAttachmentWire(raw.attachment);
-    if (attachment) note.attachment = attachment;
-    const reactions = this.parseWireReactions(raw.reactions);
-    if (reactions.length > 0) note.reactions = reactions;
-    if (!me) {
-      note.mentionsMe = textMentionsUser(note.text, {
-        name: st.meName,
-        username: st.meUsername,
-      });
-    }
-    return note;
-  }
-
-  /** Clear pending/loaded history requests on disconnect/sign-out. */
   resetHistory(): void {
     this.history.clear();
-    this.typingMap.clear();
-    if (this.typingTimer !== null) {
-      clearTimeout(this.typingTimer);
-      this.typingTimer = null;
-    }
-    chatBridge.setTypingUsers([]);
-    chatBridge.setHistoryState(false, false);
+    this.typing.reset();
+    this.bridge.setTypingUsers([]);
+    this.bridge.setHistoryState(false, false);
   }
 
-  /** Merge a server history page into state (no unread bump/toasts). */
   onHistoryPage(page: ChatHistoryPageInput): void {
     const st = this.host.state;
     const channel = page.channel;
@@ -458,12 +331,10 @@ export class ChatChannel {
     if (channel === "region" && !room) return;
     const notes: ChatNote[] = [];
     for (const raw of page.items ?? []) {
-      const note = this.parseWireNote(raw, channel, room, st, notes.length);
+      const note = parseWireNote(raw, channel, room, st, notes.length);
       if (note) notes.push(note);
     }
     if (channel === "region") {
-      // Ephemeral RAM session page is authoritative (even when empty):
-      // replace the room's notes while preserving own pending notes.
       st.replaceRegionChat(room, notes);
     } else if (notes.length) {
       st.mergeChatHistory("everyone", undefined, notes);
@@ -475,45 +346,43 @@ export class ChatChannel {
       nextTs: Number.isFinite(page.nextBeforeTs) ? Math.max(0, page.nextBeforeTs) : 0,
       nextSeq: Number.isFinite(page.nextBeforeSeq) ? Math.max(0, page.nextBeforeSeq) : 0,
     });
-    const active = chatBridge.activeTab();
+    const active = this.bridge.activeTab();
     const here = this.host.regionAt(st.meX, st.meY)?.id ?? "";
     if (
       (channel === "everyone" && active === "everyone") ||
       (channel === "region" && active === "region" && here === room)
     ) {
-      this.refresh(); // re-sync feed + history UI (entry is loaded already)
+      this.refresh();
     } else {
       this.syncHistoryUi();
     }
   }
 
-  /** Merge a bounded server search-results page when it still matches. */
   onSearchResults(page: ChatSearchResultsInput): void {
-    if (!chatBridge.searchOpen()) return;
+    if (!this.bridge.searchOpen()) return;
     const st = this.host.state;
-    const q = chatBridge.searchQuery().trim();
+    const q = this.bridge.searchQuery().trim();
     if (!q || page.query !== q) return;
     const threadKey = page.threadKey ?? "";
-    if (!threadKey || chatBridge.activeTab() !== "whisper" || st.activeThreadKey !== threadKey) {
+    if (!threadKey || this.bridge.activeTab() !== "whisper" || st.activeThreadKey !== threadKey) {
       return;
     }
     const notes: ChatNote[] = [];
     for (const raw of page.items ?? []) {
-      const note = this.parseWireNote(raw, "whisper", threadKey, st, notes.length);
+      const note = parseWireNote(raw, "whisper", threadKey, st, notes.length);
       if (note) notes.push(note);
     }
-    chatBridge.setSearchResults(notes, page.query, !!page.truncated);
+    this.bridge.setSearchResults(notes, page.query, !!page.truncated);
   }
 
-  /** Search active `Here` session locally or active DM thread server-side. */
   search(query: string): void {
     const q = query.trim();
     if (!q) {
-      chatBridge.setSearchResults([], "", false);
+      this.bridge.setSearchResults([], "", false);
       return;
     }
     const st = this.host.state;
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     if (tab === "nearby" || tab === "region") {
       let list: ChatNote[];
       if (tab === "nearby") list = st.chat.nearby;
@@ -527,28 +396,26 @@ export class ChatChannel {
           (n) => n.text.toLowerCase().includes(needle) || n.who.toLowerCase().includes(needle)
         )
         .reverse();
-      chatBridge.setSearchResults(hits, q, false);
+      this.bridge.setSearchResults(hits, q, false);
       return;
     }
     if (tab === "whisper" && st.activeThreadKey) {
-      if (q.length > LIMITS.searchQueryMax || chatBridge.sendBlocked()) {
-        chatBridge.setSearchResults([], q, false);
+      if (q.length > LIMITS.searchQueryMax || this.bridge.sendBlocked()) {
+        this.bridge.setSearchResults([], q, false);
         return;
       }
-      chatBridge.setSearchLoading(true);
+      this.bridge.setSearchLoading(true);
       this.host.conn.sendChatSearch("everyone", q, { threadKey: st.activeThreadKey });
       return;
     }
-    // Inbox search is handled client-side in ChatComponent.
-    chatBridge.setSearchResults([], q, false);
+    this.bridge.setSearchResults([], q, false);
   }
 
-  /** Request the next older page for the currently open DM thread. */
   loadOlder(): void {
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     const threadKey = this.host.state.activeThreadKey;
     if (tab !== "whisper" || !threadKey) return;
-    if (chatBridge.sendBlocked()) return;
+    if (this.bridge.sendBlocked()) return;
     const key = this.historyKey("dm", threadKey);
     const entry = this.history.get(key);
     if (!entry || !entry.loaded || entry.loading || !entry.hasMore) return;
@@ -566,12 +433,11 @@ export class ChatChannel {
     });
   }
 
-  /** Lazily fetch the newest history page when an isolated DM thread opens. */
   private ensureHistoryLoaded(): void {
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     const threadKey = this.host.state.activeThreadKey;
     if (tab !== "whisper" || !threadKey) return;
-    if (chatBridge.sendBlocked()) return;
+    if (this.bridge.sendBlocked()) return;
     const key = this.historyKey("dm", threadKey);
     if (this.history.has(key)) return;
     this.history.set(key, {
@@ -591,7 +457,7 @@ export class ChatChannel {
   private syncHistoryUi(): void {
     let hasMore = false;
     let loading = false;
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     const threadKey = this.host.state.activeThreadKey;
     if (tab === "whisper" && threadKey) {
       const entry = this.history.get(this.historyKey("dm", threadKey));
@@ -600,16 +466,15 @@ export class ChatChannel {
         loading = entry.loading;
       }
     }
-    chatBridge.setHistoryState(hasMore, loading);
+    this.bridge.setHistoryState(hasMore, loading);
   }
 
-  /** Route an inbound note to the ledger or bump unread/toast signals. */
   onChat(note: ChatNote): void {
     const st = this.host.state;
     if (!note.id) note.id = newMessageId(note.kind === "whisper" ? "w" : "m");
     if (!Number.isFinite(note.ts) || note.ts <= 0) note.ts = Date.now();
     if (!note.status) note.status = "sent";
-    if (note.kind === "region") {
+    if (note.kind === "region" && !note.room) {
       note.room = this.host.regionAt(st.meX, st.meY)?.id ?? "";
     }
     if (note.attachment) {
@@ -618,12 +483,10 @@ export class ChatChannel {
       else delete note.attachment;
     }
     if (note.reactions) {
-      const reactions = this.parseWireReactions(note.reactions);
+      const reactions = parseWireReactions(note.reactions);
       if (reactions.length) note.reactions = reactions;
       else delete note.reactions;
     }
-    // Server/client dedupe: a message id already in the ledger is not
-    // appended twice (retries/echoes reconcile the existing note instead).
     const existing = st.findChatNote(note.id);
     if (existing) {
       if (existing.status === "pending") {
@@ -633,8 +496,6 @@ export class ChatChannel {
       }
       return;
     }
-    // @mention detection against this account's display name and
-    // durable username (server usernames are unique, display names are not).
     if (note.kind !== "whisper" && !note.me) {
       note.mentionsMe = textMentionsUser(note.text, {
         name: st.meName,
@@ -652,24 +513,26 @@ export class ChatChannel {
             : "");
       if (threadKey) {
         note.threadKey = threadKey;
-        const thread = this.ensureThread(st, threadKey, note.members ?? []);
+        const thread = ensureDmThread(st, threadKey, note.members ?? []);
         if (!thread.notes.some((n) => n.id === note.id)) {
           thread.notes.push(note);
-          if (thread.notes.length > 200) thread.notes.shift();
+          if (thread.notes.length > THREAD_NOTE_CAP) thread.notes.shift();
         }
-        thread.lastText = note.text;
-        thread.lastWho = note.who;
-        thread.lastUsername = note.username ?? "";
-        thread.lastHue = note.hue;
-        thread.lastTs = Math.max(thread.lastTs, note.ts);
-        thread.lastHasAttachment = !!note.attachment;
+        updateDmThreadTail(thread, {
+          text: note.text,
+          who: note.who,
+          username: note.username,
+          hue: note.hue,
+          ts: note.ts,
+          hasAttachment: !!note.attachment,
+        });
         const viewingThread =
-          chatBridge.ledgerOpen() &&
-          chatBridge.activeTab() === "whisper" &&
+          this.bridge.ledgerOpen() &&
+          this.bridge.activeTab() === "whisper" &&
           st.activeThreadKey === threadKey;
         if (!viewingThread && !note.me) {
           thread.unread += 1;
-          if (!chatBridge.firstUnreadId()) chatBridge.setFirstUnreadId(note.id);
+          if (!this.bridge.firstUnreadId()) this.bridge.setFirstUnreadId(note.id);
         }
         this.syncDmInbox();
       }
@@ -679,26 +542,22 @@ export class ChatChannel {
         ? note.kind
         : "whisper";
     const viewing =
-      chatBridge.ledgerOpen() &&
-      chatBridge.activeTab() === tabOf &&
+      this.bridge.ledgerOpen() &&
+      this.bridge.activeTab() === tabOf &&
       (tabOf !== "whisper" || (!!note.threadKey && st.activeThreadKey === note.threadKey));
     if (viewing) {
       this.refresh();
     } else if (tabOf !== "whisper") {
-      if (!chatBridge.firstUnreadId()) chatBridge.setFirstUnreadId(note.id);
-      chatBridge.bumpUnread(tabOf);
+      if (!this.bridge.firstUnreadId()) this.bridge.setFirstUnreadId(note.id);
+      this.bridge.bumpUnread(tabOf);
     }
-    // Pop a floating map speech bubble for incoming Here messages
-    // while the ledger is collapsed.
     if (
       !note.me &&
       (note.kind === "nearby" || note.kind === "region") &&
-      !chatBridge.ledgerOpen()
+      !this.bridge.ledgerOpen()
     ) {
       this.host.onMapBubble?.(note);
     }
-    //  DND silences alert cues (toast + sound + browser notification)
-    // while the note still lands, bumps unread, and keeps mention highlights.
     const alertsAllowed = !isDoNotDisturb(st.meStatus);
     if (note.kind === "whisper") {
       if (!viewing && alertsAllowed) {
@@ -711,19 +570,16 @@ export class ChatChannel {
         this.host.alertChat?.("whisper", note);
       }
     } else if (note.mentionsMe && alertsAllowed) {
-      // Mention alerts are explicit even if the channel is on screen, and
-      // drive the optional chat sound + browser notification.
       this.host.toast(OFFICE_NOTIFICATIONS.mentionedYou(note.who), note.hue);
       this.host.alertChat?.("mention", note);
     }
   }
 
-  /** Server acknowledgement: reconcile timestamp + sent/queued status. */
   onAck(ack: ChatAckInput): boolean {
     const st = this.host.state;
     const note = st.findChatNote(ack.id);
     if (!note || !note.me || !Number.isFinite(ack.ts)) return false;
-    if (note.status === "sent" && note.ts === ack.ts) return false; // duplicate ack
+    if (note.status === "sent" && note.ts === ack.ts) return false;
     const wasPending = note.status !== "sent";
     note.status = "sent";
     note.ts = ack.ts;
@@ -751,17 +607,12 @@ export class ChatChannel {
     return true;
   }
 
-  /** Clear a pending search spinner when the server rejects a search. */
   onError(code: string, message: string): void {
-    if (
-      message.includes("search") ||
-      (code === "not_in_region" && chatBridge.searchOpen())
-    ) {
-      chatBridge.setSearchLoading(false);
+    if (message.includes("search") || (code === "not_in_region" && this.bridge.searchOpen())) {
+      this.bridge.setSearchLoading(false);
     }
   }
 
-  /** Apply a broadcast edit to loaded/search notes (mentions rerender). */
   onEdit(edit: ChatEditInput): void {
     const st = this.host.state;
     const editedTs =
@@ -780,17 +631,15 @@ export class ChatChannel {
       }
       this.refresh();
     }
-    chatBridge.patchSearchNote(edit.id, { text: edit.text, editedTs });
+    this.bridge.patchSearchNote(edit.id, { text: edit.text, editedTs });
   }
 
-  /** Apply a broadcast delete (loaded ledger + search results). */
   onDelete(id: string): void {
     const removed = this.host.state.removeChatNote(id);
-    chatBridge.removeSearchNote(id);
+    this.bridge.removeSearchNote(id);
     if (removed) this.refresh();
   }
 
-  /** Fold an authoritative reaction broadcast into loaded/search notes. */
   onReaction(input: ChatReactionInput): void {
     if (!(REACTION_EMOJIS as readonly string[]).includes(input.emoji)) return;
     const st = this.host.state;
@@ -806,9 +655,9 @@ export class ChatChannel {
       );
       this.refresh();
     }
-    const searchView = chatBridge.searchResults().find((n) => n.id === input.target);
+    const searchView = this.bridge.searchResults().find((n) => n.id === input.target);
     if (searchView) {
-      chatBridge.patchSearchNote(input.target, {
+      this.bridge.patchSearchNote(input.target, {
         reactions: applyReactionState(
           searchView.reactions,
           input.emoji,
@@ -820,16 +669,10 @@ export class ChatChannel {
     }
   }
 
-  /** Send an edit for an own sent public note (broadcast reconciles). */
   editMessage(id: string, text: string): boolean {
-    const st = this.host.state;
     const v = text.trim();
-    const note = st.findChatNote(id);
-    const view = chatBridge.searchResults().find((n) => n.id === id);
-    const isOwnSent = note
-      ? note.me && note.status === "sent"
-      : !!view && view.me && view.status === "sent";
-    if (!isOwnSent) return false;
+    const { ok, note, view } = this.isOwnSentNote(id);
+    if (!ok) return false;
     const hasAttachment = !!(note?.attachment ?? view?.attachment);
     if (!v && !hasAttachment) {
       this.host.toast(CHAT_CHANNEL_MESSAGES.editNeedsText, PALETTE.brass);
@@ -840,28 +683,20 @@ export class ChatChannel {
     return true;
   }
 
-  /** Send a delete for an own sent note. */
   deleteMessage(id: string): boolean {
-    const st = this.host.state;
-    const note = st.findChatNote(id);
-    const view = chatBridge.searchResults().find((n) => n.id === id);
-    const isOwnSent = note
-      ? note.me && note.status === "sent"
-      : !!view && view.me && view.status === "sent";
-    if (!isOwnSent) return false;
+    if (!this.isOwnSentNote(id).ok) return false;
     if (typeof this.host.conn.sendChatDelete !== "function") return false;
     this.host.conn.sendChatDelete(id);
     return true;
   }
 
-  /** Toggle a palette reaction (`add` omitted = derive from current mine). */
   toggleReaction(id: string, emoji: string, add?: boolean): boolean {
     const palette = REACTION_EMOJIS as readonly string[];
     if (!palette.includes(emoji)) return false;
     let nextAdd = add;
     if (nextAdd === undefined) {
       const note = this.host.state.findChatNote(id);
-      const view = chatBridge.searchResults().find((n) => n.id === id);
+      const view = this.bridge.searchResults().find((n) => n.id === id);
       const reactions = note?.reactions ?? view?.reactions ?? [];
       nextAdd = !reactions.some((r) => r.emoji === emoji && r.mine);
     }
@@ -870,7 +705,6 @@ export class ChatChannel {
     return true;
   }
 
-  /** Correlated rejection: mark the optimistic note failed (keeps it visible). */
   onFailed(id: string, code: string, message: string): string | null {
     const st = this.host.state;
     const note = st.findChatNote(id);
@@ -881,12 +715,11 @@ export class ChatChannel {
     return note.error;
   }
 
-  /** Retry a failed own note with the same stable id (server dedupes). */
   retry(id: string): boolean {
     const st = this.host.state;
     const note = st.findChatNote(id);
     if (!note || !note.me || note.status !== "failed") return false;
-    if (chatBridge.moderationBlocked()) {
+    if (this.bridge.moderationBlocked()) {
       note.error = CHAT_ERRORS.timedOut;
       this.refresh();
       return false;
@@ -931,7 +764,6 @@ export class ChatChannel {
     return true;
   }
 
-  /** Roll back a failed/interrupted note (optimistic ghost cleanup). */
   discard(id: string): boolean {
     const st = this.host.state;
     const note = st.findChatNote(id);
@@ -941,37 +773,33 @@ export class ChatChannel {
     return removed;
   }
 
-  /** Refresh the active ledger tab from state (region derives from position;
-   * `Messages` shows only the active isolated thread), ensure history loads,
-   * and sync typing + pagination UI. */
   refresh(): void {
     const st = this.host.state;
-    const tab = chatBridge.activeTab();
+    const tab = this.bridge.activeTab();
     if (tab === "region") {
       const here = this.host.regionAt(st.meX, st.meY);
-      chatBridge.setNotes(here ? st.regionNotes(here.id) : []);
+      this.bridge.setNotes(here ? st.regionNotes(here.id) : []);
     } else if (tab === "whisper") {
       const threadKey = st.activeThreadKey;
       if (threadKey) {
-        const thread = this.ensureThread(st, threadKey);
-        if (chatBridge.ledgerOpen() && thread.unread > 0) {
+        const thread = ensureDmThread(st, threadKey);
+        if (this.bridge.ledgerOpen() && thread.unread > 0) {
           thread.unread = 0;
           this.syncDmInbox();
         }
-        chatBridge.setNotes(thread.notes);
+        this.bridge.setNotes(thread.notes);
       } else {
-        chatBridge.setNotes([]);
+        this.bridge.setNotes([]);
       }
     } else {
-      chatBridge.setNotes(st.chat[tab]);
+      this.bridge.setNotes(st.chat[tab]);
     }
     this.syncTypingUi();
     this.ensureHistoryLoaded();
     this.syncHistoryUi();
   }
 
-  /** Send to the active channel/thread with a stable id, optional image and replyTo. */
-  send(text: string, attachment?: AttachmentWire, replyTo = ""): void {
+  send(text: string, attachment?: AttachmentWire, replyTo = "", scopeOverride?: ChatTab): void {
     const v = text.trim();
     const att = attachment ? parseAttachmentWire(attachment) : undefined;
     if (attachment && !att) {
@@ -979,9 +807,9 @@ export class ChatChannel {
       return;
     }
     if (!v && !att) return;
-    if (chatBridge.moderationBlocked()) {
+    if (this.bridge.moderationBlocked()) {
       this.host.toast(
-        chatBridge.moderationReason() || OFFICE_ERRORS.chatTimedOutLocked,
+        this.bridge.moderationReason() || OFFICE_ERRORS.chatTimedOutLocked,
         PALETTE.brass
       );
       return;
@@ -991,13 +819,13 @@ export class ChatChannel {
       return;
     }
     const st = this.host.state;
-    const tab = chatBridge.activeTab();
+    const tab = scopeOverride ?? this.bridge.activeTab();
     if (tab === "everyone") {
       this.host.toast(CHAT_ERRORS.worldChatDisabled, PALETTE.brass);
       return;
     }
     if (tab === "nearby") {
-      const peers = st.meId ? st.scopeOf.get(st.meId)?.size ?? 0 : 0;
+      const peers = st.meId ? (st.scopeOf.get(st.meId)?.size ?? 0) : 0;
       if (peers === 0) {
         this.host.toast(CHAT_ERRORS.noOneNearby, PALETTE.brass);
         return;
@@ -1035,12 +863,12 @@ export class ChatChannel {
         st.whisperGroupId = groupId;
         const threadKey = `group:${groupId}`;
         st.activeThreadKey = threadKey;
-        chatBridge.setActiveThreadKey(threadKey);
-        const names = groupTargets.map((handle) => {
-          const member = chatBridge.directory().find((u) => u.username === handle);
-          const peer = [...st.participants.values()].find((p) => p.username === handle);
-          return member?.name ?? peer?.name ?? `@${handle}`;
-        });
+        this.bridge.setActiveThreadKey(threadKey);
+        const names = groupTargets.map(
+          (handle) =>
+            resolvePersonLabel(handle, this.bridge.directory(), st.participants.values(), st.meHue)
+              .name
+        );
         const members = st.meUsername
           ? [...new Set([st.meUsername.toLowerCase(), ...groupTargets])].sort()
           : [...groupTargets];
@@ -1055,15 +883,15 @@ export class ChatChannel {
           threadKey,
         };
         st.pushChat(note);
-        const thread = this.ensureThread(st, threadKey, members);
+        const thread = ensureDmThread(st, threadKey, members);
         thread.isGroup = true;
         thread.members = members;
         thread.notes.push(note);
-        thread.lastText = v;
-        thread.lastWho = st.meName;
-        thread.lastHue = st.meHue;
-        thread.lastTs = ts;
-        thread.lastHasAttachment = !!att;
+        updateDmThreadTail(
+          thread,
+          { text: v, who: st.meName, hue: st.meHue, ts, hasAttachment: !!att },
+          { keepUsername: true }
+        );
         this.syncDmInbox();
         this.refresh();
         this.host.conn.sendWhisperGroup(groupTargets, v, id, groupId, {
@@ -1074,7 +902,7 @@ export class ChatChannel {
       }
       const raw = st.whisperTo;
       const peer = raw ? st.participantById(raw) : undefined;
-      const member = raw ? chatBridge.directory().find((u) => u.username === raw) : undefined;
+      const member = raw ? this.bridge.directory().find((u) => u.username === raw) : undefined;
       const handle =
         peer?.username ?? member?.username ?? (raw && !peer ? normalizeMemberHandle(raw) : null);
       const target = peer?.id ?? handle;
@@ -1101,14 +929,14 @@ export class ChatChannel {
       st.pushChat(note);
       if (threadKey) {
         st.activeThreadKey = threadKey;
-        chatBridge.setActiveThreadKey(threadKey);
-        const thread = this.ensureThread(st, threadKey, members);
+        this.bridge.setActiveThreadKey(threadKey);
+        const thread = ensureDmThread(st, threadKey, members);
         thread.notes.push(note);
-        thread.lastText = v;
-        thread.lastWho = st.meName;
-        thread.lastHue = st.meHue;
-        thread.lastTs = ts;
-        thread.lastHasAttachment = !!att;
+        updateDmThreadTail(
+          thread,
+          { text: v, who: st.meName, hue: st.meHue, ts, hasAttachment: !!att },
+          { keepUsername: true }
+        );
         this.syncDmInbox();
       }
       this.refresh();

@@ -30,9 +30,8 @@ import {
   type PodBaseProps,
 } from "../podDecor";
 import type { PodDecorDoc } from "../wire";
+import { FACING_ORDER } from "./pod-decor-geometry";
 import type { SelectionAdapter, SelectionEditResult } from "./pod-decor-selection-types";
-
-const FACING_ORDER = ["south", "west", "north", "east"] as const;
 
 export interface PodDecorSelectionContext {
   room: Room;

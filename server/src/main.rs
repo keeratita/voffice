@@ -504,7 +504,8 @@ async fn main() -> anyhow::Result<()> {
         },
     });
 
-    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], cfg.port));
+    let bind_ip = config::bind_addr_from_env()?;
+    let addr = std::net::SocketAddr::from((bind_ip, cfg.port));
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("bind {addr}"))?;

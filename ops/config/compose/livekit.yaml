@@ -1,0 +1,15 @@
+# Secret-free LiveKit configuration for docker-compose.yaml.
+# API credentials are injected through LIVEKIT_KEYS at container startup.
+# Camera publishing is denied by vOffice's server-minted SfuGrant JWTs.
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  # Keep false for local Docker; set node_ip/use_external_ip on public hosts.
+  use_external_ip: false
+logging:
+  level: info
+room:
+  # vOffice owns chat/media authority; disable LiveKit remote unmute.
+  enable_remote_unmute: false

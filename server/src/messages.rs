@@ -618,6 +618,10 @@ pub mod config {
         format!("PORT invalid: {err}")
     }
 
+    pub fn bind_invalid(val: &str, err: &dyn Display) -> String {
+        format!("VOFFICE_BIND invalid ({val}): {err}")
+    }
+
     pub fn origin_invalid(err: &dyn Display) -> String {
         format!("VOFFICE_ORIGIN invalid: {err}")
     }

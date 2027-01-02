@@ -1,0 +1,282 @@
+# Full-stack Docker Compose setup for vOffice.
+#
+# Prerequisites:
+#   1. Build the production Angular client bundle embedded into the image:
+#        bun run build
+#   2. Copy `.env.example` to `.env` and populate non-placeholder secrets
+#      (generate with `openssl rand -hex 32`):
+#        SESSION_SECRET (32+ bytes; required when Redis is enabled)
+#        VOFFICE_INVITE
+#        VOFFICE_ADMIN_PASSWORD (8-128 chars)
+#        POSTGRES_PASSWORD
+#        VOFFICE_SFU_API_KEY / VOFFICE_SFU_API_SECRET
+#        VOFFICE_TURN_SECRET
+#
+# Usage:
+#   docker compose up -d --build                      # voffice + postgres + redis + livekit + coturn
+#   docker compose --profile s3 up -d --build         # also start MinIO (+ bucket init)
+#   docker compose --profile proxy up -d --build      # also start Caddy reverse proxy
+#   docker compose --profile s3 --profile proxy up -d --build
+#
+# Note: browsers only expose microphone/screen-capture APIs on HTTPS or
+# localhost. For remote/LAN testing, enable `--profile proxy` with a domain in
+# CADDY_SITE_ADDRESS and set VOFFICE_ORIGIN=https://<domain>.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-voffice}
+      POSTGRES_USER: ${POSTGRES_USER:-voffice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - voffice
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - voffice
+
+  livekit:
+    image: livekit/livekit-server:v1.9
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${VOFFICE_SFU_API_KEY:?Set VOFFICE_SFU_API_KEY in .env}: ${VOFFICE_SFU_API_SECRET:?Set VOFFICE_SFU_API_SECRET in .env}"
+    volumes:
+      - ./ops/config/compose/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "${VOFFICE_SFU_PORT:-7880}:7880"
+      - "${VOFFICE_SFU_TCP_PORT:-7881}:7881"
+      - "50000-50100:50000-50100/udp"
+    networks:
+      - voffice
+
+  coturn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    environment:
+      TURN_PORT: ${VOFFICE_TURN_PORT:-3478}
+      TURN_REALM: ${VOFFICE_TURN_HOST:-localhost}
+      TURN_SECRET: ${VOFFICE_TURN_SECRET:?Set VOFFICE_TURN_SECRET in .env (openssl rand -hex 32)}
+      TURN_MIN_PORT: ${VOFFICE_TURN_MIN_PORT:-49160}
+      TURN_MAX_PORT: ${VOFFICE_TURN_MAX_PORT:-49200}
+    # Render config from env inside the container so the secret stays off disk
+    # in the repo and out of process argv.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        cat > /tmp/turnserver.conf <<CONF
+        listening-port=$${TURN_PORT}
+        realm=$${TURN_REALM}
+        server-name=$${TURN_REALM}
+        use-auth-secret
+        static-auth-secret=$${TURN_SECRET}
+        min-port=$${TURN_MIN_PORT}
+        max-port=$${TURN_MAX_PORT}
+        max-bps=500000
+        bps-capacity=750000
+        user-quota=4
+        total-quota=100
+        stale-nonce=600
+        no-multicast-peers
+        no-tcp-relay
+        no-tls
+        CONF
+        exec turnserver -c /tmp/turnserver.conf
+    ports:
+      - "${VOFFICE_TURN_PORT:-3478}:3478/udp"
+      - "${VOFFICE_TURN_PORT:-3478}:3478/tcp"
+      - "${VOFFICE_TURN_MIN_PORT:-49160}-${VOFFICE_TURN_MAX_PORT:-49200}:${VOFFICE_TURN_MIN_PORT:-49160}-${VOFFICE_TURN_MAX_PORT:-49200}/udp"
+    networks:
+      - voffice
+
+  voffice:
+    image: voffice:local
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+      coturn:
+        condition: service_started
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      VOFFICE_BIND: "0.0.0.0"
+      PORT: "8080"
+      DATA_DIR: /data
+      VOFFICE_MAP: maps/office.json
+      VOFFICE_ORIGIN: ${VOFFICE_ORIGIN:-http://localhost:8080}
+      VOFFICE_SPACE_ID: ${VOFFICE_SPACE_ID:-voffice-v1}
+      SESSION_SECRET: ${SESSION_SECRET:?Set a 32+ byte SESSION_SECRET in .env (openssl rand -hex 32)}
+      VOFFICE_INVITE: ${VOFFICE_INVITE:?Set VOFFICE_INVITE in .env (openssl rand -hex 32)}
+      VOFFICE_ADMIN_USER: ${VOFFICE_ADMIN_USER:-root}
+      VOFFICE_ADMIN_PASSWORD: ${VOFFICE_ADMIN_PASSWORD:?Set VOFFICE_ADMIN_PASSWORD in .env (8-128 chars)}
+      VOFFICE_DB_BACKEND: postgres
+      VOFFICE_DB_URL: postgres://${POSTGRES_USER:-voffice}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-voffice}
+      VOFFICE_REDIS_URL: redis://redis:6379/0
+      VOFFICE_REDIS_KEY_PREFIX: ${VOFFICE_REDIS_KEY_PREFIX:-voffice:}
+      VOFFICE_REDIS_PREFIX: ${VOFFICE_REDIS_KEY_PREFIX:-voffice:}
+      VOFFICE_SFU_ENABLED: ${VOFFICE_SFU_ENABLED:-true}
+      VOFFICE_SFU_URL: ${VOFFICE_SFU_URL:-ws://localhost:7880}
+      VOFFICE_SFU_API_URL: http://livekit:7880
+      VOFFICE_SFU_API_KEY: ${VOFFICE_SFU_API_KEY:?Set VOFFICE_SFU_API_KEY in .env}
+      VOFFICE_SFU_API_SECRET: ${VOFFICE_SFU_API_SECRET:?Set VOFFICE_SFU_API_SECRET in .env}
+      VOFFICE_SFU_TTL_SECS: ${VOFFICE_SFU_TTL_SECS:-3600}
+      VOFFICE_SFU_SCOPES: ${VOFFICE_SFU_SCOPES:-}
+      VOFFICE_TURN_HOST: ${VOFFICE_TURN_HOST:-localhost}
+      VOFFICE_TURN_PORT: ${VOFFICE_TURN_PORT:-3478}
+      VOFFICE_TURN_TLS_PORT: ${VOFFICE_TURN_TLS_PORT:-0}
+      VOFFICE_TURN_SECRET: ${VOFFICE_TURN_SECRET:?Set VOFFICE_TURN_SECRET in .env (openssl rand -hex 32)}
+      VOFFICE_TURN_TTL_SECONDS: ${VOFFICE_TURN_TTL_SECONDS:-3600}
+      VOFFICE_TURN_DISABLED: ${VOFFICE_TURN_DISABLED:-false}
+      VOFFICE_BLOB_BACKEND: ${VOFFICE_BLOB_BACKEND:-local}
+      VOFFICE_S3_ENDPOINT: ${VOFFICE_S3_ENDPOINT:-}
+      VOFFICE_S3_BUCKET: ${VOFFICE_S3_BUCKET:-voffice-attachments}
+      VOFFICE_S3_REGION: ${VOFFICE_S3_REGION:-us-east-1}
+      VOFFICE_S3_ACCESS_KEY_ID: ${VOFFICE_S3_ACCESS_KEY_ID:-}
+      VOFFICE_S3_SECRET_ACCESS_KEY: ${VOFFICE_S3_SECRET_ACCESS_KEY:-}
+      VOFFICE_S3_PREFIX: ${VOFFICE_S3_PREFIX:-}
+      VOFFICE_S3_FORCE_PATH_STYLE: ${VOFFICE_S3_FORCE_PATH_STYLE:-true}
+      VOFFICE_MAX_PARTICIPANTS: ${VOFFICE_MAX_PARTICIPANTS:-128}
+      VOFFICE_MAX_WS_CONNECTIONS: ${VOFFICE_MAX_WS_CONNECTIONS:-256}
+      VOFFICE_AUTH_WORKERS: ${VOFFICE_AUTH_WORKERS:-2}
+      VOFFICE_DB_READ_POOL: ${VOFFICE_DB_READ_POOL:-4}
+      VOFFICE_ATTACHMENT_MAX_TOTAL_BYTES: ${VOFFICE_ATTACHMENT_MAX_TOTAL_BYTES:-33554432}
+      VOFFICE_CHAT_HISTORY_MAX_TOTAL: ${VOFFICE_CHAT_HISTORY_MAX_TOTAL:-20000}
+      VOFFICE_BOOKING_NO_SHOW_SECS: ${VOFFICE_BOOKING_NO_SHOW_SECS:-300}
+      VOFFICE_PUBLIC_URL: ${VOFFICE_PUBLIC_URL:-}
+      VOFFICE_RESET_WEBHOOK_URL: ${VOFFICE_RESET_WEBHOOK_URL:-}
+      VOFFICE_RESET_WEBHOOK_TOKEN: ${VOFFICE_RESET_WEBHOOK_TOKEN:-}
+      VOFFICE_RESET_SMTP_HOST: ${VOFFICE_RESET_SMTP_HOST:-}
+      VOFFICE_RESET_SMTP_PORT: ${VOFFICE_RESET_SMTP_PORT:-587}
+      VOFFICE_RESET_SMTP_FROM: ${VOFFICE_RESET_SMTP_FROM:-}
+      VOFFICE_RESET_SMTP_TO: ${VOFFICE_RESET_SMTP_TO:-}
+      VOFFICE_RESET_SMTP_USERNAME: ${VOFFICE_RESET_SMTP_USERNAME:-}
+      VOFFICE_RESET_SMTP_PASSWORD: ${VOFFICE_RESET_SMTP_PASSWORD:-}
+      VOFFICE_RESET_SMTP_TLS: ${VOFFICE_RESET_SMTP_TLS:-starttls}
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - voffice_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - voffice
+
+  # Optional S3-compatible object storage (`docker compose --profile s3 up`).
+  # Set VOFFICE_BLOB_BACKEND=s3, VOFFICE_S3_ENDPOINT (reachable by both browser
+  # and server because SigV4 signs the Host header), VOFFICE_S3_ACCESS_KEY_ID,
+  # and VOFFICE_S3_SECRET_ACCESS_KEY in `.env` when using this profile.
+  minio:
+    profiles: ["s3"]
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${VOFFICE_S3_ACCESS_KEY_ID:-}
+      MINIO_ROOT_PASSWORD: ${VOFFICE_S3_SECRET_ACCESS_KEY:-}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - voffice
+
+  minio-init:
+    profiles: ["s3"]
+    image: cgr.dev/chainguard/minio-client:latest-dev
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${VOFFICE_S3_ACCESS_KEY_ID:-}
+      MINIO_ROOT_PASSWORD: ${VOFFICE_S3_SECRET_ACCESS_KEY:-}
+      MINIO_BUCKET: ${VOFFICE_S3_BUCKET:-voffice-attachments}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        test -n "$${MINIO_ROOT_USER}" || { echo "Set VOFFICE_S3_ACCESS_KEY_ID in .env for --profile s3" >&2; exit 1; }
+        test -n "$${MINIO_ROOT_PASSWORD}" || { echo "Set VOFFICE_S3_SECRET_ACCESS_KEY in .env for --profile s3" >&2; exit 1; }
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$MINIO_BUCKET"
+    restart: "no"
+    networks:
+      - voffice
+
+  # Optional reverse proxy (`docker compose --profile proxy up`).
+  caddy:
+    profiles: ["proxy"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      voffice:
+        condition: service_healthy
+    environment:
+      CADDY_SITE_ADDRESS: ${CADDY_SITE_ADDRESS:-:80}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./ops/config/compose/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - voffice
+
+volumes:
+  voffice_data:
+  postgres_data:
+  redis_data:
+  minio_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  voffice:

@@ -439,6 +439,14 @@ pub fn redis_settings_from_env() -> Result<Option<RedisSettings>, ConfigError> {
     Ok(Some(settings))
 }
 
+pub fn bind_addr_from_env() -> Result<std::net::IpAddr, ConfigError> {
+    let Some(raw) = nonempty_env("VOFFICE_BIND") else {
+        return Ok(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+    };
+    raw.parse::<std::net::IpAddr>()
+        .map_err(|e| ConfigError::Invalid(msg::bind_invalid(&raw, &e)))
+}
+
 /// Persistence dir created 0700, loadable by the rest of the server.
 pub fn ensure_data_dir(cfg: &Config) -> Result<(), ConfigError> {
     std::fs::create_dir_all(&cfg.data_dir).map_err(|e| ConfigError::Io(msg::data_dir_io(&e)))?;
@@ -474,6 +482,7 @@ mod tests {
     fn clear() {
         for k in [
             "PORT",
+            "VOFFICE_BIND",
             "DATA_DIR",
             "VOFFICE_MAP",
             "VOFFICE_ORIGIN",
@@ -572,6 +581,29 @@ mod tests {
             Config::from_env(),
             Err(ConfigError::DataDirOverlap(_))
         ));
+    }
+
+    #[test]
+    fn bind_addr_defaults_to_loopback_and_parses_ip() {
+        let _g = lock_env();
+        clear();
+        assert_eq!(
+            bind_addr_from_env().unwrap(),
+            std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
+        );
+        std::env::set_var("VOFFICE_BIND", "0.0.0.0");
+        assert_eq!(
+            bind_addr_from_env().unwrap(),
+            std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)
+        );
+        std::env::set_var("VOFFICE_BIND", "::1");
+        assert_eq!(
+            bind_addr_from_env().unwrap(),
+            std::net::IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)
+        );
+        std::env::set_var("VOFFICE_BIND", "not-an-ip");
+        assert!(matches!(bind_addr_from_env(), Err(ConfigError::Invalid(_))));
+        clear();
     }
 
     #[test]

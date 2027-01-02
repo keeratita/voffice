@@ -2113,6 +2113,9 @@ describe("self-card bridge actions", () => {
       name: "Alex",
       hue: "hsl(210,55%,45%)",
       isAdmin: true,
+      email: null,
+      emailVerified: false,
+      pendingEmail: null,
     });
     accountBridge.close();
 

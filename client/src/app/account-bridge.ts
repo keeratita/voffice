@@ -4,10 +4,14 @@ export interface AccountProfile {
   name: string;
   hue: string;
   isAdmin: boolean;
+  email?: string | null;
+  emailVerified?: boolean;
+  pendingEmail?: string | null;
 }
 
 export interface AccountBridgeHandlers {
   rename(profile: AccountProfile): void;
+  emailPending?(pendingEmail: string): void;
   signOut(): void;
   toast(message: string, hue?: string): void;
 }
@@ -37,8 +41,14 @@ export class AccountBridge {
   }
 
   rename(profile: AccountProfile): void {
-    this.profile.set(profile);
+    this.profile.set({ ...this.profile(), ...profile });
     this.handlers?.rename(profile);
+  }
+
+  setPendingEmail(pendingEmail: string): void {
+    const current = this.profile();
+    if (current) this.profile.set({ ...current, pendingEmail });
+    this.handlers?.emailPending?.(pendingEmail);
   }
 
   requestSignOut(): void {

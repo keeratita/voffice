@@ -18,7 +18,9 @@ use rust_embed::RustEmbed;
 use serde_json::json;
 use tower_http::trace::TraceLayer;
 
-use voffice_server::accounts::{normalize_username, validate_password, AccountStore};
+use voffice_server::accounts::{
+    normalize_email, normalize_username, validate_password, AccountStore,
+};
 use voffice_server::attachments;
 use voffice_server::auth;
 use voffice_server::auth::{AppState, ReadyFlag};
@@ -244,6 +246,8 @@ fn app(state: AppState) -> Router {
         .route("/signout", post(auth::signout))
         .route("/signup", post(auth::signup_http))
         .route("/login", post(auth::login_http))
+        .route("/verify-email", post(auth::verify_email_http))
+        .route("/resend-verification", post(auth::resend_verification_http))
         .route(
             "/guest/{token}",
             get(voffice_server::guest::redeem_guest_pass),
@@ -251,6 +255,7 @@ fn app(state: AppState) -> Router {
         .route("/me", get(auth::me))
         .route("/me/name", post(auth::me_name))
         .route("/me/password", post(auth::me_password))
+        .route("/me/email", post(auth::me_email))
         .route(
             "/admin/accounts/{username}/reset-token",
             post(voffice_server::reset::create_reset_token),
@@ -626,13 +631,14 @@ fn seed_admin_from_env(cfg: &Config, accounts: &AccountStore) -> anyhow::Result<
     Ok(true)
 }
 
-/// `voffice-server seed-admin --username <u> --password <p> [--display-name <n>]`
+/// `voffice-server seed-admin --username <u> --password <p> [--display-name <n>] [--email <e>]`
 /// — upserts the admin account and exits. Documented in the README as the
 /// manual seeding path (the first-boot env seeding is the automatic one).
 fn seed_admin_cli(cfg: &Config, args: &[String]) -> anyhow::Result<()> {
     let mut username: Option<String> = None;
     let mut password: Option<String> = None;
     let mut display_name: Option<String> = None;
+    let mut email: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -646,6 +652,10 @@ fn seed_admin_cli(cfg: &Config, args: &[String]) -> anyhow::Result<()> {
             }
             "--display-name" => {
                 display_name = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--email" => {
+                email = args.get(i + 1).cloned();
                 i += 2;
             }
             other => anyhow::bail!(
@@ -662,6 +672,10 @@ fn seed_admin_cli(cfg: &Config, args: &[String]) -> anyhow::Result<()> {
     })?;
     let username = normalize_username(&username).map_err(|e| anyhow::anyhow!(e))?;
     validate_password(&password).map_err(|e| anyhow::anyhow!(e))?;
+    let email = email
+        .map(|e| normalize_email(&e))
+        .transpose()
+        .map_err(|e| anyhow::anyhow!(e))?;
     let display_name = display_name
         .map(|n| voffice_server::auth::normalize_display_name(&n))
         .transpose()
@@ -670,7 +684,7 @@ fn seed_admin_cli(cfg: &Config, args: &[String]) -> anyhow::Result<()> {
     let settings = voffice_server::config::database_settings_from_env()?;
     let db = Db::open_from_settings(&cfg.data_dir, cfg.limits.db_config(), &settings)?;
     let accounts = AccountStore::from_db(db);
-    accounts.seed_admin(&username, &password, &display_name)?;
+    accounts.seed_admin_with_email(&username, &password, &display_name, email.as_deref())?;
     tracing::info!(
         user = %voffice_server::session::mask_name(&cfg.session_secret, &username),
         "admin account seeded"

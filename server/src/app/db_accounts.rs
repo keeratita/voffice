@@ -1,7 +1,10 @@
 //! Account and session persistence methods on the shared SQL session layer.
 
 use super::db_sql::SqlSession;
-use super::{account_from_sql_row, hash_token, Db, InviteState, SessionTuple};
+use super::{
+    account_from_sql_row, hash_token, random_token, Db, EmailVerificationTokenCreated, InviteState,
+    SessionTuple, ACCOUNT_SELECT_COLUMNS,
+};
 use crate::accounts::AccountRow;
 use crate::persistence::{StoreError, SPACE_ID};
 
@@ -39,13 +42,17 @@ impl Db {
     pub fn get_account(&self, username: &str) -> Result<Option<AccountRow>, StoreError> {
         let username = username.to_string();
         self.read(move |session| async move {
-            let row = session
-                .fetch_optional(
-                    "SELECT username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at
-                     FROM accounts WHERE username = ?",
-                    &[username.into()],
-                )
-                .await?;
+            let sql = format!("SELECT {ACCOUNT_SELECT_COLUMNS} FROM accounts WHERE username = ?");
+            let row = session.fetch_optional(&sql, &[username.into()]).await?;
+            row.as_ref().map(account_from_sql_row).transpose()
+        })
+    }
+
+    pub fn get_account_by_email(&self, email: &str) -> Result<Option<AccountRow>, StoreError> {
+        let email = email.to_string();
+        self.read(move |session| async move {
+            let sql = format!("SELECT {ACCOUNT_SELECT_COLUMNS} FROM accounts WHERE email = ?");
+            let row = session.fetch_optional(&sql, &[email.into()]).await?;
             row.as_ref().map(account_from_sql_row).transpose()
         })
     }
@@ -114,13 +121,8 @@ impl Db {
 
     pub fn load_accounts(&self) -> Result<Vec<AccountRow>, StoreError> {
         self.read(|session| async move {
-            let rows = session
-                .fetch_all(
-                    "SELECT username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at
-                     FROM accounts ORDER BY username",
-                    &[],
-                )
-                .await?;
+            let sql = format!("SELECT {ACCOUNT_SELECT_COLUMNS} FROM accounts ORDER BY username");
+            let rows = session.fetch_all(&sql, &[]).await?;
             rows.iter().map(account_from_sql_row).collect()
         })
     }
@@ -157,10 +159,24 @@ impl Db {
             if existing > 0 {
                 return Ok(super::CreateOutcome::Taken);
             }
+            if let Some(email) = row.email.as_deref() {
+                let email_taken = session
+                    .fetch_optional(
+                        "SELECT COUNT(*) FROM accounts WHERE email = ?",
+                        &[email.into()],
+                    )
+                    .await?
+                    .map(|r| r.i64(0))
+                    .transpose()?
+                    .unwrap_or(0);
+                if email_taken > 0 {
+                    return Ok(super::CreateOutcome::EmailTaken);
+                }
+            }
             session
                 .execute(
-                    "INSERT INTO accounts (username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO accounts (username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at, email, email_verified_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     &[
                         row.username.into(),
                         row.display_name.into(),
@@ -170,6 +186,8 @@ impl Db {
                         i64::from(row.look_version).into(),
                         row.look_json.into(),
                         (row.created_at as i64).into(),
+                        row.email.into(),
+                        row.email_verified_at.into(),
                     ],
                 )
                 .await?;
@@ -178,14 +196,48 @@ impl Db {
     }
 
     /// Atomically validate/consume an invitation and create the account in one
-    /// transaction (no use consumed on a taken username). Writes are serialized
-    /// by the engine owner thread; transactions still back every write op.
+    /// transaction (no use consumed on a taken username or email).
     pub fn create_account_with_invite(
         &self,
         row: AccountRow,
         invite_token: String,
     ) -> Result<super::CreateOutcome, StoreError> {
+        match self.create_account_with_invite_inner(row, invite_token, None)? {
+            super::CreateWithVerificationOutcome::Created(_) => Ok(super::CreateOutcome::Created),
+            super::CreateWithVerificationOutcome::Taken => Ok(super::CreateOutcome::Taken),
+            super::CreateWithVerificationOutcome::EmailTaken => {
+                Ok(super::CreateOutcome::EmailTaken)
+            }
+            super::CreateWithVerificationOutcome::InviteInvalid => {
+                Ok(super::CreateOutcome::InviteInvalid)
+            }
+        }
+    }
+
+    /// Atomically validate/consume an invitation, create an unverified account
+    /// and mint its single-use hashed email verification token.
+    pub fn create_account_with_invite_and_verification(
+        &self,
+        row: AccountRow,
+        invite_token: String,
+        ttl_secs: i64,
+    ) -> Result<super::CreateWithVerificationOutcome, StoreError> {
+        self.create_account_with_invite_inner(row, invite_token, Some(ttl_secs))
+    }
+
+    fn create_account_with_invite_inner(
+        &self,
+        row: AccountRow,
+        invite_token: String,
+        verification_ttl_secs: Option<i64>,
+    ) -> Result<super::CreateWithVerificationOutcome, StoreError> {
         let token_hash = hash_token(&invite_token);
+        let verification = verification_ttl_secs.and_then(|ttl| {
+            let email = row.email.clone()?;
+            let token = random_token(24);
+            let verify_hash = hash_token(&token);
+            Some((email, token, verify_hash, ttl))
+        });
         self.write(move |session| async move {
             let invite = session
                 .fetch_optional(
@@ -194,7 +246,7 @@ impl Db {
                 )
                 .await?;
             let Some(invite) = invite else {
-                return Ok(super::CreateOutcome::InviteInvalid);
+                return Ok(super::CreateWithVerificationOutcome::InviteInvalid);
             };
             let state: InviteState = (
                 invite.opt_i64(0)?,
@@ -210,7 +262,7 @@ impl Db {
                 || expires_at.map(|e| now >= e).unwrap_or(false)
                 || max_uses.map(|m| uses >= m).unwrap_or(false)
             {
-                return Ok(super::CreateOutcome::InviteInvalid);
+                return Ok(super::CreateWithVerificationOutcome::InviteInvalid);
             }
             let existing = session
                 .fetch_optional(
@@ -222,12 +274,26 @@ impl Db {
                 .transpose()?
                 .unwrap_or(0);
             if existing > 0 {
-                return Ok(super::CreateOutcome::Taken);
+                return Ok(super::CreateWithVerificationOutcome::Taken);
+            }
+            if let Some(email) = row.email.as_deref() {
+                let email_taken = session
+                    .fetch_optional(
+                        "SELECT COUNT(*) FROM accounts WHERE email = ?",
+                        &[email.into()],
+                    )
+                    .await?
+                    .map(|r| r.i64(0))
+                    .transpose()?
+                    .unwrap_or(0);
+                if email_taken > 0 {
+                    return Ok(super::CreateWithVerificationOutcome::EmailTaken);
+                }
             }
             session
                 .execute(
-                    "INSERT INTO accounts (username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO accounts (username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at, email, email_verified_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     &[
                         row.username.clone().into(),
                         row.display_name.into(),
@@ -237,6 +303,8 @@ impl Db {
                         i64::from(row.look_version).into(),
                         row.look_json.into(),
                         now.into(),
+                        row.email.into(),
+                        row.email_verified_at.into(),
                     ],
                 )
                 .await?;
@@ -249,10 +317,41 @@ impl Db {
             session
                 .execute(
                     "INSERT INTO invite_uses (token_hash, username, used_at) VALUES (?, ?, ?)",
-                    &[token_hash.into(), row.username.into(), now.into()],
+                    &[token_hash.into(), row.username.clone().into(), now.into()],
                 )
                 .await?;
-            Ok(super::CreateOutcome::Created)
+            let created_token = if let Some((email, raw_token, verify_hash, ttl)) = verification {
+                let expires_at = now.saturating_add(ttl);
+                session
+                    .execute(
+                        "DELETE FROM email_verification_tokens WHERE expires_at <= ? OR used_at IS NOT NULL OR username = ?",
+                        &[now.into(), row.username.clone().into()],
+                    )
+                    .await?;
+                session
+                    .execute(
+                        "INSERT INTO email_verification_tokens (token_hash, username, email, created_at, expires_at, used_at)
+                         VALUES (?, ?, ?, ?, ?, NULL)",
+                        &[
+                            verify_hash.into(),
+                            row.username.into(),
+                            email.into(),
+                            now.into(),
+                            expires_at.into(),
+                        ],
+                    )
+                    .await?;
+                EmailVerificationTokenCreated {
+                    token: raw_token,
+                    expires_at,
+                }
+            } else {
+                EmailVerificationTokenCreated {
+                    token: String::new(),
+                    expires_at: 0,
+                }
+            };
+            Ok(super::CreateWithVerificationOutcome::Created(created_token))
         })
     }
 
@@ -310,24 +409,47 @@ impl Db {
 
     pub fn upsert_account(&self, row: AccountRow) -> Result<(), StoreError> {
         self.write(move |session| async move {
+            if let Some(email) = row.email.as_deref() {
+                let conflict = session
+                    .fetch_optional(
+                        "SELECT COUNT(*) FROM accounts WHERE email = ? AND username <> ?",
+                        &[email.into(), row.username.clone().into()],
+                    )
+                    .await?
+                    .map(|r| r.i64(0))
+                    .transpose()?
+                    .unwrap_or(0);
+                if conflict > 0 {
+                    return Err(StoreError::Write(
+                        crate::messages::accounts::EMAIL_TAKEN.into(),
+                    ));
+                }
+            }
             let existing = session
                 .fetch_optional(
-                    "SELECT hue FROM accounts WHERE username = ?",
+                    "SELECT hue, email, email_verified_at FROM accounts WHERE username = ?",
                     &[row.username.clone().into()],
                 )
                 .await?;
             if let Some(existing) = existing {
                 let old_hue = existing.text(0)?;
+                let old_email = existing.opt_text(1)?;
+                let old_verified = existing.opt_i64(2)?;
                 let hue = if old_hue.is_empty() {
                     row.hue
                 } else {
                     old_hue
                 };
+                let (email, verified_at) = if row.email.is_some() {
+                    (row.email, row.email_verified_at)
+                } else {
+                    (old_email, old_verified)
+                };
                 session
                     .execute(
                         "UPDATE accounts SET
                            display_name = ?, hue = ?, password_hash = ?, is_admin = ?,
-                           look_version = ?, look_json = ?
+                           look_version = ?, look_json = ?, email = ?, email_verified_at = ?
                          WHERE username = ?",
                         &[
                             row.display_name.into(),
@@ -336,6 +458,8 @@ impl Db {
                             (row.is_admin as i64).into(),
                             i64::from(row.look_version).into(),
                             row.look_json.into(),
+                            email.into(),
+                            verified_at.into(),
                             row.username.into(),
                         ],
                     )
@@ -343,8 +467,8 @@ impl Db {
             } else {
                 session
                     .execute(
-                        "INSERT INTO accounts (username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO accounts (username, display_name, hue, password_hash, is_admin, look_version, look_json, created_at, email, email_verified_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         &[
                             row.username.into(),
                             row.display_name.into(),
@@ -354,6 +478,8 @@ impl Db {
                             i64::from(row.look_version).into(),
                             row.look_json.into(),
                             (row.created_at as i64).into(),
+                            row.email.into(),
+                            row.email_verified_at.into(),
                         ],
                     )
                     .await?;

@@ -11,18 +11,22 @@ use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, Salt
 use argon2::Argon2;
 use serde::{Deserialize, Serialize};
 
-use crate::db::{CreateOutcome, Db};
+use crate::db::{CreateOutcome, CreateWithVerificationOutcome, Db, EmailVerificationTokenCreated};
 use crate::messages::accounts as msg;
 use crate::session::hue_of;
 
 pub use crate::domain::identity::{
-    normalize_username, validate_password, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,
+    normalize_email, normalize_username, validate_password, EMAIL_MAX, PASSWORD_MAX, PASSWORD_MIN,
+    USERNAME_MAX, USERNAME_MIN,
 };
+
+pub const EMAIL_VERIFICATION_TTL_SECS: i64 = 24 * 3600;
 
 #[derive(Debug)]
 pub enum AccountError {
     Load(String),
     Taken,
+    EmailTaken,
     InviteInvalid,
     Hash,
 }
@@ -32,6 +36,7 @@ impl std::fmt::Display for AccountError {
         match self {
             Self::Load(detail) => f.write_str(&msg::load_error(detail)),
             Self::Taken => f.write_str(msg::USERNAME_TAKEN),
+            Self::EmailTaken => f.write_str(msg::EMAIL_TAKEN),
             Self::InviteInvalid => f.write_str(msg::INVITE_INVALID),
             Self::Hash => f.write_str(msg::PASSWORD_HASH_FAILED),
         }
@@ -62,6 +67,24 @@ pub struct AccountRow {
     pub look_json: String,
     #[serde(rename = "createdAt")]
     pub created_at: u64,
+    /// Lowercased, trimmed email address; `None` for legacy/unpaired accounts.
+    #[serde(default)]
+    pub email: Option<String>,
+    /// Epoch seconds when `email` was verified; `None` while pending or unset.
+    #[serde(rename = "emailVerifiedAt", default)]
+    pub email_verified_at: Option<i64>,
+}
+
+impl AccountRow {
+    pub fn is_email_verified(&self) -> bool {
+        self.email.is_some() && self.email_verified_at.is_some()
+    }
+
+    /// True for newly registered accounts that hold an email awaiting verification.
+    /// Legacy `email IS NULL` accounts stay allowed to sign in.
+    pub fn requires_email_verification(&self) -> bool {
+        self.email.is_some() && self.email_verified_at.is_none()
+    }
 }
 
 pub fn default_look_version() -> u32 {
@@ -109,6 +132,16 @@ impl AccountStore {
         }
     }
 
+    pub fn get_by_email(&self, email: &str) -> Option<AccountRow> {
+        match self.db.get_account_by_email(email) {
+            Ok(row) => row,
+            Err(e) => {
+                tracing::error!(err = %e, "account email read failed");
+                None
+            }
+        }
+    }
+
     pub fn has_admin(&self) -> bool {
         self.db.accounts_has_admin().unwrap_or_else(|e| {
             tracing::error!(err = %e, "admin count read failed");
@@ -129,6 +162,8 @@ impl AccountStore {
         password: &str,
         display_name: &str,
         is_admin: bool,
+        email: Option<String>,
+        email_verified_at: Option<i64>,
     ) -> Result<AccountRow, AccountError> {
         Ok(AccountRow {
             username: username.to_string(),
@@ -139,6 +174,8 @@ impl AccountStore {
             look_version: default_look_version(),
             look_json: default_look_json(),
             created_at: now_secs(),
+            email,
+            email_verified_at,
         })
     }
 
@@ -150,19 +187,20 @@ impl AccountStore {
         display_name: &str,
         is_admin: bool,
     ) -> Result<AccountRow, AccountError> {
-        let row = self.build_row(username, password, display_name, is_admin)?;
+        let row = self.build_row(username, password, display_name, is_admin, None, None)?;
         match self
             .db
             .create_account(row.clone())
             .map_err(|e| AccountError::Load(e.to_string()))?
         {
             CreateOutcome::Created => Ok(row),
+            CreateOutcome::EmailTaken => Err(AccountError::EmailTaken),
             CreateOutcome::Taken | CreateOutcome::InviteInvalid => Err(AccountError::Taken),
         }
     }
 
     /// Atomically consume an invitation and create the account (single-use /
-    /// usage-limited invitations never burn a use on a taken username).
+    /// usage-limited invitations never burn a use on a taken username or email).
     pub fn create_with_invite(
         &self,
         invite: &str,
@@ -171,7 +209,7 @@ impl AccountStore {
         display_name: &str,
         is_admin: bool,
     ) -> Result<AccountRow, AccountError> {
-        let row = self.build_row(username, password, display_name, is_admin)?;
+        let row = self.build_row(username, password, display_name, is_admin, None, None)?;
         match self
             .db
             .create_account_with_invite(row.clone(), invite.to_string())
@@ -179,7 +217,43 @@ impl AccountStore {
         {
             CreateOutcome::Created => Ok(row),
             CreateOutcome::Taken => Err(AccountError::Taken),
+            CreateOutcome::EmailTaken => Err(AccountError::EmailTaken),
             CreateOutcome::InviteInvalid => Err(AccountError::InviteInvalid),
+        }
+    }
+
+    /// Atomically consume an invitation, create an unverified account bound to
+    /// `email`, and mint a 24h single-use verification token.
+    pub fn create_with_invite_and_email(
+        &self,
+        invite: &str,
+        username: &str,
+        email: &str,
+        password: &str,
+        display_name: &str,
+        is_admin: bool,
+    ) -> Result<(AccountRow, EmailVerificationTokenCreated), AccountError> {
+        let row = self.build_row(
+            username,
+            password,
+            display_name,
+            is_admin,
+            Some(email.to_string()),
+            None,
+        )?;
+        match self
+            .db
+            .create_account_with_invite_and_verification(
+                row.clone(),
+                invite.to_string(),
+                EMAIL_VERIFICATION_TTL_SECS,
+            )
+            .map_err(|e| AccountError::Load(e.to_string()))?
+        {
+            CreateWithVerificationOutcome::Created(token) => Ok((row, token)),
+            CreateWithVerificationOutcome::Taken => Err(AccountError::Taken),
+            CreateWithVerificationOutcome::EmailTaken => Err(AccountError::EmailTaken),
+            CreateWithVerificationOutcome::InviteInvalid => Err(AccountError::InviteInvalid),
         }
     }
 
@@ -245,13 +319,27 @@ impl AccountStore {
     }
 
     /// Upsert the admin account (first-boot seeding and the `seed-admin`
-    /// CLI share this path). Never demotes an existing admin.
+    /// CLI share this path). Never demotes an existing admin; preserves any
+    /// existing email when `email` is omitted, and marks an explicitly supplied
+    /// operator email verified immediately.
     pub fn seed_admin(
         &self,
         username: &str,
         password: &str,
         display_name: &str,
     ) -> Result<(), AccountError> {
+        self.seed_admin_with_email(username, password, display_name, None)
+    }
+
+    pub fn seed_admin_with_email(
+        &self,
+        username: &str,
+        password: &str,
+        display_name: &str,
+        email: Option<&str>,
+    ) -> Result<(), AccountError> {
+        let verified_at = email.map(|_| now_secs() as i64);
+        let email = email.map(str::to_string);
         let existing = self.get(username);
         let row = match existing {
             Some(mut row) => {
@@ -260,6 +348,10 @@ impl AccountStore {
                 row.display_name = display_name.to_string();
                 if row.hue.is_empty() {
                     row.hue = hue_of(&row.display_name);
+                }
+                if email.is_some() {
+                    row.email = email;
+                    row.email_verified_at = verified_at;
                 }
                 row
             }
@@ -272,6 +364,8 @@ impl AccountStore {
                 look_version: default_look_version(),
                 look_json: default_look_json(),
                 created_at: now_secs(),
+                email,
+                email_verified_at: verified_at,
             },
         };
         self.db
@@ -381,6 +475,17 @@ mod tests {
         store.seed_admin("root", "pw-654321", "Root").unwrap();
         assert!(store.verify("root", "pw-654321").is_some());
         assert_eq!(store.count(), 1);
+        // optional email marks admin verified and is preserved on password-only re-seed
+        store
+            .seed_admin_with_email("root", "pw-654321", "Root", Some("root@example.co"))
+            .unwrap();
+        let with_email = store.get("root").unwrap();
+        assert_eq!(with_email.email.as_deref(), Some("root@example.co"));
+        assert!(with_email.is_email_verified());
+        store.seed_admin("root", "pw-999999", "Root").unwrap();
+        let preserved = store.get("root").unwrap();
+        assert_eq!(preserved.email.as_deref(), Some("root@example.co"));
+        assert!(preserved.is_email_verified());
     }
 
     #[test]

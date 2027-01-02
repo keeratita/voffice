@@ -1,6 +1,14 @@
 import { type HttpResourceRequest, httpResource } from "@angular/common/http";
 import { afterNextRender, Component, computed, effect, inject, signal } from "@angular/core";
-import { FormField, form, maxLength, minLength, required, submit } from "@angular/forms/signals";
+import {
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  pattern,
+  required,
+  submit,
+} from "@angular/forms/signals";
 import { LOBBY_BRIDGE } from "../lobby-bridge";
 import { APP_VERSION } from "../version";
 import { LOBBY_ERRORS, LOBBY_STATUS, LOBBY_VALIDATION } from "./lobby-messages";
@@ -15,10 +23,15 @@ import {
 import {
   clearResetLinkPath,
   clearStoredResetToken,
+  clearStoredVerificationToken,
+  clearVerificationLinkPath,
   isPlausibleResetToken,
   readStoredResetToken,
+  readStoredVerificationToken,
   resetTokenFromLocation,
   storeResetToken,
+  storeVerificationToken,
+  verificationTokenFromLocation,
 } from "../reset-link";
 
 export interface AuthResponse {
@@ -28,9 +41,15 @@ export interface AuthResponse {
   isAdmin?: boolean;
   isGuest?: boolean;
   username?: string;
+  email?: string | null;
+  emailVerified?: boolean;
+  pendingEmail?: string | null;
+  verificationRequired?: boolean;
   error?: string;
   message?: string;
 }
+
+const SIMPLE_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 interface LoginModel {
   username: string;
@@ -40,6 +59,7 @@ interface LoginModel {
 interface SignupModel {
   invite: string;
   username: string;
+  email: string;
   password: string;
   displayName: string;
 }
@@ -75,6 +95,10 @@ function signupValidationMessage(model: SignupModel): string {
   if (!model.invite.trim()) return LOBBY_VALIDATION.enterInvitePeriod;
   if (!model.username.trim()) return LOBBY_VALIDATION.chooseUsernamePeriod;
   if (model.username.length > 15) return LOBBY_VALIDATION.usernameMaxPeriod;
+  const email = model.email.trim();
+  if (!email) return LOBBY_VALIDATION.enterEmailPeriod;
+  if (email.length > 254) return LOBBY_VALIDATION.emailMaxPeriod;
+  if (!SIMPLE_EMAIL_PATTERN.test(email)) return LOBBY_VALIDATION.emailInvalidPeriod;
   if (!model.password) return LOBBY_VALIDATION.choosePasswordPeriod;
   if (model.password.length > 128) return LOBBY_VALIDATION.passwordMaxPeriod;
   if (!model.displayName.trim()) return LOBBY_VALIDATION.chooseDisplayNamePeriod;
@@ -118,9 +142,37 @@ function forgotErrorMessage(error: unknown): string {
   return body?.message ?? LOBBY_ERRORS.forgotFailed;
 }
 
+function verifyErrorMessage(error: unknown): string {
+  if (!isHttpErrorLike(error) || isNetworkHttpError(error)) return NETWORK_ERROR_COPY;
+  const body = httpErrorBody<AuthResponse>(error);
+  if (body?.error === "verification_token_invalid") {
+    return LOBBY_ERRORS.verificationTokenInvalid;
+  }
+  if (body?.error === "email_taken") {
+    return body.message ?? LOBBY_ERRORS.emailTaken;
+  }
+  if (body?.error === "too_many_attempts") {
+    return LOBBY_ERRORS.tooManyAttempts;
+  }
+  return body?.message ?? LOBBY_ERRORS.verifyFailed;
+}
+
+function resendErrorMessage(error: unknown): string {
+  if (!isHttpErrorLike(error) || isNetworkHttpError(error)) return NETWORK_ERROR_COPY;
+  const body = httpErrorBody<AuthResponse>(error);
+  if (body?.error === "email_delivery_disabled") {
+    return LOBBY_ERRORS.resendDisabled;
+  }
+  if (body?.error === "too_many_attempts") {
+    return LOBBY_ERRORS.tooManyAttempts;
+  }
+  return body?.message ?? LOBBY_ERRORS.resendFailed;
+}
+
 function forgotValidationMessage(model: ForgotModel): string {
-  if (!model.username.trim()) return LOBBY_VALIDATION.enterUsernamePeriod;
-  if (model.username.length > 15) return LOBBY_VALIDATION.usernameMaxPeriod;
+  const value = model.username.trim();
+  if (!value) return LOBBY_VALIDATION.enterIdentifierPeriod;
+  if (value.length > 254) return LOBBY_VALIDATION.emailMaxPeriod;
   return LOBBY_VALIDATION.checkForgot;
 }
 
@@ -132,6 +184,9 @@ function authErrorMessage(kind: "login" | "signup", error: unknown): string {
       return LOBBY_ERRORS.badCredentials;
     }
     if (body?.error === "banned") return LOBBY_ERRORS.banned;
+    if (body?.error === "email_not_verified") {
+      return body.message ?? LOBBY_ERRORS.emailNotVerified;
+    }
     if (body?.error === "too_many_attempts") {
       return LOBBY_ERRORS.tooManySignIns;
     }
@@ -140,6 +195,8 @@ function authErrorMessage(kind: "login" | "signup", error: unknown): string {
   if (body?.error === "invite_invalid") {
     return LOBBY_ERRORS.inviteInvalid;
   }
+  if (body?.error === "bad_email") return body.message ?? LOBBY_ERRORS.badEmail;
+  if (body?.error === "email_taken") return body.message ?? LOBBY_ERRORS.emailTaken;
   if (body?.error === "username_taken") return LOBBY_ERRORS.usernameTaken;
   return body?.message ?? LOBBY_ERRORS.signupFailed;
 }
@@ -159,24 +216,34 @@ export class LobbyComponent {
   readonly bridge = inject(LOBBY_BRIDGE);
   readonly appVersion = APP_VERSION;
   readonly visible = this.bridge.visible;
-  readonly mode = signal<"login" | "signup" | "reset" | "forgot">("login");
+  readonly mode = signal<"login" | "signup" | "reset" | "forgot" | "verify">("login");
   readonly showLoginPassword = signal(false);
   readonly showSignupPassword = signal(false);
   readonly showResetPass = signal(false);
   readonly showResetConfirm = signal(false);
   readonly resetToken = signal<string | null>(null);
+  readonly verifyToken = signal<string | null>(null);
+  readonly unverifiedIdentifier = signal<string | null>(null);
   readonly resetNotice = signal<string | null>(null);
   readonly forgotNotice = signal<string | null>(null);
 
   readonly forgotModel = signal<ForgotModel>({ username: "" });
   readonly forgotForm = form(this.forgotModel, (s) => {
-    required(s.username, { message: LOBBY_VALIDATION.enterUsername });
-    maxLength(s.username, 15, { message: LOBBY_VALIDATION.usernameMax });
+    required(s.username, { message: LOBBY_VALIDATION.enterIdentifier });
+    maxLength(s.username, 254, { message: LOBBY_VALIDATION.emailMax });
   });
   readonly forgotRequest = signal<HttpResourceRequest | undefined>(undefined);
   readonly forgotResource = httpResource<AuthResponse>(() => this.forgotRequest());
   readonly forgotError = signal<string | null>(null);
   readonly forgotFormError = signal(false);
+
+  readonly verifyRequest = signal<HttpResourceRequest | undefined>(undefined);
+  readonly verifyResource = httpResource<AuthResponse>(() => this.verifyRequest());
+  readonly verifyError = signal<string | null>(null);
+  readonly verifyFormError = signal(false);
+
+  readonly resendRequest = signal<HttpResourceRequest | undefined>(undefined);
+  readonly resendResource = httpResource<AuthResponse>(() => this.resendRequest());
 
   readonly loginModel = signal<LoginModel>({ username: "", password: "" });
   readonly loginForm = form(this.loginModel, (s) => {
@@ -188,6 +255,7 @@ export class LobbyComponent {
   readonly signupModel = signal<SignupModel>({
     invite: "",
     username: "",
+    email: "",
     password: "",
     displayName: "",
   });
@@ -195,6 +263,9 @@ export class LobbyComponent {
     required(s.invite, { message: LOBBY_VALIDATION.enterInvite });
     required(s.username, { message: LOBBY_VALIDATION.chooseUsername });
     maxLength(s.username, 15, { message: LOBBY_VALIDATION.usernameMax });
+    required(s.email, { message: LOBBY_VALIDATION.enterEmail });
+    maxLength(s.email, 254, { message: LOBBY_VALIDATION.emailMax });
+    pattern(s.email, SIMPLE_EMAIL_PATTERN, { message: LOBBY_VALIDATION.emailInvalid });
     required(s.password, { message: LOBBY_VALIDATION.choosePassword });
     maxLength(s.password, 128, { message: LOBBY_VALIDATION.passwordMax });
     required(s.displayName, { message: LOBBY_VALIDATION.chooseDisplayName });
@@ -229,10 +300,14 @@ export class LobbyComponent {
       this.signupResource.isLoading() ||
       this.resetResource.isLoading() ||
       this.forgotResource.isLoading() ||
+      this.verifyResource.isLoading() ||
+      this.resendResource.isLoading() ||
       this.loginRequest() !== undefined ||
       this.signupRequest() !== undefined ||
       this.resetRequest() !== undefined ||
-      this.forgotRequest() !== undefined
+      this.forgotRequest() !== undefined ||
+      this.verifyRequest() !== undefined ||
+      this.resendRequest() !== undefined
   );
 
   readonly motes: Mote[] = Array.from({ length: 14 }, (_, i) => {
@@ -253,6 +328,8 @@ export class LobbyComponent {
   constructor() {
     const locationToken = resetTokenFromLocation();
     const token = locationToken ?? readStoredResetToken();
+    const locationVerifyToken = verificationTokenFromLocation();
+    const verifyToken = locationVerifyToken ?? readStoredVerificationToken();
     if (token) {
       this.resetToken.set(token);
       this.mode.set("reset");
@@ -261,6 +338,12 @@ export class LobbyComponent {
       // keep it in tab-scoped storage so reload/boot recovery can resume.
       if (locationToken) storeResetToken(token);
       clearResetLinkPath();
+    } else if (verifyToken) {
+      this.verifyToken.set(verifyToken);
+      this.mode.set("verify");
+      this.bridge.setVerifyRequest(true);
+      if (locationVerifyToken) storeVerificationToken(verifyToken);
+      clearVerificationLinkPath();
     }
     afterNextRender(() => {
       if (!this.visible()) return;
@@ -269,7 +352,9 @@ export class LobbyComponent {
           ? "resetPass"
           : this.mode() === "forgot"
             ? "forgotUser"
-            : "loginUser";
+            : this.mode() === "verify"
+              ? "verifySubmit"
+              : "loginUser";
       document.getElementById(target)?.focus();
     });
 
@@ -284,7 +369,9 @@ export class LobbyComponent {
             ? "resetPass"
             : this.mode() === "forgot"
               ? "forgotUser"
-              : "loginUser";
+              : this.mode() === "verify"
+                ? "verifySubmit"
+                : "loginUser";
         this.focusById(target);
       } else if (!visible && this.wasVisible) {
         this.blurLobbyFocus();
@@ -298,6 +385,7 @@ export class LobbyComponent {
         if (body?.ok && body.name && body.hue) {
           this.loginError.set(null);
           this.loginFormError.set(false);
+          this.unverifiedIdentifier.set(null);
           this.blurLobbyFocus();
           this.bridge.complete({
             name: body.name,
@@ -305,18 +393,43 @@ export class LobbyComponent {
             isAdmin: !!body.isAdmin,
             username: body.username,
             ...(body.isGuest !== undefined ? { isGuest: body.isGuest } : {}),
+            ...(body.email !== undefined ? { email: body.email } : {}),
+            ...(body.emailVerified !== undefined ? { emailVerified: body.emailVerified } : {}),
+            ...(body.pendingEmail !== undefined ? { pendingEmail: body.pendingEmail } : {}),
           });
           return;
         }
         this.showError("login", LOBBY_ERRORS.loginFailed);
       },
       onError: (error) => {
+        if (httpErrorBody<AuthResponse>(error)?.error === "email_not_verified") {
+          this.unverifiedIdentifier.set(this.loginModel().username.trim());
+        }
         this.showError("login", authErrorMessage("login", error));
       },
     });
 
     observeHttpRequest(this.signupRequest, this.signupResource, {
       onValue: (body: AuthResponse | undefined) => {
+        if (body?.ok && body.verificationRequired) {
+          const username = this.signupModel().username.trim();
+          this.signupError.set(null);
+          this.signupFormError.set(false);
+          this.signupModel.set({
+            invite: "",
+            username: "",
+            email: "",
+            password: "",
+            displayName: "",
+          });
+          this.signupForm().reset();
+          this.loginModel.set({ username, password: "" });
+          this.unverifiedIdentifier.set(username);
+          this.resetNotice.set(body.message ?? LOBBY_STATUS.verificationSent);
+          this.mode.set("login");
+          this.focusById("loginPass");
+          return;
+        }
         if (body?.ok && body.name && body.hue) {
           this.signupError.set(null);
           this.signupFormError.set(false);
@@ -334,6 +447,48 @@ export class LobbyComponent {
       },
       onError: (error) => {
         this.showError("signup", authErrorMessage("signup", error));
+      },
+    });
+
+    observeHttpRequest(this.verifyRequest, this.verifyResource, {
+      onValue: (body: AuthResponse | undefined) => {
+        if (body?.ok) {
+          this.verifyToken.set(null);
+          clearStoredVerificationToken();
+          clearVerificationLinkPath();
+          this.bridge.setVerifyRequest(false);
+          this.verifyError.set(null);
+          this.verifyFormError.set(false);
+          this.unverifiedIdentifier.set(null);
+          this.resetNotice.set(body.message ?? LOBBY_STATUS.emailVerified);
+          this.mode.set("login");
+          this.focusById("loginUser");
+          return;
+        }
+        this.verifyError.set(LOBBY_ERRORS.verifyFailed);
+        this.verifyFormError.set(true);
+      },
+      onError: (error) => {
+        if (httpErrorBody<AuthResponse>(error)?.error === "verification_token_invalid") {
+          clearStoredVerificationToken();
+        }
+        this.verifyError.set(verifyErrorMessage(error));
+        this.verifyFormError.set(true);
+      },
+    });
+
+    observeHttpRequest(this.resendRequest, this.resendResource, {
+      onValue: (body: AuthResponse | undefined) => {
+        if (body?.ok) {
+          this.loginError.set(null);
+          this.loginFormError.set(false);
+          this.resetNotice.set(body.message ?? LOBBY_STATUS.verificationResent);
+          return;
+        }
+        this.showError("login", LOBBY_ERRORS.resendFailed);
+      },
+      onError: (error) => {
+        this.showError("login", resendErrorMessage(error));
       },
     });
 
@@ -407,10 +562,12 @@ export class LobbyComponent {
     this.signupError.set(null);
     this.resetError.set(null);
     this.forgotError.set(null);
+    this.verifyError.set(null);
     this.loginFormError.set(false);
     this.signupFormError.set(false);
     this.resetFormError.set(false);
     this.forgotFormError.set(false);
+    this.verifyFormError.set(false);
     this.resetNotice.set(null);
   }
 
@@ -419,10 +576,14 @@ export class LobbyComponent {
     this.signupRequest.set(undefined);
     this.resetRequest.set(undefined);
     this.forgotRequest.set(undefined);
+    this.verifyRequest.set(undefined);
+    this.resendRequest.set(undefined);
     this.loginResource.set(undefined);
     this.signupResource.set(undefined);
     this.resetResource.set(undefined);
     this.forgotResource.set(undefined);
+    this.verifyResource.set(undefined);
+    this.resendResource.set(undefined);
   }
 
   showLogin(): void {
@@ -432,8 +593,11 @@ export class LobbyComponent {
     this.showResetPass.set(false);
     this.showResetConfirm.set(false);
     clearStoredResetToken();
+    clearStoredVerificationToken();
     this.resetToken.set(null);
+    this.verifyToken.set(null);
     this.bridge.setResetRequest(false);
+    this.bridge.setVerifyRequest(false);
     this.cancelPendingRequests();
     this.clearFeedback();
     this.forgotNotice.set(null);
@@ -443,6 +607,8 @@ export class LobbyComponent {
   showForgot(): void {
     this.mode.set("forgot");
     clearStoredResetToken();
+    clearStoredVerificationToken();
+    this.bridge.setVerifyRequest(false);
     this.cancelPendingRequests();
     this.clearFeedback();
     this.forgotNotice.set(null);
@@ -457,11 +623,51 @@ export class LobbyComponent {
     this.showResetPass.set(false);
     this.showResetConfirm.set(false);
     clearStoredResetToken();
+    clearStoredVerificationToken();
     this.cancelPendingRequests();
     this.clearFeedback();
     this.forgotNotice.set(null);
+    this.unverifiedIdentifier.set(null);
     this.bridge.setResetRequest(false);
+    this.bridge.setVerifyRequest(false);
     this.focusById("signupInvite");
+  }
+
+  onResendVerification(): void {
+    if (this.busy()) return;
+    const identifier = (this.unverifiedIdentifier() ?? this.loginModel().username).trim();
+    if (!identifier) {
+      this.showError("login", LOBBY_VALIDATION.enterIdentifierPeriod);
+      this.focusById("loginUser");
+      return;
+    }
+    this.loginError.set(null);
+    this.loginFormError.set(false);
+    this.resendRequest.set({
+      url: "/resend-verification",
+      method: "POST",
+      body: { identifier: identifier.toLowerCase() },
+      timeout: AUTH_REQUEST_TIMEOUT_MS,
+    });
+  }
+
+  onVerifySubmit(event: Event): void {
+    event.preventDefault();
+    if (this.busy()) return;
+    const token = this.verifyToken();
+    this.verifyError.set(null);
+    this.verifyFormError.set(false);
+    if (!isPlausibleResetToken(token)) {
+      this.verifyError.set(LOBBY_ERRORS.verificationTokenInvalid);
+      this.verifyFormError.set(true);
+      return;
+    }
+    this.verifyRequest.set({
+      url: "/verify-email",
+      method: "POST",
+      body: { token },
+      timeout: AUTH_REQUEST_TIMEOUT_MS,
+    });
   }
 
   onLoginSubmit(event: Event): void {
@@ -506,6 +712,7 @@ export class LobbyComponent {
           body: {
             invite: model.invite.trim(),
             username: model.username.trim(),
+            email: model.email.trim().toLowerCase(),
             password: model.password,
             displayName: model.displayName.trim(),
           },
@@ -523,11 +730,13 @@ export class LobbyComponent {
           ? "signupInvite"
           : !model.username.trim()
             ? "signupUser"
-            : !model.password
-              ? "signupPass"
-              : !model.displayName.trim()
-                ? "signupName"
-                : null;
+            : !model.email.trim() || !SIMPLE_EMAIL_PATTERN.test(model.email.trim())
+              ? "signupEmail"
+              : !model.password
+                ? "signupPass"
+                : !model.displayName.trim()
+                  ? "signupName"
+                  : null;
         if (id) this.focusById(id);
       },
     });
@@ -591,7 +800,7 @@ export class LobbyComponent {
         this.forgotRequest.set({
           url: "/forgot-password",
           method: "POST",
-          body: { username: model.username.trim().toLowerCase() },
+          body: { identifier: model.username.trim().toLowerCase() },
           timeout: AUTH_REQUEST_TIMEOUT_MS,
         });
         return undefined;
@@ -616,7 +825,7 @@ export class LobbyComponent {
     this.cancelPendingRequests();
     this.loginModel.set({ username: "", password: "" });
     this.loginForm().reset();
-    this.signupModel.set({ invite: "", username: "", password: "", displayName: "" });
+    this.signupModel.set({ invite: "", username: "", email: "", password: "", displayName: "" });
     this.signupForm().reset();
     this.resetModel.set({ password: "", confirm: "" });
     this.resetForm().reset();
@@ -626,12 +835,15 @@ export class LobbyComponent {
     this.signupError.set(null);
     this.resetError.set(null);
     this.forgotError.set(null);
+    this.verifyError.set(null);
+    this.unverifiedIdentifier.set(null);
     this.forgotNotice.set(null);
     this.resetNotice.set(null);
     this.loginFormError.set(false);
     this.signupFormError.set(false);
     this.resetFormError.set(false);
     this.forgotFormError.set(false);
+    this.verifyFormError.set(false);
   }
 
   private showError(kind: "login" | "signup", message: string): void {

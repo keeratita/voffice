@@ -1,4 +1,4 @@
-//! Dialect-aware schema migrations: versions 1–13 map 1:1 across
+//! Dialect-aware schema migrations: versions 1–14 map 1:1 across
 //! SQLite, PostgreSQL and MySQL. The original SQLite DDL is preserved verbatim
 //! so existing embedded databases upgrade identically; PostgreSQL/MySQL use
 //! their native key/index types while keeping the same logical schema.
@@ -365,6 +365,29 @@ const SQLITE_MIGRATIONS: &[(i64, &str)] = &[
             GROUP BY space_id;
         "#,
     ),
+    (
+        14,
+        r#"
+        -- Nullable verified account email (legacy accounts keep NULL so they
+        -- stay able to sign in) plus single-use hashed email verification tokens.
+        ALTER TABLE accounts ADD COLUMN email TEXT;
+        ALTER TABLE accounts ADD COLUMN email_verified_at INTEGER;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email
+            ON accounts(email) WHERE email IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS email_verification_tokens (
+            token_hash TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            email TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            used_at INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_user
+            ON email_verification_tokens(username);
+        CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_expires
+            ON email_verification_tokens(expires_at);
+        "#,
+    ),
 ];
 
 const POSTGRES_MIGRATIONS: &[(i64, &str)] = &[
@@ -713,6 +736,28 @@ const POSTGRES_MIGRATIONS: &[(i64, &str)] = &[
                 total_bytes = EXCLUDED.total_bytes;
         "#,
     ),
+    (
+        14,
+        r#"
+        -- Nullable verified account email plus single-use hashed verification tokens.
+        ALTER TABLE accounts ADD COLUMN email TEXT;
+        ALTER TABLE accounts ADD COLUMN email_verified_at BIGINT;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email
+            ON accounts(email) WHERE email IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS email_verification_tokens (
+            token_hash TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            email TEXT NOT NULL,
+            created_at BIGINT NOT NULL,
+            expires_at BIGINT NOT NULL,
+            used_at BIGINT
+        );
+        CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_user
+            ON email_verification_tokens(username);
+        CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_expires
+            ON email_verification_tokens(expires_at);
+        "#,
+    ),
 ];
 
 const MYSQL_MIGRATIONS: &[(i64, &str)] = &[
@@ -1048,6 +1093,26 @@ const MYSQL_MIGRATIONS: &[(i64, &str)] = &[
             GROUP BY space_id;
         "#,
     ),
+    (
+        14,
+        r#"
+        -- Nullable verified account email plus single-use hashed verification tokens.
+        -- InnoDB UNIQUE indexes permit multiple NULL values natively.
+        ALTER TABLE accounts ADD COLUMN email VARCHAR(254);
+        ALTER TABLE accounts ADD COLUMN email_verified_at BIGINT;
+        CREATE UNIQUE INDEX idx_accounts_email ON accounts(email);
+        CREATE TABLE IF NOT EXISTS email_verification_tokens (
+            token_hash VARCHAR(128) PRIMARY KEY,
+            username VARCHAR(64) NOT NULL,
+            email VARCHAR(254) NOT NULL,
+            created_at BIGINT NOT NULL,
+            expires_at BIGINT NOT NULL,
+            used_at BIGINT,
+            KEY idx_email_verification_tokens_user (username),
+            KEY idx_email_verification_tokens_expires (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        "#,
+    ),
 ];
 
 pub(super) fn scripts_for(dialect: Dialect) -> &'static [(i64, &'static str)] {
@@ -1302,7 +1367,29 @@ mod tests {
     fn migration_versions_align_across_all_dialects() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::MySql] {
             let versions: Vec<i64> = scripts_for(dialect).iter().map(|(v, _)| *v).collect();
-            assert_eq!(versions, (1..=13).collect::<Vec<_>>());
+            assert_eq!(versions, (1..=14).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn migration_fourteen_adds_email_columns_and_verification_tokens() {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::MySql] {
+            let sql = scripts_for(dialect)
+                .iter()
+                .find(|(v, _)| *v == 14)
+                .map(|(_, s)| *s)
+                .expect("migration 14 present");
+            for needle in [
+                "ADD COLUMN email",
+                "ADD COLUMN email_verified_at",
+                "idx_accounts_email",
+                "email_verification_tokens",
+                "token_hash",
+                "expires_at",
+                "used_at",
+            ] {
+                assert!(sql.contains(needle), "{dialect:?} missing {needle}");
+            }
         }
     }
 

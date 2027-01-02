@@ -137,6 +137,9 @@ export class ClientState {
   isModerator = false;
   /** Guest-pass visitor (lowest rank; profile/roster badge). */
   meGuest = false;
+  meEmail: string | null = null;
+  meEmailVerified = false;
+  mePendingEmail: string | null = null;
   moderators: Array<{ username: string; name: string; hue: string }> = [];
   /** Own restrictions (server-pushed via `moderation`). */
   meMuted = false;
@@ -524,6 +527,9 @@ export class ClientState {
     this.isAdmin = false;
     this.isModerator = false;
     this.meGuest = false;
+    this.meEmail = null;
+    this.meEmailVerified = false;
+    this.mePendingEmail = null;
     this.moderators = [];
     this.meMuted = false;
     this.meTimedOut = false;

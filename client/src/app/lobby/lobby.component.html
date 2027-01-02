@@ -65,6 +65,19 @@
       <p id="loginErr" class="lobby-err" [class.is-hidden]="!loginError()" role="alert">
         {{ loginError() ?? "" }}
       </p>
+      @if (unverifiedIdentifier()) {
+        <p class="lobby-switch">
+          <button
+            type="button"
+            id="resendVerificationBtn"
+            class="linklike"
+            [disabled]="busy()"
+            (click)="onResendVerification()"
+          >
+            {{ resendResource.isLoading() ? "Sending…" : "resend verification email" }}
+          </button>
+        </p>
+      }
       <button type="submit" class="cta" [disabled]="busy()" [attr.aria-busy]="busy()">{{ loginResource.isLoading() ? "Signing in…" : "Enter the office" }}</button>
       <p class="lobby-switch">
         <button type="button" id="toForgot" class="linklike" (click)="showForgot()">
@@ -115,6 +128,22 @@
             signupForm.username().touched() && signupForm.username().invalid() ? 'signupErr' : null
           "
         
+          spellcheck="false"
+          autocapitalize="none" />
+      </div>
+      <div class="invite-row">
+        <span class="chip" aria-hidden="true">@</span>
+        <label for="signupEmail">Email</label>
+        <input
+          id="signupEmail"
+          type="email"
+          autocomplete="email"
+          placeholder="you@company.com"
+          [formField]="signupForm.email"
+          [attr.aria-invalid]="signupForm.email().touched() && signupForm.email().invalid()"
+          [attr.aria-describedby]="
+            signupForm.email().touched() && signupForm.email().invalid() ? 'signupErr' : null
+          "
           spellcheck="false"
           autocapitalize="none" />
       </div>
@@ -254,14 +283,14 @@
       [class.error]="forgotFormError()"
       (submit)="onForgotSubmit($event)"
     >
-      <p class="lobby-switch">request a reset link from your keeper's mailbox</p>
+      <p class="lobby-switch">enter your username or verified email for a reset link</p>
       <div class="invite-row">
         <span class="chip" aria-hidden="true">✦</span>
-        <label for="forgotUser">Username</label>
+        <label for="forgotUser">Username or email</label>
         <input
           id="forgotUser"
           autocomplete="username"
-          placeholder="your username…"
+          placeholder="username or email…"
           [formField]="forgotForm.username"
           [attr.aria-invalid]="forgotForm.username().touched() && forgotForm.username().invalid()"
           [attr.aria-describedby]="
@@ -283,6 +312,27 @@
       <p class="lobby-switch">
         remembered it?
         <button type="button" id="forgotToLogin" class="linklike" (click)="showLogin()">
+          sign in
+        </button>
+      </p>
+    </form>
+    <form
+      id="verifyForm"
+      novalidate
+      [class.is-hidden]="mode() !== 'verify'"
+      [class.error]="verifyFormError()"
+      (submit)="onVerifySubmit($event)"
+    >
+      <p class="lobby-switch">confirm your email address to activate your account</p>
+      <p id="verifyErr" class="lobby-err" [class.is-hidden]="!verifyError()" role="alert">
+        {{ verifyError() ?? "" }}
+      </p>
+      <button id="verifySubmit" type="submit" class="cta" [disabled]="busy()" [attr.aria-busy]="busy()">
+        {{ verifyResource.isLoading() ? "Verifying…" : "Verify email" }}
+      </button>
+      <p class="lobby-switch">
+        back to
+        <button type="button" id="verifyToLogin" class="linklike" (click)="showLogin()">
           sign in
         </button>
       </p>

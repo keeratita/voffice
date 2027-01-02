@@ -260,4 +260,38 @@ describe("AccountComponent (Angular 22 Signal Forms + httpResource)", () => {
     expect(root.querySelectorAll('input[name="appTheme"]').length).toBe(0);
     expect(root.querySelectorAll(".theme-option").length).toBe(0);
   });
+
+  it("updates email via POST /me/email with re-auth and records pendingEmail", async () => {
+    const root = await open();
+    expect(root.textContent).toContain("No verified email set");
+    (root.querySelector("#saveAccEmail") as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(root.querySelector("#accEmailErr")?.textContent?.trim()).toBe(
+      "An email address is required."
+    );
+    ctrl.expectNone("/me/email");
+
+    fill(root.querySelector("#accEmail") as HTMLInputElement, "Maya@Example.CO");
+    fill(root.querySelector("#accEmailPass") as HTMLInputElement, "pw-123456");
+    await fixture.whenStable();
+    (root.querySelector("#saveAccEmail") as HTMLButtonElement).click();
+    await flushHttpStart();
+    const req = ctrl.expectOne("/me/email");
+    expect(req.request.method).toBe("POST");
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.body).toEqual({
+      email: "maya@example.co",
+      password: "pw-123456",
+    });
+    req.flush({
+      ok: true,
+      pendingEmail: "maya@example.co",
+      message: "Check your new email address for a verification link.",
+    });
+    await fixture.whenStable();
+    expect(bridge.profile()?.pendingEmail).toBe("maya@example.co");
+    expect(root.querySelector("#accEmailStatus")?.textContent).toContain("verification link");
+    expect(root.textContent).toContain("Pending verification: maya@example.co");
+    expect(bridge.open()).toBe(true);
+  });
 });

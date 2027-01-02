@@ -4,7 +4,7 @@ import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AuthProfile, LOBBY_BRIDGE, LobbyBridge } from "../lobby-bridge";
 import { AUTH_REQUEST_TIMEOUT_MS, LobbyComponent } from "./lobby.component";
-import { readStoredResetToken } from "../reset-link";
+import { readStoredResetToken, readStoredVerificationToken } from "../reset-link";
 
 async function flushHttpStart(): Promise<void> {
   await Promise.resolve();
@@ -174,6 +174,7 @@ describe("LobbyComponent (Angular 22 standalone + Signal Forms + httpResource)",
 
     fill(root.querySelector("#signupInvite") as HTMLInputElement, "  invite-token  ");
     fill(root.querySelector("#signupUser") as HTMLInputElement, "maya");
+    fill(root.querySelector("#signupEmail") as HTMLInputElement, "Maya@Example.CO");
     fill(root.querySelector("#signupPass") as HTMLInputElement, "len-8-pw");
     fill(root.querySelector("#signupName") as HTMLInputElement, "Maya R.");
     await fixture.whenStable();
@@ -186,6 +187,7 @@ describe("LobbyComponent (Angular 22 standalone + Signal Forms + httpResource)",
     expect(req.request.body).toEqual({
       invite: "invite-token",
       username: "maya",
+      email: "maya@example.co",
       password: "len-8-pw",
       displayName: "Maya R.",
     });
@@ -195,6 +197,91 @@ describe("LobbyComponent (Angular 22 standalone + Signal Forms + httpResource)",
       "That username is taken — try another."
     );
     expect(handlerCalls).toHaveLength(0);
+
+    // Successful signup routes to login with verification notice (never enters office).
+    submit(form);
+    await flushHttpStart();
+    ctrl.expectOne("/signup").flush({
+      ok: true,
+      verificationRequired: true,
+      username: "maya",
+      email: "maya@example.co",
+      message: "Account created — check your email to verify your address before signing in.",
+    });
+    await fixture.whenStable();
+    expect(handlerCalls).toHaveLength(0);
+    expect(fixture.componentInstance.mode()).toBe("login");
+    expect(root.querySelector("#loginNotice")?.textContent).toContain("check your email");
+    expect(root.querySelector("#resendVerificationBtn")).toBeTruthy();
+  });
+
+  it("shows resend verification on 403 email_not_verified and posts to /resend-verification", async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    fill(root.querySelector("#loginUser") as HTMLInputElement, "maya");
+    fill(root.querySelector("#loginPass") as HTMLInputElement, "pw-123456");
+    await fixture.whenStable();
+    submit(root.querySelector("#loginForm") as HTMLFormElement);
+    await flushHttpStart();
+    ctrl.expectOne("/login").flush(
+      {
+        error: "email_not_verified",
+        message: "Please verify your email address before signing in.",
+      },
+      { status: 403, statusText: "Forbidden" }
+    );
+    await fixture.whenStable();
+    expect(root.querySelector("#loginErr")?.textContent?.trim()).toBe(
+      "Please verify your email address before signing in."
+    );
+    (root.querySelector("#resendVerificationBtn") as HTMLButtonElement).click();
+    await flushHttpStart();
+    const resend = ctrl.expectOne("/resend-verification");
+    expect(resend.request.method).toBe("POST");
+    expect(resend.request.body).toEqual({ identifier: "maya" });
+    resend.flush({ ok: true, message: "Verification link sent." });
+    await fixture.whenStable();
+    expect(root.querySelector("#loginNotice")?.textContent).toContain("Verification link sent.");
+  });
+
+  it("renders verify-email mode from /verify-email?token= and only posts on explicit submit", async () => {
+    const token = "b".repeat(32);
+    history.replaceState(null, "", `/verify-email?token=${token}`);
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [LobbyComponent],
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: LOBBY_BRIDGE, useValue: bridge },
+        ],
+      }).compileComponents();
+      fixture = TestBed.createComponent(LobbyComponent);
+      ctrl = TestBed.inject(HttpTestingController);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.mode()).toBe("verify");
+      expect(location.pathname).toBe("/");
+      expect(location.search).toBe("");
+      expect(readStoredVerificationToken()).toBe(token);
+      // GET load must never auto-consume the single-use token.
+      ctrl.expectNone("/verify-email");
+
+      submit(root.querySelector("#verifyForm") as HTMLFormElement);
+      await flushHttpStart();
+      const req = ctrl.expectOne("/verify-email");
+      expect(req.request.method).toBe("POST");
+      expect(req.request.body).toEqual({ token });
+      req.flush({ ok: true, message: "Email verified — you can sign in now." });
+      await fixture.whenStable();
+      expect(fixture.componentInstance.mode()).toBe("login");
+      expect(readStoredVerificationToken()).toBeNull();
+      expect(bridge.verifyRequested()).toBe(false);
+      expect(root.querySelector("#loginNotice")?.textContent).toContain("Email verified");
+    } finally {
+      history.replaceState(null, "", "/");
+      sessionStorage.clear();
+    }
   });
 
   it("renders the password-reset mode from /reset?token= and submits the token + new password", async () => {
@@ -380,7 +467,7 @@ describe("LobbyComponent (Angular 22 standalone + Signal Forms + httpResource)",
     await flushHttpStart();
     const req = ctrl.expectOne("/forgot-password");
     expect(req.request.method).toBe("POST");
-    expect(req.request.body).toEqual({ username: "maya" });
+    expect(req.request.body).toEqual({ identifier: "maya" });
     req.flush({
       ok: true,
       message: "If that account exists, a reset link is on its way.",
@@ -389,18 +476,21 @@ describe("LobbyComponent (Angular 22 standalone + Signal Forms + httpResource)",
     expect(root.querySelector("#forgotNotice")?.textContent).toContain("If that account exists");
     expect(root.querySelector("#forgotErr")?.classList.contains("is-hidden")).toBe(true);
 
-    // Invalid input is caught client-side; disabled deployment maps to clear copy.
+    // Invalid input is caught client-side; email identifiers are accepted; disabled maps clearly.
     fill(user, "");
     await fixture.whenStable();
     submit(root.querySelector("#forgotForm") as HTMLFormElement);
     await fixture.whenStable();
-    expect(root.querySelector("#forgotErr")?.textContent?.trim()).toBe("Enter your username.");
+    expect(root.querySelector("#forgotErr")?.textContent?.trim()).toBe(
+      "Enter your username or email address."
+    );
     ctrl.expectNone("/forgot-password");
-    fill(user, "maya");
+    fill(user, "Maya@Example.CO");
     await fixture.whenStable();
     submit(root.querySelector("#forgotForm") as HTMLFormElement);
     await flushHttpStart();
     const disabled = ctrl.expectOne("/forgot-password");
+    expect(disabled.request.body).toEqual({ identifier: "maya@example.co" });
     disabled.flush(
       { error: "forgot_password_disabled" },
       { status: 503, statusText: "Unavailable" }

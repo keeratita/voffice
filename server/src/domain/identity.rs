@@ -5,12 +5,12 @@
 use std::str;
 
 use crate::messages::{
-    MSG_NAME_CHARS, MSG_NAME_REQUIRED, MSG_NAME_TOO_LONG, MSG_PASSWORD_LONG, MSG_PASSWORD_SHORT,
-    MSG_USERNAME_RULES,
+    MSG_EMAIL_INVALID, MSG_EMAIL_REQUIRED, MSG_NAME_CHARS, MSG_NAME_REQUIRED, MSG_NAME_TOO_LONG,
+    MSG_PASSWORD_LONG, MSG_PASSWORD_SHORT, MSG_USERNAME_RULES,
 };
 
 pub use voffice_contract::limits::{
-    NAME_MAX_GLYPHS, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,
+    EMAIL_MAX, NAME_MAX_GLYPHS, PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN,
 };
 
 /// Login-name rules: 3–15 chars, `a-z0-9._-`, must start alphanumeric,
@@ -79,6 +79,63 @@ pub fn normalize_display_name(raw: &str) -> Result<String, &'static str> {
     Ok(name.to_string())
 }
 
+/// Normalize and validate an email address: trimmed, lowercased, bounded to
+/// RFC 5321's 254-byte ceiling, ASCII safe syntax without control/format chars
+/// or header separators.
+pub fn normalize_email(raw: &str) -> Result<String, &'static str> {
+    let email = raw.trim().to_lowercase();
+    if email.is_empty() {
+        return Err(MSG_EMAIL_REQUIRED);
+    }
+    if email.len() > EMAIL_MAX || !email.is_ascii() {
+        return Err(MSG_EMAIL_INVALID);
+    }
+    if email.chars().any(|c| {
+        c.is_control()
+            || c.is_whitespace()
+            || is_format_char(c)
+            || matches!(c, '<' | '>' | '"' | '\'' | ',' | ';' | '\\' | '(' | ')')
+    }) {
+        return Err(MSG_EMAIL_INVALID);
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return Err(MSG_EMAIL_INVALID);
+    };
+    if domain.contains('@')
+        || local.is_empty()
+        || local.len() > 64
+        || local.starts_with('.')
+        || local.ends_with('.')
+        || local.contains("..")
+    {
+        return Err(MSG_EMAIL_INVALID);
+    }
+    if domain.is_empty()
+        || domain.starts_with('.')
+        || domain.ends_with('.')
+        || !domain.contains('.')
+    {
+        return Err(MSG_EMAIL_INVALID);
+    }
+    let labels: Vec<&str> = domain.split('.').collect();
+    if labels.iter().any(|label| {
+        label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    }) {
+        return Err(MSG_EMAIL_INVALID);
+    }
+    let tld = labels.last().copied().unwrap_or("");
+    if tld.len() < 2 || !tld.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return Err(MSG_EMAIL_INVALID);
+    }
+    Ok(email)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,5 +187,25 @@ mod tests {
         assert!(normalize_username("Maya.R_-9").is_ok());
         assert!(normalize_username("a b").is_err());
         assert!(normalize_username("a/b").is_err());
+    }
+
+    #[test]
+    fn emails_normalize_and_validate() {
+        assert_eq!(
+            normalize_email("  Alice.Dev+1@Example.CO  ").unwrap(),
+            "alice.dev+1@example.co"
+        );
+        assert!(normalize_email("").is_err());
+        assert!(normalize_email("not-an-email").is_err());
+        assert!(normalize_email("a@b@c.com").is_err());
+        assert!(normalize_email("@example.com").is_err());
+        assert!(normalize_email("alice@").is_err());
+        assert!(normalize_email("alice@localhost").is_err());
+        assert!(normalize_email("alice@-example.com").is_err());
+        assert!(normalize_email("alice@example.c").is_err());
+        assert!(normalize_email("alice..bob@example.com").is_err());
+        assert!(normalize_email("alice\r\nbcc@example.com").is_err());
+        assert!(normalize_email(&format!("{}@example.com", "a".repeat(65))).is_err());
+        assert!(normalize_email(&format!("{}@example.com", "a".repeat(250))).is_err());
     }
 }

@@ -325,7 +325,12 @@ class Boot {
         profile.hue,
         profile.isAdmin,
         profile.username,
-        !!profile.isGuest
+        !!profile.isGuest,
+        {
+          email: profile.email ?? null,
+          emailVerified: !!profile.emailVerified,
+          pendingEmail: profile.pendingEmail ?? null,
+        }
       );
     });
     lobbyBridge.registerRestore((profile) => {

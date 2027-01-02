@@ -450,6 +450,10 @@ fn emit_wire_ts() -> String {
         voffice_contract::limits::PASSWORD_MAX
     ));
     out.push_str(&format!(
+        "  emailMax: {},\n",
+        voffice_contract::limits::EMAIL_MAX
+    ));
+    out.push_str(&format!(
         "  nameMaxGlyphs: {},\n",
         voffice_contract::limits::NAME_MAX_GLYPHS
     ));

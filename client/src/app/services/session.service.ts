@@ -8,6 +8,9 @@ export interface SessionProfile {
   hue: string;
   isAdmin: boolean;
   isGuest?: boolean;
+  email?: string | null;
+  emailVerified?: boolean;
+  pendingEmail?: string | null;
 }
 
 /** Bound the first-load `/me` check so a stalled request cannot strand `#bootLoading`. */

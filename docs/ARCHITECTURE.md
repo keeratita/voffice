@@ -172,12 +172,22 @@ Long-running connections drain cleanly on shutdown, flushing pending persistence
 
 ### Accounts and roles
 
-Access is invitation-gated. Accounts use argon2id password hashes, seven-day HttpOnly/
-Secure/SameSite=Strict session cookies rotated at sign-in and revoked at sign-out. Roles are
-keeper (seeded admin or promotion), co-moderator and member, with optional low-rank guest
-passes. Moderation checks rank server-side; sanctions such as server mute and timed
-communications lock are account-keyed and expire in the actor tick. Bans bind to the durable
-username and are re-checked on every inbound action.
+Access is invitation-gated with verified email addresses for new signups. Accounts store a
+nullable lowercased/trimmed `email` (unique when non-null) and `email_verified_at`; legacy
+`email IS NULL` accounts and `seed-admin` without `--email` remain able to sign in so
+upgrades do not lock out existing operators. `POST /signup` creates the account unverified
+without issuing a session cookie and sends a single-use 24-hour verification link (hashed in
+`email_verification_tokens`); `POST /verify-email` consumes it explicitly from the lobby UI
+so `GET` link prefetching cannot burn the token. `POST /login` rejects unverified accounts
+with `403 email_not_verified` only after password verification; `POST /resend-verification`
+and `POST /forgot-password` (accepting username or email) stay constant-shape and
+non-enumerating. `POST /me/email` requires password re-authentication and keeps the existing
+email until the new verification link is confirmed. Accounts use argon2id password hashes,
+seven-day HttpOnly/Secure/SameSite=Strict session cookies rotated at sign-in and revoked at
+sign-out. Roles are keeper (seeded admin or promotion), co-moderator and member, with
+optional low-rank guest passes. Moderation checks rank server-side; sanctions such as server
+mute and timed communications lock are account-keyed and expire in the actor tick. Bans bind
+to the durable username and are re-checked on every inbound action.
 
 ### Persistence and attachments
 

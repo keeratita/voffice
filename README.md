@@ -120,7 +120,7 @@ cargo run --manifest-path server/Cargo.toml -- seed-admin \
 ### Build version
 
 Client and server builds stamp the version as `<package-version>-<short-commit>`, e.g.
-`0.5.1-abc1234` (`VOFFICE_BUILD_VERSION` overrides it). The version is shown in the lobby and
+`0.6.0-abc1234` (`VOFFICE_BUILD_VERSION` overrides it). The version is shown in the lobby and
 returned by `GET /healthz`.
 
 ## Configuration
